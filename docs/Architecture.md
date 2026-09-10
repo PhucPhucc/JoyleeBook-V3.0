@@ -1,0 +1,226 @@
+# Kiến trúc MixiBook
+
+Tài liệu chuyển từ `outputs/Architecture.md` của bản thiết kế gốc. Các phần nghiệp vụ bên dưới là định hướng mở rộng, chưa được triển khai trong bộ khung .NET 8 này.
+
+
+## 1. Kiến trúc tổng thể
+
+- **Frontend:** ASP.NET Core Razor Pages kết hợp JavaScript.
+- **Gateway:** ASP.NET Core + YARP, nhận request API từ frontend và chuyển tới service phù hợp.
+- **Backend:** 6 project ASP.NET Core Web API độc lập: Authentication, Series, Chapters, Library, Community, Notification.
+- **Database:** một SQL Server container chứa 6 database riêng, mỗi service sở hữu một database.
+- **Docker Compose:** cấu hình và khởi động toàn bộ hệ thống.
+
+```text
+Trình duyệt --> Razor Pages: tải HTML, CSS và JavaScript
+JavaScript --> YARP Gateway
+                  ├── Authentication API --> AuthenticationDb
+                  ├── Series API         --> SeriesDb
+                  ├── Chapters API       --> ChaptersDb
+                  ├── Library API        --> LibraryDb
+                  ├── Community API      --> CommunityDb
+                  └── Notification API   --> NotificationDb
+
+Các database nằm trong cùng SQL Server container.
+```
+
+Các service có thể build, chạy và triển khai độc lập. Mỗi service chỉ truy cập trực tiếp database của mình; khi cần dữ liệu service khác thì gọi API, không join bảng hoặc tạo foreign key xuyên database. Việc dùng chung SQL Server là lựa chọn hạ tầng cho đồ án, đồng nghĩa các database cùng phụ thuộc vào instance này.
+
+Gateway không xử lý nghiệp vụ hoặc truy cập database. Nếu Razor PageModel cần gọi backend từ server, lời gọi cũng đi qua gateway.
+
+## 2. Cấu trúc repository
+
+```text
+MixiBook/
+├── MixiBook.sln
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+├── README.md
+├── docs/
+│   └── Architecture.md
+│
+├── frontend/
+│   └── MixiBook.Web/
+│
+├── gateway/
+│   └── MixiBook.Gateway/
+│
+├── services/
+│   ├── MixiBook.Authentication.Api/
+│   ├── MixiBook.Series.Api/
+│   ├── MixiBook.Chapters.Api/
+│   ├── MixiBook.Library.Api/
+│   ├── MixiBook.Community.Api/
+│   └── MixiBook.Notification.Api/
+│
+└── tests/
+    ├── MixiBook.Authentication.Tests/
+    ├── MixiBook.Series.Tests/
+    ├── MixiBook.Chapters.Tests/
+    ├── MixiBook.Library.Tests/
+    ├── MixiBook.Community.Tests/
+    └── MixiBook.Notification.Tests/
+```
+
+- **8 project ứng dụng:** 1 frontend, 1 gateway, 6 backend service. Các project test không triển khai thành container ứng dụng.
+- **9 container dự kiến:** 8 ứng dụng và SQL Server.
+- Mỗi project ứng dụng có Dockerfile riêng; SQL Server dùng image có sẵn và volume lưu dữ liệu.
+- Compose khai báo build, cổng, mạng, biến môi trường và volume. `.env.example` chỉ chứa cấu hình mẫu.
+
+### Phạm vi của từng service
+
+- **Authentication:** tài khoản, đăng nhập, hồ sơ và quản lý vai trò. Các API nghiệp vụ vẫn kiểm tra quyền thực hiện thao tác.
+- **Series:** thông tin truyện, tác giả, thể loại, tìm kiếm và trạng thái truyện.
+- **Chapters:** chương, nội dung, thứ tự và xuất bản chương; liên kết truyện qua `SeriesId`.
+- **Library:** tủ sách, theo dõi, lịch sử và tiến độ đọc.
+- **Community:** bình luận, đánh giá và báo cáo nội dung vi phạm.
+- **Notification:** thông báo cá nhân, số lượng chưa đọc và đánh dấu đã đọc.
+
+## 3. Cấu trúc project Razor Pages
+
+```text
+MixiBook.Web/
+├── MixiBook.Web.csproj
+├── Program.cs
+├── appsettings.json
+├── appsettings.Development.json
+├── Dockerfile
+│
+├── Pages/
+│   ├── Shared/
+│   │   ├── _Layout.cshtml
+│   │   └── _ValidationScriptsPartial.cshtml
+│   ├── Index.cshtml
+│   ├── Index.cshtml.cs
+│   ├── Series/
+│   ├── Reading/
+│   ├── Account/
+│   ├── Library/
+│   ├── Admin/
+│   ├── _ViewImports.cshtml
+│   └── _ViewStart.cshtml
+│
+├── wwwroot/
+│   ├── css/
+│   ├── images/
+│   └── js/
+│       ├── api-client.js
+│       ├── series.js
+│       ├── reader.js
+│       └── notifications.js
+│
+└── Properties/
+    └── launchSettings.json
+```
+
+- `.cshtml`: HTML và cú pháp Razor để dựng giao diện.
+- `.cshtml.cs`: PageModel, xử lý phía server của trang.
+- `Pages/Shared`: layout và thành phần giao diện dùng chung.
+- `wwwroot`: tài nguyên tĩnh; JavaScript gọi API qua gateway và xử lý tương tác.
+- `api-client.js`: tập trung địa chỉ gateway và cách gửi/nhận HTTP dùng chung.
+- Frontend không chứa DbContext hoặc truy cập SQL Server.
+
+## 4. Cấu trúc project Gateway
+
+```text
+MixiBook.Gateway/
+├── MixiBook.Gateway.csproj
+├── Program.cs
+├── appsettings.json
+├── appsettings.Development.json
+├── Dockerfile
+│
+└── Properties/
+    └── launchSettings.json
+```
+
+- `Program.cs`: đăng ký YARP và middleware cần thiết.
+- `appsettings*.json`: routes, clusters và địa chỉ backend theo môi trường.
+- Không có entity nghiệp vụ, DbContext hoặc migration.
+
+Định hướng phân tuyến:
+
+```text
+/api/auth/...          --> Authentication API
+/api/users/...         --> Authentication API
+/api/series/...        --> Series API
+/api/authors/...       --> Series API
+/api/categories/...    --> Series API
+/api/chapters/...      --> Chapters API
+/api/library/...       --> Library API
+/api/comments/...      --> Community API
+/api/reviews/...       --> Community API
+/api/reports/...       --> Community API
+/api/notifications/... --> Notification API
+```
+
+Các tiền tố trên cần bao phủ cả đường dẫn gốc và đường dẫn con khi cấu hình YARP. Với cách phân tuyến này, lấy chương theo truyện có thể dùng `GET /api/chapters?seriesId=...`; không đặt endpoint Chapters dưới `/api/series/...` nếu chưa cấu hình route cụ thể ưu tiên hơn.
+
+## 5. Service mẫu — Series API
+
+```text
+MixiBook.Series.Api/
+├── MixiBook.Series.Api.csproj
+├── Program.cs
+├── appsettings.json
+├── appsettings.Development.json
+├── Dockerfile
+│
+├── Controllers/
+│   ├── SeriesController.cs
+│   ├── AuthorsController.cs
+│   └── CategoriesController.cs
+│
+├── Services/
+│   ├── Interfaces/
+│   │   └── ISeriesService.cs
+│   └── SeriesService.cs
+│
+├── DTOs/
+│   └── Series/
+│       ├── CreateSeriesRequest.cs
+│       ├── UpdateSeriesRequest.cs
+│       └── SeriesResponse.cs
+│
+├── Entities/
+│   ├── NovelSeries.cs
+│   ├── Author.cs
+│   └── Category.cs
+│
+├── Data/
+│   ├── SeriesDbContext.cs
+│   ├── Configurations/
+│   │   └── NovelSeriesConfiguration.cs
+│   └── Migrations/
+│
+└── Properties/
+    └── launchSettings.json
+```
+
+- **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
+- **Services:** quy tắc nghiệp vụ của service.
+- **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
+- **Entities:** mô hình dữ liệu nội bộ; dùng tên `NovelSeries` cho entity truyện để tránh nhầm với namespace `MixiBook.Series`.
+- **Data:** DbContext, mapping và migration riêng cho `SeriesDb`.
+- **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
+- **Dockerfile:** build/publish và đóng gói service thành image độc lập.
+
+Các service khác áp dụng cấu trúc tương tự và có DbContext, migration, database riêng. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `MixiBook.Series.Api` mới là một microservice**.
+
+Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `SeriesId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
+
+## 6. Bộ khung hiện tại
+
+Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Các folder nghiệp vụ giữ bằng .gitkeep; không có entity, DbSet, CRUD, đăng nhập hoặc migration. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+
+Mỗi API đăng ký DbContext SQL Server riêng. /health/live độc lập database; /health/ready và /api/<prefix>/health trả 503 khi mất kết nối và không trả chi tiết lỗi. Authentication dùng prefix auth, Community dùng comments, Notification dùng notifications.
+
+YARP giữ nguyên đường dẫn /api, gồm cả gốc lẫn con. Trong Development, /docs/<service>/swagger/... bỏ /docs/<service> trước khi proxy; UI dùng JSON tương đối và OpenAPI server / để Try it out qua gateway. Production không nạp route docs và không phục vụ Swagger tại API. CORS cho origin frontend chính xác.
+
+Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. db_owner chỉ dùng trong database sở hữu để sẵn sàng cho migration sau này. Script khởi tạo không đổi mật khẩu login đã tồn tại; xoay mật khẩu là thao tác quản trị riêng.
+
+Frontend localhost:5080, gateway localhost:5081, SQL Server localhost:14333. API local lần lượt 5101–5106; trong Docker không publish API. Tất cả ứng dụng container nghe 8080. Named volume giữ dữ liệu; không dùng docker compose down -v nếu muốn giữ dữ liệu.
+
+Swagger tham khảo [Microsoft Swashbuckle cho ASP.NET Core 8](https://learn.microsoft.com/en-us/aspnet/core/tutorials/getting-started-with-swashbuckle?view=aspnetcore-8.0). Xem README.md cho cách chạy và docs/Verification.md cho bằng chứng kiểm tra.
+

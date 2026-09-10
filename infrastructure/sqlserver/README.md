@@ -1,0 +1,78 @@
+# SQL Server và sql-init
+
+Hạ tầng local gồm SQL Server 2022 Developer và một container sql-init chạy một lần. [Hướng dẫn toàn hệ thống](../../README.md) · [Kiểm tra database](../../tests/README.md)
+
+## Cơ chế khởi tạo
+
+docker-compose.yml ở gốc solution mount named volume sql-data vào /var/opt/mssql. Healthcheck chạy SELECT 1 bằng sqlcmd. Khi SQL healthy, sql-init chạy /init/init.sh từ bind mount infrastructure/sqlserver.
+
+init.sh kiểm tra bảy mật khẩu theo tập ký tự cho phép, truyền mật khẩu sa bằng SQLCMDPASSWORD rồi chạy init.sql với -b để lỗi SQL làm tiến trình thất bại. Không dùng mật khẩu làm tham số -P.
+
+init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; tạo user trong database, thêm db_owner chỉ trong database sở hữu. Không tạo entity/bảng/migration, không đổi mật khẩu login đã tồn tại, không xóa dữ liệu. Sáu API đợi sql-init thoát 0.
+
+- AuthenticationDb → mixibook_authentication → AUTHENTICATION_DB_PASSWORD.
+- SeriesDb → mixibook_series → SERIES_DB_PASSWORD.
+- ChaptersDb → mixibook_chapters → CHAPTERS_DB_PASSWORD.
+- LibraryDb → mixibook_library → LIBRARY_DB_PASSWORD.
+- CommunityDb → mixibook_community → COMMUNITY_DB_PASSWORD.
+- NotificationDb → mixibook_notification → NOTIFICATION_DB_PASSWORD.
+
+MSSQL_SA_PASSWORD chỉ phục vụ quản trị/khởi tạo; không cấp sa cho API. db_owner là quyền của bộ khung dev để sẵn sàng migration sau này, cần thu hẹp quyền runtime khi lên production.
+
+## Chạy và kết nối local
+
+Mọi lệnh ở trang này chạy tại **gốc solution**; từ thư mục infrastructure/sqlserver chạy `cd ../..`. Chuẩn bị .env theo [hướng dẫn](../../README.md#setup):
+
+```bash
+docker compose up -d sqlserver
+docker compose run --rm sql-init
+docker compose ps -a
+docker compose logs --tail=100 sqlserver sql-init
+```
+
+Các mật khẩu riêng dài 16–128 ký tự, gồm chữ hoa/thường/số, chỉ dùng A-Z a-z 0-9 _ ! @ # % -. .env hiện có phải được giữ lại; không commit hoặc đưa vào image. Compose mount :ro,z để init chỉ đọc và chia sẻ nhãn SELinux trên host phù hợp.
+
+Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Series local:
+
+```text
+Server=localhost,14333;Database=SeriesDb;User Id=mixibook_series;Password=<SERIES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
+```
+
+TrustServerCertificate=True chỉ dành cho SQL local dùng chứng chỉ dev. Kiểm tra database đang có bằng quản trị, không xuất bí mật:
+
+```bash
+docker compose exec -T sqlserver bash -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT name FROM sys.databases ORDER BY name"'
+```
+
+## Dừng, chạy lại và bảo toàn dữ liệu
+
+```bash
+docker compose stop sqlserver
+docker compose start sqlserver
+docker compose run --rm sql-init
+```
+
+Dừng SQL làm readiness các API lỗi; liveness vẫn chạy. Chờ SQL healthy trước khi kết luận health. docker compose down giữ named volume; down -v xóa volume và dữ liệu, không dùng để sửa lỗi cấu hình.
+
+Chạy init lại an toàn với database/login đã tồn tại, nhưng không sửa tự động trạng thái đăng nhập bị thay đổi thủ công. Khi đổi mật khẩu .env, cần quản trị ALTER LOGIN tương ứng trên SQL, cập nhật bí mật API và recreate API. Đổi MSSQL_SA_PASSWORD với volume cũ cũng không phải quy trình reset sa. Backup/restore SQL phải có kế hoạch riêng; volume không thay thế backup.
+
+## Kiểm tra
+
+- `bash -n infrastructure/sqlserver/init.sh`: kiểm tra cú pháp shell, không chứng minh SQL chạy được.
+- `docker compose config --quiet`: kiểm tra Compose mà không in cấu hình chứa mật khẩu.
+- Kết nối thật: readiness và health API; xem README từng service.
+- Quyền chéo và marker qua restart: [quy trình test SQL](../../tests/README.md). Có thay đổi metadata tạm, chỉ chạy trong dev và dọn đúng marker.
+
+## Production
+
+SQL Developer trong Compose không dùng production. Chuẩn bị SQL production được cấp phép phù hợp, chứng chỉ tin cậy, kết nối mạng riêng, backup/restore và sáu tài khoản runtime quyền tối thiểu. [Microsoft SQL Server FAQ](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-faq?view=sql-server-ver17).
+
+Mẫu production trong [README tổng](../../README.md#production) dùng SQL quản trị bên ngoài, không chạy container sql-init này. init.sh hard-code sqlserver nên không dùng nguyên file để provision SQL từ xa. Quản trị viên có thể dựa trên init.sql để thiết kế quy trình tạo database/login riêng, kiểm soát secret và quyền. Chưa có migration; khi bổ sung sau này cần pipeline migration riêng trước khi nhận traffic.
+
+## Lỗi thường gặp
+
+- sql-init Exited (0): thành công, không cần giữ container chạy.
+- sql-init exit khác 0: kiểm tra thiếu/mật khẩu không hợp lệ, SQL chưa truy cập được, quyền hoặc script lỗi.
+- SQL unhealthy: xem log, quyền volume, tài nguyên và mật khẩu sa; image cần tài nguyên SQL cùng các ứng dụng.
+- API 503 sau sửa .env: login SQL chưa đổi mật khẩu hoặc sai database/host.
+- Client host gọi sqlserver: tên này chỉ có trong mạng Compose, dùng localhost,14333 trên host.

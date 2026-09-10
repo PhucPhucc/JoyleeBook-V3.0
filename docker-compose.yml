@@ -1,0 +1,138 @@
+name: mixibook
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:14333:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+  sql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      AUTHENTICATION_DB_PASSWORD: ${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env}
+      SERIES_DB_PASSWORD: ${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env}
+      CHAPTERS_DB_PASSWORD: ${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env}
+      LIBRARY_DB_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env}
+      COMMUNITY_DB_PASSWORD: ${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+    volumes:
+      - ./infrastructure/sqlserver:/init:ro,z
+    entrypoint: ["/bin/bash", "/init/init.sh"]
+    restart: "no"
+  authentication:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Authentication.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=mixibook_authentication;Password=${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  series:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Series.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=mixibook_series;Password=${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  chapters:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Chapters.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=mixibook_chapters;Password=${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  library:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Library.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=mixibook_library;Password=${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  community:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Community.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=mixibook_community;Password=${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  notification:
+    build:
+      context: .
+      dockerfile: services/MixiBook.Notification.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=mixibook_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/MixiBook.Gateway/Dockerfile
+    ports:
+      - "127.0.0.1:5081:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Frontend__Origin: http://localhost:5080
+      ReverseProxy__Clusters__authentication__Destinations__primary__Address: http://authentication:8080/
+      ReverseProxy__Clusters__series__Destinations__primary__Address: http://series:8080/
+      ReverseProxy__Clusters__chapters__Destinations__primary__Address: http://chapters:8080/
+      ReverseProxy__Clusters__library__Destinations__primary__Address: http://library:8080/
+      ReverseProxy__Clusters__community__Destinations__primary__Address: http://community:8080/
+      ReverseProxy__Clusters__notification__Destinations__primary__Address: http://notification:8080/
+    depends_on:
+      authentication:
+        condition: service_started
+      series:
+        condition: service_started
+      chapters:
+        condition: service_started
+      library:
+        condition: service_started
+      community:
+        condition: service_started
+      notification:
+        condition: service_started
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/MixiBook.Web/Dockerfile
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Gateway__PublicUrl: http://localhost:5081
+    depends_on:
+      gateway:
+        condition: service_started
+volumes:
+  sql-data:
+
