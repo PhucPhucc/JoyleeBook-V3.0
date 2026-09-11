@@ -3,7 +3,7 @@
 .git
 .env
 .env.*
+**/appsettings.Local.json
 **/TestResults
 tests
 docs
-
