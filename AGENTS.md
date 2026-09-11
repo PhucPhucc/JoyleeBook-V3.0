@@ -43,7 +43,7 @@ node tests/smoke.mjs --gateway-only
 
 - Frontend localhost:5080, gateway localhost:5081, SQL host localhost,14333. API local 5101–5106 theo thứ tự sáu service ở trên; trong Docker nghe 8080 và không publish API.
 - Build context của 8 Dockerfile là gốc solution. Compose chạy SQL healthy → sql-init thành công → API; sql-init Exited (0) là bình thường.
-- Bí mật dùng biến môi trường, user secrets hoặc `.env` local. Không in mật khẩu, commit `.env`, ghi bí mật vào appsettings hoặc đưa chúng vào image. Không chép đè `.env` đã tồn tại.
+- Docker dùng `.env`; API chạy local dùng `appsettings.Local.json` bị Git/Docker bỏ qua hoặc biến môi trường. Không in mật khẩu, commit file local, ghi bí mật vào appsettings được theo dõi hoặc đưa chúng vào image. Không chép đè `.env` đã tồn tại.
 - Giữ named volume SQL và tính chạy lại an toàn của script init. Không dùng `docker compose down -v` hoặc xóa dữ liệu nếu người dùng chưa yêu cầu.
-- Init không đổi mật khẩu login đã tồn tại; đổi `.env` không tự cập nhật mật khẩu SQL. Khi cần xoay mật khẩu, làm theo README.
+- `MSSQL_SA_PASSWORD` dùng riêng cho quản trị; sáu login service dùng chung `SERVICES_DB_PASSWORD` trong Development. `sql-init` đồng bộ mật khẩu sáu login đã tồn tại nhưng không đổi mật khẩu `sa` của volume cũ.
 - `tests/database-isolation.sql` tạo metadata kiểm thử trong SeriesDb; `tests/persistence-verify.sql` xác minh và dọn metadata đó sau restart. Chỉ chạy trong quy trình kiểm tra database có chủ đích.
