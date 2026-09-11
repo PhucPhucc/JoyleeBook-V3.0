@@ -6,16 +6,16 @@ Hạ tầng local gồm SQL Server 2022 Developer và một container sql-init c
 
 docker-compose.yml ở gốc solution mount named volume sql-data vào /var/opt/mssql. Healthcheck chạy SELECT 1 bằng sqlcmd. Khi SQL healthy, sql-init chạy /init/init.sh từ bind mount infrastructure/sqlserver.
 
-init.sh kiểm tra bảy mật khẩu theo tập ký tự cho phép, truyền mật khẩu sa bằng SQLCMDPASSWORD rồi chạy init.sql với -b để lỗi SQL làm tiến trình thất bại. Không dùng mật khẩu làm tham số -P.
+init.sh kiểm tra `MSSQL_SA_PASSWORD` và `SERVICES_DB_PASSWORD` theo tập ký tự cho phép, truyền mật khẩu sa bằng `SQLCMDPASSWORD` rồi chạy init.sql với `-b` để lỗi SQL làm tiến trình thất bại. Không dùng mật khẩu làm tham số `-P`.
 
-init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; tạo user trong database, thêm db_owner chỉ trong database sở hữu. Không tạo entity/bảng/migration, không đổi mật khẩu login đã tồn tại, không xóa dữ liệu. Sáu API đợi sql-init thoát 0.
+init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; login đã tồn tại được đồng bộ về `SERVICES_DB_PASSWORD` khi mật khẩu khác. Script tạo user trong database và thêm `db_owner` chỉ trong database sở hữu. Nó không tạo entity/bảng/migration hoặc xóa dữ liệu. Sáu API đợi sql-init thoát 0.
 
-- AuthenticationDb → joyleebook_authentication → AUTHENTICATION_DB_PASSWORD.
-- SeriesDb → joyleebook_series → SERIES_DB_PASSWORD.
-- ChaptersDb → joyleebook_chapters → CHAPTERS_DB_PASSWORD.
-- LibraryDb → joyleebook_library → LIBRARY_DB_PASSWORD.
-- CommunityDb → joyleebook_community → COMMUNITY_DB_PASSWORD.
-- NotificationDb → joyleebook_notification → NOTIFICATION_DB_PASSWORD.
+- AuthenticationDb → joyleebook_authentication → SERVICES_DB_PASSWORD.
+- SeriesDb → joyleebook_series → SERVICES_DB_PASSWORD.
+- ChaptersDb → joyleebook_chapters → SERVICES_DB_PASSWORD.
+- LibraryDb → joyleebook_library → SERVICES_DB_PASSWORD.
+- CommunityDb → joyleebook_community → SERVICES_DB_PASSWORD.
+- NotificationDb → joyleebook_notification → SERVICES_DB_PASSWORD.
 
 MSSQL_SA_PASSWORD chỉ phục vụ quản trị/khởi tạo; không cấp sa cho API. db_owner là quyền của bộ khung dev để sẵn sàng migration sau này, cần thu hẹp quyền runtime khi lên production.
 
@@ -30,12 +30,12 @@ docker compose ps -a
 docker compose logs --tail=100 sqlserver sql-init
 ```
 
-Các mật khẩu riêng dài 16–128 ký tự, gồm chữ hoa/thường/số, chỉ dùng A-Z a-z 0-9 _ ! @ # % -. .env hiện có phải được giữ lại; không commit hoặc đưa vào image. Compose mount :ro,z để init chỉ đọc và chia sẻ nhãn SELinux trên host phù hợp.
+Hai mật khẩu dài 16–128 ký tự, gồm chữ hoa/thường/số, chỉ dùng A-Z a-z 0-9 _ ! @ # % -. Dùng mật khẩu `sa` và mật khẩu service khác nhau. `.env` hiện có phải được giữ lại; không commit hoặc đưa vào image. Compose mount `:ro,z` để init chỉ đọc và chia sẻ nhãn SELinux trên host phù hợp.
 
 Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Series local:
 
 ```text
-Server=localhost,14333;Database=SeriesDb;User Id=joyleebook_series;Password=<SERIES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
+Server=localhost,14333;Database=SeriesDb;User Id=joyleebook_series;Password=<SERVICES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
 ```
 
 TrustServerCertificate=True chỉ dành cho SQL local dùng chứng chỉ dev. Kiểm tra database đang có bằng quản trị, không xuất bí mật:
@@ -54,7 +54,7 @@ docker compose run --rm sql-init
 
 Dừng SQL làm readiness các API lỗi; liveness vẫn chạy. Chờ SQL healthy trước khi kết luận health. docker compose down giữ named volume; down -v xóa volume và dữ liệu, không dùng để sửa lỗi cấu hình.
 
-Chạy init lại an toàn với database/login đã tồn tại, nhưng không sửa tự động trạng thái đăng nhập bị thay đổi thủ công. Khi đổi mật khẩu .env, cần quản trị ALTER LOGIN tương ứng trên SQL, cập nhật bí mật API và recreate API. Đổi MSSQL_SA_PASSWORD với volume cũ cũng không phải quy trình reset sa. Backup/restore SQL phải có kế hoạch riêng; volume không thay thế backup.
+Chạy init lại an toàn với database/login đã tồn tại. Khi `SERVICES_DB_PASSWORD` thay đổi, init đồng bộ mật khẩu của sáu login rồi các API được recreate với connection string mới. `MSSQL_SA_PASSWORD` của volume cũ không được tự đổi; muốn xoay mật khẩu `sa` vẫn cần quy trình quản trị riêng. Backup/restore SQL phải có kế hoạch riêng; volume không thay thế backup.
 
 ## Kiểm tra
 

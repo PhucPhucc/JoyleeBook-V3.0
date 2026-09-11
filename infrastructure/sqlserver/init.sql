@@ -3,7 +3,9 @@ GO
 IF DB_ID(N'AuthenticationDb') IS NULL CREATE DATABASE [AuthenticationDb];
 GO
 IF SUSER_ID(N'joyleebook_authentication') IS NULL
-    CREATE LOGIN [joyleebook_authentication] WITH PASSWORD = '$(AUTHENTICATION_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_authentication] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_authentication', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_authentication] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [AuthenticationDb];
 GO
@@ -18,7 +20,9 @@ GO
 IF DB_ID(N'SeriesDb') IS NULL CREATE DATABASE [SeriesDb];
 GO
 IF SUSER_ID(N'joyleebook_series') IS NULL
-    CREATE LOGIN [joyleebook_series] WITH PASSWORD = '$(SERIES_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_series', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [SeriesDb];
 GO
@@ -33,7 +37,9 @@ GO
 IF DB_ID(N'ChaptersDb') IS NULL CREATE DATABASE [ChaptersDb];
 GO
 IF SUSER_ID(N'joyleebook_chapters') IS NULL
-    CREATE LOGIN [joyleebook_chapters] WITH PASSWORD = '$(CHAPTERS_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_chapters] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_chapters', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_chapters] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [ChaptersDb];
 GO
@@ -48,7 +54,9 @@ GO
 IF DB_ID(N'LibraryDb') IS NULL CREATE DATABASE [LibraryDb];
 GO
 IF SUSER_ID(N'joyleebook_library') IS NULL
-    CREATE LOGIN [joyleebook_library] WITH PASSWORD = '$(LIBRARY_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_library] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_library', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_library] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [LibraryDb];
 GO
@@ -63,7 +71,9 @@ GO
 IF DB_ID(N'CommunityDb') IS NULL CREATE DATABASE [CommunityDb];
 GO
 IF SUSER_ID(N'joyleebook_community') IS NULL
-    CREATE LOGIN [joyleebook_community] WITH PASSWORD = '$(COMMUNITY_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_community] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_community', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_community] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [CommunityDb];
 GO
@@ -78,7 +88,9 @@ GO
 IF DB_ID(N'NotificationDb') IS NULL CREATE DATABASE [NotificationDb];
 GO
 IF SUSER_ID(N'joyleebook_notification') IS NULL
-    CREATE LOGIN [joyleebook_notification] WITH PASSWORD = '$(NOTIFICATION_DB_PASSWORD)', CHECK_POLICY = ON;
+    CREATE LOGIN [joyleebook_notification] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_notification', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_notification] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
 USE [NotificationDb];
 GO
@@ -87,4 +99,3 @@ IF USER_ID(N'joyleebook_notification') IS NULL
 IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_notification') <> 1
     ALTER ROLE [db_owner] ADD MEMBER [joyleebook_notification];
 GO
-
