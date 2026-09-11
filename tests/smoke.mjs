@@ -61,7 +61,7 @@ async function withApp(project, port, environment, extra, check) {
 }
 for (let i = 0; i < names.length; i++) {
     const n = names[i];
-    const connection = "Server=localhost,14333;Database=" + n + "Db;User Id=joyleebook_" + n.toLowerCase() + ";Password=" + secrets[n.toUpperCase() + "_DB_PASSWORD"] + ";Encrypt=True;TrustServerCertificate=True;Connect Timeout=3";
+    const connection = "Server=localhost,14333;Database=" + n + "Db;User Id=joyleebook_" + n.toLowerCase() + ";Password=" + secrets.SERVICES_DB_PASSWORD + ";Encrypt=True;TrustServerCertificate=True;Connect Timeout=3";
     await withApp("services/JoyleeBook." + n + ".Api", 5101+i, "Development", { ConnectionStrings__Database: connection }, async base => {
         await get(base + "/swagger/index.html");
         const doc = await (await get(base + "/swagger/v1/swagger.json")).json();

@@ -13,7 +13,7 @@ dotnet test JoyleeBook.sln --no-build --no-restore -m:1
 dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj --filter 'FullyQualifiedName~Production_disables_swagger' -m:1
 ```
 
-Test runner cần SDK .NET 8, package NuGet và quyền socket local. Test tự ghi đè cấu hình SQL nên không lấy .env hoặc user secrets làm database test. Dòng log Unhealthy là tình huống có chủ đích; kiểm tra exit code và số passed/failed.
+Test runner cần SDK .NET 8, package NuGet và quyền socket local. Test tự ghi đè cấu hình SQL nên không lấy `.env` hoặc `appsettings.Local.json` làm database test. Dòng log Unhealthy là tình huống có chủ đích; kiểm tra exit code và số passed/failed.
 
 CI có thể chạy:
 
