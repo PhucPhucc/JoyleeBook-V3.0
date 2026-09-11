@@ -23,12 +23,7 @@ services:
         condition: service_healthy
     environment:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
-      AUTHENTICATION_DB_PASSWORD: ${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env}
-      SERIES_DB_PASSWORD: ${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env}
-      CHAPTERS_DB_PASSWORD: ${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env}
-      LIBRARY_DB_PASSWORD: ${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env}
-      COMMUNITY_DB_PASSWORD: ${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env}
-      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      SERVICES_DB_PASSWORD: ${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env}
     volumes:
       - ./infrastructure/sqlserver:/init:ro,z
     entrypoint: ["/bin/bash", "/init/init.sh"]
@@ -39,7 +34,7 @@ services:
       dockerfile: services/JoyleeBook.Authentication.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -49,7 +44,7 @@ services:
       dockerfile: services/JoyleeBook.Series.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -59,7 +54,7 @@ services:
       dockerfile: services/JoyleeBook.Chapters.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -69,7 +64,7 @@ services:
       dockerfile: services/JoyleeBook.Library.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -79,7 +74,7 @@ services:
       dockerfile: services/JoyleeBook.Community.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -89,7 +84,7 @@ services:
       dockerfile: services/JoyleeBook.Notification.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -135,4 +130,3 @@ services:
         condition: service_started
 volumes:
   sql-data:
-
