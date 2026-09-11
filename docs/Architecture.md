@@ -137,7 +137,7 @@ JoyleeBook.Gateway/
 
 - `Program.cs`: đăng ký YARP và middleware cần thiết.
 - `appsettings*.json`: routes, clusters và địa chỉ backend theo môi trường.
-- Không có entity nghiệp vụ, DbContext hoặc migration.
+- Không có entity nghiệp vụ, DbContext hoặc công cụ quản lý schema.
 
 Định hướng phân tuyến:
 
@@ -184,15 +184,12 @@ JoyleeBook.Series.Api/
 │       └── SeriesResponse.cs
 │
 ├── Entities/
-│   ├── NovelSeries.cs
-│   ├── Author.cs
-│   └── Category.cs
+│   ├── NovelSeries.cs       # generated từ SeriesDb
+│   ├── Author.cs            # generated từ SeriesDb
+│   └── Category.cs          # generated từ SeriesDb
 │
 ├── Data/
-│   ├── SeriesDbContext.cs
-│   ├── Configurations/
-│   │   └── NovelSeriesConfiguration.cs
-│   └── Migrations/
+│   └── SeriesDbContext.cs   # generated từ SeriesDb
 │
 └── Properties/
     └── launchSettings.json
@@ -201,26 +198,27 @@ JoyleeBook.Series.Api/
 - **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
 - **Services:** quy tắc nghiệp vụ của service.
 - **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
-- **Entities:** mô hình dữ liệu nội bộ; dùng tên `NovelSeries` cho entity truyện để tránh nhầm với namespace `JoyleeBook.Series`.
-- **Data:** DbContext, mapping và migration riêng cho `SeriesDb`.
+- **Entities:** mô hình dữ liệu nội bộ được scaffold từ database; có thể dùng partial class ở file riêng cho phần mở rộng không được ghi đè.
+- **Data:** generated DbContext và mapping scaffold riêng từ `SeriesDb`; không chứa EF Migrations.
 - **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
 - **Dockerfile:** build/publish và đóng gói service thành image độc lập.
 
-Các service khác áp dụng cấu trúc tương tự và có DbContext, migration, database riêng. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Series.Api` mới là một microservice**.
+Các service khác áp dụng cấu trúc tương tự, sở hữu database riêng và chỉ scaffold `DbContext`/entity từ database đó. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Series.Api` mới là một microservice**.
 
 Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `SeriesId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
 
 ## 6. Bộ khung hiện tại
 
-Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Các folder nghiệp vụ giữ bằng .gitkeep; không có entity, DbSet, CRUD, đăng nhập hoặc migration. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+
+JoyleeBook dùng Database First. Schema SQL Server được quản lý là nguồn sự thật; thay đổi schema bằng SQL script có version hoặc quy trình database được kiểm soát, sau đó dùng `dotnet ef dbcontext scaffold` để đồng bộ code của đúng service. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema. Generated entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
 
 Mỗi API đăng ký DbContext SQL Server riêng. /health/live độc lập database; /health/ready và /api/<prefix>/health trả 503 khi mất kết nối và không trả chi tiết lỗi. Authentication dùng prefix auth, Community dùng comments, Notification dùng notifications.
 
 YARP giữ nguyên đường dẫn /api, gồm cả gốc lẫn con. Trong Development, /docs/<service>/swagger/... bỏ /docs/<service> trước khi proxy; UI dùng JSON tương đối và OpenAPI server / để Try it out qua gateway. Production không nạp route docs và không phục vụ Swagger tại API. CORS cho origin frontend chính xác.
 
-Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. db_owner chỉ dùng trong database sở hữu để sẵn sàng cho migration sau này. Script khởi tạo không đổi mật khẩu login đã tồn tại; xoay mật khẩu là thao tác quản trị riêng.
+Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. Quyền `db_owner` hiện chỉ phục vụ Development và thao tác schema Database First trong database sở hữu; production cần tách quyền quản trị schema khỏi tài khoản runtime. Script khởi tạo không thay thế schema nghiệp vụ hoàn chỉnh.
 
 Frontend localhost:5080, gateway localhost:5081, SQL Server localhost:14333. API local lần lượt 5101–5106; trong Docker không publish API. Tất cả ứng dụng container nghe 8080. Named volume giữ dữ liệu; không dùng docker compose down -v nếu muốn giữ dữ liệu.
 
 Swagger tham khảo [Microsoft Swashbuckle cho ASP.NET Core 8](https://learn.microsoft.com/en-us/aspnet/core/tutorials/getting-started-with-swashbuckle?view=aspnetcore-8.0). Xem README.md cho cách chạy và docs/Verification.md cho bằng chứng kiểm tra.
-

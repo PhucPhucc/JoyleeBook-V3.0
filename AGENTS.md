@@ -13,8 +13,10 @@
 - `gateway/JoyleeBook.Gateway`: định tuyến và CORS; không chứa DbContext hoặc nghiệp vụ.
 - `services/JoyleeBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Series, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
 - Mỗi API sở hữu DbContext, database và login riêng; không join bảng, tạo foreign key hoặc truy cập trực tiếp database của service khác. Dùng `SeriesId` khi liên kết truyện qua ranh giới service.
-- Đặt controller trong `Controllers`, xử lý nghiệp vụ trong `Services`, interface trong `Services/Interfaces`, hợp đồng HTTP trong `DTOs`, entity trong `Entities`, cấu hình/migration trong `Data` của service tương ứng.
-- Hiện tại là bộ khung hạ tầng, chưa có đăng nhập, CRUD, entity, DbSet hoặc migration. Chỉ bổ sung nghiệp vụ theo yêu cầu; giữ `.gitkeep` cho folder còn trống.
+- Đặt controller trong `Controllers`, xử lý nghiệp vụ trong `Services`, interface trong `Services/Interfaces`, hợp đồng HTTP trong `DTOs`; `DbContext`, entity và mapping scaffold từ database nằm trong `Data` và `Entities` của service tương ứng.
+- Dùng Database First: schema SQL Server được quản lý là nguồn sự thật. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema; thay đổi database bằng SQL script có version rồi scaffold lại đúng service.
+- Không sửa trực tiếp file được scaffold nếu thay đổi cần tồn tại lâu dài; đặt code tùy chỉnh trong partial class/file riêng và luôn kiểm tra diff sau khi dùng `--force`.
+- Bộ khung repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh. Chỉ scaffold khi đã xác nhận đúng database, connection string và phạm vi bảng; không ghi đè code chưa hoàn thành.
 - Theo phong cách C# hiện có: nullable, implicit usings, namespace theo project, async và CancellationToken cho thao tác I/O.
 
 ## Hợp đồng hạ tầng
@@ -28,6 +30,7 @@
 
 ```sh
 dotnet restore JoyleeBook.sln
+dotnet tool restore
 dotnet build JoyleeBook.sln --no-restore -m:1
 dotnet test JoyleeBook.sln --no-build --no-restore -m:1
 docker compose config --quiet

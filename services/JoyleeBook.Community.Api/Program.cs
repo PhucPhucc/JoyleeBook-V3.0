@@ -5,9 +5,20 @@ using JoyleeBook.Community.Api.Data;
 using JoyleeBook.Community.Api.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Environment.IsDevelopment()
+    && string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Database")))
+{
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+}
+
+var connectionString = builder.Configuration.GetConnectionString("Database");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");
+}
+
 builder.Services.AddControllers();
-builder.Services.AddDbContext<CommunityDbContext>(options => options.UseSqlServer(
-    builder.Configuration.GetConnectionString("Database") ?? throw new InvalidOperationException("Configure ConnectionStrings:Database using environment variables or user secrets.")));
+builder.Services.AddDbContext<CommunityDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook Community API", Version = "v1" }));
 var app = builder.Build();
@@ -21,4 +32,3 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.Run();
 public partial class Program { }
-

@@ -12,6 +12,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Code toàn bộ bằng dotnet watch](#local): SQL chạy Docker, tám ứng dụng chạy local.
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): frontend, gateway và một API local; năm API còn lại chạy bằng Docker.
+- [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Razor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
@@ -40,7 +41,23 @@ chmod 600 .env
 
 
 
-`.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. Chưa có migration để chạy; sql-init tạo database/login và đồng bộ mật khẩu sáu login service.
+`.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. `sql-init` chỉ tạo database/login và đồng bộ mật khẩu sáu login service; nó không tạo schema nghiệp vụ từ database hoàn chỉnh của nhóm.
+
+<a id="database-first"></a>
+## Đồng bộ model theo Database First
+
+JoyleeBook dùng Database First: schema SQL Server được quản lý là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema.
+
+Trên máy mới, khôi phục local tool và package trước:
+
+```bash
+dotnet tool restore
+dotnet restore JoyleeBook.sln
+```
+
+Trước khi scaffold, database đích phải chứa schema nghiệp vụ hoàn chỉnh và API tương ứng phải có `ConnectionStrings:Database` đúng. Không scaffold nhiều database vào cùng một API: Series chỉ đọc `SeriesDb`, Chapters chỉ đọc `ChaptersDb`, và tương tự cho bốn service còn lại.
+
+Lệnh scaffold đầy đủ, cách bảo vệ generated code và quy trình cập nhật schema nằm trong [hướng dẫn phát triển service](services/Guide.md#8-thứ-tự-triển-khai-một-chức-năng-mới).
 
 <a id="docker"></a>
 ## Chạy toàn bộ bằng Docker
