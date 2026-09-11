@@ -10,12 +10,12 @@ init.sh kiểm tra bảy mật khẩu theo tập ký tự cho phép, truyền m�
 
 init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; tạo user trong database, thêm db_owner chỉ trong database sở hữu. Không tạo entity/bảng/migration, không đổi mật khẩu login đã tồn tại, không xóa dữ liệu. Sáu API đợi sql-init thoát 0.
 
-- AuthenticationDb → mixibook_authentication → AUTHENTICATION_DB_PASSWORD.
-- SeriesDb → mixibook_series → SERIES_DB_PASSWORD.
-- ChaptersDb → mixibook_chapters → CHAPTERS_DB_PASSWORD.
-- LibraryDb → mixibook_library → LIBRARY_DB_PASSWORD.
-- CommunityDb → mixibook_community → COMMUNITY_DB_PASSWORD.
-- NotificationDb → mixibook_notification → NOTIFICATION_DB_PASSWORD.
+- AuthenticationDb → joyleebook_authentication → AUTHENTICATION_DB_PASSWORD.
+- SeriesDb → joyleebook_series → SERIES_DB_PASSWORD.
+- ChaptersDb → joyleebook_chapters → CHAPTERS_DB_PASSWORD.
+- LibraryDb → joyleebook_library → LIBRARY_DB_PASSWORD.
+- CommunityDb → joyleebook_community → COMMUNITY_DB_PASSWORD.
+- NotificationDb → joyleebook_notification → NOTIFICATION_DB_PASSWORD.
 
 MSSQL_SA_PASSWORD chỉ phục vụ quản trị/khởi tạo; không cấp sa cho API. db_owner là quyền của bộ khung dev để sẵn sàng migration sau này, cần thu hẹp quyền runtime khi lên production.
 
@@ -35,7 +35,7 @@ Các mật khẩu riêng dài 16–128 ký tự, gồm chữ hoa/thường/số,
 Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Series local:
 
 ```text
-Server=localhost,14333;Database=SeriesDb;User Id=mixibook_series;Password=<SERIES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
+Server=localhost,14333;Database=SeriesDb;User Id=joyleebook_series;Password=<SERIES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
 ```
 
 TrustServerCertificate=True chỉ dành cho SQL local dùng chứng chỉ dev. Kiểm tra database đang có bằng quản trị, không xuất bí mật:
@@ -74,5 +74,5 @@ Mẫu production trong [README tổng](../../README.md#production) dùng SQL qu�
 - sql-init Exited (0): thành công, không cần giữ container chạy.
 - sql-init exit khác 0: kiểm tra thiếu/mật khẩu không hợp lệ, SQL chưa truy cập được, quyền hoặc script lỗi.
 - SQL unhealthy: xem log, quyền volume, tài nguyên và mật khẩu sa; image cần tài nguyên SQL cùng các ứng dụng.
-- API 503 sau sửa .env: login SQL chưa đổi mật khẩu hoặc sai database/host.
-- Client host gọi sqlserver: tên này chỉ có trong mạng Compose, dùng localhost,14333 trên host.
+- API 503 sau sửa .env: login SQL chưa đổi mật khẩu hoặc sai database/host. 
+- Client host gọi sqlserver: tên này chỉ có trong mạng Compose, dùng localwhost,14333 trên host.

@@ -61,8 +61,8 @@ async function withApp(project, port, environment, extra, check) {
 }
 for (let i = 0; i < names.length; i++) {
     const n = names[i];
-    const connection = "Server=localhost,14333;Database=" + n + "Db;User Id=mixibook_" + n.toLowerCase() + ";Password=" + secrets[n.toUpperCase() + "_DB_PASSWORD"] + ";Encrypt=True;TrustServerCertificate=True;Connect Timeout=3";
-    await withApp("services/MixiBook." + n + ".Api", 5101+i, "Development", { ConnectionStrings__Database: connection }, async base => {
+    const connection = "Server=localhost,14333;Database=" + n + "Db;User Id=joyleebook_" + n.toLowerCase() + ";Password=" + secrets[n.toUpperCase() + "_DB_PASSWORD"] + ";Encrypt=True;TrustServerCertificate=True;Connect Timeout=3";
+    await withApp("services/JoyleeBook." + n + ".Api", 5101+i, "Development", { ConnectionStrings__Database: connection }, async base => {
         await get(base + "/swagger/index.html");
         const doc = await (await get(base + "/swagger/v1/swagger.json")).json();
         assert.equal(doc.servers[0].url, "/");
@@ -70,7 +70,7 @@ for (let i = 0; i < names.length; i++) {
     });
     console.log(n + ": direct local Swagger and SQL connection passed");
 }
-await withApp("gateway/MixiBook.Gateway", 5181, "Production", {}, async base => {
+await withApp("gateway/JoyleeBook.Gateway", 5181, "Production", {}, async base => {
     for (const n of names) {
         await get(base + "/docs/" + n.toLowerCase() + "/swagger/index.html", 404);
         await get(base + "/docs/" + n.toLowerCase() + "/swagger/v1/swagger.json", 404);

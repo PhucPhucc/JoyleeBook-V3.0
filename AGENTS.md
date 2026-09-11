@@ -1,17 +1,17 @@
-# Hướng dẫn làm việc với MixiBook
+# Hướng dẫn làm việc với JoyleeBook
 
 ## Thư mục và tài liệu
 
-- Gốc solution là thư mục chứa file này và `MixiBook.sln`; chạy lệnh tại đây, không ở thư mục cha chứa `PLAN.md`.
+- Gốc solution là thư mục chứa file này và `JoyleeBook.sln`; chạy lệnh tại đây, không ở thư mục cha chứa `PLAN.md`.
 - Đọc `README.md` để chạy dự án, `docs/Architecture.md` để hiểu kiến trúc và `docs/Verification.md` để biết phạm vi kiểm tra trước đây. Không coi kết quả cũ là bằng chứng cho thay đổi mới.
 - Trao đổi và viết tài liệu bằng tiếng Việt; giữ nguyên tên project, API, field và thuật ngữ kỹ thuật cần thiết.
 
 ## Kiến trúc và phạm vi
 
 - Dùng .NET 8 theo `global.json`: Razor Pages + JavaScript → YARP → 6 API → SQL Server.
-- `frontend/MixiBook.Web`: Razor Pages và tài nguyên trong `wwwroot`; HTTP dùng chung ở `wwwroot/js/api-client.js`. Frontend gọi backend qua gateway, không truy cập database.
-- `gateway/MixiBook.Gateway`: định tuyến và CORS; không chứa DbContext hoặc nghiệp vụ.
-- `services/MixiBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Series, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
+- `frontend/JoyleeBook.Web`: Razor Pages và tài nguyên trong `wwwroot`; HTTP dùng chung ở `wwwroot/js/api-client.js`. Frontend gọi backend qua gateway, không truy cập database.
+- `gateway/JoyleeBook.Gateway`: định tuyến và CORS; không chứa DbContext hoặc nghiệp vụ.
+- `services/JoyleeBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Series, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
 - Mỗi API sở hữu DbContext, database và login riêng; không join bảng, tạo foreign key hoặc truy cập trực tiếp database của service khác. Dùng `SeriesId` khi liên kết truyện qua ranh giới service.
 - Đặt controller trong `Controllers`, xử lý nghiệp vụ trong `Services`, interface trong `Services/Interfaces`, hợp đồng HTTP trong `DTOs`, entity trong `Entities`, cấu hình/migration trong `Data` của service tương ứng.
 - Hiện tại là bộ khung hạ tầng, chưa có đăng nhập, CRUD, entity, DbSet hoặc migration. Chỉ bổ sung nghiệp vụ theo yêu cầu; giữ `.gitkeep` cho folder còn trống.
@@ -27,9 +27,9 @@
 ## Lệnh kiểm tra
 
 ```sh
-dotnet restore MixiBook.sln
-dotnet build MixiBook.sln --no-restore -m:1
-dotnet test MixiBook.sln --no-build --no-restore -m:1
+dotnet restore JoyleeBook.sln
+dotnet build JoyleeBook.sln --no-restore -m:1
+dotnet test JoyleeBook.sln --no-build --no-restore -m:1
 docker compose config --quiet
 docker compose up -d --build
 node tests/smoke.mjs --gateway-only

@@ -1,4 +1,4 @@
-name: mixibook
+name: joyleebook
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -36,67 +36,67 @@ services:
   authentication:
     build:
       context: .
-      dockerfile: services/MixiBook.Authentication.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Authentication.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=mixibook_authentication;Password=${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${AUTHENTICATION_DB_PASSWORD:?Set AUTHENTICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   series:
     build:
       context: .
-      dockerfile: services/MixiBook.Series.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Series.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=mixibook_series;Password=${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERIES_DB_PASSWORD:?Set SERIES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   chapters:
     build:
       context: .
-      dockerfile: services/MixiBook.Chapters.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Chapters.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=mixibook_chapters;Password=${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${CHAPTERS_DB_PASSWORD:?Set CHAPTERS_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   library:
     build:
       context: .
-      dockerfile: services/MixiBook.Library.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Library.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=mixibook_library;Password=${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${LIBRARY_DB_PASSWORD:?Set LIBRARY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   community:
     build:
       context: .
-      dockerfile: services/MixiBook.Community.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Community.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=mixibook_community;Password=${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${COMMUNITY_DB_PASSWORD:?Set COMMUNITY_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   notification:
     build:
       context: .
-      dockerfile: services/MixiBook.Notification.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Notification.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=mixibook_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
   gateway:
     build:
       context: .
-      dockerfile: gateway/MixiBook.Gateway/Dockerfile
+      dockerfile: gateway/JoyleeBook.Gateway/Dockerfile
     ports:
       - "127.0.0.1:5081:8080"
     environment:
@@ -124,7 +124,7 @@ services:
   frontend:
     build:
       context: .
-      dockerfile: frontend/MixiBook.Web/Dockerfile
+      dockerfile: frontend/JoyleeBook.Web/Dockerfile
     ports:
       - "127.0.0.1:5080:8080"
     environment:

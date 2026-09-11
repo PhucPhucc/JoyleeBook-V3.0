@@ -1,16 +1,16 @@
-# Kiểm thử MixiBook
+# Kiểm thử JoyleeBook
 
 [README tổng](../README.md#testing). Mọi lệnh ở trang này chạy tại **gốc solution**, không phải thư mục tests. Nếu đang trong tests, chạy `cd ..`.
 
 ## Test tự động không cần Docker
 
-Sáu project MixiBook.<Service>.Tests tham chiếu API tương ứng, dùng xUnit/WebApplicationFactory. Hiện mỗi project có 4 case, tổng 24, kiểm tra health khi SQL lỗi và Swagger Development/Production. Không có test nghiệp vụ; không có project test riêng cho frontend/gateway.
+Sáu project JoyleeBook.<Service>.Tests tham chiếu API tương ứng, dùng xUnit/WebApplicationFactory. Hiện mỗi project có 4 case, tổng 24, kiểm tra health khi SQL lỗi và Swagger Development/Production. Không có test nghiệp vụ; không có project test riêng cho frontend/gateway.
 
 ```bash
-dotnet restore MixiBook.sln
-dotnet build MixiBook.sln --no-restore -m:1
-dotnet test MixiBook.sln --no-build --no-restore -m:1
-dotnet test tests/MixiBook.Series.Tests/MixiBook.Series.Tests.csproj --filter 'FullyQualifiedName~Production_disables_swagger' -m:1
+dotnet restore JoyleeBook.sln
+dotnet build JoyleeBook.sln --no-restore -m:1
+dotnet test JoyleeBook.sln --no-build --no-restore -m:1
+dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj --filter 'FullyQualifiedName~Production_disables_swagger' -m:1
 ```
 
 Test runner cần SDK .NET 8, package NuGet và quyền socket local. Test tự ghi đè cấu hình SQL nên không lấy .env hoặc user secrets làm database test. Dòng log Unhealthy là tình huống có chủ đích; kiểm tra exit code và số passed/failed.
@@ -18,7 +18,7 @@ Test runner cần SDK .NET 8, package NuGet và quyền socket local. Test tự 
 CI có thể chạy:
 
 ```bash
-dotnet test MixiBook.sln -c Release -m:1 --logger trx --results-directory TestResults
+dotnet test JoyleeBook.sln -c Release -m:1 --logger trx --results-directory TestResults
 ```
 
 Giữ TRX làm artifact. Không dùng --no-build cho bản code vừa thay đổi hoặc configuration khác.
@@ -38,7 +38,7 @@ Script xác minh HTML Razor/tài nguyên, health và Swagger sáu API, OpenAPI p
 Kiểm tra thêm API local và gateway Production:
 
 ```bash
-dotnet build MixiBook.sln -m:1
+dotnet build JoyleeBook.sln -m:1
 node tests/smoke.mjs
 ```
 
@@ -71,7 +71,7 @@ Nếu health chưa phục hồi ngay, chờ SQL sẵn sàng và thử lại; kh�
 
 Hai file SQL dùng sa qua biến môi trường bên trong SQL container, không in mật khẩu. **Chỉ chạy với bộ khung dev chưa có bảng nghiệp vụ**: database-isolation.sql cố ý báo lỗi nếu SeriesDb đã có user table.
 
-File đầu kiểm tra mỗi login có quyền database riêng, không có quyền năm database khác, rồi thêm extended property MixiBookPersistenceProbe ở SeriesDb. File sau xác minh marker còn nguyên và xóa đúng marker kiểm thử. Đây là kiểm tra persistence nhỏ, không phải chứng minh backup/restore đầy đủ.
+File đầu kiểm tra mỗi login có quyền database riêng, không có quyền năm database khác, rồi thêm extended property JoyleeBookPersistenceProbe ở SeriesDb. File sau xác minh marker còn nguyên và xóa đúng marker kiểm thử. Đây là kiểm tra persistence nhỏ, không phải chứng minh backup/restore đầy đủ.
 
 Chạy tuần tự, dừng khi có lỗi:
 
@@ -100,9 +100,9 @@ sql-init đợi SQL healthy, chạy lại không xóa database/login. Nếu bư�
 
 Ghi lệnh, configuration, môi trường, thời điểm và lỗi còn lại. Tách rõ test tự động, HTTP/container và thao tác trình duyệt. [Verification.md](../docs/Verification.md) là nhật ký cũ. Thay README không tự chứng minh toàn bộ runtime hoặc production đã được kiểm tra.
 
-- [Authentication Tests](MixiBook.Authentication.Tests/README.md)
-- [Series Tests](MixiBook.Series.Tests/README.md)
-- [Chapters Tests](MixiBook.Chapters.Tests/README.md)
-- [Library Tests](MixiBook.Library.Tests/README.md)
-- [Community Tests](MixiBook.Community.Tests/README.md)
-- [Notification Tests](MixiBook.Notification.Tests/README.md)
+- [Authentication Tests](JoyleeBook.Authentication.Tests/README.md)
+- [Series Tests](JoyleeBook.Series.Tests/README.md)
+- [Chapters Tests](JoyleeBook.Chapters.Tests/README.md)
+- [Library Tests](JoyleeBook.Library.Tests/README.md)
+- [Community Tests](JoyleeBook.Community.Tests/README.md)
+- [Notification Tests](JoyleeBook.Notification.Tests/README.md)

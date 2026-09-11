@@ -1,8 +1,0 @@
-@page
-@model IndexModel
-<h1>MixiBook</h1>
-<p>Kiểm tra kết nối các dịch vụ qua gateway.</p>
-<div id="services" data-gateway="@Model.GatewayUrl" data-docs="@Model.ShowDocs.ToString().ToLowerInvariant()" aria-live="polite"></div>
-<button id="refresh" type="button">Kiểm tra lại</button>
-@section Scripts { <script type="module" src="~/js/api-client.js"></script> }
-

@@ -1,8 +1,8 @@
-# MixiBook — hướng dẫn sử dụng và phát triển
+# JoyleeBook — hướng dẫn sử dụng và phát triển
 
-MixiBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
 
-Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `MixiBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `MixiBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
+Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 
 Đây là hướng dẫn tổng cho toàn bộ project: chạy hệ thống, phát triển từng thành phần, kiểm thử và phát hành production. Các README trong project bổ sung cách hoạt động, cấu hình và debug riêng. Xem [kiến trúc](docs/Architecture.md) và [hướng dẫn agent](AGENTS.md) để nắm quy ước dự án.
 
@@ -13,7 +13,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): một API, gateway và frontend local; năm API còn lại Docker.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Razor local.
-- [Chỉ sửa gateway](gateway/MixiBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
+- [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
 - [Production](#production): chuẩn bị hạ tầng, build image, phát hành và rollback.
 - [README từng project](#projects) và [xử lý lỗi](#troubleshooting).
@@ -81,17 +81,17 @@ Dừng tạm với `docker compose stop`, chạy lại với `docker compose sta
 docker compose stop frontend gateway authentication series chapters library community notification
 docker compose up -d sqlserver
 docker compose run --rm sql-init
-dotnet restore MixiBook.sln
+dotnet restore JoyleeBook.sln
 ```
 
 Cấu hình user secrets **cho từng API** theo README của service. Ví dụ Series: chạy tại gốc solution, nhập mật khẩu SERIES_DB_PASSWORD đã đặt trong .env khi được yêu cầu:
 
 ```bash
 printf 'Nhập mật khẩu Series (không hiển thị): '
-read -r -s mixibook_db_password
+read -r -s joyleebook_db_password
 printf '\n'
-dotnet user-secrets set 'ConnectionStrings:Database' "Server=localhost,14333;Database=SeriesDb;User Id=mixibook_series;Password=$mixibook_db_password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3" --project services/MixiBook.Series.Api
-unset mixibook_db_password
+dotnet user-secrets set 'ConnectionStrings:Database' "Server=localhost,14333;Database=SeriesDb;User Id=joyleebook_series;Password=$joyleebook_db_password;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3" --project services/JoyleeBook.Series.Api
+unset joyleebook_db_password
 ```
 
 UserSecretsId đã có trong csproj, không cần user-secrets init. Làm tương tự năm API còn lại với database/login/mật khẩu riêng. User secrets chỉ là kho cấu hình local Development, không phải kho bí mật production.
@@ -99,14 +99,14 @@ UserSecretsId đã có trong csproj, không cần user-secrets init. Làm tươn
 Mỗi dòng sau chạy ở **terminal riêng**; cả tám terminal đều ở gốc solution:
 
 ```bash
-dotnet watch --project services/MixiBook.Authentication.Api run --launch-profile http
-dotnet watch --project services/MixiBook.Series.Api run --launch-profile http
-dotnet watch --project services/MixiBook.Chapters.Api run --launch-profile http
-dotnet watch --project services/MixiBook.Library.Api run --launch-profile http
-dotnet watch --project services/MixiBook.Community.Api run --launch-profile http
-dotnet watch --project services/MixiBook.Notification.Api run --launch-profile http
-dotnet watch --project gateway/MixiBook.Gateway run --launch-profile http
-dotnet watch --project frontend/MixiBook.Web run --launch-profile http
+dotnet watch --project services/JoyleeBook.Authentication.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Chapters.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Library.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Community.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Notification.Api run --launch-profile http
+dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
 Profile http đặt Development và cổng API lần lượt 5101–5106 theo thứ tự trên, gateway 5081, frontend 5080. Không đặt DOTNET_ENVIRONMENT=Production trong terminal dev. Mở solution trong IDE, chọn profile http, đặt breakpoint rồi chạy project cũng dùng cùng cấu hình. Ctrl+C dừng watch; lỗi biên dịch xem trong terminal của project đó.
@@ -121,7 +121,7 @@ Ví dụ chỉ code Series: chuẩn bị .env, SQL và user secrets như trên, 
 ```bash
 docker compose up -d sqlserver
 docker compose run --rm sql-init
-dotnet watch --project services/MixiBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
 ```
 
 Ở terminal khác:
@@ -130,7 +130,7 @@ dotnet watch --project services/MixiBook.Series.Api run --launch-profile http
 curl -i http://localhost:5102/health/live
 curl -i http://localhost:5102/health/ready
 curl -i http://localhost:5102/api/series/health
-dotnet test tests/MixiBook.Series.Tests/MixiBook.Series.Tests.csproj -m:1
+dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj -m:1
 ```
 
 Không cần frontend/gateway hoặc năm API còn lại để debug API trực tiếp. sql-init vẫn tạo đủ sáu database vì đây là script dùng chung. Nếu toàn bộ Compose đang chạy, Series container dùng cổng nội bộ khác nên không xung đột 5102, nhưng gateway Docker vẫn gọi container Series; thay đổi local chưa xuất hiện trên trang web. Muốn kiểm tra qua trang web, dùng chế độ dưới đây.
@@ -167,9 +167,9 @@ docker compose -f docker-compose.yml -f compose.dev-series.yml up -d --build aut
 Lệnh này tự chạy SQL và sql-init khi cần. Cấu hình user secrets Series, rồi mở ba terminal ở gốc solution:
 
 ```bash
-dotnet watch --project services/MixiBook.Series.Api run --launch-profile http
-dotnet watch --project gateway/MixiBook.Gateway run --launch-profile http
-dotnet watch --project frontend/MixiBook.Web run --launch-profile http
+dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
 Mở http://localhost:5080, gọi http://localhost:5081/api/series/health hoặc Swagger gateway. Breakpoint ở Series local phải được chạm. Các API khác đi qua cổng host được publish bởi override.
@@ -184,10 +184,10 @@ Khi quay lại full Docker, Ctrl+C ba watch, rồi chạy `docker compose -f doc
 ```bash
 docker compose up -d --build gateway
 docker compose stop frontend
-dotnet watch --project frontend/MixiBook.Web run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
-Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 nên CORS mặc định vẫn đúng. Sửa Razor/CSS/JavaScript và reload trang. Nếu đổi cổng frontend, phải đổi Frontend:Origin trên gateway. Chỉ sửa gateway thì xem [README Gateway](gateway/MixiBook.Gateway/README.md); không trỏ gateway local tới tên DNS chỉ có trong mạng Docker.
+Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 nên CORS mặc định vẫn đúng. Sửa Razor/CSS/JavaScript và reload trang. Nếu đổi cổng frontend, phải đổi Frontend:Origin trên gateway. Chỉ sửa gateway thì xem [README Gateway](gateway/JoyleeBook.Gateway/README.md); không trỏ gateway local tới tên DNS chỉ có trong mạng Docker.
 
 <a id="testing"></a>
 ## Chạy test và kiểm tra trước khi bàn giao
@@ -195,15 +195,15 @@ Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 n�
 Test hạ tầng không cần SQL thật:
 
 ```bash
-dotnet restore MixiBook.sln
-dotnet build MixiBook.sln --no-restore -m:1
-dotnet test MixiBook.sln --no-build --no-restore -m:1
+dotnet restore JoyleeBook.sln
+dotnet build JoyleeBook.sln --no-restore -m:1
+dotnet test JoyleeBook.sln --no-build --no-restore -m:1
 ```
 
 Chỉ test một API:
 
 ```bash
-dotnet test tests/MixiBook.Series.Tests/MixiBook.Series.Tests.csproj -m:1
+dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj -m:1
 ```
 
 Không dùng --no-build sau khi vừa sửa code mà chưa build lại. Sáu project hiện có 24 test case tổng cộng, chủ động giả lập database lỗi; log Unhealthy không đồng nghĩa test thất bại. Không có test nghiệp vụ.
@@ -240,20 +240,20 @@ Kiểm tra trình duyệt riêng: sáu trạng thái Healthy, các Swagger mở 
 Trên máy build/CI, chạy build/test Release, rồi đóng gói tám image. Ví dụ dùng tag phiên bản không đổi; thay registry.example.com/team bằng registry của nhóm đã được cấu hình đăng nhập:
 
 ```bash
-dotnet build MixiBook.sln -c Release -m:1
-dotnet test MixiBook.sln -c Release --no-build --no-restore -m:1
-export MIXIBOOK_REGISTRY=registry.example.com/team
-export MIXIBOOK_VERSION=release-001
-docker build -f frontend/MixiBook.Web/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-frontend:$MIXIBOOK_VERSION" .
-docker build -f gateway/MixiBook.Gateway/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-gateway:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Authentication.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-authentication:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Series.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-series:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Chapters.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-chapters:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Library.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-library:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Community.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-community:$MIXIBOOK_VERSION" .
-docker build -f services/MixiBook.Notification.Api/Dockerfile -t "$MIXIBOOK_REGISTRY/mixibook-notification:$MIXIBOOK_VERSION" .
+dotnet build JoyleeBook.sln -c Release -m:1
+dotnet test JoyleeBook.sln -c Release --no-build --no-restore -m:1
+export JOYLEEBOOK_REGISTRY=registry.example.com/team
+export JOYLEEBOOK_VERSION=release-001
+docker build -f frontend/JoyleeBook.Web/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-frontend:$JOYLEEBOOK_VERSION" .
+docker build -f gateway/JoyleeBook.Gateway/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-gateway:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Authentication.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-authentication:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Series.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-series:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Chapters.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-chapters:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Library.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-library:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Community.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-community:$JOYLEEBOOK_VERSION" .
+docker build -f services/JoyleeBook.Notification.Api/Dockerfile -t "$JOYLEEBOOK_REGISTRY/joyleebook-notification:$JOYLEEBOOK_VERSION" .
 for app in frontend gateway authentication series chapters library community notification; do
-  docker push "$MIXIBOOK_REGISTRY/mixibook-$app:$MIXIBOOK_VERSION"
+  docker push "$JOYLEEBOOK_REGISTRY/joyleebook-$app:$JOYLEEBOOK_VERSION"
 done
 ```
 
@@ -266,7 +266,7 @@ Tạo `compose.production.yml` từ mẫu dưới ở thư mục triển khai tr
 Mẫu dùng image đã push, tám container, cổng loopback để reverse proxy trên host nhận traffic; không tự cung cấp HTTPS, backup hay bộ giám sát. Dùng môi trường staging riêng để kiểm tra trước. [Hướng dẫn Compose production](https://docs.docker.com/compose/how-tos/production/).
 
 ```yaml
-name: mixibook-production
+name: joyleebook-production
 x-app: &app
   restart: unless-stopped
 x-env: &env
@@ -275,43 +275,43 @@ x-env: &env
 services:
   authentication:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-authentication:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-authentication:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${AUTHENTICATION_CONNECTION_STRING:?Set SQL connection}
   series:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-series:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-series:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${SERIES_CONNECTION_STRING:?Set SQL connection}
   chapters:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-chapters:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-chapters:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${CHAPTERS_CONNECTION_STRING:?Set SQL connection}
   library:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-library:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-library:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${LIBRARY_CONNECTION_STRING:?Set SQL connection}
   community:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-community:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-community:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${COMMUNITY_CONNECTION_STRING:?Set SQL connection}
   notification:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-notification:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-notification:${JOYLEEBOOK_VERSION:?Set version}
     environment:
       <<: *env
       ConnectionStrings__Database: ${NOTIFICATION_CONNECTION_STRING:?Set SQL connection}
   gateway:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-gateway:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-gateway:${JOYLEEBOOK_VERSION:?Set version}
     ports: ["127.0.0.1:5081:8080"]
     environment:
       <<: *env
@@ -324,14 +324,14 @@ services:
       ReverseProxy__Clusters__notification__Destinations__primary__Address: http://notification:8080/
   frontend:
     <<: *app
-    image: ${MIXIBOOK_REGISTRY:?Set registry}/mixibook-frontend:${MIXIBOOK_VERSION:?Set version}
+    image: ${JOYLEEBOOK_REGISTRY:?Set registry}/joyleebook-frontend:${JOYLEEBOOK_VERSION:?Set version}
     ports: ["127.0.0.1:5080:8080"]
     environment:
       <<: *env
       Gateway__PublicUrl: ${GATEWAY_PUBLIC_URL:?Set gateway HTTPS URL}
 ```
 
-Truyền biến qua nền tảng triển khai hoặc .env.production nằm ngoài Git, quyền 600. File cần MIXIBOOK_REGISTRY, MIXIBOOK_VERSION, FRONTEND_ORIGIN, GATEWAY_PUBLIC_URL và sáu biến <SERVICE>_CONNECTION_STRING xuất hiện trong YAML. Ví dụ cấu trúc connection string: `Server=tcp:sql.example.internal,1433;Database=SeriesDb;User Id=mixibook_series;Password=<bí mật>;Encrypt=True;TrustServerCertificate=False;Connect Timeout=3`. Những domain này là ví dụ, phải thay bằng hạ tầng thật. Không dùng user secrets trên server.
+Truyền biến qua nền tảng triển khai hoặc .env.production nằm ngoài Git, quyền 600. File cần JOYLEEBOOK_REGISTRY, JOYLEEBOOK_VERSION, FRONTEND_ORIGIN, GATEWAY_PUBLIC_URL và sáu biến <SERVICE>_CONNECTION_STRING xuất hiện trong YAML. Ví dụ cấu trúc connection string: `Server=tcp:sql.example.internal,1433;Database=SeriesDb;User Id=joyleebook_series;Password=<bí mật>;Encrypt=True;TrustServerCertificate=False;Connect Timeout=3`. Những domain này là ví dụ, phải thay bằng hạ tầng thật. Không dùng user secrets trên server.
 
 ### Phát hành, xác nhận và rollback
 
@@ -348,25 +348,25 @@ curl -i https://api.example.com/docs/series/swagger/index.html
 
 Health cần 200 và đúng service; Swagger phải 404. Kiểm tra cả sáu health API theo danh sách project bên dưới, CORS bằng trình duyệt, kết nối SQL và log từng container. API không publish probe ra host; hệ thống giám sát cần gọi /health/ready từ mạng ứng dụng. Mẫu không đợi readiness tự động, vì vậy không coi up -d thành công là đủ để nhận traffic.
 
-Nếu phát hành lỗi: giữ nguyên database, chuyển MIXIBOOK_VERSION về tag trước đó trong cấu hình triển khai, chạy lại pull và up -d, kiểm tra health trước khi mở traffic. Với thay đổi schema sau này, cần kế hoạch tương thích/rollback migration riêng; quay lại image không tự quay lại schema. Hiện chưa có migration.
+Nếu phát hành lỗi: giữ nguyên database, chuyển JOYLEEBOOK_VERSION về tag trước đó trong cấu hình triển khai, chạy lại pull và up -d, kiểm tra health trước khi mở traffic. Với thay đổi schema sau này, cần kế hoạch tương thích/rollback migration riêng; quay lại image không tự quay lại schema. Hiện chưa có migration.
 
 <a id="projects"></a>
 ## README từng project
 
-- [Frontend — Razor Pages](frontend/MixiBook.Web/README.md)
-- [Gateway — YARP](gateway/MixiBook.Gateway/README.md)
-- [Authentication API](services/MixiBook.Authentication.Api/README.md)
-- [Series API](services/MixiBook.Series.Api/README.md)
-- [Chapters API](services/MixiBook.Chapters.Api/README.md)
-- [Library API](services/MixiBook.Library.Api/README.md)
-- [Community API](services/MixiBook.Community.Api/README.md)
-- [Notification API](services/MixiBook.Notification.Api/README.md)
-- [Authentication Tests](tests/MixiBook.Authentication.Tests/README.md)
-- [Series Tests](tests/MixiBook.Series.Tests/README.md)
-- [Chapters Tests](tests/MixiBook.Chapters.Tests/README.md)
-- [Library Tests](tests/MixiBook.Library.Tests/README.md)
-- [Community Tests](tests/MixiBook.Community.Tests/README.md)
-- [Notification Tests](tests/MixiBook.Notification.Tests/README.md)
+- [Frontend — Razor Pages](frontend/JoyleeBook.Web/README.md)
+- [Gateway — YARP](gateway/JoyleeBook.Gateway/README.md)
+- [Authentication API](services/JoyleeBook.Authentication.Api/README.md)
+- [Series API](services/JoyleeBook.Series.Api/README.md)
+- [Chapters API](services/JoyleeBook.Chapters.Api/README.md)
+- [Library API](services/JoyleeBook.Library.Api/README.md)
+- [Community API](services/JoyleeBook.Community.Api/README.md)
+- [Notification API](services/JoyleeBook.Notification.Api/README.md)
+- [Authentication Tests](tests/JoyleeBook.Authentication.Tests/README.md)
+- [Series Tests](tests/JoyleeBook.Series.Tests/README.md)
+- [Chapters Tests](tests/JoyleeBook.Chapters.Tests/README.md)
+- [Library Tests](tests/JoyleeBook.Library.Tests/README.md)
+- [Community Tests](tests/JoyleeBook.Community.Tests/README.md)
+- [Notification Tests](tests/JoyleeBook.Notification.Tests/README.md)
 - [Kiểm thử tích hợp và database](tests/README.md)
 - [SQL Server và sql-init](infrastructure/sqlserver/README.md)
 - [Kiến trúc](docs/Architecture.md) · [Hướng dẫn agent](AGENTS.md)
@@ -383,7 +383,7 @@ Các cổng local/health API:
 <a id="troubleshooting"></a>
 ## Xử lý lỗi thường gặp
 
-- **Không thấy solution/global.json:** chạy pwd và chuyển về thư mục chứa MixiBook.sln.
+- **Không thấy solution/global.json:** chạy pwd và chuyển về thư mục chứa JoyleeBook.sln.
 - **Missing ConnectionStrings:Database:** cấu hình user secrets đúng project hoặc ConnectionStrings__Database; .env Compose không tự truyền cho dotnet watch.
 - **HTTP 503:** API đã trả lời nhưng không kết nối được database. Kiểm tra SQL healthy, sql-init thoát 0, database/login, mật khẩu và địa chỉ SQL. Không in toàn bộ config chứa bí mật khi gửi log.
 - **HTTP 502/connection refused qua gateway:** API đích chưa chạy hoặc destination sai. localhost trong container là container đó; localhost trên gateway local là máy host.

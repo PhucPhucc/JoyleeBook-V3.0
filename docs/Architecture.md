@@ -1,4 +1,4 @@
-# Kiến trúc MixiBook
+# Kiến trúc JoyleeBook
 
 Tài liệu chuyển từ `outputs/Architecture.md` của bản thiết kế gốc. Các phần nghiệp vụ bên dưới là định hướng mở rộng, chưa được triển khai trong bộ khung .NET 8 này.
 
@@ -31,8 +31,8 @@ Gateway không xử lý nghiệp vụ hoặc truy cập database. Nếu Razor Pa
 ## 2. Cấu trúc repository
 
 ```text
-MixiBook/
-├── MixiBook.sln
+JoyleeBook/
+├── JoyleeBook.sln
 ├── docker-compose.yml
 ├── .env.example
 ├── .gitignore
@@ -41,26 +41,26 @@ MixiBook/
 │   └── Architecture.md
 │
 ├── frontend/
-│   └── MixiBook.Web/
+│   └── JoyleeBook.Web/
 │
 ├── gateway/
-│   └── MixiBook.Gateway/
+│   └── JoyleeBook.Gateway/
 │
 ├── services/
-│   ├── MixiBook.Authentication.Api/
-│   ├── MixiBook.Series.Api/
-│   ├── MixiBook.Chapters.Api/
-│   ├── MixiBook.Library.Api/
-│   ├── MixiBook.Community.Api/
-│   └── MixiBook.Notification.Api/
+│   ├── JoyleeBook.Authentication.Api/
+│   ├── JoyleeBook.Series.Api/
+│   ├── JoyleeBook.Chapters.Api/
+│   ├── JoyleeBook.Library.Api/
+│   ├── JoyleeBook.Community.Api/
+│   └── JoyleeBook.Notification.Api/
 │
 └── tests/
-    ├── MixiBook.Authentication.Tests/
-    ├── MixiBook.Series.Tests/
-    ├── MixiBook.Chapters.Tests/
-    ├── MixiBook.Library.Tests/
-    ├── MixiBook.Community.Tests/
-    └── MixiBook.Notification.Tests/
+    ├── JoyleeBook.Authentication.Tests/
+    ├── JoyleeBook.Series.Tests/
+    ├── JoyleeBook.Chapters.Tests/
+    ├── JoyleeBook.Library.Tests/
+    ├── JoyleeBook.Community.Tests/
+    └── JoyleeBook.Notification.Tests/
 ```
 
 - **8 project ứng dụng:** 1 frontend, 1 gateway, 6 backend service. Các project test không triển khai thành container ứng dụng.
@@ -80,8 +80,8 @@ MixiBook/
 ## 3. Cấu trúc project Razor Pages
 
 ```text
-MixiBook.Web/
-├── MixiBook.Web.csproj
+JoyleeBook.Web/
+├── JoyleeBook.Web.csproj
 ├── Program.cs
 ├── appsettings.json
 ├── appsettings.Development.json
@@ -124,8 +124,8 @@ MixiBook.Web/
 ## 4. Cấu trúc project Gateway
 
 ```text
-MixiBook.Gateway/
-├── MixiBook.Gateway.csproj
+JoyleeBook.Gateway/
+├── JoyleeBook.Gateway.csproj
 ├── Program.cs
 ├── appsettings.json
 ├── appsettings.Development.json
@@ -160,8 +160,8 @@ Các tiền tố trên cần bao phủ cả đường dẫn gốc và đường 
 ## 5. Service mẫu — Series API
 
 ```text
-MixiBook.Series.Api/
-├── MixiBook.Series.Api.csproj
+JoyleeBook.Series.Api/
+├── JoyleeBook.Series.Api.csproj
 ├── Program.cs
 ├── appsettings.json
 ├── appsettings.Development.json
@@ -201,12 +201,12 @@ MixiBook.Series.Api/
 - **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
 - **Services:** quy tắc nghiệp vụ của service.
 - **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
-- **Entities:** mô hình dữ liệu nội bộ; dùng tên `NovelSeries` cho entity truyện để tránh nhầm với namespace `MixiBook.Series`.
+- **Entities:** mô hình dữ liệu nội bộ; dùng tên `NovelSeries` cho entity truyện để tránh nhầm với namespace `JoyleeBook.Series`.
 - **Data:** DbContext, mapping và migration riêng cho `SeriesDb`.
 - **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
 - **Dockerfile:** build/publish và đóng gói service thành image độc lập.
 
-Các service khác áp dụng cấu trúc tương tự và có DbContext, migration, database riêng. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `MixiBook.Series.Api` mới là một microservice**.
+Các service khác áp dụng cấu trúc tương tự và có DbContext, migration, database riêng. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Series.Api` mới là một microservice**.
 
 Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `SeriesId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
 

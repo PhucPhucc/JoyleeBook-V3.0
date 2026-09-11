@@ -1,0 +1,19 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+namespace JoyleeBook.Series.Api.Controllers;
+[ApiController]
+[Route("api/series/health")]
+public sealed class HealthController(HealthCheckService healthChecks) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(ServiceHealth), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ServiceHealth), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Get(CancellationToken cancellationToken)
+    {
+        var report = await healthChecks.CheckHealthAsync(check => check.Tags.Contains("ready"), cancellationToken);
+        var healthy = report.Status == HealthStatus.Healthy;
+        return StatusCode(healthy ? 200 : 503, new ServiceHealth("Series", healthy ? "Healthy" : "Unhealthy"));
+    }
+}
+public sealed record ServiceHealth(string Service, string Status);
+
