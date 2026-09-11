@@ -7,3 +7,5 @@
 TestResults/
 
 .idea
+.junie/
+**/appsettings.Local.json
