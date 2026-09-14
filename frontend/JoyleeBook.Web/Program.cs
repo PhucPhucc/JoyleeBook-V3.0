@@ -1,10 +1,14 @@
 using JoyleeBook.Web.Services;
+using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Thêm các service của Blazor Server
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// Thêm MudBlazor Services
+builder.Services.AddMudServices();
 
 // Đăng ký toàn bộ Services (HttpClient, Custom Services) từ file DependencyInjection.cs
 builder.Services.AddWebProjectServices(builder.Configuration);

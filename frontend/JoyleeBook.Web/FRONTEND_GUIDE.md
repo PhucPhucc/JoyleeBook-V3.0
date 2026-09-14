@@ -251,3 +251,23 @@ Thay vì dùng Bootstrap thuần hoặc viết CSS thủ công cho từng Form/B
 - **Website**: https://antblazor.com/
 
 > **Kết luận tư vấn:** Đối với màn hình End-User (người đọc truyện), hãy dùng **MudBlazor** để đạt hiệu ứng UI bóng bẩy, nhẹ nhàng, có sẵn Dark mode. Đối với trang Admin (Quản trị viên), **Radzen** là lựa chọn tuyệt vời để làm bảng dữ liệu.
+
+---
+
+## 4. Quy tắc Lập trình (Coding Conventions) & Shared Components
+
+Để đảm bảo source code của team được đồng nhất, hãy tuân thủ các quy tắc sau:
+
+### 4.1. Sử dụng `.editorconfig`
+Dự án đã được cấu hình `.editorconfig` ở thư mục gốc để chuẩn hóa format code (4 spaces, C# conventions).
+- Nếu dùng **Visual Studio 2022**, IDE sẽ tự động áp dụng.
+- Nếu dùng **VS Code**, hãy cài đặt extension `EditorConfig for VS Code` và `C# Dev Kit` (đã được cấu hình trong `.vscode/extensions.json`).
+
+### 4.2. Các Components Dùng Chung (Joylee Components)
+Thay vì sử dụng trực tiếp các components gốc của MudBlazor ở khắp mọi nơi, **bắt buộc** dùng các components vỏ bọc (wrapper) đã được team định nghĩa sẵn trong `Components/Shared` để đảm bảo UI đồng nhất (spacing, màu sắc, template dữ liệu trống):
+
+- **`JoyleeDataGrid.razor`**: Dùng để hiển thị bảng dữ liệu (thay cho `MudDataGrid`). Đã tích hợp sẵn phân trang, tìm kiếm và form báo "Không có dữ liệu".
+- **`JoyleeDialog.razor`**: Dùng cho các popup Modal (xác nhận xóa, xem chi tiết).
+- **`JoyleePageHeader.razor`**: Bắt buộc dùng ở trên cùng của mỗi trang quản trị để hiển thị Tiêu đề và các nút thao tác chung.
+
+*(Xem code các file này trong `Components/Shared/` để biết các Parameters có thể truyền vào).*

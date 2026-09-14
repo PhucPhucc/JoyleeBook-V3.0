@@ -1,0 +1,33 @@
+@typeparam T
+
+<MudDataGrid Items="@Items" Filterable="true" SortMode="@SortMode.Multiple" Groupable="true" 
+             Class="@($"joylee-datagrid {Class}")" Elevation="1" Dense="true" Hover="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.h6">@Title</MudText>
+        <MudSpacer />
+        @if (ToolBarActions != null)
+        {
+            @ToolBarActions
+        }
+    </ToolBarContent>
+    <Columns>
+        @Columns
+    </Columns>
+    <PagerContent>
+        <MudDataGridPager T="T" PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+    </PagerContent>
+    <NoRecordsContent>
+        <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="py-4">
+            <MudIcon Icon="@Icons.Material.Filled.SearchOff" Class="mr-2" /> 
+            Không tìm thấy dữ liệu nào phù hợp.
+        </MudText>
+    </NoRecordsContent>
+</MudDataGrid>
+
+@code {
+    [Parameter] public IEnumerable<T>? Items { get; set; }
+    [Parameter] public RenderFragment? Columns { get; set; }
+    [Parameter] public string Title { get; set; } = "Danh sách dữ liệu";
+    [Parameter] public RenderFragment? ToolBarActions { get; set; }
+    [Parameter] public string Class { get; set; } = string.Empty;
+}

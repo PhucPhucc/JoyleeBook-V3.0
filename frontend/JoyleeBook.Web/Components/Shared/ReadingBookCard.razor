@@ -1,0 +1,48 @@
+<MudCard Class="rounded-lg hover-effect" Elevation="3">
+    <MudCardMedia Image="@ImageUrl" Height="200" />
+    <MudCardContent>
+        <MudText Typo="Typo.h6" Class="fw-bold text-truncate" title="@Title">@Title</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Surface" Class="mb-2 text-muted">Tác giả: @Author</MudText>
+        <div class="d-flex flex-wrap gap-1 mb-2">
+            @if (Categories != null)
+            {
+                foreach(var cat in Categories)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Text">@cat</MudChip>
+                }
+            }
+        </div>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary line-clamp-2">@Description</MudText>
+    </MudCardContent>
+    <MudCardActions Class="d-flex justify-space-between align-center px-4 pb-4">
+        <MudText Typo="Typo.caption" Color="Color.Primary"><MudIcon Icon="@Icons.Material.Filled.RemoveRedEye" Size="Size.Small" Class="mr-1"/> @Views</MudText>
+        <JoyleeButton Variant="Variant.Outlined" Color="Color.Primary" Class="px-2" OnClick="OnReadClick">Đọc ngay</JoyleeButton>
+    </MudCardActions>
+</MudCard>
+
+<style>
+    .hover-effect {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hover-effect:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.15) !important;
+    }
+    .line-clamp-2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+</style>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Author { get; set; } = "";
+    [Parameter] public string ImageUrl { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public int Views { get; set; }
+    [Parameter] public List<string> Categories { get; set; } = new();
+    
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnReadClick { get; set; }
+}
