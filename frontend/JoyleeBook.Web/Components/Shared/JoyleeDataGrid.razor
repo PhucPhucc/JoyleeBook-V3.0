@@ -1,4 +1,5 @@
 @typeparam T
+@attribute [CascadingTypeParameter(nameof(T))]
 
 <MudDataGrid Items="@Items" Filterable="true" SortMode="@SortMode.Multiple" Groupable="true" 
              Class="@($"joylee-datagrid {Class}")" Elevation="1" Dense="true" Hover="true">

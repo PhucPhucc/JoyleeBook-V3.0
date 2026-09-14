@@ -15,8 +15,11 @@ public static class DependencyInjection
             BaseAddress = new Uri(gatewayUrl ?? "http://localhost:5081") 
         });
 
+        // Đăng ký ApiClient chung
+        services.AddScoped<JoyleeBook.Web.Services.Common.IApiClient, JoyleeBook.Web.Services.Common.ApiClient>();
+
         // Đăng ký các Dependency Injection (DI) cho các Services nghiệp vụ
-        services.AddScoped<ReadingBookService>();
+        services.AddScoped<JoyleeBook.Web.Interfaces.IReadingBookService, JoyleeBook.Web.Services.ReadingBookService>();
         services.AddScoped<ChapterService>();
         services.AddScoped<CategoryService>();
         services.AddScoped<UserService>();

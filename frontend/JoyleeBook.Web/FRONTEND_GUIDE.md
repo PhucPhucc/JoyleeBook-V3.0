@@ -55,106 +55,112 @@ public class CreateReadingBookRequest
 }
 ```
 
-### Bước 2: Viết Service gọi API
-*Đường dẫn: `Services/ReadingBookService.cs`*
+### Bước 2: Khai báo Interface & Viết Service gọi API
+*Đường dẫn: `Interfaces/IReadingBookService.cs` và `Services/ReadingBookService.cs`*
 
-Service này sẽ được nhúng (Inject) vào UI thông qua Dependency Injection đã được cài đặt tại `Program.cs`.
-
+Tạo Interface để định nghĩa hợp đồng giao tiếp:
+**`IReadingBookService.cs`**
 ```csharp
-using System.Net.Http.Json;
+using JoyleeBook.Web.Models.Common;
 using JoyleeBook.Web.Models.ReadingBook;
+
+namespace JoyleeBook.Web.Interfaces;
+
+public interface IReadingBookService
+{
+    Task<ApiResponse<List<ReadingBookResponse>>> GetAllAsync();
+    Task<ApiResponse<ReadingBookResponse>> GetByIdAsync(int id);
+    Task<ApiResponse<ReadingBookResponse>> CreateAsync(CreateReadingBookRequest request);
+    Task<ApiResponse<bool>> DeleteAsync(int id);
+}
+```
+
+Service này sử dụng `IApiClient` để tự động xử lý lỗi và map kết quả vào `ApiResponse`:
+**`ReadingBookService.cs`**
+```csharp
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Models.ReadingBook;
+using JoyleeBook.Web.Services.Common;
+using JoyleeBook.Web.Interfaces;
 
 namespace JoyleeBook.Web.Services;
 
-public class ReadingBookService
+public class ReadingBookService : IReadingBookService
 {
-    private readonly HttpClient _httpClient;
+    private readonly IApiClient _apiClient;
     
-    // Cần cấu hình BaseAddress của HttpClient trong Program.cs để trỏ tới Gateway (ví dụ: http://localhost:5081)
-    public ReadingBookService(HttpClient httpClient)
+    public ReadingBookService(IApiClient apiClient)
     {
-        _httpClient = httpClient;
+        _apiClient = apiClient;
     }
 
-    public async Task<List<ReadingBookResponse>> GetAllAsync()
+    public async Task<ApiResponse<List<ReadingBookResponse>>> GetAllAsync()
     {
-        return await _httpClient.GetFromJsonAsync<List<ReadingBookResponse>>("/api/series") 
-               ?? new List<ReadingBookResponse>();
+        return await _apiClient.GetAsync<List<ReadingBookResponse>>("/api/series");
     }
 
-    public async Task<ReadingBookResponse?> GetByIdAsync(int id)
+    public async Task<ApiResponse<ReadingBookResponse>> GetByIdAsync(int id)
     {
-        return await _httpClient.GetFromJsonAsync<ReadingBookResponse>($"/api/series/{id}");
+        return await _apiClient.GetAsync<ReadingBookResponse>($"/api/series/{id}");
     }
 
-    public async Task<bool> CreateAsync(CreateReadingBookRequest request)
+    public async Task<ApiResponse<ReadingBookResponse>> CreateAsync(CreateReadingBookRequest request)
     {
-        var response = await _httpClient.PostAsJsonAsync("/api/series", request);
-        return response.IsSuccessStatusCode;
+        return await _apiClient.PostAsync<ReadingBookResponse>("/api/series", request);
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<ApiResponse<bool>> DeleteAsync(int id)
     {
-        var response = await _httpClient.DeleteAsync($"/api/series/{id}");
-        return response.IsSuccessStatusCode;
+        return await _apiClient.DeleteAsync($"/api/series/{id}");
     }
 }
 ```
+
+*Nhớ đăng ký DI trong `Program.cs` / `DependencyInjection.cs`: `services.AddScoped<IReadingBookService, ReadingBookService>();`*
 
 ### Bước 3: Xây dựng UI Component (Pages)
 *Đường dẫn: `Components/Pages/ReadingBook/`*
 
 #### Màn hình danh sách (Index.razor)
+Sử dụng các component dùng chung như `JoyleePageHeader` và `JoyleeDataGrid`.
+
 ```razor
 @page "/readingbooks"
-@inject ReadingBookService SeriesService
+@inject IReadingBookService SeriesService
 @using JoyleeBook.Web.Models.ReadingBook
 
-<h3>Danh sách Truyện (Series)</h3>
+<JoyleePageHeader Title="Danh sách Truyện" Subtitle="Quản lý toàn bộ Series">
+    <HeaderActions>
+        <JoyleeButton Href="/readingbooks/create" Color="Color.Primary">Thêm Mới</JoyleeButton>
+    </HeaderActions>
+</JoyleePageHeader>
 
-<a href="/readingbooks/create" class="btn btn-primary mb-3">Thêm Truyện Mới</a>
-
-@if (books == null)
+@if (isLoading)
 {
     <p><em>Đang tải dữ liệu...</em></p>
 }
-else if (!books.Any())
-{
-    <p>Chưa có truyện nào trong cơ sở dữ liệu.</p>
-}
 else
 {
-    <table class="table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Tên truyện</th>
-                <th>Tác giả</th>
-                <th>Thao tác</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var book in books)
-            {
-                <tr>
-                    <td>@book.Id</td>
-                    <td>@book.Title</td>
-                    <td>@book.Author</td>
-                    <td>
-                        <a href="/readingbooks/@book.Id" class="btn btn-info btn-sm">Xem</a>
-                        <a href="/readingbooks/edit/@book.Id" class="btn btn-warning btn-sm">Sửa</a>
-                        <button class="btn btn-danger btn-sm" @onclick="() => DeleteBook(book.Id)">Xóa</button>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <JoyleeDataGrid Items="@books" Title="Danh sách">
+        <Columns>
+            <PropertyColumn Property="x => x.Id" Title="ID" />
+            <PropertyColumn Property="x => x.Title" Title="Tên truyện" />
+            <PropertyColumn Property="x => x.Author" Title="Tác giả" />
+            <TemplateColumn Title="Thao tác">
+                <CellTemplate>
+                    <JoyleeButton Href="@($"/readingbooks/{context.Item.Id}")" Color="Color.Info" Size="Size.Small">Xem</JoyleeButton>
+                    <JoyleeButton Href="@($"/readingbooks/edit/{context.Item.Id}")" Color="Color.Warning" Size="Size.Small">Sửa</JoyleeButton>
+                    <JoyleeButton OnClick="() => DeleteBook(context.Item.Id)" Color="Color.Error" Size="Size.Small">Xóa</JoyleeButton>
+                </CellTemplate>
+            </TemplateColumn>
+        </Columns>
+    </JoyleeDataGrid>
 }
 
 @code {
     private List<ReadingBookResponse>? books;
+    private bool isLoading = true;
 
-    // Hàm vòng đời: Chạy khi component được render lần đầu tiên
     protected override async Task OnInitializedAsync()
     {
         await LoadData();
@@ -162,14 +168,25 @@ else
 
     private async Task LoadData()
     {
-        books = await SeriesService.GetAllAsync();
+        isLoading = true;
+        var response = await SeriesService.GetAllAsync();
+        if (response.IsSuccess)
+        {
+            books = response.Data;
+        }
+        else
+        {
+            // Lỗi đã được IApiClient xử lý và hiển thị thông báo, ta chỉ cần bảo vệ UI khỏi null
+            books = new List<ReadingBookResponse>();
+        }
+        isLoading = false;
     }
 
     private async Task DeleteBook(int id)
     {
-        // Thực tế có thể dùng thư viện để bật Dialog xác nhận trước khi xóa
-        var success = await SeriesService.DeleteAsync(id);
-        if (success)
+        // Thực tế có thể dùng JoyleeDialog để hỏi xác nhận trước khi xóa
+        var response = await SeriesService.DeleteAsync(id);
+        if (response.IsSuccess)
         {
             await LoadData(); // Refresh UI
         }
@@ -178,43 +195,39 @@ else
 ```
 
 #### Màn hình tạo mới (Create.razor)
+Sử dụng các component nhập liệu của MudBlazor (`MudTextField`) để đồng nhất giao diện:
+
 ```razor
 @page "/readingbooks/create"
-@inject ReadingBookService SeriesService
+@inject IReadingBookService SeriesService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.ReadingBook
 
-<h3>Thêm Truyện Mới</h3>
+<JoyleePageHeader Title="Thêm Truyện Mới" />
 
-<EditForm Model="request" OnValidSubmit="HandleSubmit">
-    <!-- Component kích hoạt Validation dựa trên các DataAnnotations ở Model -->
-    <DataAnnotationsValidator />
-    <ValidationSummary class="text-danger" />
+<MudPaper Class="pa-4" Elevation="1">
+    <EditForm Model="request" OnValidSubmit="HandleSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger mb-3" />
 
-    <div class="mb-3">
-        <label>Tên truyện:</label>
-        <InputText @bind-Value="request.Title" class="form-control" />
-    </div>
-    <div class="mb-3">
-        <label>Tác giả:</label>
-        <InputText @bind-Value="request.Author" class="form-control" />
-    </div>
-    <div class="mb-3">
-        <label>Mô tả:</label>
-        <InputTextArea @bind-Value="request.Description" class="form-control" />
-    </div>
+        <MudTextField @bind-Value="request.Title" Label="Tên truyện" For="@(() => request.Title)" Class="mb-3" />
+        <MudTextField @bind-Value="request.Author" Label="Tác giả" For="@(() => request.Author)" Class="mb-3" />
+        <MudTextField @bind-Value="request.Description" Label="Mô tả" Lines="4" Class="mb-3" />
 
-    <button type="submit" class="btn btn-success">Lưu lại</button>
-    <a href="/readingbooks" class="btn btn-secondary">Hủy</a>
-</EditForm>
+        <div class="mt-4">
+            <JoyleeButton ButtonType="ButtonType.Submit" Color="Color.Success">Lưu lại</JoyleeButton>
+            <JoyleeButton Href="/readingbooks" Color="Color.Default">Hủy</JoyleeButton>
+        </div>
+    </EditForm>
+</MudPaper>
 
 @code {
     private CreateReadingBookRequest request = new();
 
     private async Task HandleSubmit()
     {
-        var success = await SeriesService.CreateAsync(request);
-        if (success)
+        var response = await SeriesService.CreateAsync(request);
+        if (response.IsSuccess)
         {
             // Quay về trang danh sách sau khi thêm thành công
             Navigation.NavigateTo("/readingbooks");
@@ -271,3 +284,30 @@ Thay vì sử dụng trực tiếp các components gốc của MudBlazor ở kh�
 - **`JoyleePageHeader.razor`**: Bắt buộc dùng ở trên cùng của mỗi trang quản trị để hiển thị Tiêu đề và các nút thao tác chung.
 
 *(Xem code các file này trong `Components/Shared/` để biết các Parameters có thể truyền vào).*
+
+---
+
+## 5. Kiến trúc Nâng cao & Cấu trúc Thư mục
+
+Dự án JoyleeBook hiện đang duy trì kiến trúc cơ bản của Blazor nhưng được củng cố với **Central ApiClient**, **Interface Services**, và các cấu trúc thư mục rõ ràng.
+
+### 5.1. Central ApiClient & Global Error Handling
+Không sử dụng `HttpClient` trực tiếp trong các Service nữa. Hãy sử dụng `IApiClient` (được tiêm qua Dependency Injection).
+- **Lợi ích**: Tự động bắt lỗi (Try/Catch), parse JSON, và gọi `ISnackbar` (thông báo đỏ góc phải) nếu gọi API bị lỗi 500 hoặc mất mạng.
+- **Cách dùng**: 
+  ```csharp
+  var response = await _apiClient.GetAsync<List<Data>>("/api/...");
+  if (response.IsSuccess) { /* success logic */ }
+  ```
+- **ApiResponse**: Tất cả kết quả trả về được bọc trong `ApiResponse<T>`, chứa `IsSuccess`, `Data`, `StatusCode`, `ErrorMessage`.
+
+### 5.2. Interface Services
+Mỗi Service gọi API phải đi kèm với một Interface (ví dụ: `IReadingBookService`), giúp dự án tuân thủ Dependency Inversion và dễ dàng mock data để test UI mà không cần backend. Tất cả Interface được đặt tại thư mục `Interfaces/`.
+
+### 5.3. Tổ chức Thư mục Cơ bản
+Mã nguồn được phân tách theo kỹ thuật (layer), nhưng vẫn gom nhóm theo domain (ví dụ: ReadingBook) bên trong:
+- **`Components/Pages/ReadingBook/`**: Chứa các file UI Razor (`Index.razor`, `Create.razor`).
+- **`Components/Shared/`**: Chứa các Component dùng chung (`JoyleeDataGrid`, `JoyleeDialog`).
+- **`Models/ReadingBook/`**: Chứa các class DTOs cho chức năng ReadingBook.
+- **`Interfaces/`**: Chứa các định nghĩa giao tiếp (`IReadingBookService.cs`).
+- **`Services/`**: Chứa lớp xử lý logic gọi API (`ReadingBookService.cs`).
