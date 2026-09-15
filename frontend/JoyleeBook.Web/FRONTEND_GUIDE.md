@@ -294,12 +294,36 @@ Dự án JoyleeBook hiện đang duy trì kiến trúc cơ bản của Blazor nh
 ### 5.1. Central ApiClient & Global Error Handling
 Không sử dụng `HttpClient` trực tiếp trong các Service nữa. Hãy sử dụng `IApiClient` (được tiêm qua Dependency Injection).
 - **Lợi ích**: Tự động bắt lỗi (Try/Catch), parse JSON, và gọi `ISnackbar` (thông báo đỏ góc phải) nếu gọi API bị lỗi 500 hoặc mất mạng.
-- **Cách dùng**: 
+- **Hợp đồng `IApiClient`** (đặt tại `Services/Common/IApiClient.cs`):
   ```csharp
-  var response = await _apiClient.GetAsync<List<Data>>("/api/...");
+  public interface IApiClient
+  {
+      Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken ct = default);
+      Task<ApiResponse<T>> PostAsync<T>(string url, object? payload = null, CancellationToken ct = default);
+      Task<ApiResponse<T>> PutAsync<T>(string url, object? payload = null, CancellationToken ct = default);
+      Task<ApiResponse<bool>> DeleteAsync(string url, CancellationToken ct = default);
+  }
+  ```
+- **Cách dùng**:
+  ```csharp
+  var response = await _apiClient.GetAsync<List<Data>>("/api/...", ct);
   if (response.IsSuccess) { /* success logic */ }
   ```
+- **Quy tắc URL**: `url` luôn là đường dẫn tương đối (vd `/api/series`), **không được hardcode host**. `BaseAddress` chỉ cấu hình 1 lần ở DI, lấy từ `Gateway:PublicUrl` (mặc định `http://localhost:5081`):
+  ```csharp
+  services.AddScoped(sp => new HttpClient
+  {
+      BaseAddress = new Uri(configuration["Gateway:PublicUrl"] ?? "http://localhost:5081")
+  });
+  ```
 - **ApiResponse**: Tất cả kết quả trả về được bọc trong `ApiResponse<T>`, chứa `IsSuccess`, `Data`, `StatusCode`, `ErrorMessage`.
+- **Phân loại lỗi theo `StatusCode`** — ApiClient phải phân loại để UI hành xử đúng:
+  - `400 / 422` → `IsSuccess = false`, `ErrorMessage` là lỗi validation cần hiển thị sát Form; **giữ nguyên dữ liệu người dùng đang nhập, không navigate**.
+  - `401` → phiên hết hạn: đăng xuất và `NavigationManager.NavigateTo("/login")`.
+  - `403` → thông báo "Bạn không có quyền truy cập".
+  - `404` → thông báo "Dữ liệu không tồn tại", trả về `Data` rỗng để UI không vỡ null.
+  - `5xx` / mất mạng → Snackbar đỏ, message chung, KHÔNG lộ chi tiết lỗi nội bộ hoặc connection string ra UI.
+- **Bắt buộc**: mọi phương thức của `ApiClient` đều bọc `try/catch` → trả về `IsSuccess = false, ErrorMessage` thay vì để exception tràn lên component.
 
 ### 5.2. Interface Services
 Mỗi Service gọi API phải đi kèm với một Interface (ví dụ: `IReadingBookService`), giúp dự án tuân thủ Dependency Inversion và dễ dàng mock data để test UI mà không cần backend. Tất cả Interface được đặt tại thư mục `Interfaces/`.
@@ -311,3 +335,97 @@ Mã nguồn được phân tách theo kỹ thuật (layer), nhưng vẫn gom nh�
 - **`Models/ReadingBook/`**: Chứa các class DTOs cho chức năng ReadingBook.
 - **`Interfaces/`**: Chứa các định nghĩa giao tiếp (`IReadingBookService.cs`).
 - **`Services/`**: Chứa lớp xử lý logic gọi API (`ReadingBookService.cs`).
+
+---
+
+### 5.4. Vòng đời Component & Trải nghiệm Tải (Blazor Server)
+
+#### Nạp dữ liệu đúng vòng đời
+- Tải **1 lần** khi vào trang: dùng `OnInitializedAsync`.
+- Khi component tái sử dụng với tham số route khác (vd trang đọc chương `/chapters/{id}`): dùng `OnParametersSetAsync` để reload theo `id` mới, không phải `OnInitializedAsync`.
+- Luôn có cờ `isLoading` (khởi tạo `true`) khi gọi dữ liệu để render placeholder, tránh render giao diện với giá trị `null`.
+
+#### Tránh lỗi "disposed" khi người dùng rời trang sớm
+Blazor Server render lại qua SignalR; một `async` còn treo sau khi user đã rời trang sẽ gọi vào component đã bị gỡ bỏ (ObjectDisposedException). Xử lý bằng `CancellationToken`:
+
+```csharp
+public partial class ReadChapter : IDisposable
+{
+    private readonly CancellationTokenSource _cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await _service.GetByIdAsync(_chapterId, _cts.Token);
+        // ...
+    }
+
+    public void Dispose() => _cts.Cancel();
+}
+```
+
+(Đây là lý do `IApiClient` luôn nhận tham số `ct` — Service phải truyền xuống cho mọi request.)
+
+#### ErrorBoundary cho vùng nội dung động
+Bọc nội dung có gọi dữ liệu trong `ErrorBoundary` để khi exception xảy ra, UI hiện thông báo thân thiện thay vì màn hình trắng:
+
+```razor
+<ErrorBoundary>
+    <ChildContent>
+        <JoyleeDataGrid Items="books" Title="Danh sách" />
+    </ChildContent>
+    <ErrorContent Context="ex">
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled">
+            Đã có lỗi xảy ra khi tải dữ liệu.
+            <MudButton Color="Color.Info" OnClick="OnReload">Tải lại</MudButton>
+        </MudAlert>
+    </ErrorContent>
+</ErrorBoundary>
+```
+
+#### Thống nhất trạng thái rỗng
+Mọi trang danh sách PHẢI render được trạng thái "Không có dữ liệu" (dùng template trống sẵn của `JoyleeDataGrid`), không được vỡ UI khi API trả về `[]` hoặc `null`.
+
+---
+
+### 5.5. Xác thực & Phân quyền
+
+- Token được giữ trong một **service Scoped** (gọi chung là `SessionState` hoặc `TokenState`), KHÔNG lưu `localStorage` trong Blazor Server — mọi phiên Blazor đều chạy trên server.
+- `ApiClient` tự đọc token từ `SessionState` và gắn header `Authorization: Bearer` cho **mọi** request; lập trình viên ở Service/Page **không tự thêm header thủ công** rải rác:
+
+```csharp
+private HttpRequestMessage BuildRequest(HttpMethod method, string url, object? payload)
+{
+    var request = new HttpRequestMessage(method, url)
+    {
+        Content = payload is null ? null : JsonContent.Create(payload)
+    };
+    if (!string.IsNullOrWhiteSpace(_sessionState.Token))
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _sessionState.Token);
+    return request;
+}
+```
+
+- `SessionState` đăng ký **Scoped**, lưu tối thiểu: `Token`, `UserId`, `DisplayName`, `IsAuthenticated`. Khi đăng xuất, xoá sạch các giá trị này.
+- Khi ApiClient nhận `401`: thông báo "Phiên đăng nhập hết hạn", gọi lệnh logout (xoá `SessionState`) rồi `NavigationManager.NavigateTo("/login")`.
+- Trang cần kiểm tra quyền: đọc `SessionState` (hoặc `AuthorizeView` theo vai trò); nếu chưa có quyền thì hiển thị thông báo ngay trên UI, không đợi API trả `403` mới xử lý.
+
+---
+
+### 5.6. Kiểm thử
+
+- Nhờ Service đều có Interface, dễ dàng **mock `IApiClient`** để test Service/Component mà không cần backend thật:
+
+```csharp
+var apiClient = new Mock<IApiClient>();
+apiClient.Setup(a => a.GetAsync<List<ReadingBookResponse>>("/api/series", It.IsAny<CancellationToken>()))
+         .ReturnsAsync(new ApiResponse<List<ReadingBookResponse>>
+         {
+             IsSuccess = true,
+             Data = new List<ReadingBookResponse> { /* ... */ }
+         });
+
+var service = new ReadingBookService(apiClient.Object);
+```
+
+- Dùng **bUnit** để render `.razor` và kiểm tra từng trạng thái hiển thị của trang.
+- Quy tắc tối thiểu trước khi coi một trang hoàn thành: trang phải chịu được **4 kịch bản** — đang tải (`isLoading`), lỗi 5xx, không có dữ liệu, và thành công.
