@@ -209,6 +209,8 @@ Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` t
 
 ## 6. Bộ khung hiện tại
 
+Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
+
 Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
 
 JoyleeBook dùng Database First. Schema SQL Server được quản lý là nguồn sự thật; thay đổi schema bằng SQL script có version hoặc quy trình database được kiểm soát, sau đó dùng `dotnet ef dbcontext scaffold` để đồng bộ code của đúng service. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema. Generated entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
