@@ -2,13 +2,28 @@
 
 ## Quyết định
 
-RabbitMQ **không bắt buộc** để JoyleeBook hoạt động đầy đủ. Với phạm vi chức năng đã mô tả, **lý do chính để dùng RabbitMQ là tạo thông báo sau một thao tác khác**: chương mới, truyện đổi trạng thái, bình luận được trả lời hoặc báo cáo được xử lý. Luồng tài khoản mới cũng chỉ có ý nghĩa nếu có thông báo chào mừng. Ngoài việc cập nhật dữ liệu hiển thị ở Library khi truyện đổi trạng thái (tùy chọn), tài liệu này chưa xác định một tác vụ nền độc lập nào khác đủ rõ để biện minh cho broker.
+RabbitMQ **không bắt buộc** để JoyleeBook hoạt động đầy đủ. Với phạm vi chức năng đã mô tả, **lý do chính để dùng RabbitMQ là tạo thông báo sau một thao tác khác**: chương mới, truyện đổi trạng thái, bình luận được trả lời hoặc báo cáo được xử lý. Luồng tài khoản mới cũng chỉ có ý nghĩa nếu có thông báo chào mừng. Đồng bộ dữ liệu hiển thị ở Library khi truyện đổi trạng thái là ứng viên khác; các việc nền như thống kê lượt đọc chỉ nên thêm khi dự án có yêu cầu tương ứng.
 
 Nếu số lượng thông báo nhỏ và Notification API xử lý nhanh, gọi HTTP giữa các service vẫn có thể đủ và dễ vận hành hơn. RabbitMQ trở nên đáng dùng khi một thao tác tạo thông báo cho nhiều người, cần lưu công việc để xử lý sau lúc Notification tạm ngừng, hoặc cần thử lại mà không giữ request của người dùng mở quá lâu.
 
 Đề xuất: triển khai trước một luồng `ChapterPublished`, sau đó đánh giá bốn luồng mở rộng ở dưới theo tính năng đã có. Không chuyển toàn bộ giao tiếp giữa sáu API sang RabbitMQ. Frontend vẫn gọi API qua YARP; các thao tác cần kết quả ngay vẫn dùng HTTP.
 
 Tài liệu này là định hướng triển khai, không mô tả tính năng đã có. Bộ khung hiện tại mới có health check, chưa có CRUD, theo dõi truyện, thông báo nghiệp vụ hoặc schema database hoàn chỉnh. Xem [Architecture.md](Architecture.md) và [hướng dẫn phát triển service](../services/Guide.md).
+
+## Database riêng: chọn HTTP hay RabbitMQ?
+
+Sáu API sở hữu sáu database và login riêng. Quy tắc này **không buộc phải có RabbitMQ**; nó buộc các service không đọc, join hoặc tạo foreign key xuyên database. Khi cần dữ liệu của service khác, dùng hợp đồng HTTP để hỏi ngay hoặc hợp đồng event để báo một thay đổi đã xảy ra. Giữ ID như `SeriesId` qua ranh giới service.
+
+| Tình huống | Cách phù hợp | Vì sao |
+| --- | --- | --- |
+| Chapters cần kiểm tra `SeriesId` trước khi tạo chương | Chapters gọi Series API qua HTTP | Phải có kết quả ngay để chấp nhận hoặc từ chối request. |
+| Library cần kiểm tra truyện trước khi lưu theo dõi | Library gọi Series API qua HTTP | Không thể xác nhận sự tồn tại của truyện bằng dữ liệu có thể đến trễ. |
+| Chapters đã xuất bản chương; Series cần cập nhật số chương hoặc thời điểm chương mới | `ChapterPublished` qua RabbitMQ, nếu có dữ liệu tổng hợp này | Bản tổng hợp ở SeriesDb được phép cập nhật sau; Series không đọc ChaptersDb. |
+| Library đã ghi phiên đọc; Series cần tính bảng xếp hạng truyện | `ReadingSessionCompleted` qua RabbitMQ, nếu có tính năng xếp hạng | Tính toán nền không cần giữ request đọc mở; chỉ ghi nhận một phiên đọc hoàn tất, không phát event cho mỗi lần cuộn trang. |
+
+Hai cách xử lý ở hai dòng cuối là **ví dụ giả định ngoài thông báo**. `ChapterPublished` đã có trong topology đề xuất nhưng chưa có consumer Series; `ReadingSessionCompleted` chưa có hợp đồng hoặc queue trong phần triển khai bên dưới. Nếu thêm, cần định nghĩa producer/consumer, outbox, xử lý trùng và khả năng đồng bộ trễ; chẳng hạn Series dùng `EventId` để không cộng lượt đọc hai lần. Các event khác như chương bị gỡ hoặc tài khoản bị vô hiệu hóa cũng chỉ nên được thiết kế khi có consumer và quy tắc xử lý cụ thể. Việc xóa/vô hiệu hóa liên quan nhiều service còn cần quy trình phối hợp và kiểm tra kết quả, không thể coi một event là bảo đảm mọi database đã cập nhật.
+
+Vì thế, những luồng thông báo được chọn trong tài liệu là **phạm vi đề xuất ban đầu**, không phải giới hạn số luồng của toàn dự án. Không phát event cho mọi lần ghi database chỉ vì các database tách riêng: mỗi event làm tăng hợp đồng phải duy trì, trường hợp gửi lại, dữ liệu đến trễ và kiểm thử cần thực hiện.
 
 ## Kiến trúc mục tiêu
 
