@@ -1,0 +1,12 @@
+<MudButton Variant="@Variant" Color="@Color" OnClick="@OnClick" Class="@($"rounded-pill {Class}")" StartIcon="@StartIcon">
+    @ChildContent
+</MudButton>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public Variant Variant { get; set; } = Variant.Filled;
+    [Parameter] public Color Color { get; set; } = Color.Primary;
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? StartIcon { get; set; }
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+}

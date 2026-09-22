@@ -1,0 +1,30 @@
+<MudDialog>
+    <DialogContent>
+        @if (Icon != null)
+        {
+            <div class="d-flex justify-center mb-4">
+                <MudIcon Icon="@Icon" Color="@IconColor" Style="font-size: 3rem;" />
+            </div>
+        }
+        <MudText Typo="Typo.body1" Align="Align.Center">@ContentText</MudText>
+    </DialogContent>
+    <DialogActions>
+        <JoyleeButton Color="Color.Default" OnClick="Cancel">@CancelText</JoyleeButton>
+        <JoyleeButton Color="@SubmitColor" OnClick="Submit">@SubmitText</JoyleeButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string ContentText { get; set; } = "Bạn có chắc chắn thực hiện hành động này?";
+    [Parameter] public string SubmitText { get; set; } = "Đồng ý";
+    [Parameter] public string CancelText { get; set; } = "Hủy";
+    [Parameter] public Color SubmitColor { get; set; } = Color.Primary;
+    
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public Color IconColor { get; set; } = Color.Default;
+
+    private void Submit() => MudDialog.Close(DialogResult.Ok(true));
+    private void Cancel() => MudDialog.Cancel();
+}
