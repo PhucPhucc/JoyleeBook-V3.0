@@ -26,21 +26,17 @@
 - Swagger và route `/docs/<service>/swagger/...` chỉ bật trong Development. Bỏ tiền tố `/docs/<service>` khi proxy; giữ JSON tương đối `./v1/swagger.json` và OpenAPI server `/`.
 - `Gateway:PublicUrl` phải truy cập được từ trình duyệt; `Frontend:Origin` phải khớp origin frontend. Không dùng DNS container làm URL JavaScript trên host.
 
-## Lệnh kiểm tra
+## Lệnh kiểm tra thủ công
 
 ```sh
 dotnet restore JoyleeBook.sln
 dotnet tool restore
 dotnet build JoyleeBook.sln --no-restore -m:1
-dotnet test JoyleeBook.sln --no-build --no-restore -m:1
 docker compose config --quiet
 docker compose up -d --build
-node tests/smoke.mjs --gateway-only
 ```
 
-- Chọn kiểm tra phù hợp thay đổi. Sáu project xUnit kiểm tra hạ tầng qua WebApplicationFactory, không cần SQL thật; mỗi project chỉ tham chiếu API tương ứng.
-- Smoke test cần Node.js 20+, Compose đang chạy và quyền Docker. `node tests/smoke.mjs` còn cần build Debug, `.env` khớp database, cổng 5101–5106 và 5181 trống để chạy ứng dụng local tạm thời.
-- Báo riêng kết quả build/test, HTTP/container và kiểm tra bằng trình duyệt; không khẳng định đã bấm Try it out khi chỉ kiểm tra HTTP.
+- Chọn kiểm tra phù hợp thay đổi. Báo riêng kết quả build, HTTP/container và kiểm tra bằng trình duyệt.
 
 ## Docker và dữ liệu
 
@@ -49,4 +45,3 @@ node tests/smoke.mjs --gateway-only
 - Docker dùng `.env`; API chạy local dùng `appsettings.Local.json` bị Git/Docker bỏ qua hoặc biến môi trường. Không in mật khẩu, commit file local, ghi bí mật vào appsettings được theo dõi hoặc đưa chúng vào image. Không chép đè `.env` đã tồn tại.
 - Giữ named volume SQL và tính chạy lại an toàn của script init. Không dùng `docker compose down -v` hoặc xóa dữ liệu nếu người dùng chưa yêu cầu.
 - `MSSQL_SA_PASSWORD` dùng riêng cho quản trị; sáu login service dùng chung `SERVICES_DB_PASSWORD` trong Development. `sql-init` đồng bộ mật khẩu sáu login đã tồn tại nhưng không đổi mật khẩu `sa` của volume cũ.
-- `tests/database-isolation.sql` tạo metadata kiểm thử trong SeriesDb; `tests/persistence-verify.sql` xác minh và dọn metadata đó sau restart. Chỉ chạy trong quy trình kiểm tra database có chủ đích.

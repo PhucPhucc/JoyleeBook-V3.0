@@ -426,8 +426,6 @@ Thực hiện kiểm tra phù hợp với service vừa code:
 
 ```bash
 dotnet build JoyleeBook.sln --no-restore -m:1
-dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj \
-  --no-build --no-restore -m:1
 dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
 ```
 

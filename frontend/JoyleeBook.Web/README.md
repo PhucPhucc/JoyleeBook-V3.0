@@ -74,7 +74,7 @@ curl -i http://localhost:5080/health/live
 curl -i http://localhost:5080/
 ```
 
-curl cần web đang chạy. Chưa có project test riêng cho frontend. Với full Compose Development, tại gốc solution chạy `node tests/smoke.mjs --gateway-only`; script chỉ xác minh HTTP/HTML/tài nguyên cùng API, không thực thi trình duyệt.
+curl cần web đang chạy. Có thể kiểm tra HTTP/HTML/tài nguyên cùng API bằng các lệnh curl và kiểm tra trình duyệt thủ công.
 
 Kiểm tra tay: sáu trạng thái Healthy, nút refresh khóa khi đang kiểm tra rồi mở lại, link Swagger đúng service, lỗi API hiển thị rõ khi SQL dừng. Không khẳng định UI hoạt động chỉ vì dotnet build thành công.
 

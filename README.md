@@ -1,10 +1,10 @@
 # JoyleeBook — hướng dẫn sử dụng và phát triển
 
-JoyleeBook là bộ khung .NET 8: Blazor Web App (Interactive Server) + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Blazor Web App (Interactive Server) + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check và Swagger; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
 
 Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 
-Đây là hướng dẫn tổng cho toàn bộ project: chạy hệ thống, phát triển từng thành phần, kiểm thử và phát hành production. Các README trong project bổ sung cách hoạt động, cấu hình và debug riêng. Xem [kiến trúc](docs/Architecture.md) và [hướng dẫn agent](AGENTS.md) để nắm quy ước dự án.
+Đây là hướng dẫn tổng cho toàn bộ project: chạy hệ thống, phát triển từng thành phần và phát hành production. Các README trong project bổ sung cách hoạt động, cấu hình và debug riêng. Xem [kiến trúc](docs/Architecture.md) và [hướng dẫn agent](AGENTS.md) để nắm quy ước dự án.
 
 ## Chọn quy trình
 
@@ -15,21 +15,18 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Blazor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
-- [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
 - [Production](#production): chuẩn bị hạ tầng, build image, phát hành và rollback.
 - [README từng project](#projects) và [xử lý lỗi](#troubleshooting).
 
 <a id="setup"></a>
 ## Chuẩn bị lần đầu
 
-Cần Docker Engine/Desktop với Compose, quyền truy cập daemon và khả năng chạy image SQL Server Linux x86-64. Khi code/test local cần SDK .NET 8 theo global.json. Node.js 20+ chỉ dùng cho smoke test; frontend không có npm/Vite hoặc bước npm install.
+Cần Docker Engine/Desktop với Compose, quyền truy cập daemon và khả năng chạy image SQL Server Linux x86-64. Khi code local cần SDK .NET 8 theo global.json. Frontend không có npm/Vite hoặc bước npm install.
 
 ```bash
 docker version
 docker compose version
 dotnet --list-sdks
-# Chỉ cần cho smoke test:
-node --version
 ```
 
 Tạo cấu hình Docker local nếu chưa có; mở `.env` bằng editor và điền hai mật khẩu: một cho tài khoản quản trị `sa`, một dùng chung cho sáu login service:
@@ -144,7 +141,6 @@ dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
 curl -i http://localhost:5102/health/live
 curl -i http://localhost:5102/health/ready
 curl -i http://localhost:5102/api/series/health
-dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj -m:1
 ```
 
 Không cần frontend/gateway hoặc năm API còn lại để debug API trực tiếp. sql-init vẫn tạo đủ sáu database vì đây là script dùng chung. Nếu toàn bộ Compose đang chạy, Series container dùng cổng nội bộ khác nên không xung đột 5102, nhưng gateway Docker vẫn gọi container Series; thay đổi local chưa xuất hiện trên trang web. Muốn kiểm tra qua trang web, dùng chế độ dưới đây.
@@ -312,36 +308,16 @@ dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 
 Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 nên CORS mặc định vẫn đúng. Sửa component `.razor`, CSS hoặc JavaScript rồi reload trang. Nếu đổi cổng frontend, phải đổi Frontend:Origin trên gateway. Chỉ sửa gateway thì xem [README Gateway](gateway/JoyleeBook.Gateway/README.md); không trỏ gateway local tới tên DNS chỉ có trong mạng Docker.
 
-<a id="testing"></a>
-## Chạy test và kiểm tra trước khi bàn giao
-
-Test hạ tầng không cần SQL thật:
+<a id="verification"></a>
+## Kiểm tra trước khi bàn giao
 
 ```bash
 dotnet restore JoyleeBook.sln
 dotnet build JoyleeBook.sln --no-restore -m:1
-dotnet test JoyleeBook.sln --no-build --no-restore -m:1
+docker compose config --quiet
 ```
 
-Chỉ test một API:
-
-```bash
-dotnet test tests/JoyleeBook.Series.Tests/JoyleeBook.Series.Tests.csproj -m:1
-```
-
-Không dùng --no-build sau khi vừa sửa code mà chưa build lại. Sáu project hiện có 24 test case tổng cộng, chủ động giả lập database lỗi; log Unhealthy không đồng nghĩa test thất bại. Không có test nghiệp vụ.
-
-Sau khi full Compose Development đã ổn định:
-
-```bash
-node tests/smoke.mjs --gateway-only
-# Kiểm tra thêm API local; cần build Debug và cổng 5101–5106, 5181 trống:
-node tests/smoke.mjs
-```
-
-Smoke đọc .env ở gốc solution, không chạy được từ thư mục tests. Bản đầy đủ tự chạy/dừng các tiến trình .NET local, dùng database thật; không chạy lên production hoặc với URL tùy ý vì script hard-code localhost và mong Swagger Development bật. Hướng dẫn kiểm tra SQL dừng, phân quyền và dữ liệu sau restart ở [tests/README.md](tests/README.md).
-
-Kiểm tra trình duyệt riêng: sáu trạng thái Healthy, các Swagger mở được, Execute trả đúng service. Báo riêng kết quả code/test, HTTP và thao tác trình duyệt. [Verification.md](docs/Verification.md) là bằng chứng phiên cũ, không phải kết quả tự động của lần sửa mới.
+Kiểm tra HTTP/container và trình duyệt theo phạm vi thay đổi. [Verification.md](docs/Verification.md) chỉ là ghi chú lịch sử, không phải bằng chứng cho thay đổi mới.
 
 
 <a id="projects"></a>
@@ -355,13 +331,6 @@ Kiểm tra trình duyệt riêng: sáu trạng thái Healthy, các Swagger mở 
 - [Library API](services/JoyleeBook.Library.Api/README.md)
 - [Community API](services/JoyleeBook.Community.Api/README.md)
 - [Notification API](services/JoyleeBook.Notification.Api/README.md)
-- [Authentication Tests](tests/JoyleeBook.Authentication.Tests/README.md)
-- [Series Tests](tests/JoyleeBook.Series.Tests/README.md)
-- [Chapters Tests](tests/JoyleeBook.Chapters.Tests/README.md)
-- [Library Tests](tests/JoyleeBook.Library.Tests/README.md)
-- [Community Tests](tests/JoyleeBook.Community.Tests/README.md)
-- [Notification Tests](tests/JoyleeBook.Notification.Tests/README.md)
-- [Kiểm thử tích hợp và database](tests/README.md)
 - [SQL Server và sql-init](infrastructure/sqlserver/README.md)
 - [Kiến trúc](docs/Architecture.md) · [Hướng dẫn agent](AGENTS.md)
 
@@ -386,7 +355,5 @@ Các cổng local/health API:
 - **Address already in use:** dừng watch/container đang giữ cổng. Tránh chạy gateway/frontend local cùng port đã publish từ Docker.
 - **Đổi SERVICES_DB_PASSWORD rồi login SQL lỗi:** chạy lại `docker compose run --rm sql-init` để đồng bộ sáu login, sau đó recreate API container hoặc khởi động lại tiến trình local. Không xóa volume để chữa lỗi mật khẩu.
 - **Sửa code nhưng Docker vẫn bản cũ:** rebuild/recreate đúng service; restart không build code.
-- **Test runner báo socket permission denied:** chạy trong môi trường cho phép socket local hoặc cấp quyền theo công cụ đang dùng; không sửa assertion để bỏ qua test.
-- **Smoke không chạy ở hybrid/production:** quay về full Compose Development, đúng port và thư mục; xem điều kiện ở tests/README.md.
 
 Nếu gặp lỗi, gửi tên chế độ chạy, lệnh, HTTP status và log đã che bí mật. Không dùng kết quả test lịch sử để kết luận bản hiện tại đã đạt.

@@ -54,16 +54,9 @@ JoyleeBook/
 │   ├── JoyleeBook.Community.Api/
 │   └── JoyleeBook.Notification.Api/
 │
-└── tests/
-    ├── JoyleeBook.Authentication.Tests/
-    ├── JoyleeBook.Series.Tests/
-    ├── JoyleeBook.Chapters.Tests/
-    ├── JoyleeBook.Library.Tests/
-    ├── JoyleeBook.Community.Tests/
-    └── JoyleeBook.Notification.Tests/
 ```
 
-- **8 project ứng dụng:** 1 frontend, 1 gateway, 6 backend service. Các project test không triển khai thành container ứng dụng.
+- **8 project ứng dụng:** 1 frontend, 1 gateway, 6 backend service.
 - **9 container dự kiến:** 8 ứng dụng và SQL Server.
 - Mỗi project ứng dụng có Dockerfile riêng; SQL Server dùng image có sẵn và volume lưu dữ liệu.
 - Compose khai báo build, cổng, mạng, biến môi trường và volume. `.env.example` chỉ chứa cấu hình mẫu.
@@ -209,7 +202,7 @@ Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` t
 
 Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
 
-Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+Solution có 8 ứng dụng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
 
 JoyleeBook dùng Database First. Schema SQL Server được quản lý là nguồn sự thật; thay đổi schema bằng SQL script có version hoặc quy trình database được kiểm soát, sau đó dùng `dotnet ef dbcontext scaffold` để đồng bộ code của đúng service. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema. Generated entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
 

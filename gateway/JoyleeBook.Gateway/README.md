@@ -95,7 +95,7 @@ Sau khi debug, Ctrl+C gateway local và chạy `docker compose -f docker-compose
 
 Không trỏ route Chapters sang /api/series nếu chưa thiết kế ưu tiên route; prefix hiện tại xác định rõ service sở hữu.
 
-## Build, test và production
+## Build và production
 
 Tại **thư mục gateway**:
 
@@ -105,7 +105,7 @@ dotnet build JoyleeBook.Gateway.csproj -m:1
 DOTNET_ENVIRONMENT=Production ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5081 dotnet run -c Release --no-launch-profile
 ```
 
-Ở terminal khác, xác minh /health/live 200; các /docs/<service>/swagger/index.html và /swagger/v1/swagger.json dưới prefix docs trả 404. /api cần API đích đang chạy để thành công. Chưa có project xUnit riêng cho gateway; smoke đầy đủ chạy thêm gateway Production tạm tại 5181. Smoke cần full Compose, không chạy khi gateway container đang dừng để debug.
+Ở terminal khác, xác minh /health/live 200; các /docs/<service>/swagger/index.html và /swagger/v1/swagger.json dưới prefix docs trả 404. /api cần API đích đang chạy để thành công.
 
 Tại **gốc solution**:
 

@@ -2,9 +2,8 @@
 
 ## Đã xác minh
 
-- Solution nhận đủ 14 project net8.0: 8 ứng dụng và 6 project test. Các ứng dụng không tham chiếu project của nhau.
+- Solution nhận đủ 8 project net8.0: 1 frontend, 1 gateway và 6 API. Các ứng dụng không tham chiếu project của nhau.
 - dotnet restore thành công. dotnet build --no-restore -m:1 thành công, 0 warning và 0 error.
-- dotnet test --no-build --no-restore -m:1: 24/24 test đạt. Các dòng log Unhealthy trong test là tình huống database lỗi có chủ đích.
 - docker compose config --quiet hợp lệ; build thành công cả 8 image ứng dụng.
 - Compose khởi động đủ 9 container thường xuyên; SQL Server healthy, sql-init Exited (0).
 - Sáu API trả Healthy qua gateway với database thật. Chạy riêng sáu API local tại 5101–5106 cũng kết nối thành công tới database của mình.

@@ -1,6 +1,6 @@
 # SQL Server và sql-init
 
-Hạ tầng local gồm SQL Server 2022 Developer và một container sql-init chạy một lần. [Hướng dẫn toàn hệ thống](../../README.md) · [Kiểm tra database](../../tests/README.md)
+Hạ tầng local gồm SQL Server 2022 Developer và một container sql-init chạy một lần. [Hướng dẫn toàn hệ thống](../../README.md)
 
 ## Cơ chế khởi tạo
 
@@ -67,7 +67,7 @@ Chạy init lại an toàn với database/login đã tồn tại. Khi `SERVICES_
 - `bash -n infrastructure/sqlserver/init.sh`: kiểm tra cú pháp shell, không chứng minh SQL chạy được.
 - `docker compose config --quiet`: kiểm tra Compose mà không in cấu hình chứa mật khẩu.
 - Kết nối thật: readiness và health API; xem README từng service.
-- Quyền chéo và marker qua restart: [quy trình test SQL](../../tests/README.md). Có thay đổi metadata tạm, chỉ chạy trong dev và dọn đúng marker.
+- Kiểm tra quyền truy cập và trạng thái database qua readiness/health API; không dùng metadata kiểm thử tạm.
 
 ## Production
 
