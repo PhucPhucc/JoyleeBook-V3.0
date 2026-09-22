@@ -16,31 +16,39 @@ public class StoryService : IStoryService
         _mapper = mapper;
     }
 
-    public async Task<IEnumerable<ResponseStoryDTO>> GetAllTeachersAsync()
+    public async Task<IReadOnlyList<ResponseStoryDTO>> GetAllStoriesAsync(
+        CancellationToken cancellationToken)
     {
-        var stories = await _storyRepository.GetAllStoriesAsync();
+        var stories = await _storyRepository.GetAllStoriesAsync(cancellationToken);
 
-        return _mapper.Map<IEnumerable<ResponseStoryDTO>>(stories);
+        return _mapper.Map<IReadOnlyList<ResponseStoryDTO>>(stories);
     }
 
-    public async Task<ResponseStoryDTO?> GetTeacherByIdAsync(Guid id)
+    public async Task<ResponseStoryDTO?> GetStoryByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var story = await _storyRepository.GetStoryByIdAsync(id);
+        var story = await _storyRepository.GetStoryByIdAsync(id, cancellationToken);
 
-        return _mapper.Map<ResponseStoryDTO>(story);
+        return story is null ? null : _mapper.Map<ResponseStoryDTO>(story);
     }
 
-    public Task<ResponseStoryDTO> CreateTeacherAsync(CreateStoryDTO teacher)
+    public Task<ResponseStoryDTO> CreateStoryAsync(
+        CreateStoryDTO story,
+        CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
 
-    public Task<ResponseStoryDTO?> UpdateTeacherAsync(Guid id, UpdateStoryDTO teacher)
+    public Task<ResponseStoryDTO?> UpdateStoryAsync(
+        Guid id,
+        UpdateStoryDTO story,
+        CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
 
-    public Task<bool> DeleteTeacherAsync(Guid? id)
+    public Task<bool> DeleteStoryAsync(Guid id, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }

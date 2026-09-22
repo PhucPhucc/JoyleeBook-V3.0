@@ -41,7 +41,7 @@ services:
   story:
     build:
       context: .
-      dockerfile: services/JoyleeBook.Story.Api/Dockerfile
+      dockerfile: services/JoyleeBook.StoryService.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: "Server=sqlserver,1433;Database=StoryDb;User Id=joyleebook_story;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"

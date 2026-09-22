@@ -14,28 +14,37 @@ public class StoryRepository : IStoryRepository
     }
 
 
-    public async Task<IEnumerable<Story>> GetAllStoriesAsync()
+    public async Task<IReadOnlyList<Story>> GetAllStoriesAsync(CancellationToken cancellationToken)
     {
-        return await _context.Stories.ToListAsync();
-
+        return await _context.Stories
+            .AsNoTracking()
+            .Where(story => story.IsPublish && !story.IsDeleted)
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<Story?> GetStoryByIdAsync(Guid id)
+    public async Task<Story?> GetStoryByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _context.Stories.FirstOrDefaultAsync(s => s.Id == id);
+        return await _context.Stories
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                story => story.Id == id && story.IsPublish && !story.IsDeleted,
+                cancellationToken);
     }
 
-    public Task<Story> CreateStoryAsync(Story story)
+    public Task<Story> CreateStoryAsync(Story story, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
 
-    public Task<Story?> UpdateStoryAsync(Guid id, Story story)
+    public Task<Story?> UpdateStoryAsync(
+        Guid id,
+        Story story,
+        CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }
 
-    public Task<bool> DeleteStoryAsync(Story story)
+    public Task<bool> DeleteStoryAsync(Story story, CancellationToken cancellationToken)
     {
         throw new NotImplementedException();
     }

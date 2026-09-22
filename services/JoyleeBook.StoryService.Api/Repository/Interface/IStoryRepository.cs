@@ -4,9 +4,9 @@ namespace JoyleeBook.StoryService.Api.Repository;
 
 public interface IStoryRepository
 {
-    Task<IEnumerable<Story>> GetAllStoriesAsync();
-    Task<Story?> GetStoryByIdAsync(Guid id);
-    Task<Story> CreateStoryAsync(Story story);
-    Task<Story?> UpdateStoryAsync(Guid id, Story story);
-    Task<bool> DeleteStoryAsync(Story story);
+    Task<IReadOnlyList<Story>> GetAllStoriesAsync(CancellationToken cancellationToken);
+    Task<Story?> GetStoryByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<Story> CreateStoryAsync(Story story, CancellationToken cancellationToken);
+    Task<Story?> UpdateStoryAsync(Guid id, Story story, CancellationToken cancellationToken);
+    Task<bool> DeleteStoryAsync(Story story, CancellationToken cancellationToken);
 }

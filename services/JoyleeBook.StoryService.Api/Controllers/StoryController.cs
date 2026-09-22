@@ -6,7 +6,7 @@ namespace JoyleeBook.StoryService.Api.Controllers;
 
 [Route("api/story")]
 [ApiController]
-public class StoryController : Controller
+public class StoryController : ControllerBase
 {
     private readonly IStoryService _storyService;
 
@@ -16,16 +16,22 @@ public class StoryController : Controller
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ResponseStoryDTO>>> Index()
+    [ProducesResponseType(typeof(IReadOnlyList<ResponseStoryDTO>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ResponseStoryDTO>>> GetAll(
+        CancellationToken cancellationToken)
     {
-        var stories = await _storyService.GetAllTeachersAsync();
+        var stories = await _storyService.GetAllStoriesAsync(cancellationToken);
         return Ok(stories);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<ResponseStoryDTO?>> Get(Guid id)
+    [ProducesResponseType(typeof(ResponseStoryDTO), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ResponseStoryDTO?>> Get(
+        Guid id,
+        CancellationToken cancellationToken)
     {
-        var story = await _storyService.GetTeacherByIdAsync(id);
-        return Ok(story);
+        var story = await _storyService.GetStoryByIdAsync(id, cancellationToken);
+        return story is null ? NotFound() : Ok(story);
     }
 }

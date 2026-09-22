@@ -4,9 +4,14 @@ namespace JoyleeBook.StoryService.Api.Services.Interfaces;
 
 public interface IStoryService
 {
-    Task<IEnumerable<ResponseStoryDTO>> GetAllTeachersAsync();
-    Task<ResponseStoryDTO?> GetTeacherByIdAsync(Guid id);
-    Task<ResponseStoryDTO> CreateTeacherAsync(CreateStoryDTO teacher);
-    Task<ResponseStoryDTO?> UpdateTeacherAsync(Guid id, UpdateStoryDTO teacher);
-    Task<bool> DeleteTeacherAsync(Guid? id);
+    Task<IReadOnlyList<ResponseStoryDTO>> GetAllStoriesAsync(CancellationToken cancellationToken);
+    Task<ResponseStoryDTO?> GetStoryByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<ResponseStoryDTO> CreateStoryAsync(
+        CreateStoryDTO story,
+        CancellationToken cancellationToken);
+    Task<ResponseStoryDTO?> UpdateStoryAsync(
+        Guid id,
+        UpdateStoryDTO story,
+        CancellationToken cancellationToken);
+    Task<bool> DeleteStoryAsync(Guid id, CancellationToken cancellationToken);
 }
