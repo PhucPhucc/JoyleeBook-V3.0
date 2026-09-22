@@ -1,0 +1,92 @@
+using JoyleeBook.Web.Interfaces;
+using JoyleeBook.Web.Models.Authentication;
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Services.Common;
+
+namespace JoyleeBook.Web.Services.Authentication;
+
+public sealed class AuthenticationService(
+    IApiClient apiClient,
+    IAuthSessionStore sessionStore) : IAuthenticationService
+{
+    private BrowserAuthSession? _session;
+    private bool _initialized;
+
+    public event Action? SessionChanged;
+
+    public bool IsSignedIn => _session is not null && _session.ExpiresAtUtc > DateTimeOffset.UtcNow;
+    public string? Username => IsSignedIn ? _session!.Username : null;
+
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _session = await sessionStore.GetAsync(cancellationToken);
+        _initialized = true;
+
+        if (_session is not null && _session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+        {
+            await ClearSessionAsync(cancellationToken);
+            return;
+        }
+
+        SessionChanged?.Invoke();
+    }
+
+    public async Task<ApiResponse<SignInResponse>> SignInAsync(
+        SignInRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await apiClient.PostAsync<SignInResponse>(
+            "/api/auth/sign-in",
+            request,
+            cancellationToken);
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            return response;
+        }
+
+        _session = new BrowserAuthSession(
+            response.Data.AccessToken,
+            request.Username.Trim(),
+            response.Data.ExpiresAtUtc);
+        _initialized = true;
+        await sessionStore.SetAsync(_session, cancellationToken);
+        SessionChanged?.Invoke();
+        return response;
+    }
+
+    public async Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        await InitializeAsync(cancellationToken);
+        if (_session is null)
+        {
+            return ApiResponse<bool>.Success(true, StatusCodes.Status204NoContent);
+        }
+
+        var response = await apiClient.PostNoContentAsync(
+            "/api/auth/sign-out",
+            _session.AccessToken,
+            cancellationToken);
+
+        if (response.IsSuccess || response.StatusCode == StatusCodes.Status401Unauthorized)
+        {
+            await ClearSessionAsync(cancellationToken);
+            return ApiResponse<bool>.Success(true, response.StatusCode);
+        }
+
+        return response;
+    }
+
+    private async Task ClearSessionAsync(CancellationToken cancellationToken)
+    {
+        _session = null;
+        _initialized = true;
+        await sessionStore.ClearAsync(cancellationToken);
+        SessionChanged?.Invoke();
+    }
+}
