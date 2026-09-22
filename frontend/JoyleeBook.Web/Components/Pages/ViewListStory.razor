@@ -1,4 +1,4 @@
-@page "/view-list-series"
+@page "/view-list-story"
 @using JoyleeBook.Web.Components.Shared
 
 <PageTitle>Danh sách Truyện (MudBlazor) - JoyleeBook</PageTitle>
@@ -37,7 +37,7 @@
     }
 
     // Lớp nội bộ để làm dữ liệu mẫu test giao diện
-    private class SeriesDemo
+    private class StoryDemo
     {
         public string Title { get; set; } = "";
         public string Author { get; set; } = "";
@@ -47,11 +47,11 @@
         public List<string> Categories { get; set; } = new();
     }
 
-    private List<SeriesDemo> mockData = new()
+    private List<StoryDemo> mockData = new()
     {
-        new SeriesDemo { Title = "Sword Art Online", Author = "Reki Kawahara", ImageUrl = "https://placehold.co/400x300/3498db/ffffff?text=SAO", Description = "Trò chơi tử thần, nơi người chơi không thể thoát ra nếu không phá đảo tựa game.", Views = 12500, Categories = new() { "Action", "Sci-Fi" } },
-        new SeriesDemo { Title = "One Piece", Author = "Eiichiro Oda", ImageUrl = "https://placehold.co/400x300/e74c3c/ffffff?text=One+Piece", Description = "Hành trình tìm kiếm kho báu vĩ đại nhất thế giới của Luffy và băng hải tặc Mũ Rơm.", Views = 560000, Categories = new() { "Adventure", "Fantasy" } },
-        new SeriesDemo { Title = "Thám Tử Lừng Danh Conan", Author = "Gosho Aoyama", ImageUrl = "https://placehold.co/400x300/2ecc71/ffffff?text=Conan", Description = "Thám tử trung học Kudo Shinichi bị thu nhỏ thành Edogawa Conan sau khi uống thuốc độc.", Views = 21000, Categories = new() { "Mystery", "Drama" } },
-        new SeriesDemo { Title = "Naruto", Author = "Masashi Kishimoto", ImageUrl = "https://placehold.co/400x300/f1c40f/ffffff?text=Naruto", Description = "Câu chuyện về cậu bé ninja bị mọi người xa lánh nhưng mang trong mình ước mơ trở thành Hokage vĩ đại nhất làng lá.", Views = 180000, Categories = new() { "Action", "Ninja" } }
+        new StoryDemo { Title = "Sword Art Online", Author = "Reki Kawahara", ImageUrl = "https://placehold.co/400x300/3498db/ffffff?text=SAO", Description = "Trò chơi tử thần, nơi người chơi không thể thoát ra nếu không phá đảo tựa game.", Views = 12500, Categories = new() { "Action", "Sci-Fi" } },
+        new StoryDemo { Title = "One Piece", Author = "Eiichiro Oda", ImageUrl = "https://placehold.co/400x300/e74c3c/ffffff?text=One+Piece", Description = "Hành trình tìm kiếm kho báu vĩ đại nhất thế giới của Luffy và băng hải tặc Mũ Rơm.", Views = 560000, Categories = new() { "Adventure", "Fantasy" } },
+        new StoryDemo { Title = "Thám Tử Lừng Danh Conan", Author = "Gosho Aoyama", ImageUrl = "https://placehold.co/400x300/2ecc71/ffffff?text=Conan", Description = "Thám tử trung học Kudo Shinichi bị thu nhỏ thành Edogawa Conan sau khi uống thuốc độc.", Views = 21000, Categories = new() { "Mystery", "Drama" } },
+        new StoryDemo { Title = "Naruto", Author = "Masashi Kishimoto", ImageUrl = "https://placehold.co/400x300/f1c40f/ffffff?text=Naruto", Description = "Câu chuyện về cậu bé ninja bị mọi người xa lánh nhưng mang trong mình ước mơ trở thành Hokage vĩ đại nhất làng lá.", Views = 180000, Categories = new() { "Action", "Ninja" } }
     };
 }

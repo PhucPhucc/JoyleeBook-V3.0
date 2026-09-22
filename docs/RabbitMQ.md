@@ -10,10 +10,10 @@
 ## Luồng `ChapterPublished`
 
 1. Chapters ghi chương đã xuất bản + event `chapter.published.v1` vào outbox **ChaptersDb** trong cùng transaction.
-2. Worker Chapters gửi event; Library nhận, tra người theo dõi theo `SeriesId` trong **LibraryDb**, ghi từng `notification.requested.v1` vào outbox Library.
+2. Worker Chapters gửi event; Library nhận, tra người theo dõi theo `StoryId` trong **LibraryDb**, ghi từng `notification.requested.v1` vào outbox Library.
 3. Worker Library gửi; Notification nhận và lưu thông báo trong **NotificationDb**.
 
-Event chỉ mang `EventId`, `OccurredAt`, `SeriesId`, `ChapterId` — không đưa nội dung chương vào message.
+Event chỉ mang `EventId`, `OccurredAt`, `StoryId`, `ChapterId` — không đưa nội dung chương vào message.
 
 ## Hợp đồng event
 
@@ -22,8 +22,8 @@ Event chỉ mang `EventId`, `OccurredAt`, `SeriesId`, `ChapterId` — không đ�
 
 | Routing key | Publisher | Consumer | Payload chính |
 | --- | --- | --- | --- |
-| `chapter.published.v1` | Chapters | Library | `SeriesId`, `ChapterId` |
-| `series.status-changed.v1` | Series | Library | `SeriesId`, `OldStatus`, `NewStatus` |
+| `chapter.published.v1` | Chapters | Library | `StoryId`, `ChapterId` |
+| `story.status-changed.v1` | Story | Library | `StoryId`, `OldStatus`, `NewStatus` |
 | `notification.requested.v1` | Library | Notification | `SourceEventId`, `UserId`, `Kind`, ID nguồn |
 | `comment.replied.v1` | Community | Notification | `CommentId`, `ParentCommentId`, `RecipientUserId` |
 | `report.resolved.v1` | Community | Notification | `ReportId`, `ReporterUserId`, `ResultCode`, lần xử lý |
@@ -31,7 +31,7 @@ Event chỉ mang `EventId`, `OccurredAt`, `SeriesId`, `ChapterId` — không đ�
 
 ## Các luồng mở rộng (chỉ khi có nhu cầu)
 
-- `series.status-changed.v1`: báo truyện hoàn thành/tạm ngừng; không phát khi trạng thái không đổi.
+- `story.status-changed.v1`: báo truyện hoàn thành/tạm ngừng; không phát khi trạng thái không đổi.
 - `comment.replied.v1`: không thông báo khi người dùng tự trả lời bình luận của chính mình.
 - `report.resolved.v1`: không đưa ghi chú điều tra nội bộ vào message.
 - `account.created.v1`: chỉ làm thông báo chào mừng; tự nó không đủ lý do để thêm broker.

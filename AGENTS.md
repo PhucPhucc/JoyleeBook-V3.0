@@ -11,8 +11,8 @@
 - Dùng .NET 8 theo `global.json`: Razor Pages + JavaScript → YARP → 6 API → SQL Server.
 - `frontend/JoyleeBook.Web`: Razor Pages và tài nguyên trong `wwwroot`; HTTP dùng chung ở `wwwroot/js/api-client.js`. Frontend gọi backend qua gateway, không truy cập database.
 - `gateway/JoyleeBook.Gateway`: định tuyến và CORS; không chứa DbContext hoặc nghiệp vụ.
-- `services/JoyleeBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Series, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
-- Mỗi API sở hữu DbContext, database và login riêng; không join bảng, tạo foreign key hoặc truy cập trực tiếp database của service khác. Dùng `SeriesId` khi liên kết truyện qua ranh giới service.
+- `services/JoyleeBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Story, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
+- Mỗi API sở hữu DbContext, database và login riêng; không join bảng, tạo foreign key hoặc truy cập trực tiếp database của service khác. Dùng `StoryId` khi liên kết truyện qua ranh giới service.
 - Đặt controller trong `Controllers`, xử lý nghiệp vụ trong `Services`, interface trong `Services/Interfaces`, hợp đồng HTTP trong `DTOs`; `DbContext`, entity và mapping scaffold từ database nằm trong `Data` và `Entities` của service tương ứng.
 - Dùng Database First: schema SQL Server được quản lý là nguồn sự thật. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema; thay đổi database bằng SQL script có version rồi scaffold lại đúng service.
 - Không sửa trực tiếp file được scaffold nếu thay đổi cần tồn tại lâu dài; đặt code tùy chỉnh trong partial class/file riêng và luôn kiểm tra diff sau khi dùng `--force`.
@@ -22,7 +22,7 @@
 ## Hợp đồng hạ tầng
 
 - `/health/live` không phụ thuộc SQL; `/health/ready` và health API trả 503 khi database lỗi, không lộ connection string hay lỗi nội bộ.
-- YARP giữ nguyên path API, bao phủ cả gốc và đường dẫn con. Prefix chính: auth, series, chapters, library, comments, notifications; xem appsettings để biết các nhóm route phụ.
+- YARP giữ nguyên path API, bao phủ cả gốc và đường dẫn con. Prefix chính: auth, story, chapters, library, comments, notifications; xem appsettings để biết các nhóm route phụ.
 - Swagger và route `/docs/<service>/swagger/...` chỉ bật trong Development. Bỏ tiền tố `/docs/<service>` khi proxy; giữ JSON tương đối `./v1/swagger.json` và OpenAPI server `/`.
 - `Gateway:PublicUrl` phải truy cập được từ trình duyệt; `Frontend:Origin` phải khớp origin frontend. Không dùng DNS container làm URL JavaScript trên host.
 

@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using JoyleeBook.Series.Api.Data;
-namespace JoyleeBook.Series.Api.HealthChecks;
-public sealed class DatabaseHealthCheck(SeriesDbContext database) : IHealthCheck
+using JoyleeBook.StoryService.Api.Data;
+
+namespace JoyleeBook.StoryService.Api.HealthChecks;
+public sealed class DatabaseHealthCheck(StoryDbContext database) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {

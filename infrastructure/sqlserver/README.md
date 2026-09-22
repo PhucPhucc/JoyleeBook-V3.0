@@ -11,7 +11,7 @@ init.sh kiểm tra `MSSQL_SA_PASSWORD` và `SERVICES_DB_PASSWORD` theo tập ký
 init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; login đã tồn tại được đồng bộ về `SERVICES_DB_PASSWORD` khi mật khẩu khác. Script tạo user trong database và thêm `db_owner` chỉ trong database sở hữu. Nó không tạo bảng nghiệp vụ, không restore database hoàn chỉnh và không scaffold code C#. Sáu API đợi sql-init thoát 0.
 
 - AuthenticationDb → joyleebook_authentication → SERVICES_DB_PASSWORD.
-- SeriesDb → joyleebook_series → SERVICES_DB_PASSWORD.
+- StoryDb → joyleebook_story → SERVICES_DB_PASSWORD.
 - ChaptersDb → joyleebook_chapters → SERVICES_DB_PASSWORD.
 - LibraryDb → joyleebook_library → SERVICES_DB_PASSWORD.
 - CommunityDb → joyleebook_community → SERVICES_DB_PASSWORD.
@@ -38,10 +38,10 @@ docker compose logs --tail=100 sqlserver sql-init
 
 Hai mật khẩu dài 16–128 ký tự, gồm chữ hoa/thường/số, chỉ dùng A-Z a-z 0-9 _ ! @ # % -. Dùng mật khẩu `sa` và mật khẩu service khác nhau. `.env` hiện có phải được giữ lại; không commit hoặc đưa vào image. Compose mount `:ro,z` để init chỉ đọc và chia sẻ nhãn SELinux trên host phù hợp.
 
-Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Series local:
+Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Story local:
 
 ```text
-Server=localhost,14333;Database=SeriesDb;User Id=joyleebook_series;Password=<SERVICES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
+Server=localhost,14333;Database=StoryDb;User Id=joyleebook_story;Password=<SERVICES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
 ```
 
 TrustServerCertificate=True chỉ dành cho SQL local dùng chứng chỉ dev. Kiểm tra database đang có bằng quản trị, không xuất bí mật:

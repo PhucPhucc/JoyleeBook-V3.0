@@ -4,7 +4,7 @@ export async function request(baseUrl, path, options = {}) {
     return response.json();
 }
 const container = document.querySelector("#services");
-const services = [{"name":"Authentication","path":"auth"},{"name":"Series","path":"series"},{"name":"Chapters","path":"chapters"},{"name":"Library","path":"library"},{"name":"Community","path":"comments"},{"name":"Notification","path":"notifications"}];
+const services = [{"name":"Authentication","path":"auth"},{"name":"Story","path":"story"},{"name":"Chapters","path":"chapters"},{"name":"Library","path":"library"},{"name":"Community","path":"comments"},{"name":"Notification","path":"notifications"}];
 async function refresh() {
     const button = document.querySelector("#refresh");
     button.disabled = true;

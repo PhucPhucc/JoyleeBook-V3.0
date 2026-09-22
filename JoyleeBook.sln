@@ -23,7 +23,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Library.Api", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notification.Api", "services\JoyleeBook.Notification.Api\JoyleeBook.Notification.Api.csproj", "{B1B41250-5769-490D-A9B1-3EE17066B766}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Series.Api", "services\JoyleeBook.Series.Api\JoyleeBook.Series.Api.csproj", "{F7AD9E0F-9C14-40D8-9A25-53E307999D70}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.StoryService.Api", "services\JoyleeBook.StoryService.Api\JoyleeBook.StoryService.Api.csproj", "{F7AD9E0F-9C14-40D8-9A25-53E307999D70}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

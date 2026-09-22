@@ -13,7 +13,7 @@
 - Các nhóm route gốc và đường dẫn con chưa triển khai trả 404.
 - Swagger API Production trả 404 trong test tích hợp; gateway Production chạy thật tại cổng 5181 trả 404 cho toàn bộ URL Swagger/JSON của sáu service.
 - Dừng SQL Server: cả sáu API giữ liveness 200, readiness và health qua gateway trả 503 với thông báo chung.
-- Khởi động lại SQL Server, chạy lại sql-init thành công. Extended property kiểm thử trong SeriesDb còn nguyên qua restart/khởi tạo lại, sau đó đã được xóa. Named volume và sáu database được giữ nguyên; không có bảng nghiệp vụ.
+- Khởi động lại SQL Server, chạy lại sql-init thành công. Extended property kiểm thử trong StoryDb còn nguyên qua restart/khởi tạo lại, sau đó đã được xóa. Named volume và sáu database được giữ nguyên; không có bảng nghiệp vụ.
 
 ## Giới hạn kiểm tra
 

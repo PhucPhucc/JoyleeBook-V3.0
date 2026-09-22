@@ -1,12 +1,12 @@
 # Hướng Dẫn Lập Trình Frontend Blazor Server (JoyleeBook)
 
-Tài liệu này cung cấp hướng dẫn từng bước để phát triển một tính năng (Feature) mới trên frontend Blazor Server của JoyleeBook, lấy ví dụ thực tế là tính năng **CRUD Series (ReadingBook)**.
+Tài liệu này cung cấp hướng dẫn từng bước để phát triển một tính năng (Feature) mới trên frontend Blazor Server của JoyleeBook, lấy ví dụ thực tế là tính năng **CRUD Story (ReadingBook)**.
 
 ---
 
 ## 1. Cấu trúc các lớp khi viết một Feature
 
-Trong mô hình Blazor Server hiện tại, khi thêm một tính năng mới (ví dụ Quản lý Truyện - Series/ReadingBook), bạn cần làm việc ở 3 tầng chính:
+Trong mô hình Blazor Server hiện tại, khi thêm một tính năng mới (ví dụ Quản lý Truyện - Story/ReadingBook), bạn cần làm việc ở 3 tầng chính:
 
 1. **Models (DTOs)**: Nằm ở `Models/`. Định nghĩa cấu trúc dữ liệu Gửi (Request) và Nhận (Response) từ Backend/Gateway.
 2. **Services**: Nằm ở `Services/`. Chứa logic gọi API (thông qua `HttpClient`) và xử lý nghiệp vụ trước khi đưa ra UI.
@@ -14,7 +14,7 @@ Trong mô hình Blazor Server hiện tại, khi thêm một tính năng mới (v
 
 ---
 
-## 2. Ví dụ thực tế: Dựng màn hình Quản lý Series (ReadingBook)
+## 2. Ví dụ thực tế: Dựng màn hình Quản lý Story (ReadingBook)
 
 ### Bước 1: Khai báo Models
 *Đường dẫn: `Models/ReadingBook/`*
@@ -96,22 +96,22 @@ public class ReadingBookService : IReadingBookService
 
     public async Task<ApiResponse<List<ReadingBookResponse>>> GetAllAsync()
     {
-        return await _apiClient.GetAsync<List<ReadingBookResponse>>("/api/series");
+        return await _apiClient.GetAsync<List<ReadingBookResponse>>("/api/story");
     }
 
     public async Task<ApiResponse<ReadingBookResponse>> GetByIdAsync(int id)
     {
-        return await _apiClient.GetAsync<ReadingBookResponse>($"/api/series/{id}");
+        return await _apiClient.GetAsync<ReadingBookResponse>($"/api/story/{id}");
     }
 
     public async Task<ApiResponse<ReadingBookResponse>> CreateAsync(CreateReadingBookRequest request)
     {
-        return await _apiClient.PostAsync<ReadingBookResponse>("/api/series", request);
+        return await _apiClient.PostAsync<ReadingBookResponse>("/api/story", request);
     }
 
     public async Task<ApiResponse<bool>> DeleteAsync(int id)
     {
-        return await _apiClient.DeleteAsync($"/api/series/{id}");
+        return await _apiClient.DeleteAsync($"/api/story/{id}");
     }
 }
 ```
@@ -126,10 +126,10 @@ Sử dụng các component dùng chung như `JoyleePageHeader` và `JoyleeDataGr
 
 ```razor
 @page "/readingbooks"
-@inject IReadingBookService SeriesService
+@inject IReadingBookService StoryService
 @using JoyleeBook.Web.Models.ReadingBook
 
-<JoyleePageHeader Title="Danh sách Truyện" Subtitle="Quản lý toàn bộ Series">
+<JoyleePageHeader Title="Danh sách Truyện" Subtitle="Quản lý toàn bộ Story">
     <HeaderActions>
         <JoyleeButton Href="/readingbooks/create" Color="Color.Primary">Thêm Mới</JoyleeButton>
     </HeaderActions>
@@ -169,7 +169,7 @@ else
     private async Task LoadData()
     {
         isLoading = true;
-        var response = await SeriesService.GetAllAsync();
+        var response = await StoryService.GetAllAsync();
         if (response.IsSuccess)
         {
             books = response.Data;
@@ -185,7 +185,7 @@ else
     private async Task DeleteBook(int id)
     {
         // Thực tế có thể dùng JoyleeDialog để hỏi xác nhận trước khi xóa
-        var response = await SeriesService.DeleteAsync(id);
+        var response = await StoryService.DeleteAsync(id);
         if (response.IsSuccess)
         {
             await LoadData(); // Refresh UI
@@ -199,7 +199,7 @@ Sử dụng các component nhập liệu của MudBlazor (`MudTextField`) để 
 
 ```razor
 @page "/readingbooks/create"
-@inject IReadingBookService SeriesService
+@inject IReadingBookService StoryService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.ReadingBook
 
@@ -226,7 +226,7 @@ Sử dụng các component nhập liệu của MudBlazor (`MudTextField`) để 
 
     private async Task HandleSubmit()
     {
-        var response = await SeriesService.CreateAsync(request);
+        var response = await StoryService.CreateAsync(request);
         if (response.IsSuccess)
         {
             // Quay về trang danh sách sau khi thêm thành công
@@ -309,7 +309,7 @@ Không sử dụng `HttpClient` trực tiếp trong các Service nữa. Hãy s�
   var response = await _apiClient.GetAsync<List<Data>>("/api/...", ct);
   if (response.IsSuccess) { /* success logic */ }
   ```
-- **Quy tắc URL**: `url` luôn là đường dẫn tương đối (vd `/api/series`), **không được hardcode host**. `BaseAddress` chỉ cấu hình 1 lần ở DI, lấy từ `Gateway:PublicUrl` (mặc định `http://localhost:5081`):
+- **Quy tắc URL**: `url` luôn là đường dẫn tương đối (vd `/api/story`), **không được hardcode host**. `BaseAddress` chỉ cấu hình 1 lần ở DI, lấy từ `Gateway:PublicUrl` (mặc định `http://localhost:5081`):
   ```csharp
   services.AddScoped(sp => new HttpClient
   {
@@ -417,7 +417,7 @@ private HttpRequestMessage BuildRequest(HttpMethod method, string url, object? p
 
 ```csharp
 var apiClient = new Mock<IApiClient>();
-apiClient.Setup(a => a.GetAsync<List<ReadingBookResponse>>("/api/series", It.IsAny<CancellationToken>()))
+apiClient.Setup(a => a.GetAsync<List<ReadingBookResponse>>("/api/story", It.IsAny<CancellationToken>()))
          .ReturnsAsync(new ApiResponse<List<ReadingBookResponse>>
          {
              IsSuccess = true,

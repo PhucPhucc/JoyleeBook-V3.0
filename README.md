@@ -52,7 +52,7 @@ dotnet tool restore
 dotnet restore JoyleeBook.sln
 ```
 
-Trước khi scaffold, database đích phải chứa schema nghiệp vụ hoàn chỉnh và API tương ứng phải có `ConnectionStrings:Database` đúng. Không scaffold nhiều database vào cùng một API: Series chỉ đọc `SeriesDb`, Chapters chỉ đọc `ChaptersDb`, và tương tự cho bốn service còn lại.
+Trước khi scaffold, database đích phải chứa schema nghiệp vụ hoàn chỉnh và API tương ứng phải có `ConnectionStrings:Database` đúng. Không scaffold nhiều database vào cùng một API: Story chỉ đọc `StoryDb`, Chapters chỉ đọc `ChaptersDb`, và tương tự cho bốn service còn lại.
 
 Lệnh scaffold đầy đủ, cách bảo vệ generated code và quy trình cập nhật schema nằm trong [hướng dẫn phát triển service](services/Guide.md#8-thứ-tự-triển-khai-một-chức-năng-mới).
 
@@ -70,18 +70,18 @@ Lần đầu tải image và khởi tạo SQL có thể mất vài phút. SQL he
 Mở http://localhost:5080, sáu dòng cần hiện Healthy. Gateway ở http://localhost:5081. SQL dùng localhost,14333 từ host và sqlserver,1433 từ container. Tám ứng dụng container nghe 8080; Compose gốc không publish cổng API.
 
 ```bash
-curl -i http://localhost:5081/api/series/health
-curl -i http://localhost:5081/docs/series/swagger/v1/swagger.json
-docker compose logs --tail=100 series gateway sql-init
+curl -i http://localhost:5081/api/story/health
+curl -i http://localhost:5081/docs/story/swagger/v1/swagger.json
+docker compose logs --tail=100 story gateway sql-init
 ```
 
-Health thành công: HTTP 200 và `{"service":"Series","status":"Healthy"}`. Swagger: chọn GET health → Try it out → Execute. Endpoint nghiệp vụ chưa triển khai trả 404 là bình thường.
+Health thành công: HTTP 200 và `{"service":"Story","status":"Healthy"}`. Swagger: chọn GET health → Try it out → Execute. Endpoint nghiệp vụ chưa triển khai trả 404 là bình thường.
 
 Sau khi sửa code, Compose không hot reload; rebuild đúng ứng dụng:
 
 ```bash
 # Chỉ dùng --no-deps khi các dependency đã chạy:
-docker compose up -d --build --no-deps series
+docker compose up -d --build --no-deps story
 ```
 
 Dừng tạm với `docker compose stop`, chạy lại với `docker compose start`. `docker compose down` bỏ container/network nhưng giữ volume. Không dùng down -v nếu muốn giữ dữ liệu.
@@ -92,17 +92,17 @@ Dừng tạm với `docker compose stop`, chạy lại với `docker compose sta
 Đầu tiên giải phóng các cổng ứng dụng Docker, giữ SQL:
 
 ```bash
-docker compose stop frontend gateway authentication series chapters library community notification
+docker compose stop frontend gateway authentication story chapters library community notification
 docker compose up -d sqlserver
 docker compose run --rm sql-init
 dotnet restore JoyleeBook.sln
 ```
 
-Cấu hình connection string local **cho từng API** theo README của service. Ví dụ Series: sao chép file mẫu rồi mở `appsettings.Local.json` và thay `YOUR_SHARED_SERVICE_PASSWORD` bằng `SERVICES_DB_PASSWORD` trong `.env`:
+Cấu hình connection string local **cho từng API** theo README của service. Ví dụ Story: sao chép file mẫu rồi mở `appsettings.Local.json` và thay `YOUR_SHARED_SERVICE_PASSWORD` bằng `SERVICES_DB_PASSWORD` trong `.env`:
 
 ```bash
-cp services/JoyleeBook.Series.Api/appsettings.Local.example.json \
-  services/JoyleeBook.Series.Api/appsettings.Local.json
+cp services/JoyleeBook.Story.Api/appsettings.Local.example.json \
+  services/JoyleeBook.Story.Api/appsettings.Local.json
 ```
 
 Làm tương tự cho năm API còn lại. Sáu file dùng cùng mật khẩu development nhưng giữ database và login riêng. `appsettings.Local.json` chỉ được đọc trong Development khi chưa có connection string từ nguồn khác; không commit hoặc gửi file này. Production không đọc file local.
@@ -111,7 +111,7 @@ Mỗi dòng sau chạy ở **terminal riêng**; cả tám terminal đều ở g�
 
 ```bash
 dotnet watch --project services/JoyleeBook.Authentication.Api run --launch-profile http
-dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Story.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.Chapters.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.Library.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.Community.Api run --launch-profile http
@@ -127,12 +127,12 @@ Swagger trực tiếp: http://localhost:5101/swagger/index.html đến http://lo
 <a id="one-service"></a>
 ## Dev một service độc lập
 
-Ví dụ chỉ code Series: chuẩn bị `.env`, SQL và `appsettings.Local.json` như trên, sau đó:
+Ví dụ chỉ code Story: chuẩn bị `.env`, SQL và `appsettings.Local.json` như trên, sau đó:
 
 ```bash
 docker compose up -d sqlserver
 docker compose run --rm sql-init
-dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Story.Api run --launch-profile http
 ```
 
 Ở terminal khác:
@@ -140,22 +140,22 @@ dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
 ```bash
 curl -i http://localhost:5102/health/live
 curl -i http://localhost:5102/health/ready
-curl -i http://localhost:5102/api/series/health
+curl -i http://localhost:5102/api/story/health
 ```
 
-Không cần frontend/gateway hoặc năm API còn lại để debug API trực tiếp. sql-init vẫn tạo đủ sáu database vì đây là script dùng chung. Nếu toàn bộ Compose đang chạy, Series container dùng cổng nội bộ khác nên không xung đột 5102, nhưng gateway Docker vẫn gọi container Series; thay đổi local chưa xuất hiện trên trang web. Muốn kiểm tra qua trang web, dùng chế độ dưới đây.
+Không cần frontend/gateway hoặc năm API còn lại để debug API trực tiếp. sql-init vẫn tạo đủ sáu database vì đây là script dùng chung. Nếu toàn bộ Compose đang chạy, Story container dùng cổng nội bộ khác nên không xung đột 5102, nhưng gateway Docker vẫn gọi container Story; thay đổi local chưa xuất hiện trên trang web. Muốn kiểm tra qua trang web, dùng chế độ dưới đây.
 
 <a id="hybrid"></a>
 ## Dev một service cùng toàn hệ thống
 
-Chế độ hybrid phù hợp khi cần sửa đồng thời frontend và một API, nhưng frontend vẫn phải gọi được năm API còn lại mà không cần chạy hoặc sửa source code của chúng. Ví dụ dưới đây dùng Series làm API đang phát triển:
+Chế độ hybrid phù hợp khi cần sửa đồng thời frontend và một API, nhưng frontend vẫn phải gọi được năm API còn lại mà không cần chạy hoặc sửa source code của chúng. Ví dụ dưới đây dùng Story làm API đang phát triển:
 
 ```text
 Trình duyệt
   -> Frontend local :5080
   -> Gateway local :5081
        |-> Authentication Docker :5101
-       |-> Series local           :5102  (đang sửa)
+       |-> Story local           :5102  (đang sửa)
        |-> Chapters Docker        :5103
        |-> Library Docker         :5104
        |-> Community Docker       :5105
@@ -174,7 +174,7 @@ services:
     ports:
       - "127.0.0.1:5101:8080"
 
-  series:
+  story:
     ports:
       - "127.0.0.1:5102:8080"
 
@@ -201,14 +201,14 @@ File này chỉ bổ sung ánh xạ cổng trên máy dev; không thay đổi Do
 docker compose -f docker-compose.yml -f docker-compose.hybrid.yml config --quiet
 ```
 
-### 2. Chuẩn bị Series chạy local
+### 2. Chuẩn bị Story chạy local
 
-Tạo `services/JoyleeBook.Series.Api/appsettings.Local.json` theo phần [Code toàn bộ bằng dotnet watch](#local). Dùng đúng mật khẩu service trong `.env`; không commit hoặc đưa nội dung file này vào log.
+Tạo `services/JoyleeBook.Story.Api/appsettings.Local.json` theo phần [Code toàn bộ bằng dotnet watch](#local). Dùng đúng mật khẩu service trong `.env`; không commit hoặc đưa nội dung file này vào log.
 
 Nếu toàn bộ hệ thống Docker đang chạy, dừng ba container sẽ được thay bằng tiến trình local:
 
 ```bash
-docker compose stop frontend gateway series
+docker compose stop frontend gateway story
 ```
 
 Lệnh `stop` không xóa container, network hoặc named volume SQL.
@@ -220,7 +220,7 @@ docker compose -f docker-compose.yml -f docker-compose.hybrid.yml \
   up -d authentication chapters library community notification
 ```
 
-Compose sẽ khởi động SQL Server, chạy `sql-init` và chạy năm API cần dùng. Không thêm `series` vào lệnh này vì Series sẽ chạy local trên cùng cổng `5102`.
+Compose sẽ khởi động SQL Server, chạy `sql-init` và chạy năm API cần dùng. Không thêm `story` vào lệnh này vì Story sẽ chạy local trên cùng cổng `5102`.
 
 Có thể xác nhận các container cần thiết đã sẵn sàng:
 
@@ -237,7 +237,7 @@ Mở ba terminal tại gốc solution.
 Terminal 1 — API đang sửa:
 
 ```bash
-dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Story.Api run --launch-profile http
 ```
 
 Terminal 2 — Gateway:
@@ -252,27 +252,27 @@ Terminal 3 — Frontend:
 dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
-Mở http://localhost:5080. JavaScript của frontend vẫn gọi duy nhất Gateway tại `http://localhost:5081`; Gateway chuyển request Series tới code local và chuyển request của năm service còn lại tới các cổng Docker đã publish.
+Mở http://localhost:5080. JavaScript của frontend vẫn gọi duy nhất Gateway tại `http://localhost:5081`; Gateway chuyển request Story tới code local và chuyển request của năm service còn lại tới các cổng Docker đã publish.
 
 Kiểm tra nhanh đường đi qua Gateway:
 
 ```bash
-curl -i http://localhost:5081/api/series/health
+curl -i http://localhost:5081/api/story/health
 curl -i http://localhost:5081/api/chapters/health
 curl -i http://localhost:5081/api/notifications/health
 ```
 
 ### 5. Đổi API đang phát triển
 
-Ví dụ chuyển từ Series sang Chapters:
+Ví dụ chuyển từ Story sang Chapters:
 
-1. Nhấn Ctrl+C để dừng Series local.
-2. Chạy lại Series bằng Docker.
+1. Nhấn Ctrl+C để dừng Story local.
+2. Chạy lại Story bằng Docker.
 3. Dừng Chapters container để giải phóng cổng `5103`.
 4. Chuẩn bị `appsettings.Local.json` và chạy Chapters local.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.hybrid.yml up -d series
+docker compose -f docker-compose.yml -f docker-compose.hybrid.yml up -d story
 docker compose -f docker-compose.yml -f docker-compose.hybrid.yml stop chapters
 dotnet watch --project services/JoyleeBook.Chapters.Api run --launch-profile http
 ```
@@ -292,7 +292,7 @@ Compose sẽ chạy lại Frontend, Gateway và cả sáu API trong Docker, đ�
 ### Giới hạn và lỗi thường gặp
 
 - Không chạy đồng thời container và tiến trình local của cùng một API; cả hai sẽ tranh cùng cổng host.
-- Không chạy Gateway trong Docker theo hướng dẫn này. `localhost:5102` bên trong Gateway container là chính container Gateway, không phải Series trên máy host.
+- Không chạy Gateway trong Docker theo hướng dẫn này. `localhost:5102` bên trong Gateway container là chính container Gateway, không phải Story trên máy host.
 - Không cho frontend gọi trực tiếp các cổng `5101`–`5106`; mọi request frontend vẫn đi qua Gateway và `wwwroot/js/api-client.js`.
 - Docker chỉ cung cấp những endpoint đã có trong service. Nếu API nghiệp vụ của service khác chưa được triển khai, cần thống nhất HTTP contract rồi dùng mock server hoặc chờ service thật; health check thành công không có nghĩa CRUD đã tồn tại.
 - Khi kết thúc, nhấn Ctrl+C cho ba tiến trình local. Có thể dùng `docker compose stop` để dừng container mà vẫn giữ dữ liệu SQL.
@@ -326,7 +326,7 @@ Kiểm tra HTTP/container và trình duyệt theo phạm vi thay đổi. [Verifi
 - [Frontend — Blazor Web App](frontend/JoyleeBook.Web/README.md)
 - [Gateway — YARP](gateway/JoyleeBook.Gateway/README.md)
 - [Authentication API](services/JoyleeBook.Authentication.Api/README.md)
-- [Series API](services/JoyleeBook.Series.Api/README.md)
+- [Story API](services/JoyleeBook.Story.Api/README.md)
 - [Chapters API](services/JoyleeBook.Chapters.Api/README.md)
 - [Library API](services/JoyleeBook.Library.Api/README.md)
 - [Community API](services/JoyleeBook.Community.Api/README.md)
@@ -337,7 +337,7 @@ Kiểm tra HTTP/container và trình duyệt theo phạm vi thay đổi. [Verifi
 Các cổng local/health API:
 
 - Authentication: 5101, /api/auth/health; Swagger gateway: http://localhost:5081/docs/authentication/swagger/index.html
-- Series: 5102, /api/series/health; Swagger gateway: http://localhost:5081/docs/series/swagger/index.html
+- Story: 5102, /api/story/health; Swagger gateway: http://localhost:5081/docs/story/swagger/index.html
 - Chapters: 5103, /api/chapters/health; Swagger gateway: http://localhost:5081/docs/chapters/swagger/index.html
 - Library: 5104, /api/library/health; Swagger gateway: http://localhost:5081/docs/library/swagger/index.html
 - Community: 5105, /api/comments/health; Swagger gateway: http://localhost:5081/docs/community/swagger/index.html
