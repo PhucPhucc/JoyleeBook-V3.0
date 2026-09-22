@@ -1,0 +1,43 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.Entities;
+using JoyleeBook.Authentication.Api.Options;
+using JoyleeBook.Authentication.Api.Services.Interfaces;
+
+namespace JoyleeBook.Authentication.Api.Services;
+
+public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider) : IJwtTokenService
+{
+    private readonly JwtOptions jwt = options.Value;
+
+    public SignInResponse CreateAccessToken(UserAccount account)
+    {
+        var issuedAt = timeProvider.GetUtcNow();
+        var expiresAt = issuedAt.AddMinutes(jwt.AccessTokenMinutes);
+        var credentials = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            SecurityAlgorithms.HmacSha256);
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, account.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, account.Id.ToString()),
+            new Claim(JwtRegisteredClaimNames.UniqueName, account.Username),
+            new Claim(ClaimTypes.Name, account.Username),
+            new Claim(ClaimTypes.Role, account.Role),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+        var token = new JwtSecurityToken(
+            issuer: jwt.Issuer,
+            audience: jwt.Audience,
+            claims: claims,
+            notBefore: issuedAt.UtcDateTime,
+            expires: expiresAt.UtcDateTime,
+            signingCredentials: credentials);
+
+        return new SignInResponse(new JwtSecurityTokenHandler().WriteToken(token), "Bearer", expiresAt);
+    }
+}

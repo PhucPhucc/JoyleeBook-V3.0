@@ -12,7 +12,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Code toàn bộ bằng dotnet watch](#local): SQL chạy Docker, tám ứng dụng chạy local.
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): frontend, gateway và một API local; năm API còn lại chạy bằng Docker.
-- [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
+- [Đồng bộ model theo Code First](#code-first): Authentication dùng Code First.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Blazor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
@@ -32,7 +32,7 @@ dotnet --list-sdks
 node --version
 ```
 
-Tạo cấu hình Docker local nếu chưa có; mở `.env` bằng editor và điền hai mật khẩu: một cho tài khoản quản trị `sa`, một dùng chung cho sáu login service:
+Tạo cấu hình Docker local nếu chưa có; mở `.env` bằng editor và điền hai mật khẩu cùng một JWT signing key ngẫu nhiên dài ít nhất 32 byte: một mật khẩu cho tài khoản quản trị `sa`, một dùng chung cho sáu login service và `JWT_SIGNING_KEY` cho Authentication:
 
 ```bash
 [ -f .env ] || cp .env.example .env
@@ -44,9 +44,17 @@ chmod 600 .env
 `.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. `sql-init` chỉ tạo database/login và đồng bộ mật khẩu sáu login service; nó không tạo schema nghiệp vụ từ database hoàn chỉnh của nhóm.
 
 <a id="database-first"></a>
-## Đồng bộ model theo Database First
+## Quản lý schema trong giai đoạn chuyển tiếp
 
-JoyleeBook dùng Database First: schema SQL Server được quản lý là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema.
+`JoyleeBook.Authentication.Api` dùng EF Core Code First và migration trong `Data/Migrations`. Năm service Series, Chapters, Library, Community và Notification vẫn dùng Database First trong giai đoạn chuyển tiếp: schema SQL Server là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng `EnsureCreated` ở bất kỳ service nào và không tạo migration cho năm service chưa được chuyển đổi.
+
+Áp dụng schema Authentication sau khi cấu hình `ConnectionStrings:Database` và `Jwt:Key`:
+
+```bash
+dotnet ef database update \
+  --project services/JoyleeBook.Authentication.Api \
+  --startup-project services/JoyleeBook.Authentication.Api
+```
 
 Trên máy mới, khôi phục local tool và package trước:
 
