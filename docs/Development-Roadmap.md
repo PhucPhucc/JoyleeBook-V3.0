@@ -5,7 +5,7 @@ Tài liệu này hướng dẫn phát triển JoyleeBook theo hướng microserv
 ## Hiện trạng
 
 ```text
-Browser → Razor Pages + JavaScript → YARP Gateway → Authentication API → AuthenticationDb
+Browser → Blazor Web App (Interactive Server) + JavaScript → YARP Gateway → Authentication API → AuthenticationDb
 ```
 
 Hiện tại chỉ có Authentication. Các domain khác sẽ được thêm thành microservice và database riêng khi có user story tương ứng.

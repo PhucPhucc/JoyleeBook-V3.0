@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn sử dụng và phát triển
 
-JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Blazor Web App (Interactive Server) + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
 
 Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 
@@ -13,7 +13,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): frontend, gateway và một API local; năm API còn lại chạy bằng Docker.
 - [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
-- [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Razor local.
+- [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Blazor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
 - [Production](#production): chuẩn bị hạ tầng, build image, phát hành và rollback.
@@ -310,7 +310,7 @@ docker compose stop frontend
 dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
-Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 nên CORS mặc định vẫn đúng. Sửa Razor/CSS/JavaScript và reload trang. Nếu đổi cổng frontend, phải đổi Frontend:Origin trên gateway. Chỉ sửa gateway thì xem [README Gateway](gateway/JoyleeBook.Gateway/README.md); không trỏ gateway local tới tên DNS chỉ có trong mạng Docker.
+Gateway và các dependency chạy Docker; frontend local ở 5080 gọi 5081 nên CORS mặc định vẫn đúng. Sửa component `.razor`, CSS hoặc JavaScript rồi reload trang. Nếu đổi cổng frontend, phải đổi Frontend:Origin trên gateway. Chỉ sửa gateway thì xem [README Gateway](gateway/JoyleeBook.Gateway/README.md); không trỏ gateway local tới tên DNS chỉ có trong mạng Docker.
 
 <a id="testing"></a>
 ## Chạy test và kiểm tra trước khi bàn giao
@@ -347,7 +347,7 @@ Kiểm tra trình duyệt riêng: sáu trạng thái Healthy, các Swagger mở 
 <a id="projects"></a>
 ## README từng project
 
-- [Frontend — Razor Pages](frontend/JoyleeBook.Web/README.md)
+- [Frontend — Blazor Web App](frontend/JoyleeBook.Web/README.md)
 - [Gateway — YARP](gateway/JoyleeBook.Gateway/README.md)
 - [Authentication API](services/JoyleeBook.Authentication.Api/README.md)
 - [Series API](services/JoyleeBook.Series.Api/README.md)

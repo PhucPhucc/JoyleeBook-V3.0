@@ -1,22 +1,24 @@
-# JoyleeBook.Web — Razor Pages và JavaScript
+# JoyleeBook.Web — Blazor Web App và JavaScript
 
 Frontend net8.0 phục vụ trang kiểm tra kết nối JoyleeBook. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
 
 ## Luồng hoạt động
 
-1. Program.cs đăng ký Razor Pages, phục vụ tài nguyên wwwroot và /health/live.
-2. GET / chạy Pages/Index.cshtml.cs. IndexModel đọc Gateway:PublicUrl, dùng môi trường để quyết định có hiển thị liên kết Swagger.
-3. Index.cshtml dựng HTML và data-gateway/data-docs; _Layout.cshtml tải CSS và script của trang.
-4. Trình duyệt tải wwwroot/js/api-client.js. Hàm request dùng fetch, timeout mặc định 10 giây, ném lỗi khi HTTP không thành công.
-5. Script gửi đồng thời sáu health request tới gateway, cập nhật trạng thái và cung cấp nút Kiểm tra lại. Không tự refresh định kỳ.
+1. `Program.cs` đăng ký Razor Components với Interactive Server render mode, phục vụ tài nguyên `wwwroot` và `/health/live`.
+2. `App.razor` là root component, chứa router và HTML shell của ứng dụng.
+3. Các trang nằm trong `Components/Pages` dưới dạng component `.razor`; layout và component dùng chung nằm trong `Components/Layout` và `Components/Shared`.
+4. Các component gọi service C# để dùng API client; JavaScript dùng `wwwroot/js/api-client.js` cho những tương tác phía trình duyệt cần thiết.
+5. MudBlazor được đăng ký trong `Program.cs` và dùng bởi các component giao diện.
 6. Chỉ trong Development mới có các liên kết Swagger.
 
-Frontend không có DbContext, không nhận mật khẩu SQL và không gọi database. /health/live chỉ nói tiến trình web đang chạy, không nói sáu API khỏe. Trang chưa có đăng nhập, tủ sách hay trình đọc; các folder Pages/Series, Reading, Account, Library, Admin là chỗ dành cho phát triển sau.
+Frontend không có DbContext, không nhận mật khẩu SQL và không gọi database. `/health/live` chỉ nói tiến trình web đang chạy, không nói sáu API khỏe. Trang chưa có đầy đủ đăng nhập, tủ sách hay trình đọc; các component trong `Components/Pages` là nơi phát triển các màn hình tương ứng.
 
 ## Chỗ sửa code
 
-- Pages/Index.cshtml, Index.cshtml.cs: HTML và cấu hình trang chủ.
-- Pages/Shared/_Layout.cshtml: khung trang; _ViewImports.cshtml và _ViewStart.cshtml: import/layout Razor.
+- Components/Pages/*.razor: các trang Blazor có route.
+- Components/Layout/*.razor: khung trang và điều hướng.
+- Components/Shared/*.razor: component giao diện dùng chung.
+- App.razor và _Imports.razor: root component, router và import dùng chung.
 - wwwroot/css/site.css: CSS; wwwroot/js/api-client.js: HTTP helper và logic trang trạng thái.
 - wwwroot/images: ảnh; chưa có bundler/package.json hoặc npm install.
 - appsettings.json: Gateway:PublicUrl mặc định http://localhost:5081.
@@ -35,7 +37,7 @@ dotnet watch run --launch-profile http
 
 Mở http://localhost:5080. Profile http đặt Development; Ctrl+C dừng. Khi sửa CSS/JS mà trình duyệt giữ bản cũ, mở DevTools tắt cache hoặc hard reload. Nếu chỉ sửa bố cục, frontend vẫn chạy khi backend chưa chạy, nhưng trạng thái sẽ báo không sẵn sàng.
 
-Trong IDE chạy project với profile http; breakpoint ở PageModel chỉ bắt request dựng trang. Các fetch sau khi trang tải chạy ở trình duyệt; xem tab Network/Console và debug API ở service đích.
+Trong IDE chạy project với profile http; breakpoint trong component hoặc service frontend bắt các luồng xử lý tương ứng. Xem tab Network/Console để kiểm tra request phía trình duyệt và debug API ở service đích.
 
 ## Chạy toàn bộ local hoặc Docker
 

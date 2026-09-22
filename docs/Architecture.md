@@ -5,14 +5,14 @@ Tài liệu chuyển từ `outputs/Architecture.md` của bản thiết kế g�
 
 ## 1. Kiến trúc tổng thể
 
-- **Frontend:** ASP.NET Core Razor Pages kết hợp JavaScript.
+- **Frontend:** ASP.NET Core Blazor Web App trên .NET 8, dùng Interactive Server Components và JavaScript.
 - **Gateway:** ASP.NET Core + YARP, nhận request API từ frontend và chuyển tới service phù hợp.
 - **Backend:** 6 project ASP.NET Core Web API độc lập: Authentication, Series, Chapters, Library, Community, Notification.
 - **Database:** một SQL Server container chứa 6 database riêng, mỗi service sở hữu một database.
 - **Docker Compose:** cấu hình và khởi động toàn bộ hệ thống.
 
 ```text
-Trình duyệt --> Razor Pages: tải HTML, CSS và JavaScript
+Trình duyệt --> Blazor Web App: render component và tải CSS, JavaScript
 JavaScript --> YARP Gateway
                   ├── Authentication API --> AuthenticationDb
                   ├── Series API         --> SeriesDb
@@ -26,7 +26,7 @@ Các database nằm trong cùng SQL Server container.
 
 Các service có thể build, chạy và triển khai độc lập. Mỗi service chỉ truy cập trực tiếp database của mình; khi cần dữ liệu service khác thì gọi API, không join bảng hoặc tạo foreign key xuyên database. Việc dùng chung SQL Server là lựa chọn hạ tầng cho đồ án, đồng nghĩa các database cùng phụ thuộc vào instance này.
 
-Gateway không xử lý nghiệp vụ hoặc truy cập database. Nếu Razor PageModel cần gọi backend từ server, lời gọi cũng đi qua gateway.
+Gateway không xử lý nghiệp vụ hoặc truy cập database. Các Blazor component gọi backend qua gateway; frontend không truy cập trực tiếp database.
 
 ## 2. Cấu trúc repository
 
@@ -77,7 +77,7 @@ JoyleeBook/
 - **Community:** bình luận, đánh giá và báo cáo nội dung vi phạm.
 - **Notification:** thông báo cá nhân, số lượng chưa đọc và đánh dấu đã đọc.
 
-## 3. Cấu trúc project Razor Pages
+## 3. Cấu trúc project Blazor Web App
 
 ```text
 JoyleeBook.Web/
@@ -87,19 +87,16 @@ JoyleeBook.Web/
 ├── appsettings.Development.json
 ├── Dockerfile
 │
-├── Pages/
-│   ├── Shared/
-│   │   ├── _Layout.cshtml
-│   │   └── _ValidationScriptsPartial.cshtml
-│   ├── Index.cshtml
-│   ├── Index.cshtml.cs
-│   ├── Series/
-│   ├── Reading/
-│   ├── Account/
-│   ├── Library/
-│   ├── Admin/
-│   ├── _ViewImports.cshtml
-│   └── _ViewStart.cshtml
+├── Components/
+│   ├── Pages/
+│   │   ├── ReadingBook/
+│   │   ├── Chapter/
+│   │   ├── Category/
+│   │   └── User/
+│   ├── Layout/
+│   └── Shared/
+├── App.razor
+├── _Imports.razor
 │
 ├── wwwroot/
 │   ├── css/
@@ -114,10 +111,11 @@ JoyleeBook.Web/
     └── launchSettings.json
 ```
 
-- `.cshtml`: HTML và cú pháp Razor để dựng giao diện.
-- `.cshtml.cs`: PageModel, xử lý phía server của trang.
-- `Pages/Shared`: layout và thành phần giao diện dùng chung.
-- `wwwroot`: tài nguyên tĩnh; JavaScript gọi API qua gateway và xử lý tương tác.
+- `.razor`: Blazor page và component, kết hợp markup với C#.
+- `App.razor`: root component, router và HTML shell của ứng dụng.
+- `Components/Layout` và `Components/Shared`: layout và component dùng chung.
+- `wwwroot`: tài nguyên tĩnh; JavaScript hỗ trợ tương tác và gọi API qua gateway khi cần.
+- `Program.cs`: đăng ký Razor Components, Interactive Server render mode và MudBlazor.
 - `api-client.js`: tập trung địa chỉ gateway và cách gửi/nhận HTTP dùng chung.
 - Frontend không chứa DbContext hoặc truy cập SQL Server.
 
