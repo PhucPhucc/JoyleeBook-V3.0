@@ -249,6 +249,8 @@ Ví dụ một thành viên nhận `JoyleeBook.Series.Api` và triển khai ch�
 
 ### 8.1. Người nhận một service bắt đầu từ đâu?
 
+> Trạng thái chuyển tiếp: Authentication dùng EF Core Code First và migration trong `Data/Migrations`. Hướng dẫn scaffold dưới đây áp dụng cho Series, Chapters, Library, Community và Notification cho đến khi story chuyển đổi Code First riêng hoàn tất; không dùng nó để ghi đè model Authentication.
+
 Trước khi code, người nhận Series phải xác nhận đủ bốn điều:
 
 1. Nghiệp vụ và dữ liệu thực sự thuộc Series service.

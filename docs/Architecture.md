@@ -211,9 +211,9 @@ Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` t
 
 Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
 
-Solution có 8 ứng dụng và 6 project kiểm thử hạ tầng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. SeriesController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+Solution có 8 ứng dụng và 6 project kiểm thử. Authentication API có account model, endpoint `POST /api/auth/sign-in` và access JWT; chưa có đăng ký, refresh token hoặc authorization xuyên service. Năm API còn lại chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh và hiện chỉ có HealthController.
 
-JoyleeBook dùng Database First. Schema SQL Server được quản lý là nguồn sự thật; thay đổi schema bằng SQL script có version hoặc quy trình database được kiểm soát, sau đó dùng `dotnet ef dbcontext scaffold` để đồng bộ code của đúng service. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema. Generated entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
+Authentication dùng EF Core Code First và migration riêng. Series, Chapters, Library, Community và Notification tiếp tục dùng Database First cho đến story chuyển đổi kiến trúc riêng: schema SQL Server được quản lý là nguồn sự thật và model được đồng bộ bằng `dotnet ef dbcontext scaffold`. Không service nào dùng `EnsureCreated`; không tạo migration cho service chưa chuyển đổi. Entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
 
 Mỗi API đăng ký DbContext SQL Server riêng. /health/live độc lập database; /health/ready và /api/<prefix>/health trả 503 khi mất kết nối và không trả chi tiết lỗi. Authentication dùng prefix auth, Community dùng comments, Notification dùng notifications.
 

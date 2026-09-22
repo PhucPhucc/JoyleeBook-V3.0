@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn sử dụng và phát triển
 
-JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và kiểm thử hạ tầng; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Authentication API đã có backend đăng nhập bằng username/password và phát access JWT; chưa có frontend đăng nhập, đăng ký, refresh token, CRUD truyện hoặc giao diện đọc truyện. Các chức năng khác nêu trong Architecture.md là định hướng mở rộng.
 
 Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 
@@ -12,7 +12,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Code toàn bộ bằng dotnet watch](#local): SQL chạy Docker, tám ứng dụng chạy local.
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): frontend, gateway và một API local; năm API còn lại chạy bằng Docker.
-- [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
+- [Quản lý schema](#database-first): Authentication dùng Code First; năm service còn lại tạm thời dùng Database First.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Razor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Chạy test](#testing): xUnit, smoke HTTP và kiểm tra database.
@@ -32,7 +32,7 @@ dotnet --list-sdks
 node --version
 ```
 
-Tạo cấu hình Docker local nếu chưa có; mở `.env` bằng editor và điền hai mật khẩu: một cho tài khoản quản trị `sa`, một dùng chung cho sáu login service:
+Tạo cấu hình Docker local nếu chưa có; mở `.env` bằng editor và điền hai mật khẩu cùng một JWT signing key ngẫu nhiên dài ít nhất 32 byte: một mật khẩu cho tài khoản quản trị `sa`, một dùng chung cho sáu login service và `JWT_SIGNING_KEY` cho Authentication:
 
 ```bash
 [ -f .env ] || cp .env.example .env
@@ -44,9 +44,17 @@ chmod 600 .env
 `.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. `sql-init` chỉ tạo database/login và đồng bộ mật khẩu sáu login service; nó không tạo schema nghiệp vụ từ database hoàn chỉnh của nhóm.
 
 <a id="database-first"></a>
-## Đồng bộ model theo Database First
+## Quản lý schema trong giai đoạn chuyển tiếp
 
-JoyleeBook dùng Database First: schema SQL Server được quản lý là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema.
+`JoyleeBook.Authentication.Api` dùng EF Core Code First và migration trong `Data/Migrations`. Năm service Series, Chapters, Library, Community và Notification vẫn dùng Database First trong giai đoạn chuyển tiếp: schema SQL Server là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng `EnsureCreated` ở bất kỳ service nào và không tạo migration cho năm service chưa được chuyển đổi.
+
+Áp dụng schema Authentication sau khi cấu hình `ConnectionStrings:Database` và `Jwt:Key`:
+
+```bash
+dotnet ef database update \
+  --project services/JoyleeBook.Authentication.Api \
+  --startup-project services/JoyleeBook.Authentication.Api
+```
 
 Trên máy mới, khôi phục local tool và package trước:
 
