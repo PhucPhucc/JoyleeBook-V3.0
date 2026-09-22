@@ -18,7 +18,7 @@ Một service là một ứng dụng ASP.NET Core độc lập. Toàn bộ proje
 Mỗi service có trách nhiệm:
 
 - Sở hữu một nhóm nghiệp vụ rõ ràng.
-- Sở hữu database riêng; `DbContext`, entity và mapping được scaffold từ database đó.
+- Sở hữu database riêng; phương thức quản lý schema theo trạng thái chuyển tiếp của service, còn truy cập dữ liệu nghiệp vụ luôn đi qua repository của chính service.
 - Cung cấp API HTTP cho frontend hoặc service khác.
 - Có thể build, chạy, kiểm thử và triển khai độc lập.
 - Không tham chiếu project, entity hoặc `DbContext` của service khác.
@@ -37,6 +37,11 @@ JoyleeBook.Series.Api/
 │   ├── Interfaces/
 │   │   └── ISeriesService.cs
 │   └── SeriesService.cs
+│
+├── Repositories/
+│   ├── Interfaces/
+│   │   └── ISeriesRepository.cs
+│   └── SeriesRepository.cs
 │
 ├── DTOs/
 │   └── Series/
@@ -76,10 +81,14 @@ flowchart LR
     B --> C["SeriesController"]
     C --> D["ISeriesService"]
     D --> E["SeriesService"]
-    E --> F["SeriesDbContext"]
-    F --> G[("SeriesDb")]
-    G --> F["SeriesResponse DTO"]
-    F --> C
+    E --> F["ISeriesRepository"]
+    F --> G["SeriesRepository"]
+    G --> H["SeriesDbContext"]
+    H --> I[("SeriesDb")]
+    I --> H
+    H --> G
+    G --> E
+    E --> C["SeriesResponse DTO"]
     C -->|"HTTP 201 Created"| B
     B --> A
 ```
@@ -91,9 +100,9 @@ Luồng xử lý:
 3. ASP.NET Core chuyển JSON thành `CreateSeriesRequest`.
 4. `SeriesController` kiểm tra request ở mức HTTP rồi gọi `ISeriesService`.
 5. `SeriesService` kiểm tra quy tắc nghiệp vụ.
-6. Service tạo entity `NovelSeries`.
-7. `SeriesDbContext` dùng EF Core ghi entity vào `SeriesDb`.
-8. Service chuyển kết quả thành `SeriesResponse`.
+6. Service tạo entity `NovelSeries` và gọi `ISeriesRepository`.
+7. `SeriesRepository` dùng `SeriesDbContext` để ghi entity vào `SeriesDb`.
+8. Repository trả dữ liệu cho service; service chuyển kết quả thành `SeriesResponse`.
 9. Controller trả `201 Created`.
 10. Gateway chuyển response về frontend.
 
@@ -197,10 +206,19 @@ Phạm vi sở hữu dữ liệu:
 
 - Chứa quy tắc nghiệp vụ và điều phối thao tác dữ liệu.
 - Dùng async cho mọi thao tác I/O.
-- Truyền `CancellationToken` đến EF Core và HTTP client.
+- Chỉ truy cập dữ liệu qua repository; không inject hoặc gọi `DbContext`/`DbSet` trực tiếp.
+- Truyền `CancellationToken` đến repository và HTTP client.
 - Không trả `IActionResult`.
 - Không phụ thuộc vào controller.
 - Dùng transaction khi nhiều thay đổi trong cùng database phải thành công cùng nhau.
+
+### Repository
+
+- Interface nằm trong `Repositories/Interfaces`; implementation nằm trong `Repositories`.
+- Chỉ repository nghiệp vụ được inject `DbContext` trực tiếp.
+- Thiết kế method theo aggregate/use case, ví dụ `FindBySlugAsync` hoặc `AddAsync`; không tạo generic CRUD repository chỉ để bọc `DbSet`.
+- Không chứa quy tắc nghiệp vụ, không trả `IActionResult` và không dùng DTO HTTP làm model lưu trữ.
+- Dùng async và truyền `CancellationToken` đến EF Core.
 
 ### DTO
 
@@ -226,12 +244,16 @@ Service interface
     ↓
 Service implementation
     ↓
+Repository interface
+    ↓
+Repository implementation
+    ↓
 DbContext và Entity
     ↓
 Database riêng của service
 ```
 
-Không tạo chiều phụ thuộc ngược như `DbContext → Service` hoặc `Entity → Controller`.
+Không tạo phụ thuộc ngược từ repository về service/controller, từ `DbContext` về repository/service hoặc từ entity về controller. Controller và service nghiệp vụ không được truy cập `DbContext` trực tiếp.
 
 ## 7. Validation và xử lý lỗi
 
@@ -333,18 +355,50 @@ public interface ISeriesService
 }
 ```
 
-**Bước 3 — service implementation:** tạo `Services/SeriesService.cs`, dùng generated `SeriesDbContext` và entity. Đây là nơi xử lý quy tắc nghiệp vụ, kiểm tra trùng và mapping entity sang DTO.
+**Bước 3 — repository:** tạo `Repositories/Interfaces/ISeriesRepository.cs` và `Repositories/SeriesRepository.cs`. Repository giữ toàn bộ EF Core query/write; service không biết `SeriesDbContext`.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using JoyleeBook.Series.Api.Data;
+using JoyleeBook.Series.Api.Entities;
+using JoyleeBook.Series.Api.Repositories.Interfaces;
+
+namespace JoyleeBook.Series.Api.Repositories.Interfaces
+{
+    public interface ISeriesRepository
+    {
+        Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken);
+        Task AddAsync(NovelSeries entity, CancellationToken cancellationToken);
+    }
+}
+
+namespace JoyleeBook.Series.Api.Repositories
+{
+    public sealed class SeriesRepository(SeriesDbContext dbContext) : ISeriesRepository
+    {
+        public Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken) =>
+            dbContext.Set<NovelSeries>().AnyAsync(item => item.Slug == slug, cancellationToken);
+
+        public async Task AddAsync(NovelSeries entity, CancellationToken cancellationToken)
+        {
+            dbContext.Add(entity);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+}
+```
+
+**Bước 4 — service implementation:** tạo `Services/SeriesService.cs`. Service xử lý quy tắc nghiệp vụ và mapping DTO/entity, nhưng chỉ gọi `ISeriesRepository` để đọc/ghi dữ liệu.
+
+```csharp
 using JoyleeBook.Series.Api.DTOs.Series;
 using JoyleeBook.Series.Api.Entities;
+using JoyleeBook.Series.Api.Repositories.Interfaces;
 using JoyleeBook.Series.Api.Services.Interfaces;
 
 namespace JoyleeBook.Series.Api.Services;
 
-public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
+public sealed class SeriesService(ISeriesRepository repository) : ISeriesService
 {
     public async Task<SeriesResponse> CreateAsync(
         CreateSeriesRequest request,
@@ -353,24 +407,11 @@ public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
         var title = request.Title.Trim();
         var slug = CreateSlug(title);
 
-        if (await dbContext.Set<NovelSeries>()
-            .AnyAsync(item => item.Slug == slug, cancellationToken))
-        {
+        if (await repository.SlugExistsAsync(slug, cancellationToken))
             throw new InvalidOperationException("Series slug already exists.");
-        }
 
-        var entity = new NovelSeries
-        {
-            Id = Guid.NewGuid(),
-            Title = title,
-            Slug = slug,
-            Description = request.Description?.Trim(),
-            Status = "ongoing",
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        dbContext.Add(entity);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        var entity = new NovelSeries { Id = Guid.NewGuid(), Title = title, Slug = slug };
+        await repository.AddAsync(entity, cancellationToken);
 
         return new SeriesResponse(
             entity.Id,
@@ -390,13 +431,14 @@ public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
 
 Exception trong ví dụ chỉ minh họa nơi phát hiện conflict. Trước khi hoàn thiện API, ánh xạ conflict sang `409 ProblemDetails` bằng cơ chế xử lý lỗi tập trung; không để exception nghiệp vụ trở thành `500` và không bắt mọi exception rồi trả `400`.
 
-**Bước 4 — đăng ký dependency:** thêm vào `Program.cs`:
+**Bước 5 — đăng ký dependency:** thêm vào `Program.cs`:
 
 ```csharp
+builder.Services.AddScoped<ISeriesRepository, SeriesRepository>();
 builder.Services.AddScoped<ISeriesService, SeriesService>();
 ```
 
-**Bước 5 — controller:** tạo `Controllers/SeriesController.cs`. Controller chỉ phụ trách HTTP và chuyển xử lý xuống service.
+**Bước 6 — controller:** tạo `Controllers/SeriesController.cs`. Controller chỉ phụ trách HTTP và chuyển xử lý xuống service.
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;

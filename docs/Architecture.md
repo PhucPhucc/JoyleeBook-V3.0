@@ -177,6 +177,11 @@ JoyleeBook.Series.Api/
 │   │   └── ISeriesService.cs
 │   └── SeriesService.cs
 │
+├── Repositories/
+│   ├── Interfaces/
+│   │   └── ISeriesRepository.cs
+│   └── SeriesRepository.cs
+│
 ├── DTOs/
 │   └── Series/
 │       ├── CreateSeriesRequest.cs
@@ -197,13 +202,14 @@ JoyleeBook.Series.Api/
 
 - **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
 - **Services:** quy tắc nghiệp vụ của service.
+- **Repositories:** đóng gói truy vấn/lưu dữ liệu theo aggregate hoặc use case; chỉ repository nghiệp vụ được truy cập `DbContext` trực tiếp.
 - **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
 - **Entities:** mô hình dữ liệu nội bộ được scaffold từ database; có thể dùng partial class ở file riêng cho phần mở rộng không được ghi đè.
 - **Data:** generated DbContext và mapping scaffold riêng từ `SeriesDb`; không chứa EF Migrations.
 - **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
 - **Dockerfile:** build/publish và đóng gói service thành image độc lập.
 
-Các service khác áp dụng cấu trúc tương tự, sở hữu database riêng và chỉ scaffold `DbContext`/entity từ database đó. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Series.Api` mới là một microservice**.
+Các service khác áp dụng cấu trúc tương tự theo chiều `Controller → Service → Repository → DbContext`, sở hữu database riêng và chỉ scaffold `DbContext`/entity từ database đó. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Series.Api` mới là một microservice**.
 
 Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `SeriesId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
 

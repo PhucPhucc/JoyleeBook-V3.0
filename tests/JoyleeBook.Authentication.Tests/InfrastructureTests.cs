@@ -13,8 +13,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using JoyleeBook.Authentication.Api.Data;
+using JoyleeBook.Authentication.Api.Controllers;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.Entities;
+using JoyleeBook.Authentication.Api.Repositories.Interfaces;
+using JoyleeBook.Authentication.Api.Services;
 using Xunit;
 
 namespace JoyleeBook.Authentication.Tests;
@@ -245,6 +248,31 @@ public sealed class InfrastructureTests
         using var scope = app.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
         Assert.Empty(await database.RevokedAccessTokens.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public void Business_flow_preserves_controller_service_repository_boundaries()
+    {
+        var controllerDependencies = typeof(AuthenticationController).GetConstructors().Single()
+            .GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .ToArray();
+        Assert.DoesNotContain(controllerDependencies, type => type == typeof(AuthenticationDbContext));
+        Assert.DoesNotContain(controllerDependencies, type => type.Namespace?.Contains("Repositories") == true);
+
+        var authenticationDependencies = typeof(AuthenticationService).GetConstructors().Single()
+            .GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .ToArray();
+        Assert.Contains(typeof(IUserAccountRepository), authenticationDependencies);
+        Assert.DoesNotContain(typeof(AuthenticationDbContext), authenticationDependencies);
+
+        var revocationDependencies = typeof(TokenRevocationService).GetConstructors().Single()
+            .GetParameters()
+            .Select(parameter => parameter.ParameterType)
+            .ToArray();
+        Assert.Contains(typeof(IRevokedAccessTokenRepository), revocationDependencies);
+        Assert.DoesNotContain(typeof(AuthenticationDbContext), revocationDependencies);
     }
 }
 

@@ -10,6 +10,8 @@ using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.HealthChecks;
 using JoyleeBook.Authentication.Api.Options;
+using JoyleeBook.Authentication.Api.Repositories;
+using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 
@@ -74,6 +76,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
+builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
+builder.Services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<ITokenRevocationService, TokenRevocationService>();

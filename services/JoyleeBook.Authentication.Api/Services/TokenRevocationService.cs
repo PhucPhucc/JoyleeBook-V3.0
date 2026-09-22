@@ -1,15 +1,16 @@
-using Microsoft.EntityFrameworkCore;
-using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
+using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class TokenRevocationService(AuthenticationDbContext database, TimeProvider timeProvider)
+public sealed class TokenRevocationService(
+    IRevokedAccessTokenRepository revokedTokens,
+    TimeProvider timeProvider)
     : ITokenRevocationService
 {
     public Task<bool> IsRevokedAsync(string jwtId, CancellationToken cancellationToken) =>
-        database.RevokedAccessTokens.AnyAsync(token => token.JwtId == jwtId, cancellationToken);
+        revokedTokens.ExistsAsync(jwtId, cancellationToken);
 
     public async Task RevokeAsync(
         Guid userAccountId,
@@ -17,19 +18,18 @@ public sealed class TokenRevocationService(AuthenticationDbContext database, Tim
         DateTimeOffset expiresAtUtc,
         CancellationToken cancellationToken)
     {
-        if (await IsRevokedAsync(jwtId, cancellationToken))
+        if (await revokedTokens.ExistsAsync(jwtId, cancellationToken))
         {
             return;
         }
 
-        database.RevokedAccessTokens.Add(new RevokedAccessToken
+        await revokedTokens.AddAsync(new RevokedAccessToken
         {
             Id = Guid.NewGuid(),
             JwtId = jwtId,
             UserAccountId = userAccountId,
             RevokedAtUtc = timeProvider.GetUtcNow(),
             ExpiresAtUtc = expiresAtUtc
-        });
-        await database.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
     }
 }
