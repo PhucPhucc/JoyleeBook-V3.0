@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -62,6 +63,22 @@ public sealed class InfrastructureTests
         return account;
     }
 
+    private static async Task<SignInResponse> SignInAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync(
+            "/api/auth/sign-in",
+            new { username = "reader", password = "CorrectPassword123!" });
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SignInResponse>())!;
+    }
+
+    private static async Task<HttpResponseMessage> SignOutAsync(HttpClient client, string accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-out");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await client.SendAsync(request);
+    }
+
     [Fact]
     public async Task Database_failure_keeps_liveness_and_hides_details()
     {
@@ -76,7 +93,7 @@ public sealed class InfrastructureTests
     }
 
     [Fact]
-    public async Task Development_document_exposes_health_and_sign_in_endpoints()
+    public async Task Development_document_exposes_health_and_authentication_endpoints()
     {
         using var app = Create("Development");
         using var client = app.CreateClient();
@@ -86,6 +103,7 @@ public sealed class InfrastructureTests
         var paths = document.RootElement.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/auth/health", out _));
         Assert.True(paths.TryGetProperty("/api/auth/sign-in", out _));
+        Assert.True(paths.TryGetProperty("/api/auth/sign-out", out _));
     }
 
     [Theory]
@@ -175,6 +193,58 @@ public sealed class InfrastructureTests
         var exception = Assert.Throws<InvalidOperationException>(() => app.CreateClient());
 
         Assert.Contains("Configure Jwt:Key", exception.ToString());
+    }
+
+    [Fact]
+    public async Task Sign_out_revokes_only_the_current_access_token()
+    {
+        using var app = CreateForSignIn();
+        var account = await AddAccountAsync(app);
+        using var client = app.CreateClient();
+        var firstSession = await SignInAsync(client);
+        var secondSession = await SignInAsync(client);
+        var firstJwtId = new JwtSecurityTokenHandler().ReadJwtToken(firstSession.AccessToken).Id;
+        var secondJwtId = new JwtSecurityTokenHandler().ReadJwtToken(secondSession.AccessToken).Id;
+
+        var firstSignOut = await SignOutAsync(client, firstSession.AccessToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, firstSignOut.StatusCode);
+        using (var scope = app.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+            var revoked = Assert.Single(await database.RevokedAccessTokens.AsNoTracking().ToListAsync());
+            Assert.Equal(firstJwtId, revoked.JwtId);
+            Assert.Equal(account.Id, revoked.UserAccountId);
+            Assert.True(revoked.RevokedAtUtc <= DateTimeOffset.UtcNow);
+            Assert.Equal(firstSession.ExpiresAtUtc.ToUnixTimeSeconds(), revoked.ExpiresAtUtc.ToUnixTimeSeconds());
+        }
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignOutAsync(client, firstSession.AccessToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await SignOutAsync(client, secondSession.AccessToken)).StatusCode);
+
+        using var verificationScope = app.Services.CreateScope();
+        var verificationDatabase = verificationScope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        var revokedJwtIds = await verificationDatabase.RevokedAccessTokens
+            .AsNoTracking()
+            .Select(token => token.JwtId)
+            .ToListAsync();
+        Assert.Contains(firstJwtId, revokedJwtIds);
+        Assert.Contains(secondJwtId, revokedJwtIds);
+    }
+
+    [Fact]
+    public async Task Sign_out_rejects_missing_or_invalid_token_without_storing_revocation()
+    {
+        using var app = CreateForSignIn();
+        await AddAccountAsync(app);
+        using var client = app.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/sign-out", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignOutAsync(client, "not-a-jwt")).StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        Assert.Empty(await database.RevokedAccessTokens.AsNoTracking().ToListAsync());
     }
 }
 

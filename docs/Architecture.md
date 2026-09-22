@@ -211,7 +211,7 @@ Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Series` t
 
 Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
 
-Solution có 8 ứng dụng và 6 project kiểm thử. Authentication API có account model, endpoint `POST /api/auth/sign-in` và access JWT; chưa có đăng ký, refresh token hoặc authorization xuyên service. Năm API còn lại chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh và hiện chỉ có HealthController.
+Solution có 8 ứng dụng và 6 project kiểm thử. Authentication API có account model, `POST /api/auth/sign-in`, access JWT và `POST /api/auth/sign-out`; sign out chỉ thu hồi token hiện tại theo `jti`, không thu hồi token khác của cùng user. Chưa có đăng ký, refresh token hoặc authorization xuyên service; năm API còn lại chưa kiểm tra kho revocation. Năm API đó chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh và hiện chỉ có HealthController.
 
 Authentication dùng EF Core Code First và migration riêng. Series, Chapters, Library, Community và Notification tiếp tục dùng Database First cho đến story chuyển đổi kiến trúc riêng: schema SQL Server được quản lý là nguồn sự thật và model được đồng bộ bằng `dotnet ef dbcontext scaffold`. Không service nào dùng `EnsureCreated`; không tạo migration cho service chưa chuyển đổi. Entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
 

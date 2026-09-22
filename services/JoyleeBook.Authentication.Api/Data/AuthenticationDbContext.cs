@@ -5,6 +5,7 @@ namespace JoyleeBook.Authentication.Api.Data;
 public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbContext> options) : DbContext(options)
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +17,17 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
         user.Property(account => account.PasswordHash).HasMaxLength(512).IsRequired();
         user.Property(account => account.Role).HasMaxLength(64).IsRequired();
         user.HasIndex(account => account.NormalizedUsername).IsUnique();
+
+        var revokedToken = modelBuilder.Entity<RevokedAccessToken>();
+        revokedToken.ToTable("RevokedAccessTokens");
+        revokedToken.HasKey(token => token.Id);
+        revokedToken.Property(token => token.JwtId).HasMaxLength(64).IsRequired();
+        revokedToken.HasIndex(token => token.JwtId).IsUnique();
+        revokedToken.HasIndex(token => token.ExpiresAtUtc);
+        revokedToken.HasOne(token => token.UserAccount)
+            .WithMany()
+            .HasForeignKey(token => token.UserAccountId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

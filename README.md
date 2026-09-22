@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn sử dụng và phát triển
 
-JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Authentication API đã có backend đăng nhập bằng username/password và phát access JWT; chưa có frontend đăng nhập, đăng ký, refresh token, CRUD truyện hoặc giao diện đọc truyện. Các chức năng khác nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Razor Pages + JavaScript → YARP → sáu microservice → SQL Server. Authentication API đã có backend đăng nhập bằng username/password, phát access JWT và sign out bằng cách thu hồi token hiện tại theo `jti`; chưa có frontend đăng nhập, đăng ký, refresh token, CRUD truyện hoặc giao diện đọc truyện. Các chức năng khác nêu trong Architecture.md là định hướng mở rộng.
 
 Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 

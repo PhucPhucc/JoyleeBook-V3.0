@@ -1,3 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
@@ -6,7 +9,9 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthenticationController(IAuthenticationService authenticationService) : ControllerBase
+public sealed class AuthenticationController(
+    IAuthenticationService authenticationService,
+    ITokenRevocationService tokenRevocationService) : ControllerBase
 {
     [HttpPost("sign-in")]
     [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
@@ -20,5 +25,29 @@ public sealed class AuthenticationController(IAuthenticationService authenticati
         return response is null
             ? Unauthorized(new { message = "Invalid username or password." })
             : Ok(response);
+    }
+
+    [Authorize]
+    [HttpPost("sign-out")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> SignOutCurrentToken(CancellationToken cancellationToken)
+    {
+        var userAccountIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var jwtId = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+        var expiresAtValue = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+        if (!Guid.TryParse(userAccountIdValue, out var userAccountId)
+            || string.IsNullOrWhiteSpace(jwtId)
+            || !long.TryParse(expiresAtValue, out var expiresAtUnixSeconds))
+        {
+            return Unauthorized();
+        }
+
+        await tokenRevocationService.RevokeAsync(
+            userAccountId,
+            jwtId,
+            DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
+            cancellationToken);
+        return NoContent();
     }
 }
