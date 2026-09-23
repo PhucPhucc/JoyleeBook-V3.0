@@ -1,0 +1,32 @@
+using AutoMapper;
+using JoyleeBook.SeriesService.Api.DTOs.Requests;
+using JoyleeBook.SeriesService.Api.DTOs.Responses;
+using Joyleebook.SeriesService.Api.Entities;
+
+namespace JoyleeBook.SeriesService.Api.Profiles;
+
+public class SeriesProfile : Profile
+{
+    public SeriesProfile()
+    {
+        // Entity -> Response DTO
+        CreateMap<Series, SeriesResponse>();
+
+        // CreateSeriesRequest -> Entity (Mapper ngược khi tạo mới)
+        CreateMap<CreateSeriesRequest, Series>()
+            .ForMember(dest => dest.Id, opt => opt.MapFrom(_ => Guid.NewGuid()))
+            .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
+            .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
+            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
+            .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(_ => false))
+            .ForMember(dest => dest.CreatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
+            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow));
+
+        // UpdateSeriesRequest -> Entity (Mapper ngược khi cập nhật)
+        CreateMap<UpdateSeriesRequest, Series>()
+            .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
+            .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
+            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
+            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow));
+    }
+}

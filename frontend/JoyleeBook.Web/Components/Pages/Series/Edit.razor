@@ -1,0 +1,155 @@
+@page "/series/edit/{Id:guid}"
+@inject ISeriesService SeriesService
+@inject NavigationManager Navigation
+@using JoyleeBook.Web.Models.Series
+
+<PageTitle>Chỉnh sửa Series</PageTitle>
+
+@if (isLoading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (notFound)
+{
+    <MudAlert Severity="Severity.Warning">
+        Không tìm thấy bộ truyện này.
+        <MudButton Color="Color.Primary" OnClick="GoBack">Quay lại</MudButton>
+    </MudAlert>
+}
+else
+{
+    <JoyleePageHeader Title="@($"Chỉnh sửa: {request.Title}")" Subtitle="Cập nhật thông tin bộ truyện" />
+
+    <MudPaper Class="pa-6" Elevation="1" Style="max-width: 700px;">
+        <EditForm Model="request" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                          CloseIconClicked="() => errorMessage = null">
+                    @errorMessage
+                </MudAlert>
+            }
+
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="request.Title"
+                                  Label="Tiêu đề bộ truyện *"
+                                  For="@(() => request.Title)"
+                                  Variant="Variant.Outlined"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Title" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="request.Description"
+                                  Label="Mô tả"
+                                  For="@(() => request.Description)"
+                                  Variant="Variant.Outlined"
+                                  Lines="4"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Description" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="request.CoverImageUrl"
+                                  Label="URL Ảnh bìa *"
+                                  For="@(() => request.CoverImageUrl)"
+                                  Variant="Variant.Outlined"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Image"
+                                  Placeholder="https://..." />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudSelect @bind-Value="request.Status"
+                               Label="Trạng thái *"
+                               Variant="Variant.Outlined"
+                               AnchorOrigin="Origin.BottomCenter">
+                        <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
+                        <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem xs="12" sm="6" Class="d-flex align-center">
+                    <MudSwitch @bind-Value="request.IsPublish"
+                               Label="Xuất bản"
+                               Color="Color.Primary" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudDivider Class="my-2" />
+                    <div class="d-flex gap-3 mt-4">
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
+                               Color="Color.Warning" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="isSaving" Class="rounded-pill">
+                        @(isSaving ? "Đang lưu..." : "Cập nhật")
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Default"
+                               StartIcon="@Icons.Material.Filled.Cancel"
+                               OnClick="Cancel" Class="rounded-pill">
+                        Hủy
+                    </MudButton>
+                    </div>
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+    </MudPaper>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private UpdateSeriesRequest request = new();
+    private bool isLoading = true;
+    private bool notFound = false;
+    private bool isSaving = false;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var response = await SeriesService.GetByIdAsync(Id);
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var data = response.Data;
+            request = new UpdateSeriesRequest
+            {
+                Title = data.Title,
+                Description = data.Description,
+                CoverImageUrl = data.CoverImageUrl,
+                Status = data.Status,
+                IsPublish = data.IsPublish
+            };
+        }
+        else
+        {
+            notFound = true;
+        }
+
+        isLoading = false;
+    }
+
+    private async Task HandleSubmit()
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        var response = await SeriesService.UpdateAsync(Id, request);
+
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo("/series");
+        }
+        else
+        {
+            errorMessage = response.ErrorMessage ?? "Cập nhật thất bại. Vui lòng thử lại.";
+        }
+
+        isSaving = false;
+    }
+
+    private void GoBack() => Navigation.NavigateTo("/series");
+    private void Cancel() => Navigation.NavigateTo("/series");
+}
