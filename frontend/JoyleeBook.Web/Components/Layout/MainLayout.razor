@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
+<div class="site-shell">
+    <Header />
+    <main id="main-content" tabindex="-1">
+        @Body
+    </main>
+    <Footer />
+</div>

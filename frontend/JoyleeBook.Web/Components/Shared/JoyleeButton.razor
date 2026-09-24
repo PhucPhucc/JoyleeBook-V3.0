@@ -1,4 +1,12 @@
-<MudButton Variant="@Variant" Color="@Color" OnClick="@OnClick" Class="@($"rounded-pill {Class}")" StartIcon="@StartIcon">
+<MudButton Variant="@Variant"
+           Color="@Color"
+           OnClick="@OnClick"
+           Class="@($"rounded-pill {Class}")"
+           StartIcon="@StartIcon"
+           ButtonType="@ButtonType"
+           Disabled="@Disabled"
+           FullWidth="@FullWidth"
+           aria-label="@AriaLabel">
     @ChildContent
 </MudButton>
 
@@ -8,5 +16,9 @@
     [Parameter] public Color Color { get; set; } = Color.Primary;
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? StartIcon { get; set; }
+    [Parameter] public ButtonType ButtonType { get; set; } = ButtonType.Button;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool FullWidth { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
     [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
 }

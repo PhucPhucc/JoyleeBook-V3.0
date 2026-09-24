@@ -1,0 +1,98 @@
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<header class="site-header">
+    <div class="site-header__inner">
+        <a class="brand-mark" href="/view-list-series" aria-label="JoyleeBook - Trang khám phá">
+            <span aria-hidden="true">J</span>
+            <strong>JoyleeBook</strong>
+        </a>
+
+        <nav class="primary-nav" aria-label="Điều hướng chính">
+            <a href="/view-list-series">Khám phá</a>
+            <a href="/readingbooks">Thư viện</a>
+        </nav>
+
+        <div class="account-actions">
+            @if (!_ready)
+            {
+                <span class="account-actions__placeholder" aria-hidden="true"></span>
+            }
+            else if (AuthenticationService.IsSignedIn)
+            {
+                <span class="account-name" title="Tài khoản đang đăng nhập">
+                    <span class="account-name__dot" aria-hidden="true"></span>
+                    @AuthenticationService.Username
+                </span>
+                <JoyleeButton Variant="Variant.Text"
+                              Color="Color.Inherit"
+                              Class="button-link"
+                              Disabled="@_signingOut"
+                              OnClick="SignOutAsync">
+                    @(_signingOut ? "Đang đăng xuất…" : "Đăng xuất")
+                </JoyleeButton>
+            }
+            else
+            {
+                <a class="button button--primary button--compact" href="/login">Đăng nhập</a>
+            }
+        </div>
+    </div>
+</header>
+
+@code {
+    private bool _ready;
+    private bool _signingOut;
+
+    protected override void OnInitialized()
+    {
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private async Task SignOutAsync()
+    {
+        if (_signingOut)
+        {
+            return;
+        }
+
+        _signingOut = true;
+        try
+        {
+            var response = await AuthenticationService.SignOutAsync();
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Bạn đã đăng xuất an toàn trên thiết bị này.", Severity.Success);
+                NavigationManager.NavigateTo("/login");
+                return;
+            }
+
+            Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại để bảo đảm token được thu hồi.", Severity.Error);
+        }
+        finally
+        {
+            _signingOut = false;
+        }
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+    }
+}

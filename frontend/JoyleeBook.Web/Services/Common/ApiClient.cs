@@ -1,121 +1,131 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using JoyleeBook.Web.Models.Common;
 using MudBlazor;
 
 namespace JoyleeBook.Web.Services.Common;
 
-public class ApiClient : IApiClient
+public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiClient
 {
-    private readonly HttpClient _httpClient;
-    private readonly ISnackbar _snackbar;
-
-    public ApiClient(HttpClient httpClient, ISnackbar snackbar)
-    {
-        _httpClient = httpClient;
-        _snackbar = snackbar;
-    }
-
-    public async Task<ApiResponse<T>> GetAsync<T>(string url)
+    public async Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken = default)
     {
         try
         {
-            var response = await _httpClient.GetAsync(url);
-            if (response.IsSuccessStatusCode)
-            {
-                var data = await response.Content.ReadFromJsonAsync<T>();
-                return ApiResponse<T>.Success(data!, (int)response.StatusCode);
-            }
-
-            return await HandleErrorResponse<T>(response);
+            using var response = await httpClient.GetAsync(url, cancellationToken);
+            return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            return HandleException<T>(ex);
+            return HandleConnectionError<T>();
         }
     }
 
-    public async Task<ApiResponse<T>> PostAsync<T>(string url, object payload)
+    public async Task<ApiResponse<T>> PostAsync<T>(string url, object payload, CancellationToken cancellationToken = default)
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(url, payload);
-            if (response.IsSuccessStatusCode)
-            {
-                var data = await response.Content.ReadFromJsonAsync<T>();
-                return ApiResponse<T>.Success(data!, (int)response.StatusCode);
-            }
-
-            return await HandleErrorResponse<T>(response);
+            using var response = await httpClient.PostAsJsonAsync(url, payload, cancellationToken);
+            return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            return HandleException<T>(ex);
+            return HandleConnectionError<T>();
         }
     }
 
-    public async Task<ApiResponse<T>> PutAsync<T>(string url, object payload)
+    public async Task<ApiResponse<bool>> PostNoContentAsync(
+        string url,
+        string bearerToken,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var response = await _httpClient.PutAsJsonAsync(url, payload);
-            if (response.IsSuccessStatusCode)
-            {
-                var data = await response.Content.ReadFromJsonAsync<T>();
-                return ApiResponse<T>.Success(data!, (int)response.StatusCode);
-            }
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
 
-            return await HandleErrorResponse<T>(response);
+            return response.IsSuccessStatusCode
+                ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
+                : await ReadErrorAsync<bool>(response, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            return HandleException<T>(ex);
+            return HandleConnectionError<bool>();
         }
     }
 
-    public async Task<ApiResponse<bool>> DeleteAsync(string url)
+    public async Task<ApiResponse<T>> PutAsync<T>(string url, object payload, CancellationToken cancellationToken = default)
     {
         try
         {
-            var response = await _httpClient.DeleteAsync(url);
-            if (response.IsSuccessStatusCode)
-            {
-                return ApiResponse<bool>.Success(true, (int)response.StatusCode);
-            }
-
-            var errorResponse = await HandleErrorResponse<bool>(response);
-            errorResponse.Data = false;
-            return errorResponse;
+            using var response = await httpClient.PutAsJsonAsync(url, payload, cancellationToken);
+            return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            var errorResponse = HandleException<bool>(ex);
-            errorResponse.Data = false;
-            return errorResponse;
+            return HandleConnectionError<T>();
         }
     }
 
-    private async Task<ApiResponse<T>> HandleErrorResponse<T>(HttpResponseMessage response)
+    public async Task<ApiResponse<bool>> DeleteAsync(string url, CancellationToken cancellationToken = default)
     {
-        // Try to read error message from response body if possible, otherwise use reason phrase
-        string errorMessage = response.ReasonPhrase ?? "Unknown error occurred";
         try
         {
-            var content = await response.Content.ReadAsStringAsync();
-            if (!string.IsNullOrWhiteSpace(content))
-            {
-                errorMessage = content; // Can be parsed further if API returns standard error format
-            }
+            using var response = await httpClient.DeleteAsync(url, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
+                : await ReadErrorAsync<bool>(response, cancellationToken);
         }
-        catch { }
-
-        _snackbar.Add($"Lỗi [{(int)response.StatusCode}]: Cú pháp hoặc Server từ chối.", Severity.Error);
-        return ApiResponse<T>.Fail(errorMessage, (int)response.StatusCode);
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return HandleConnectionError<bool>();
+        }
     }
 
-    private ApiResponse<T> HandleException<T>(Exception ex)
+    private async Task<ApiResponse<T>> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        Console.WriteLine($"API Client Error: {ex}");
-        _snackbar.Add("Lỗi kết nối tới Server. Vui lòng kiểm tra lại mạng hoặc thử lại sau.", Severity.Error);
-        return ApiResponse<T>.Fail(ex.Message, 500);
+        if (!response.IsSuccessStatusCode)
+        {
+            return await ReadErrorAsync<T>(response, cancellationToken);
+        }
+
+        var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+        return data is null
+            ? ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode)
+            : ApiResponse<T>.Success(data, (int)response.StatusCode);
+    }
+
+    private async Task<ApiResponse<T>> ReadErrorAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var message = "Yêu cầu không thể hoàn tất.";
+
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if (document.RootElement.TryGetProperty("message", out var messageElement))
+            {
+                message = messageElement.GetString() ?? message;
+            }
+        }
+        catch (JsonException)
+        {
+            // API không trả JSON theo hợp đồng; giữ thông báo an toàn cho người dùng.
+        }
+
+        if ((int)response.StatusCode >= StatusCodes.Status500InternalServerError)
+        {
+            snackbar.Add("Máy chủ đang bận. Vui lòng thử lại sau.", Severity.Error);
+        }
+
+        return ApiResponse<T>.Fail(message, (int)response.StatusCode);
+    }
+
+    private ApiResponse<T> HandleConnectionError<T>()
+    {
+        const string message = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+        snackbar.Add(message, Severity.Error);
+        return ApiResponse<T>.Fail(message, StatusCodes.Status503ServiceUnavailable);
     }
 }
