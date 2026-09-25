@@ -69,9 +69,9 @@ volumes:
 - **Topology:** 1 topic exchange durable `joyleebook.events`; queue durable `joyleebook.library.events` (bind 2 key đầu bảng trên), `joyleebook.notification.events` (bind 4 key còn lại); mỗi queue có dead-letter riêng.
 - Publisher bật `PublisherConfirmationsEnabled` + `mandatory=true`; chỉ đánh dấu outbox đã gửi khi broker xác nhận **và đã route** tới queue.
 
-## Outbox (Database First)
+## Outbox (Code First / EF Core Migrations)
 
-- Script SQL có version riêng cho từng DB phát event (`infrastructure/sqlserver/versions/<TênDb>/`); không EF Migrations/`EnsureCreated`; chạy lại an toàn.
+- Bảng Outbox được định nghĩa là Entity và cấu hình trong `DbContext` của từng service phát event, quản lý cập nhật schema qua EF Core Migrations.
 - Bảng tối thiểu: `EventId` (unique), routing key/version, JSON payload, trạng thái gửi, số lần thử, thời điểm thử lại, thời điểm broker xác nhận. Ghi cùng transaction nghiệp vụ.
 - `BackgroundService` trong API: lấy lô chưa gửi, publish, đợi confirm, cập nhật trạng thái; retry giữ nguyên `EventId`; nhiều instance cần khóa lấy lô.
 - Library: xử lý event trong 1 transaction (xác định người nhận + ghi outbox + tiến độ); số người theo dõi lớn thì chia lô; ack sau khi commit đủ dữ liệu fan-out.
@@ -91,7 +91,7 @@ Chỉ thêm RabbitMQ khi có nhu cầu rõ ràng: request chậm vì xử lý nh
 ## Thứ tự triển khai
 
 1. Hoàn thiện nghiệp vụ: bảng chương đã xuất bản (ChaptersDb), danh sách theo dõi (LibraryDb), thông báo (NotificationDb).
-2. Outbox (script SQL version) ở ChaptersDb, LibraryDb, NotificationDb.
+2. Tích hợp Outbox Entity & EF Core Migrations ở ChaptersDb, LibraryDb, NotificationDb.
 3. Broker + topology.
 4. Luồng `ChapterPublished` (Chapters–Library–Notification), chạy ổn định.
 5. Từng luồng mở rộng khi có nhu cầu thực. Rollback: tắt worker/phát event có kiểm soát; giữ outbox, queue và message chưa xử lý.

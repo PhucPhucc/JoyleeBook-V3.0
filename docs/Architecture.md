@@ -72,7 +72,7 @@ JoyleeBook/
 
 ## 3. Cấu trúc project Blazor Web App
 
-Frontend hiện dùng theme MudBlazor chung và semantic CSS tokens. Layout đặt trong `Components/Layout`, control dùng lại trong `Components/Shared`, route/state trong `Components/Pages`. Series list/detail gọi `ISeriesService → IApiClient → gateway /api/series`; API Series local hiện ở port 5107. Xem [hướng dẫn frontend](../frontend/JoyleeBook.Web/FRONTEND_GUIDE.md) cho cấu trúc triển khai hiện tại; sơ đồ sáu service phía trên mô tả scaffold gốc.
+Frontend hiện dùng theme MudBlazor chung và semantic CSS tokens. Layout đặt trong `Components/Layout`, control dùng lại trong `Components/Shared`, route/state trong `Components/Pages`. Series list/detail gọi `ISeriesService → IApiClient → gateway /api/series`; API Series local hiện ở port 5107. Xem [hướng dẫn thiết kế frontend](../frontend/JoyleeBook.Web/Design-System.md) cho cấu trúc thiết kế giao diện hiện tại.
 
 
 ```text
@@ -178,12 +178,13 @@ JoyleeBook.Story.Api/
 │       └── StoryResponse.cs
 │
 ├── Entities/
-│   ├── NovelStory.cs       # generated từ StoryDb
-│   ├── Author.cs            # generated từ StoryDb
-│   └── Category.cs          # generated từ StoryDb
+│   ├── NovelStory.cs       # Entity định nghĩa model Code First
+│   ├── Author.cs            # Entity định nghĩa model Code First
+│   └── Category.cs          # Entity định nghĩa model Code First
 │
 ├── Data/
-│   └── StoryDbContext.cs   # generated từ StoryDb
+│   ├── StoryDbContext.cs   # DbContext của Story service
+│   └── Migrations/          # Quản lý EF Core Migrations
 │
 └── Properties/
     └── launchSettings.json
@@ -192,12 +193,12 @@ JoyleeBook.Story.Api/
 - **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
 - **Services:** quy tắc nghiệp vụ của service.
 - **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
-- **Entities:** mô hình dữ liệu nội bộ được scaffold từ database; có thể dùng partial class ở file riêng cho phần mở rộng không được ghi đè.
-- **Data:** generated DbContext và mapping scaffold riêng từ `StoryDb`; không chứa EF Migrations.
+- **Entities:** mô hình dữ liệu domain nội bộ định nghĩa theo Code First.
+- **Data:** chứa DbContext, Fluent API configuration và thư mục `Migrations/` lưu trữ EF Core Migrations của service.
 - **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
 - **Dockerfile:** build/publish và đóng gói service thành image độc lập.
 
-Các service khác áp dụng cấu trúc tương tự, sở hữu database riêng và chỉ scaffold `DbContext`/entity từ database đó. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Story.Api` mới là một microservice**.
+Các service khác áp dụng cấu trúc tương tự, sở hữu database riêng, tự định nghĩa `DbContext`/Entities và quản lý migration độc lập. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Story.Api` mới là một microservice**.
 
 Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Story` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `StoryId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
 
@@ -205,15 +206,15 @@ Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Story` th
 
 Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
 
-Solution có 8 ứng dụng. Repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh; chưa có CRUD hoặc đăng nhập. StoryController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
+Solution có 8 ứng dụng. StoryController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
 
-JoyleeBook dùng Database First. Schema SQL Server được quản lý là nguồn sự thật; thay đổi schema bằng SQL script có version hoặc quy trình database được kiểm soát, sau đó dùng `dotnet ef dbcontext scaffold` để đồng bộ code của đúng service. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema. Generated entity và DbContext không phải HTTP contract; controller vẫn nhận/trả DTO riêng.
+JoyleeBook dùng **EF Core Code First**. Class Entity, cấu hình `DbContext` và các EF Core Migration được commit là nguồn sự thật cho schema sở hữu bởi từng service. Tạo và cập nhật schema bằng EF Core Migrations (`dotnet ef migrations add` và `dotnet ef database update`). Không dùng `EnsureCreated` hoặc `EnsureDeleted`. Entity và DbContext không phải HTTP contract; controller luôn nhận/trả DTO riêng.
 
 Mỗi API đăng ký DbContext SQL Server riêng. /health/live độc lập database; /health/ready và /api/<prefix>/health trả 503 khi mất kết nối và không trả chi tiết lỗi. Authentication dùng prefix auth, Community dùng comments, Notification dùng notifications.
 
 YARP giữ nguyên đường dẫn /api, gồm cả gốc lẫn con. Trong Development, /docs/<service>/swagger/... bỏ /docs/<service> trước khi proxy; UI dùng JSON tương đối và OpenAPI server / để Try it out qua gateway. Production không nạp route docs và không phục vụ Swagger tại API. CORS cho origin frontend chính xác.
 
-Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. Quyền `db_owner` hiện chỉ phục vụ Development và thao tác schema Database First trong database sở hữu; production cần tách quyền quản trị schema khỏi tài khoản runtime. Script khởi tạo không thay thế schema nghiệp vụ hoàn chỉnh.
+Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. Script khởi tạo `sql-init` chỉ phục vụ tạo database/login và cấp quyền; bảng nghiệp vụ và cập nhật schema do EF Core Migrations của từng service quản lý.
 
 Frontend localhost:5080, gateway localhost:5081, SQL Server localhost:14333. API local lần lượt 5101–5106; trong Docker không publish API. Tất cả ứng dụng container nghe 8080. Named volume giữ dữ liệu; không dùng docker compose down -v nếu muốn giữ dữ liệu.
 

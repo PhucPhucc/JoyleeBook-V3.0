@@ -18,7 +18,7 @@ Một service là một ứng dụng ASP.NET Core độc lập. Toàn bộ proje
 Mỗi service có trách nhiệm:
 
 - Sở hữu một nhóm nghiệp vụ rõ ràng.
-- Sở hữu database riêng; `DbContext`, entity và mapping được scaffold từ database đó.
+- Sở hữu database riêng; `DbContext`, entity, Fluent API configuration và EF Core Migrations thuộc về service đó.
 - Cung cấp API HTTP cho frontend hoặc service khác.
 - Có thể build, chạy, kiểm thử và triển khai độc lập.
 - Không tham chiếu project, entity hoặc `DbContext` của service khác.
@@ -252,7 +252,7 @@ Ví dụ một thành viên nhận `JoyleeBook.Story.Api` và triển khai chứ
 Trước khi code, người nhận Story phải xác nhận đủ bốn điều:
 
 1. Nghiệp vụ và dữ liệu thực sự thuộc Story service.
-2. `StoryDb` đã có đầy đủ bảng cần dùng và không chứa bảng của service khác.
+2. Cấu trúc Entity và configuration trong `Data/` đã thiết kế chuẩn Code First.
 3. `ConnectionStrings:Database` trỏ đúng `StoryDb` bằng login `joyleebook_story`.
 4. Endpoint, request, response, status code và các trường hợp lỗi đã được thống nhất.
 
@@ -265,37 +265,35 @@ docker compose up -d sqlserver
 docker compose run --rm sql-init
 ```
 
-Tạo `services/JoyleeBook.Story.Api/appsettings.Local.json` từ file mẫu và điền connection string local. File này bị Git bỏ qua; không commit hoặc đưa mật khẩu vào log. Lệnh dưới đặt `DOTNET_ENVIRONMENT=Development` để startup project đọc file local; cũng có thể dùng biến môi trường `ConnectionStrings__Database` thay cho file. Chạy tại gốc solution:
+Tạo `services/JoyleeBook.Story.Api/appsettings.Local.json` từ file mẫu và điền connection string local. File này bị Git bỏ qua; không commit hoặc đưa mật khẩu vào log.
+
+Tạo và cập nhật migration ban đầu (chạy tại gốc solution):
 
 ```bash
-DOTNET_ENVIRONMENT=Development \
-dotnet ef dbcontext scaffold \
-  Name=ConnectionStrings:Database \
-  Microsoft.EntityFrameworkCore.SqlServer \
+# 1. Tạo migration ban đầu từ Entity và DbContext
+dotnet ef migrations add InitialCreate \
   --project services/JoyleeBook.Story.Api \
   --startup-project services/JoyleeBook.Story.Api \
-  --context StoryDbContext \
-  --context-dir Data \
-  --output-dir Entities \
-  --namespace JoyleeBook.Story.Api.Entities \
-  --context-namespace JoyleeBook.Story.Api.Data \
-  --no-onconfiguring \
-  --force
+  --output-dir Data/Migrations
+
+# 2. Cập nhật database local
+dotnet ef database update \
+  --project services/JoyleeBook.Story.Api \
+  --startup-project services/JoyleeBook.Story.Api
 ```
 
-`--force` chỉ phù hợp ở lần scaffold đầu khi `Data/StoryDbContext.cs` vẫn là placeholder, hoặc khi đã kiểm tra chắc chắn generated file có thể ghi đè. Sau lệnh này phải xem diff và xác nhận:
+Sau khi tạo migration, xem diff và kiểm tra:
 
-- Chỉ có entity/DbSet thuộc `StoryDb`.
-- Connection string không bị ghi vào source code.
-- Không sinh folder `Migrations` và không gọi `EnsureCreated`.
-- Kiểu dữ liệu, nullable, key, index, relationship và constraint khớp SQL.
-- Code tùy chỉnh không nằm trong generated file; dùng partial class/file riêng nếu cần giữ qua lần scaffold sau.
+- Thư mục `Data/Migrations` sinh ra các file `.cs` và file snapshot chứa thiết kế bảng.
+- Connection string không bị hard-code vào code C#.
+- Không dùng `EnsureCreated` hoặc `EnsureDeleted`.
+- Kiểu dữ liệu, nullable, primary key, index, relationship và constraint chính xác.
 
-Thay `Story`, `StoryDbContext`, namespace và đường dẫn project bằng service tương ứng khi một thành viên nhận Authentication, Chapters, Library, Community hoặc Notification. Mỗi lần chỉ scaffold database mà service đó sở hữu.
+Thay `JoyleeBook.Story.Api` bằng path service tương ứng khi một thành viên nhận Authentication, Chapters, Library, Community hoặc Notification.
 
-### 8.2. Viết code từ database ra HTTP API
+### 8.2. Viết code từ Entities/DbContext ra HTTP API
 
-Sau khi scaffold thành công, viết từ lớp trong ra lớp ngoài theo thứ tự sau.
+Sau khi thiết kế Entity và DbContext, viết từ lớp trong ra lớp ngoài theo thứ tự sau.
 
 **Bước 1 — DTO:** tạo `DTOs/Story/CreateStoryRequest.cs` và `StoryResponse.cs`. DTO là hợp đồng HTTP, không dùng generated entity làm request/response.
 
@@ -418,7 +416,7 @@ public sealed class StoryController(IStoryService storyService) : ControllerBase
 }
 ```
 
-Ví dụ trên mô tả đúng vị trí và chiều phụ thuộc của code. Tên property phải theo entity thực tế được scaffold; không sửa generated entity chỉ để làm cho ví dụ biên dịch.
+Ví dụ trên mô tả đúng vị trí và chiều phụ thuộc của code. Tên property theo đúng Entity và configuration được định nghĩa trong service.
 
 ### 8.3. Kiểm tra trước khi bàn giao
 
@@ -439,13 +437,25 @@ Sau đó kiểm tra riêng và báo riêng từng lớp bằng chứng:
 
 ### 8.4. Khi schema thay đổi sau lần đầu
 
-Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung, không xóa volume và tạo lại database. Quy trình là:
+Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung, quy trình thay đổi schema như sau:
 
-1. Viết SQL script có version cho thay đổi schema và review script.
-2. Backup khi cần rồi áp dụng script vào đúng database.
-3. Scaffold lại đúng service với cùng lệnh, chỉ thêm `--force` sau khi đã bảo vệ code tùy chỉnh.
-4. Kiểm tra diff generated code trước khi sửa DTO và nghiệp vụ liên quan.
-5. Build, test và kiểm tra HTTP lại; kết quả cũ không phải bằng chứng cho schema mới.
+1. Chỉnh sửa class Entity hoặc Fluent API configuration trong `DbContext`.
+2. Tạo một migration bổ sung có tên rõ nghĩa:
+   ```bash
+   dotnet ef migrations add <MigrationName> \
+     --project services/JoyleeBook.<Service>.Api \
+     --startup-project services/JoyleeBook.<Service>.Api \
+     --output-dir Data/Migrations
+   ```
+3. Kiểm tra code trong file migration mới được sinh ra và model snapshot.
+4. Áp dụng migration vào database local:
+   ```bash
+   dotnet ef database update \
+     --project services/JoyleeBook.<Service>.Api \
+     --startup-project services/JoyleeBook.<Service>.Api
+   ```
+5. Cập nhật các DTO và service logic tương ứng.
+6. Build, test và kiểm tra lại HTTP endpoints.
 
 ## 9. Câu hỏi tự kiểm tra trước khi hoàn thành
 
@@ -456,7 +466,7 @@ Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung,
 - Entity có bị trả trực tiếp qua API không?
 - Tất cả I/O có dùng async và truyền `CancellationToken` không?
 - Invariant quan trọng đã được bảo vệ ở database chưa?
-- Schema database và generated `DbContext`/entity đã đồng bộ sau lần scaffold gần nhất chưa?
+- Schema database và các EF Core Migration đã được tạo và apply thành công chưa?
 - Exception nội bộ có bị lộ ra response không?
 - Swagger có chỉ bật trong Development không?
 - Đã có test cho happy path, validation, not found và conflict chưa?

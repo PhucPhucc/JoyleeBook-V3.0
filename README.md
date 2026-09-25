@@ -12,7 +12,7 @@ Thư mục chứa README này là **root của repository**, đồng thời là 
 - [Code toàn bộ bằng dotnet watch](#local): SQL chạy Docker, tám ứng dụng chạy local.
 - [Dev một service độc lập](#one-service): chỉ cần SQL và API đang sửa.
 - [Dev một service cùng toàn hệ thống](#hybrid): frontend, gateway và một API local; năm API còn lại chạy bằng Docker.
-- [Đồng bộ model theo Database First](#database-first): scaffold `DbContext` và entity từ database đã có.
+- [Quản lý database theo Code First](#code-first): cập nhật DbContext, entity và chạy EF Core Migrations.
 - [Chỉ sửa frontend](#frontend-dev): backend/gateway Docker, Blazor local.
 - [Chỉ sửa gateway](gateway/JoyleeBook.Gateway/README.md): các API Docker, gateway local để debug định tuyến.
 - [Production](#production): chuẩn bị hạ tầng, build image, phát hành và rollback.
@@ -40,10 +40,10 @@ chmod 600 .env
 
 `.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. `sql-init` chỉ tạo database/login và đồng bộ mật khẩu sáu login service; nó không tạo schema nghiệp vụ từ database hoàn chỉnh của nhóm.
 
-<a id="database-first"></a>
-## Đồng bộ model theo Database First
+<a id="code-first"></a>
+## Quản lý database theo Code First
 
-JoyleeBook dùng Database First: schema SQL Server được quản lý là nguồn sự thật, còn `DbContext`, entity và mapping được scaffold bằng EF Core reverse engineering. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema.
+JoyleeBook dùng **EF Core Code First**: Class Entity, cấu hình `DbContext` và các EF Core Migration được commit là nguồn sự thật cho schema của từng service. Không dùng `EnsureCreated` hay `EnsureDeleted` để tự động sửa đổi schema trên môi trường thực tế.
 
 Trên máy mới, khôi phục local tool và package trước:
 
@@ -52,9 +52,22 @@ dotnet tool restore
 dotnet restore JoyleeBook.sln
 ```
 
-Trước khi scaffold, database đích phải chứa schema nghiệp vụ hoàn chỉnh và API tương ứng phải có `ConnectionStrings:Database` đúng. Không scaffold nhiều database vào cùng một API: Story chỉ đọc `StoryDb`, Chapters chỉ đọc `ChaptersDb`, và tương tự cho bốn service còn lại.
+Tạo và áp dụng migration cho service (ví dụ `Story` service):
 
-Lệnh scaffold đầy đủ, cách bảo vệ generated code và quy trình cập nhật schema nằm trong [hướng dẫn phát triển service](services/Guide.md#8-thứ-tự-triển-khai-một-chức-năng-mới).
+```bash
+# 1. Tạo migration mới khi thay đổi Entity/DbContext
+dotnet ef migrations add InitialCreate \
+  --project services/JoyleeBook.StoryService.Api \
+  --startup-project services/JoyleeBook.StoryService.Api \
+  --output-dir Data/Migrations
+
+# 2. Cập nhật database local
+dotnet ef database update \
+  --project services/JoyleeBook.StoryService.Api \
+  --startup-project services/JoyleeBook.StoryService.Api
+```
+
+Quy trình chi tiết, nguyên tắc quản lý migration và kiểm tra diff nằm trong [hướng dẫn phát triển service](services/Guide.md#8-thứ-tự-triển-khai-một-chức-năng-mới).
 
 <a id="docker"></a>
 ## Chạy toàn bộ bằng Docker
