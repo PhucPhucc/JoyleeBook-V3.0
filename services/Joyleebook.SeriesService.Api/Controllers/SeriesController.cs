@@ -24,6 +24,16 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Lấy danh sách tất cả Series của một tác giả.</summary>
+    [HttpGet("author/{authorId:guid}")]
+    [HttpGet("~/api/authors/{authorId:guid}/series")]
+    [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult> GetByAuthorId(Guid authorId, CancellationToken cancellationToken)
+    {
+        var result = await _seriesService.GetByAuthorIdAsync(authorId, cancellationToken);
+        return HandleResult(result);
+    }
+
     /// <summary>Lấy chi tiết một Series theo Id.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
@@ -31,6 +41,18 @@ public class SeriesController : BaseApiController
     public async Task<ActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
         var result = await _seriesService.GetByIdAsync(id, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Lấy chi tiết một Series của tác giả (kiểm tra quyền sở hữu).</summary>
+    [HttpGet("{id:guid}/author/{authorId:guid}")]
+    [HttpGet("~/api/authors/{authorId:guid}/series/{id:guid}")]
+    [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> GetMySeriesDetail(Guid id, Guid authorId, CancellationToken cancellationToken)
+    {
+        var result = await _seriesService.GetMySeriesDetailAsync(id, authorId, cancellationToken);
         return HandleResult(result);
     }
 

@@ -23,6 +23,15 @@ public class SeriesRepository : ISeriesRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Series>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken)
+    {
+        return await _dbContext.Series
+            .AsNoTracking()
+            .Where(s => s.AuthorId == authorId && !s.IsDeleted)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Series?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return await _dbContext.Series

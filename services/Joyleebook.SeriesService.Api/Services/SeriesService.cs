@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using JoyleeBook.SeriesService.Api.Common;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
@@ -31,6 +31,13 @@ public class SeriesService : ISeriesService
         return Result<IReadOnlyList<SeriesResponse>>.Success(result);
     }
 
+    public async Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken)
+    {
+        var list = await _seriesRepository.GetByAuthorIdAsync(authorId, cancellationToken);
+        var result = _mapper.Map<IReadOnlyList<SeriesResponse>>(list);
+        return Result<IReadOnlyList<SeriesResponse>>.Success(result);
+    }
+
     public async Task<Result<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
@@ -39,6 +46,25 @@ public class SeriesService : ISeriesService
         {
             return Result<SeriesResponse>.Failure(
                 Error.NotFound("SERIES_NOT_FOUND", $"Không tìm thấy Series với Id '{id}'."));
+        }
+
+        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
+    }
+
+    public async Task<Result<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken)
+    {
+        var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
+
+        if (series is null)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.NotFound("SERIES_NOT_FOUND", $"Không tìm thấy Series với Id '{id}'."));
+        }
+
+        if (series.AuthorId != authorId)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền truy cập Series này."));
         }
 
         return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
