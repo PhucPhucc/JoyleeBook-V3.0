@@ -152,7 +152,7 @@ JoyleeBook.Gateway/
 
 Các tiền tố trên cần bao phủ cả đường dẫn gốc và đường dẫn con khi cấu hình YARP. Với cách phân tuyến này, lấy chương theo truyện có thể dùng `GET /api/chapters?storyId=...`; không đặt endpoint Chapters dưới `/api/story/...` nếu chưa cấu hình route cụ thể ưu tiên hơn.
 
-Author Studio gọi `GET /api/series/author/{authorId}` và `GET /api/series/{id}/author/{authorId}`. Series API xác thực Bearer token và chỉ chấp nhận khi `NameIdentifier/sub` trong JWT trùng với `authorId`; frontend không dùng alias `/api/authors/...` vì prefix đó thuộc Story API tại gateway.
+Author Studio gọi `GET /api/series/author/{authorId}` và `GET /api/series/{id}/author/{authorId}`. Gateway xác thực Bearer token, loại bỏ header giả mạo và chuyển `X-User-Id` xuống Series API. Series API xác thực nội bộ qua header và kiểm tra quyền tác giả (chỉ chấp nhận khi `X-User-Id` trùng với `authorId` hoặc tác giả sở hữu tác phẩm); frontend không dùng alias `/api/authors/...` vì prefix đó thuộc Story API tại gateway.
 
 ## 5. Service mẫu — Story API
 

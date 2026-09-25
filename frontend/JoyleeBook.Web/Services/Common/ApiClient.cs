@@ -52,7 +52,10 @@ public sealed class ApiClient(
     {
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(url, payload, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            request.Content = JsonContent.Create(payload);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
@@ -86,7 +89,10 @@ public sealed class ApiClient(
     {
         try
         {
-            using var response = await httpClient.PutAsJsonAsync(url, payload, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Put, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            request.Content = JsonContent.Create(payload);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
@@ -99,7 +105,9 @@ public sealed class ApiClient(
     {
         try
         {
-            using var response = await httpClient.DeleteAsync(url, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Delete, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
             return response.IsSuccessStatusCode
                 ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
                 : await ReadErrorAsync<bool>(response, cancellationToken);
@@ -107,6 +115,15 @@ public sealed class ApiClient(
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
             return HandleConnectionError<bool>();
+        }
+    }
+
+    private async Task AttachAuthorizationHeaderAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var session = await sessionStore.GetAsync(cancellationToken);
+        if (session is not null && session.ExpiresAtUtc > DateTimeOffset.UtcNow)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         }
     }
 

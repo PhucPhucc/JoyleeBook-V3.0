@@ -81,7 +81,7 @@ public class SeriesService : ISeriesService
         return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
     }
 
-    public async Task<Result<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, CancellationToken cancellationToken)
+    public async Task<Result<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, Guid currentUserId, CancellationToken cancellationToken)
     {
         var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
 
@@ -89,6 +89,12 @@ public class SeriesService : ISeriesService
         {
             return Result<SeriesResponse>.Failure(
                 Error.NotFound("SERIES_NOT_FOUND", $"Không tìm thấy Series với Id '{id}'."));
+        }
+
+        if (series.AuthorId != currentUserId)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền chỉnh sửa Series này."));
         }
 
         _mapper.Map(request, series);
@@ -100,7 +106,7 @@ public class SeriesService : ISeriesService
         return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
     }
 
-    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result> DeleteAsync(Guid id, Guid currentUserId, CancellationToken cancellationToken)
     {
         var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
 
@@ -108,6 +114,12 @@ public class SeriesService : ISeriesService
         {
             return Result.Failure(
                 Error.NotFound("SERIES_NOT_FOUND", $"Không tìm thấy Series với Id '{id}'."));
+        }
+
+        if (series.AuthorId != currentUserId)
+        {
+            return Result.Failure(
+                Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền xóa Series này."));
         }
 
         await _seriesRepository.DeleteAsync(series, cancellationToken);

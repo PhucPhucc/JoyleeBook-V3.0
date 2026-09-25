@@ -11,6 +11,6 @@ public interface ISeriesService
     Task<Result<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken);
-    Task<Result<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, CancellationToken cancellationToken);
-    Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, Guid currentUserId, CancellationToken cancellationToken);
+    Task<Result> DeleteAsync(Guid id, Guid currentUserId, CancellationToken cancellationToken);
 }
