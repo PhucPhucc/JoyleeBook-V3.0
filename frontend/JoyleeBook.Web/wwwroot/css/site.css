@@ -1,18 +1,21 @@
 :root {
-    --paper: #fffcf7;
-    --surface: #ffffff;
-    --surface-subtle: #fbf5ec;
-    --ink: #1d1917;
-    --ink-secondary: #574a43;
-    --ink-muted: #8a7a70;
-    --brand: #773b8e;
-    --brand-hover: #5f2e72;
-    --brand-subtle: #f8f2fa;
-    --accent: #d58522;
-    --danger: #b74b43;
-    --line: #e7ddd3;
-    --focus: #c89ad5;
-    --shadow-soft: 0 18px 50px rgb(54 35 25 / 8%);
+    /* Legacy aliases used by the account and health screens. Keep their
+       values connected to the shared theme so this stylesheet cannot force
+       light colors onto pages rendered with MainLayout. */
+    --paper: var(--jl-color-bg-canvas);
+    --surface: var(--jl-color-bg-surface);
+    --surface-subtle: var(--jl-color-bg-surface-subtle);
+    --ink: var(--jl-color-text-primary);
+    --ink-secondary: var(--jl-color-text-secondary);
+    --ink-muted: var(--jl-color-text-muted);
+    --brand: var(--jl-color-bg-brand);
+    --brand-hover: var(--jl-color-bg-brand-hover);
+    --brand-subtle: var(--jl-color-bg-brand-subtle);
+    --accent: var(--jl-color-bg-accent);
+    --danger: var(--jl-color-text-danger);
+    --line: var(--jl-color-border-default);
+    --focus: var(--jl-color-border-focus);
+    --shadow-soft: var(--jl-shadow-md);
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 16px;
@@ -27,8 +30,8 @@
 
 html {
     min-width: 320px;
-    background: var(--paper);
-    color: var(--ink);
+    background: var(--jl-color-bg-canvas);
+    color: var(--jl-color-text-primary);
     font-family: "Inter", system-ui, sans-serif;
     scroll-behavior: smooth;
 }
@@ -37,10 +40,10 @@ body {
     min-height: 100vh;
     margin: 0;
     background:
-        linear-gradient(rgb(119 59 142 / 2%) 1px, transparent 1px),
-        var(--paper);
+        linear-gradient(color-mix(in srgb, var(--jl-color-bg-brand) 2%, transparent) 1px, transparent 1px),
+        var(--jl-color-bg-canvas);
     background-size: 100% 32px;
-    color: var(--ink);
+    color: var(--jl-color-text-primary);
 }
 
 button,
@@ -90,7 +93,7 @@ h1[tabindex="-1"]:focus {
     position: relative;
     z-index: 10;
     border-bottom: 1px solid var(--line);
-    background: rgb(255 252 247 / 92%);
+    background: color-mix(in srgb, var(--jl-color-bg-canvas) 92%, transparent);
     backdrop-filter: blur(14px);
 }
 
@@ -187,7 +190,7 @@ h1[tabindex="-1"]:focus {
     height: 8px;
     flex: 0 0 auto;
     border-radius: 50%;
-    background: #4b9a67;
+    background: var(--jl-color-text-success);
 }
 
 .button {
@@ -374,7 +377,7 @@ h1[tabindex="-1"]:focus {
     width: 100%;
     min-height: 48px;
     padding: 11px 14px;
-    border: 1px solid #cfc1b7;
+    border: 1px solid var(--jl-color-border-strong);
     border-radius: var(--radius-md);
     background: var(--surface);
     color: var(--ink);
@@ -387,7 +390,7 @@ h1[tabindex="-1"]:focus {
 
 .text-input:focus {
     border-color: var(--brand);
-    box-shadow: 0 0 0 3px rgb(200 154 213 / 28%);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent);
     outline: none;
 }
 
@@ -402,9 +405,9 @@ h1[tabindex="-1"]:focus {
     align-items: start;
     gap: 10px;
     padding: 12px 14px;
-    border: 1px solid rgb(183 75 67 / 28%);
-    background: #fff5f3;
-    color: #7e302b;
+    border: 1px solid color-mix(in srgb, var(--jl-color-border-danger) 28%, transparent);
+    background: var(--jl-color-bg-danger);
+    color: var(--jl-color-text-danger);
     font-size: 0.84rem;
     line-height: 1.5;
 }
@@ -599,7 +602,7 @@ h1[tabindex="-1"]:focus {
 }
 
 .health-page #services {
-    background: white;
+    background: var(--jl-color-bg-surface);
     padding: 12px 24px;
     border-radius: 12px;
     margin-bottom: 24px;
