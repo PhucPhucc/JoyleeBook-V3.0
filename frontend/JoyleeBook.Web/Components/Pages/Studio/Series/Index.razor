@@ -1,0 +1,209 @@
+@page "/studio/series"
+@implements IDisposable
+@inject ISeriesService SeriesService
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+
+<PageTitle>Tác phẩm của tôi — Joyleebook Studio</PageTitle>
+
+<header class="studio-page-header">
+    <div>
+        <p class="jl-eyebrow">Joyleebook Author Studio</p>
+        <h1>Tác phẩm của tôi</h1>
+        <p>Quản lý bản thảo, trạng thái xuất bản và hành trình của từng câu chuyện.</p>
+    </div>
+    <div class="studio-header-actions">
+        <MudTooltip Text="Tính năng nhập bản thảo sẽ được bổ sung sau">
+            <span><JoyleeButton Disabled="true" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.UploadFile">Nhập bản thảo</JoyleeButton></span>
+        </MudTooltip>
+        <MudTooltip Text="Tính năng tạo tác phẩm đang được hoàn thiện">
+            <span><JoyleeButton Disabled="true" StartIcon="@Icons.Material.Filled.Add">Tạo tác phẩm · Sắp có</JoyleeButton></span>
+        </MudTooltip>
+    </div>
+</header>
+
+@if (_loading)
+{
+    <section class="studio-loading" aria-label="Đang tải tác phẩm">
+        @for (var index = 0; index < 3; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="150px" Class="rounded-lg" />
+        }
+    </section>
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="Chưa thể tải tác phẩm" Description="@_error" OnRetry="LoadData" />
+}
+else
+{
+    <section class="studio-stats" aria-label="Tổng quan tác phẩm">
+        <MudPaper Class="studio-stat is-live" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Color="Color.Primary" />
+            <span>Tổng số tác phẩm</span>
+            <strong>@_series.Count</strong>
+            <small>@OngoingCount đang viết · @DraftCount bản nháp</small>
+        </MudPaper>
+        @foreach (var stat in LockedStats)
+        {
+            <MudPaper Class="studio-stat is-locked" Elevation="0" title="Chưa có API cung cấp số liệu này">
+                <MudIcon Icon="@stat.Icon" />
+                <span>@stat.Label</span>
+                <strong>—</strong>
+                <small>Sắp có</small>
+            </MudPaper>
+        }
+    </section>
+
+    <section class="studio-list-panel" aria-labelledby="series-list-title">
+        <h2 id="series-list-title" class="visually-hidden">Danh sách tác phẩm</h2>
+        <MudTabs ActivePanelIndex="_filterIndex" ActivePanelIndexChanged="FilterChanged" Elevation="0" Rounded="true" Class="studio-tabs">
+            <MudTabPanel Text="@($"Tất cả ({_series.Count})")" />
+            <MudTabPanel Text="@($"Đang viết ({OngoingCount})")" />
+            <MudTabPanel Text="@($"Hoàn thành ({CompletedCount})")" />
+            <MudTabPanel Text="@($"Bản nháp ({DraftCount})")" />
+        </MudTabs>
+
+        <div class="studio-toolbar">
+            <MudTextField T="string"
+                          Value="_query"
+                          ValueChanged="SearchChanged"
+                          Label="Tìm theo tên truyện"
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          Clearable="true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+            <MudSelect T="string"
+                       Value="_sort"
+                       ValueChanged="SortChanged"
+                       Label="Sắp xếp"
+                       Variant="Variant.Outlined">
+                <MudSelectItem Value="@("updated-desc")">Cập nhật gần nhất</MudSelectItem>
+                <MudSelectItem Value="@("updated-asc")">Cũ nhất</MudSelectItem>
+                <MudSelectItem Value="@("title")">Tên A–Z</MudSelectItem>
+            </MudSelect>
+        </div>
+
+        @if (Filtered.Count == 0)
+        {
+            <JoyleeFeedback Title="Chưa có tác phẩm phù hợp"
+                            Description="Thử đổi từ khóa hoặc bộ lọc trạng thái." />
+        }
+        else
+        {
+            <div class="studio-series-list">
+                @foreach (var item in PagedSeries)
+                {
+                    <AuthorSeriesCard @key="item.Id" Series="item" />
+                }
+            </div>
+
+            @if (PageCount > 1)
+            {
+                <nav class="studio-pagination" aria-label="Phân trang tác phẩm">
+                    <span>Trang @_page / @PageCount · @Filtered.Count tác phẩm</span>
+                    <MudPagination Count="PageCount" Selected="_page" SelectedChanged="PageChanged" Color="Color.Primary" />
+                </nav>
+            }
+        }
+    </section>
+}
+
+@code {
+    private static readonly StudioStat[] LockedStats =
+    [
+        new("Khối lượng nội dung", Icons.Material.Outlined.Article),
+        new("Đánh giá trung bình", Icons.Material.Outlined.StarOutline),
+        new("Bản quyền & doanh thu", Icons.Material.Outlined.Paid)
+    ];
+
+    private readonly List<SeriesResponse> _series = [];
+    private CancellationTokenSource? _load;
+    private bool _loading = true;
+    private bool _disposed;
+    private string? _error;
+    private string? _query;
+    private string _sort = "updated-desc";
+    private int _filterIndex;
+    private int _page = 1;
+
+    private int OngoingCount => _series.Count(item => item.Status == 1);
+    private int CompletedCount => _series.Count(item => item.Status == 0);
+    private int DraftCount => _series.Count(item => !item.IsPublish);
+
+    private List<SeriesResponse> Filtered =>
+        AuthorSeriesListing.Apply(_series, _query, _filterIndex, _sort);
+
+    private int PageCount => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)AuthorSeriesListing.PageSize));
+    private IEnumerable<SeriesResponse> PagedSeries => Filtered
+        .Skip((_page - 1) * AuthorSeriesListing.PageSize)
+        .Take(AuthorSeriesListing.PageSize);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is Guid) await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        if (AuthenticationService.UserId is not Guid authorId) return;
+
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await SeriesService.GetMySeriesAsync(authorId, request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _series.Clear();
+                _series.AddRange(response.Data ?? []);
+                _page = 1;
+            }
+            else if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                NavigateToLogin();
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private void FilterChanged(int value) { _filterIndex = value; _page = 1; }
+    private void SearchChanged(string? value) { _query = value; _page = 1; }
+    private void SortChanged(string value) { _sort = value; _page = 1; }
+    private void PageChanged(int value) => _page = value;
+
+    private void NavigateToLogin() => Navigation.NavigateTo(
+        "/login?returnUrl=%2Fstudio%2Fseries",
+        replace: true);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+
+    private sealed record StudioStat(string Label, string Icon);
+}

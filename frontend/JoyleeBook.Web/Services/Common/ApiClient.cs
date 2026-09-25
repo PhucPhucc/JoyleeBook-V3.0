@@ -1,18 +1,45 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using JoyleeBook.Web.Interfaces;
 using JoyleeBook.Web.Models.Common;
 using MudBlazor;
 
 namespace JoyleeBook.Web.Services.Common;
 
-public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiClient
+public sealed class ApiClient(
+    HttpClient httpClient,
+    ISnackbar snackbar,
+    IAuthSessionStore sessionStore) : IApiClient
 {
     public async Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken = default)
     {
         try
         {
             using var response = await httpClient.GetAsync(url, cancellationToken);
+            return await ReadResponseAsync<T>(response, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502); }
+    }
+
+    public async Task<ApiResponse<T>> GetAuthorizedAsync<T>(
+        string url,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var session = await sessionStore.GetAsync(cancellationToken);
+            if (session is null || session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+            {
+                return ApiResponse<T>.Fail("Bạn cần đăng nhập để thực hiện thao tác này.", 401);
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

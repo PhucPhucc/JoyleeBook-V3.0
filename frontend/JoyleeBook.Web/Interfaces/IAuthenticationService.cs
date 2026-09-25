@@ -8,6 +8,7 @@ public interface IAuthenticationService
     event Action? SessionChanged;
 
     bool IsSignedIn { get; }
+    Guid? UserId { get; }
     string? Username { get; }
 
     Task InitializeAsync(CancellationToken cancellationToken = default);

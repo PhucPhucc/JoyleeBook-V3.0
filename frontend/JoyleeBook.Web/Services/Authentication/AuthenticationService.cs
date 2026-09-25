@@ -15,6 +15,7 @@ public sealed class AuthenticationService(
     public event Action? SessionChanged;
 
     public bool IsSignedIn => _session is not null && _session.ExpiresAtUtc > DateTimeOffset.UtcNow;
+    public Guid? UserId => IsSignedIn ? JwtClaimReader.TryReadUserId(_session!.AccessToken) : null;
     public string? Username => IsSignedIn ? _session!.Username : null;
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -28,6 +29,12 @@ public sealed class AuthenticationService(
         _initialized = true;
 
         if (_session is not null && _session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+        {
+            await ClearSessionAsync(cancellationToken);
+            return;
+        }
+
+        if (_session is not null && UserId is null)
         {
             await ClearSessionAsync(cancellationToken);
             return;
@@ -48,6 +55,13 @@ public sealed class AuthenticationService(
         if (!response.IsSuccess || response.Data is null)
         {
             return response;
+        }
+
+        if (JwtClaimReader.TryReadUserId(response.Data.AccessToken) is null)
+        {
+            return ApiResponse<SignInResponse>.Fail(
+                "Phiên đăng nhập không chứa định danh người dùng hợp lệ.",
+                StatusCodes.Status502BadGateway);
         }
 
         _session = new BrowserAuthSession(

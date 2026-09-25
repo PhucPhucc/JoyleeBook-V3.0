@@ -1,0 +1,156 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<AppProviders />
+
+@if (!_ready)
+{
+    <div class="studio-boot" role="status" aria-live="polite">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+        <span>Đang mở không gian sáng tác…</span>
+    </div>
+}
+else if (AuthenticationService.IsSignedIn)
+{
+    <MudLayout Class="studio-layout">
+        <MudAppBar Elevation="0" Class="studio-appbar">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                           Edge="Edge.Start"
+                           Color="Color.Inherit"
+                           OnClick="ToggleDrawer"
+                           aria-label="Mở điều hướng Studio" />
+            <a class="studio-wordmark" href="/studio/series" aria-label="Joyleebook Author Studio">
+                <MudIcon Icon="@Icons.Material.Outlined.AutoStories" />
+                <span>Joyleebook</span>
+                <small>Author Studio</small>
+            </a>
+            <MudSpacer />
+            <a class="studio-public-link" href="/series">Trang đọc</a>
+            <ThemePicker />
+            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="Tài khoản Studio">
+                <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
+                <MudMenuItem OnClick="SignOutAsync">Đăng xuất</MudMenuItem>
+            </MudMenu>
+        </MudAppBar>
+
+        <MudDrawer @bind-Open="_drawerOpen"
+                   Variant="DrawerVariant.Responsive"
+                   Breakpoint="Breakpoint.Md"
+                   Elevation="0"
+                   Class="studio-drawer">
+            <div class="studio-profile">
+                <MudAvatar Color="Color.Primary" Size="Size.Medium">
+                    @UserInitial
+                </MudAvatar>
+                <div>
+                    <strong>@AuthenticationService.Username</strong>
+                    <span>Tác giả Joyleebook</span>
+                </div>
+            </div>
+
+            <nav class="studio-navigation" aria-label="Điều hướng Author Studio">
+                <p>Viết và sáng tác</p>
+                <div class="studio-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard" />
+                    <span>Tổng quan</span><small>Sắp có</small>
+                </div>
+                <MudNavLink Href="/studio/series"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.MenuBook">
+                    Tác phẩm của tôi
+                </MudNavLink>
+                <div class="studio-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.EditNote" />
+                    <span>Biên tập chương</span><small>Sắp có</small>
+                </div>
+
+                <p>Phát hành và cộng đồng</p>
+                <div class="studio-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.QueryStats" />
+                    <span>Phân tích số liệu</span><small>Sắp có</small>
+                </div>
+                <div class="studio-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.Groups" />
+                    <span>Cộng đồng</span><small>Sắp có</small>
+                </div>
+                <div class="studio-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.Paid" />
+                    <span>Doanh thu</span><small>Sắp có</small>
+                </div>
+            </nav>
+
+            <div class="studio-rights-note">
+                <MudIcon Icon="@Icons.Material.Outlined.VerifiedUser" Color="Color.Primary" />
+                <div><strong>Bảo hộ tác quyền</strong><span>Joyleebook Digital DMCA</span></div>
+            </div>
+        </MudDrawer>
+
+        <MudMainContent Class="studio-main">
+            <main id="studio-main-content" class="studio-content" tabindex="-1">
+                @Body
+            </main>
+        </MudMainContent>
+    </MudLayout>
+}
+
+@code {
+    private bool _ready;
+    private bool _drawerOpen = true;
+
+    private string UserInitial => string.IsNullOrWhiteSpace(AuthenticationService.Username)
+        ? "J"
+        : AuthenticationService.Username[..1].ToUpperInvariant();
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (!AuthenticationService.IsSignedIn || AuthenticationService.UserId is null)
+        {
+            NavigateToLogin();
+            return;
+        }
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private async Task SignOutAsync()
+    {
+        var response = await AuthenticationService.SignOutAsync();
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo("/login?returnUrl=%2Fstudio%2Fseries");
+            return;
+        }
+
+        Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại.", Severity.Error);
+    }
+
+    private void HandleSessionChanged()
+    {
+        if (_ready && !AuthenticationService.IsSignedIn)
+        {
+            NavigateToLogin();
+            return;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void NavigateToLogin()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}", replace: true);
+    }
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}
