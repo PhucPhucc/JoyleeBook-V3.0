@@ -1,0 +1,11 @@
+<MudTooltip Text="@Label">
+    <MudIconButton Icon="@Icon" Color="Color" OnClick="OnClick" Disabled="Disabled" Class="jl-icon-button" aria-label="@Label" />
+</MudTooltip>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter] public Color Color { get; set; } = Color.Default;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+}

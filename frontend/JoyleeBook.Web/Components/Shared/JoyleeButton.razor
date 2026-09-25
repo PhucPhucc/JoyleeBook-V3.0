@@ -1,12 +1,11 @@
-<MudButton Variant="@Variant"
-           Color="@Color"
-           OnClick="@OnClick"
-           Class="@($"rounded-pill {Class}")"
-           StartIcon="@StartIcon"
-           ButtonType="@ButtonType"
-           Disabled="@Disabled"
-           FullWidth="@FullWidth"
-           aria-label="@AriaLabel">
+<MudButton @attributes="AdditionalAttributes" Variant="Variant" Color="Color" OnClick="HandleClick"
+           Class="@($"jl-button {Class}")" StartIcon="@StartIcon" EndIcon="@EndIcon" Size="Size"
+           Href="@(Disabled || Loading ? null : Href)" ButtonType="ButtonType" Disabled="@(Disabled || Loading)"
+           FullWidth="FullWidth" aria-busy="@(Loading ? "true" : "false")">
+    @if (Loading)
+    {
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" aria-label="Đang xử lý" />
+    }
     @ChildContent
 </MudButton>
 
@@ -14,11 +13,16 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public Variant Variant { get; set; } = Variant.Filled;
     [Parameter] public Color Color { get; set; } = Color.Primary;
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+    [Parameter] public ButtonType ButtonType { get; set; } = ButtonType.Button;
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? StartIcon { get; set; }
-    [Parameter] public ButtonType ButtonType { get; set; } = ButtonType.Button;
+    [Parameter] public string? EndIcon { get; set; }
+    [Parameter] public string? Href { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Loading { get; set; }
     [Parameter] public bool FullWidth { get; set; }
-    [Parameter] public string? AriaLabel { get; set; }
-    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
+    private Task HandleClick(MouseEventArgs args) => Disabled || Loading ? Task.CompletedTask : OnClick.InvokeAsync(args);
 }

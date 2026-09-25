@@ -1,0 +1,21 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace JoyleeBook.Web.Models.Series;
+
+public class UpdateSeriesRequest
+{
+    [Required(ErrorMessage = "Tiêu đề không được để trống")]
+    [StringLength(200, MinimumLength = 1, ErrorMessage = "Tiêu đề từ 1-200 ký tự")]
+    public string Title { get; set; } = string.Empty;
+
+    [StringLength(1000, ErrorMessage = "Mô tả tối đa 1000 ký tự")]
+    public string Description { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "URL ảnh bìa không được để trống")]
+    [StringLength(200, ErrorMessage = "URL ảnh bìa tối đa 200 ký tự")]
+    public string CoverImageUrl { get; set; } = string.Empty;
+
+    public int Status { get; set; }
+
+    public bool IsPublish { get; set; }
+}

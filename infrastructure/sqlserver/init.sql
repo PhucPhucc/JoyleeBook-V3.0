@@ -1,4 +1,4 @@
-USE [master];
+﻿USE [master];
 GO
 IF DB_ID(N'AuthenticationDb') IS NULL CREATE DATABASE [AuthenticationDb];
 GO
@@ -17,19 +17,19 @@ GO
 
 USE [master];
 GO
-IF DB_ID(N'SeriesDb') IS NULL CREATE DATABASE [SeriesDb];
+IF DB_ID(N'StoryDb') IS NULL CREATE DATABASE [StoryDb];
 GO
-IF SUSER_ID(N'joyleebook_series') IS NULL
-    CREATE LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
-ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_series', 'PasswordHash'))) = 0
-    ALTER LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
+IF SUSER_ID(N'joyleebook_story') IS NULL
+    CREATE LOGIN [joyleebook_story] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_story', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_story] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
 GO
-USE [SeriesDb];
+USE [StoryDb];
 GO
-IF USER_ID(N'joyleebook_series') IS NULL
-    CREATE USER [joyleebook_series] FOR LOGIN [joyleebook_series];
-IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_series') <> 1
-    ALTER ROLE [db_owner] ADD MEMBER [joyleebook_series];
+IF USER_ID(N'joyleebook_story') IS NULL
+    CREATE USER [joyleebook_story] FOR LOGIN [joyleebook_story];
+IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_story') <> 1
+    ALTER ROLE [db_owner] ADD MEMBER [joyleebook_story];
 GO
 
 USE [master];
@@ -98,4 +98,21 @@ IF USER_ID(N'joyleebook_notification') IS NULL
     CREATE USER [joyleebook_notification] FOR LOGIN [joyleebook_notification];
 IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_notification') <> 1
     ALTER ROLE [db_owner] ADD MEMBER [joyleebook_notification];
+GO
+
+USE [master];
+GO
+IF DB_ID(N'SeriesDb') IS NULL CREATE DATABASE [SeriesDb];
+GO
+IF SUSER_ID(N'joyleebook_series') IS NULL
+    CREATE LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_series', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_series] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
+GO
+USE [SeriesDb];
+GO
+IF USER_ID(N'joyleebook_series') IS NULL
+    CREATE USER [joyleebook_series] FOR LOGIN [joyleebook_series];
+IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_series') <> 1
+    ALTER ROLE [db_owner] ADD MEMBER [joyleebook_series];
 GO

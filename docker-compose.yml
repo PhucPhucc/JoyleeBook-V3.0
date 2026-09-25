@@ -39,13 +39,13 @@ services:
     depends_on:
       sql-init:
         condition: service_completed_successfully
-  series:
+  story:
     build:
       context: .
-      dockerfile: services/JoyleeBook.Series.Api/Dockerfile
+      dockerfile: services/JoyleeBook.StoryService.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=StoryDb;User Id=joyleebook_story;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sql-init:
         condition: service_completed_successfully
@@ -89,6 +89,16 @@ services:
     depends_on:
       sql-init:
         condition: service_completed_successfully
+  series:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.SeriesService.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
   gateway:
     build:
       context: .
@@ -99,15 +109,16 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Frontend__Origin: http://localhost:5080
       ReverseProxy__Clusters__authentication__Destinations__primary__Address: http://authentication:8080/
-      ReverseProxy__Clusters__series__Destinations__primary__Address: http://series:8080/
+      ReverseProxy__Clusters__story__Destinations__primary__Address: http://story:8080/
       ReverseProxy__Clusters__chapters__Destinations__primary__Address: http://chapters:8080/
       ReverseProxy__Clusters__library__Destinations__primary__Address: http://library:8080/
       ReverseProxy__Clusters__community__Destinations__primary__Address: http://community:8080/
       ReverseProxy__Clusters__notification__Destinations__primary__Address: http://notification:8080/
+      ReverseProxy__Clusters__series__Destinations__primary__Address: http://series:8080/
     depends_on:
       authentication:
         condition: service_started
-      series:
+      story:
         condition: service_started
       chapters:
         condition: service_started
@@ -116,6 +127,8 @@ services:
       community:
         condition: service_started
       notification:
+        condition: service_started
+      series:
         condition: service_started
   frontend:
     build:

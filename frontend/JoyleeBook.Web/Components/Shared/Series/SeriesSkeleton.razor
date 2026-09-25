@@ -1,0 +1,14 @@
+<div role="status" aria-label="Đang tải bộ truyện" aria-busy="true">
+    @if (Detail)
+    {
+        <div class="detail-skeleton" aria-hidden="true"><div class="cover-skeleton"></div><div><div class="text-skeleton title"></div><div class="text-skeleton"></div><div class="text-skeleton"></div></div></div>
+    }
+    else
+    {
+        <div class="jl-series-grid" aria-hidden="true">
+            @for (var i = 0; i < 4; i++) { <div><div class="cover-skeleton"></div><div class="text-skeleton"></div><div class="text-skeleton"></div></div> }
+        </div>
+    }
+</div>
+
+@code { [Parameter] public bool Detail { get; set; } }

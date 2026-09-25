@@ -1,0 +1,24 @@
+@page "/"
+@inject IConfiguration Configuration
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+
+<PageTitle>Trạng thái dịch vụ - JoyleeBook</PageTitle>
+
+<main class="health-page">
+    <h1>Trạng thái dịch vụ</h1>
+    <p>Kiểm tra kết nối đến các API thông qua Gateway.</p>
+
+    <section id="services"
+             aria-label="Trạng thái API"
+             aria-live="polite"
+             data-gateway="@GatewayUrl"
+             data-docs="@(HostEnvironment.IsDevelopment() ? "true" : "false")">
+        <p>Đang kiểm tra…</p>
+    </section>
+
+    <button id="refresh" type="button">Kiểm tra lại</button>
+</main>
+
+@code {
+    private string GatewayUrl => Configuration["Gateway:PublicUrl"] ?? "http://localhost:5081";
+}

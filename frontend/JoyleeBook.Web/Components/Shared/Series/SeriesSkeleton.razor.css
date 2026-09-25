@@ -1,0 +1,7 @@
+ .cover-skeleton, .text-skeleton { background: var(--jl-color-bg-surface-subtle); border-radius: var(--jl-radius-md); animation: breathe 1.2s ease-in-out infinite alternate; }
+.cover-skeleton { aspect-ratio: 2 / 3; }
+.text-skeleton { height: 20px; width: 80%; margin-block: 16px; }
+.title { height: 44px; }
+.detail-skeleton { display: grid; gap: 40px; }
+@media (min-width: 600px) { .detail-skeleton { grid-template-columns: 260px minmax(0, 1fr); } }
+@keyframes breathe { to { opacity: .5; } }

@@ -1,0 +1,12 @@
+using Joyleebook.SeriesService.Api.Entities;
+
+namespace JoyleeBook.SeriesService.Api.Repositories.Interfaces;
+
+public interface ISeriesRepository
+{
+    Task<IReadOnlyList<Series>> GetAllAsync(CancellationToken cancellationToken);
+    Task<Series?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<Series> CreateAsync(Series series, CancellationToken cancellationToken);
+    Task<Series> UpdateAsync(Series series, CancellationToken cancellationToken);
+    Task DeleteAsync(Series series, CancellationToken cancellationToken);
+}

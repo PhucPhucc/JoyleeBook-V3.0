@@ -11,11 +11,14 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var gatewayUrl = configuration["Gateway:PublicUrl"];
-
-        services.AddScoped(_ => new HttpClient
+        services.AddScoped(sp =>
         {
-            BaseAddress = new Uri(gatewayUrl ?? "http://localhost:5081")
+            var config = sp.GetRequiredService<IConfiguration>();
+            var gatewayUrl = config["Gateway:PublicUrl"];
+            return new HttpClient
+            {
+                BaseAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl)
+            };
         });
 
         services.AddScoped<IApiClient, ApiClient>();
@@ -23,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthenticationService, AuthenticationService>();
 
         services.AddScoped<IReadingBookService, ReadingBookService>();
+        services.AddScoped<ISeriesService, SeriesService>();
         services.AddScoped<ChapterService>();
         services.AddScoped<CategoryService>();
         services.AddScoped<UserService>();

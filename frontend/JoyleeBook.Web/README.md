@@ -1,11 +1,11 @@
 # JoyleeBook.Web — Blazor Web App và JavaScript
 
-Frontend net8.0 phục vụ trang kiểm tra kết nối JoyleeBook. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
+Frontend net8.0 dùng Blazor Interactive Server + MudBlazor 9.9.0. Trang `/series` và `/series/{Id:guid}` sử dụng theme chung, dữ liệu thật qua gateway; `/` giữ trang kiểm tra kết nối. Xem [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) để áp dụng theme và shared component. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
 
 ## Luồng hoạt động
 
 1. `Program.cs` đăng ký Razor Components với Interactive Server render mode, phục vụ tài nguyên `wwwroot` và `/health/live`.
-2. `App.razor` là root component, chứa router và HTML shell của ứng dụng.
+2. `App.razor` là HTML shell; `Routes.razor` chứa router và providers dùng chung.
 3. Các trang nằm trong `Components/Pages` dưới dạng component `.razor`; layout và component dùng chung nằm trong `Components/Layout` và `Components/Shared`.
 4. Các component gọi service C# để dùng API client; JavaScript dùng `wwwroot/js/api-client.js` cho những tương tác phía trình duyệt cần thiết.
 5. MudBlazor được đăng ký trong `Program.cs` và dùng bởi các component giao diện.
@@ -74,7 +74,7 @@ curl -i http://localhost:5080/health/live
 curl -i http://localhost:5080/
 ```
 
-curl cần web đang chạy. Chưa có project test riêng cho frontend. Với full Compose Development, tại gốc solution chạy `node tests/smoke.mjs --gateway-only`; script chỉ xác minh HTTP/HTML/tài nguyên cùng API, không thực thi trình duyệt.
+curl cần web đang chạy. Có thể kiểm tra HTTP/HTML/tài nguyên cùng API bằng các lệnh curl và kiểm tra trình duyệt thủ công.
 
 Kiểm tra tay: sáu trạng thái Healthy, nút refresh khóa khi đang kiểm tra rồi mở lại, link Swagger đúng service, lỗi API hiển thị rõ khi SQL dừng. Không khẳng định UI hoạt động chỉ vì dotnet build thành công.
 

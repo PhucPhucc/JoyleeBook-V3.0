@@ -15,10 +15,10 @@ public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiC
             using var response = await httpClient.GetAsync(url, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
-        {
-            return HandleConnectionError<T>();
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502); }
     }
 
     public async Task<ApiResponse<T>> PostAsync<T>(string url, object payload, CancellationToken cancellationToken = default)
@@ -98,7 +98,7 @@ public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiC
 
     private async Task<ApiResponse<T>> ReadErrorAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var message = "Yêu cầu không thể hoàn tất.";
+        var message = ErrorMessage((int)response.StatusCode);
 
         try
         {
@@ -114,7 +114,7 @@ public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiC
             // API không trả JSON theo hợp đồng; giữ thông báo an toàn cho người dùng.
         }
 
-        if ((int)response.StatusCode >= StatusCodes.Status500InternalServerError)
+        if ((int)response.StatusCode >= 500)
         {
             snackbar.Add("Máy chủ đang bận. Vui lòng thử lại sau.", Severity.Error);
         }
@@ -122,10 +122,20 @@ public sealed class ApiClient(HttpClient httpClient, ISnackbar snackbar) : IApiC
         return ApiResponse<T>.Fail(message, (int)response.StatusCode);
     }
 
+    private static string ErrorMessage(int statusCode) => statusCode switch
+    {
+        400 or 422 => "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại thông tin.",
+        401 => "Bạn cần đăng nhập để thực hiện thao tác này.",
+        403 => "Bạn không có quyền truy cập dữ liệu này.",
+        404 => "Dữ liệu không tồn tại hoặc đã được xóa.",
+        409 => "Dữ liệu đã thay đổi. Vui lòng tải lại và thử lại.",
+        _ => "Máy chủ tạm thời không sẵn sàng. Vui lòng thử lại."
+    };
+
     private ApiResponse<T> HandleConnectionError<T>()
     {
         const string message = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
         snackbar.Add(message, Severity.Error);
-        return ApiResponse<T>.Fail(message, StatusCodes.Status503ServiceUnavailable);
+        return ApiResponse<T>.Fail(message, 503);
     }
 }

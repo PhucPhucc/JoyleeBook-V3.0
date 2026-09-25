@@ -1,19 +1,10 @@
-<MudPaper Elevation="0" Class="d-flex align-center py-4 mb-4" Style="background: transparent;">
+<div class="jl-page-header">
     <div>
-        <MudText Typo="Typo.h5" Class="font-weight-bold">@Title</MudText>
-        @if (!string.IsNullOrEmpty(Subtitle))
-        {
-            <MudText Typo="Typo.body2" Color="Color.Surface">@Subtitle</MudText>
-        }
+        <h1>@Title</h1>
+        @if (!string.IsNullOrEmpty(Subtitle)) { <p>@Subtitle</p> }
     </div>
-    <MudSpacer />
-    <div class="d-flex gap-2">
-        @if (HeaderActions != null)
-        {
-            @HeaderActions
-        }
-    </div>
-</MudPaper>
+    @if (HeaderActions is not null) { <div class="jl-header-actions">@HeaderActions</div> }
+</div>
 
 @code {
     [Parameter] public string Title { get; set; } = string.Empty;

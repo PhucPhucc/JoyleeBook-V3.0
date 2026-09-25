@@ -1,13 +1,12 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Navigation
 
-<MudThemeProvider />
+<JoyleeThemeProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
-<a class="skip-link" href="#main-content">Bỏ qua đến nội dung chính</a>
-<div class="site-shell">
+<div class="jl-shell">
+    <a class="jl-skip-link" href="@($"{new Uri(Navigation.Uri).AbsolutePath}#main-content")">Đến nội dung chính</a>
     <Header />
-    <main id="main-content" tabindex="-1">
-        @Body
-    </main>
+    <main id="main-content" class="jl-container jl-main" tabindex="-1">@Body</main>
     <Footer />
 </div>

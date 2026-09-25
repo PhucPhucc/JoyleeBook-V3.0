@@ -1,0 +1,57 @@
+@page "/view-list-story"
+@using JoyleeBook.Web.Components.Shared
+
+<PageTitle>Danh sách Truyện (MudBlazor) - JoyleeBook</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6 mb-10">
+    <MudText Typo="Typo.h3" Class="mb-6 fw-bold">Khám phá Truyện (Bản Demo MudBlazor)</MudText>
+    
+    <div class="d-flex align-center gap-4 mb-8">
+        <MudTextField @bind-Value="searchString" Placeholder="Tìm truyện, tác giả..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <JoyleeButton Color="Color.Secondary" StartIcon="@Icons.Material.Filled.FilterList" Variant="Variant.Filled">Lọc</JoyleeButton>
+    </div>
+
+    <MudGrid>
+        @foreach(var item in mockData)
+        {
+            <MudItem xs="12" sm="6" md="4" lg="3">
+                <ReadingBookCard 
+                    Title="@item.Title" 
+                    Author="@item.Author" 
+                    Description="@item.Description" 
+                    ImageUrl="@item.ImageUrl" 
+                    Views="@item.Views" 
+                    Categories="@item.Categories"
+                    OnReadClick="() => HandleReadClick(item.Title)" />
+            </MudItem>
+        }
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private string searchString = "";
+
+    private void HandleReadClick(string title)
+    {
+        Console.WriteLine($"Chuyển đến trang đọc truyện: {title}");
+    }
+
+    // Lớp nội bộ để làm dữ liệu mẫu test giao diện
+    private class StoryDemo
+    {
+        public string Title { get; set; } = "";
+        public string Author { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string ImageUrl { get; set; } = "";
+        public int Views { get; set; }
+        public List<string> Categories { get; set; } = new();
+    }
+
+    private List<StoryDemo> mockData = new()
+    {
+        new StoryDemo { Title = "Sword Art Online", Author = "Reki Kawahara", ImageUrl = "https://placehold.co/400x300/3498db/ffffff?text=SAO", Description = "Trò chơi tử thần, nơi người chơi không thể thoát ra nếu không phá đảo tựa game.", Views = 12500, Categories = new() { "Action", "Sci-Fi" } },
+        new StoryDemo { Title = "One Piece", Author = "Eiichiro Oda", ImageUrl = "https://placehold.co/400x300/e74c3c/ffffff?text=One+Piece", Description = "Hành trình tìm kiếm kho báu vĩ đại nhất thế giới của Luffy và băng hải tặc Mũ Rơm.", Views = 560000, Categories = new() { "Adventure", "Fantasy" } },
+        new StoryDemo { Title = "Thám Tử Lừng Danh Conan", Author = "Gosho Aoyama", ImageUrl = "https://placehold.co/400x300/2ecc71/ffffff?text=Conan", Description = "Thám tử trung học Kudo Shinichi bị thu nhỏ thành Edogawa Conan sau khi uống thuốc độc.", Views = 21000, Categories = new() { "Mystery", "Drama" } },
+        new StoryDemo { Title = "Naruto", Author = "Masashi Kishimoto", ImageUrl = "https://placehold.co/400x300/f1c40f/ffffff?text=Naruto", Description = "Câu chuyện về cậu bé ninja bị mọi người xa lánh nhưng mang trong mình ước mơ trở thành Hokage vĩ đại nhất làng lá.", Views = 180000, Categories = new() { "Action", "Ninja" } }
+    };
+}

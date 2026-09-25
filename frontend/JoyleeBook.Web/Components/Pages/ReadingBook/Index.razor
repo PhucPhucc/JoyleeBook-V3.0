@@ -1,5 +1,5 @@
 @page "/readingbooks"
-@inject JoyleeBook.Web.Interfaces.IReadingBookService SeriesService
+@inject JoyleeBook.Web.Interfaces.IReadingBookService StoryService
 @using JoyleeBook.Web.Models.ReadingBook
 @using JoyleeBook.Web.Components.Shared
 
@@ -34,7 +34,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         isLoading = true;
-        var response = await SeriesService.GetTeachersAsync();
+        var response = await StoryService.GetTeachersAsync();
         
         if (response.IsSuccess)
         {

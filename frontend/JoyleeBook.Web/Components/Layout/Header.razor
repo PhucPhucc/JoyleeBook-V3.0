@@ -3,18 +3,13 @@
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 
-<header class="site-header">
-    <div class="site-header__inner">
-        <a class="brand-mark" href="/view-list-series" aria-label="JoyleeBook - Trang khám phá">
-            <span aria-hidden="true">J</span>
-            <strong>JoyleeBook</strong>
+<header class="jl-site-header">
+    <div class="jl-container jl-header-inner">
+        <a class="jl-wordmark" href="/series" aria-label="JoyleeBook — Danh sách Series">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" />
+            <span>JoyleeBook<span class="jl-wordmark-dot">.</span></span>
         </a>
-
-        <nav class="primary-nav" aria-label="Điều hướng chính">
-            <a href="/view-list-series">Khám phá</a>
-            <a href="/readingbooks">Thư viện</a>
-        </nav>
-
+        <NavMenu />
         <div class="account-actions">
             @if (!_ready)
             {
@@ -39,6 +34,7 @@
                 <a class="button button--primary button--compact" href="/login">Đăng nhập</a>
             }
         </div>
+        <ThemePicker />
     </div>
 </header>
 
