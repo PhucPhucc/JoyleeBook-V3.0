@@ -5,8 +5,8 @@ namespace JoyleeBook.Web.Interfaces;
 
 public interface ISeriesService
 {
-    Task<ApiResponse<List<SeriesResponse>>> GetAllAsync();
-    Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id);
+    Task<ApiResponse<List<SeriesResponse>>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request);
     Task<ApiResponse<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request);
     Task<ApiResponse<bool>> DeleteAsync(Guid id);

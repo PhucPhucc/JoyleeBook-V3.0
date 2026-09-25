@@ -72,6 +72,9 @@ JoyleeBook/
 
 ## 3. Cấu trúc project Blazor Web App
 
+Frontend hiện dùng theme MudBlazor chung và semantic CSS tokens. Layout đặt trong `Components/Layout`, control dùng lại trong `Components/Shared`, route/state trong `Components/Pages`. Series list/detail gọi `ISeriesService → IApiClient → gateway /api/series`; API Series local hiện ở port 5107. Xem [hướng dẫn frontend](../frontend/JoyleeBook.Web/FRONTEND_GUIDE.md) cho cấu trúc triển khai hiện tại; sơ đồ sáu service phía trên mô tả scaffold gốc.
+
+
 ```text
 JoyleeBook.Web/
 ├── JoyleeBook.Web.csproj

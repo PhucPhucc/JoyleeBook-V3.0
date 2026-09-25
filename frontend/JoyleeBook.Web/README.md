@@ -1,11 +1,11 @@
 # JoyleeBook.Web — Blazor Web App và JavaScript
 
-Frontend net8.0 phục vụ trang kiểm tra kết nối JoyleeBook. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
+Frontend net8.0 dùng Blazor Interactive Server + MudBlazor 9.9.0. Trang `/series` và `/series/{Id:guid}` sử dụng theme chung, dữ liệu thật qua gateway; `/` giữ trang kiểm tra kết nối. Xem [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) để áp dụng theme và shared component. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
 
 ## Luồng hoạt động
 
 1. `Program.cs` đăng ký Razor Components với Interactive Server render mode, phục vụ tài nguyên `wwwroot` và `/health/live`.
-2. `App.razor` là root component, chứa router và HTML shell của ứng dụng.
+2. `App.razor` là HTML shell; `Routes.razor` chứa router và providers dùng chung.
 3. Các trang nằm trong `Components/Pages` dưới dạng component `.razor`; layout và component dùng chung nằm trong `Components/Layout` và `Components/Shared`.
 4. Các component gọi service C# để dùng API client; JavaScript dùng `wwwroot/js/api-client.js` cho những tương tác phía trình duyệt cần thiết.
 5. MudBlazor được đăng ký trong `Program.cs` và dùng bởi các component giao diện.

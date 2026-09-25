@@ -15,5 +15,5 @@ public class SeriesResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    public string StatusLabel => Status == 0 ? "Hoàn thành" : "Đang tiến hành";
+    public string StatusLabel => Status switch { 0 => "Hoàn thành", 1 => "Đang tiến hành", _ => "Chưa xác định" };
 }

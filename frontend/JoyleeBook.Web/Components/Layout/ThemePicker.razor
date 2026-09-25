@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject ThemeState ThemeState
+@inject IJSRuntime JS
+
+<div class="jl-theme-picker">
+    <MudIconButton Icon="@(ThemeState.IsDark ? Icons.Material.Filled.DarkMode : Icons.Material.Filled.LightMode)"
+                   OnClick="ToggleTheme"
+                   aria-label="@ThemeLabel"
+                   title="@ThemeLabel" />
+</div>
+
+@code {
+    private string ThemeLabel => ThemeState.IsDark
+        ? "Chuyển sang giao diện sáng"
+        : "Chuyển sang giao diện tối";
+
+    protected override void OnInitialized() => ThemeState.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task ToggleTheme()
+    {
+        var next = ThemeState.IsDark ? "light" : "dark";
+        var state = await JS.InvokeAsync<JoyleeThemeProvider.BrowserTheme>("joyleeTheme.set", next);
+        ThemeState.Set(state.Preference, state.SystemDark);
+    }
+
+    public void Dispose() => ThemeState.Changed -= OnChanged;
+}

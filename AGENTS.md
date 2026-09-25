@@ -8,8 +8,9 @@
 
 ## Architecture and scope
 
-- Use .NET 8 as pinned by `global.json`: Razor Pages + JavaScript -> YARP -> six APIs -> SQL Server.
-- `frontend/JoyleeBook.Web` contains Razor Pages and assets under `wwwroot`. Shared HTTP behavior belongs in `wwwroot/js/api-client.js`. The frontend calls backend services through the gateway and never accesses a database directly.
+- Use .NET 8 as pinned by `global.json`: Blazor Web App (Interactive Server) + JavaScript -> YARP -> APIs -> SQL Server.
+- `frontend/JoyleeBook.Web` contains Razor components under `Components` and assets under `wwwroot`. Blazor pages call C# services through `Services/Common/IApiClient`; browser health checks use `wwwroot/js/api-client.js`. All frontend API calls go through the gateway; the frontend never accesses a database directly.
+- Keep layout components in `Components/Layout`, reusable UI in `Components/Shared`, and page orchestration in `Components/Pages`. Use the shared MudBlazor theme and semantic `--jl-*` tokens; follow `frontend/JoyleeBook.Web/Design-System.md`. Do not duplicate providers or hardcode colors in pages. Prefer native MudBlazor components for controls, navigation, feedback, and containers; shared wrappers should only add reusable product defaults. Use custom Razor/CSS for product-specific composition and responsive layout that MudBlazor parameters do not cover.
 - `gateway/JoyleeBook.Gateway` owns routing and CORS only. It must not contain a `DbContext` or business logic.
 - Keep exactly six API services: Authentication, Story, Chapters, Library, Community, and Notification. The Story project is currently `services/JoyleeBook.StoryService.Api`. Applications must not reference one another's projects; communicate across service boundaries through HTTP.
 - Each API owns its own `DbContext`, database, SQL login, entities, and migrations. Never join tables, create foreign keys, or directly access another service's database. Use `StoryId` when referencing a story across service boundaries.

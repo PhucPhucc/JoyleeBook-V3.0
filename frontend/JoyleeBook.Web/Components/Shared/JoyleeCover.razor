@@ -1,0 +1,29 @@
+<div class="jl-cover">
+    @if (!_failed && ValidUrl)
+    {
+        <img @key="Source" src="@Source" alt="@($"Bìa truyện {Title}")" loading="lazy" width="400" height="600" @onerror="() => _failed = true" />
+    }
+    else
+    {
+        <div class="cover-fallback" role="img" aria-label="@($"Chưa có bìa truyện {Title}")">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Large" />
+            <span>JOYLEEBOOK</span>
+            <strong>@Title</strong>
+            <small>Chưa có ảnh bìa</small>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Source { get; set; }
+    [Parameter] public string Title { get; set; } = string.Empty;
+    private string? _previousSource;
+    private bool _failed;
+    private bool ValidUrl => Uri.TryCreate(Source, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
+    protected override void OnParametersSet()
+    {
+        if (_previousSource == Source) return;
+        _previousSource = Source;
+        _failed = false;
+    }
+}

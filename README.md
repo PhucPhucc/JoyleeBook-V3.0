@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn sử dụng và phát triển
 
-JoyleeBook là bộ khung .NET 8: Blazor Web App (Interactive Server) + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check và Swagger; chưa có đăng nhập, CRUD hoặc giao diện đọc truyện. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
+JoyleeBook là bộ khung .NET 8: Blazor Web App (Interactive Server) + JavaScript → YARP → sáu microservice → SQL Server. Hiện có health check, Swagger và frontend Series (danh sách/detail, form tạo/sửa hiện có) qua gateway tới Series API local. Chưa triển khai luồng đọc chương hoặc đăng nhập đầy đủ. Các chức năng nêu trong Architecture.md là định hướng mở rộng.
 
 Thư mục chứa README này là **root của repository**, đồng thời là gốc solution, cạnh `JoyleeBook.sln`, `global.json` và `docker-compose.yml`. Mở terminal tại đây trước khi chạy lệnh; không cần đi vào thêm một thư mục `JoyleeBook/` nữa. Các lệnh bên dưới đều chạy từ root này, trừ nơi ghi khác. Ví dụ shell dùng Bash trên Linux/macOS hoặc WSL; không dán nguyên cú pháp gán biến vào PowerShell.
 
@@ -299,6 +299,9 @@ Compose sẽ chạy lại Frontend, Gateway và cả sáu API trong Docker, đ�
 
 <a id="frontend-dev"></a>
 ## Chỉ sửa frontend
+
+Màn hình tham chiếu UI: [Series](http://localhost:5080/series). Xem [hướng dẫn frontend](frontend/JoyleeBook.Web/FRONTEND_GUIDE.md) để dùng theme MudBlazor, layout/shared components và chạy test. Khi kiểm tra Series local, gateway `5081` phải trỏ tới Series API `5107`; hướng dẫn Compose bên dưới không thay cho cấu hình service local này.
+
 
 ```bash
 docker compose up -d # chạy các services và gateway

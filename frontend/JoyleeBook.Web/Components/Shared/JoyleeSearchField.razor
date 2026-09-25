@@ -1,0 +1,9 @@
+<MudTextField T="string" Value="@Value" ValueChanged="ValueChanged" Label="@Label"
+              Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+              Immediate="true" Clearable="true" Class="jl-search" />
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "Tìm theo tiêu đề";
+}

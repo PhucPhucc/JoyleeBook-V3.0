@@ -14,14 +14,14 @@ public class SeriesService : ISeriesService
         _apiClient = apiClient;
     }
 
-    public async Task<ApiResponse<List<SeriesResponse>>> GetAllAsync()
+    public async Task<ApiResponse<List<SeriesResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        return await _apiClient.GetAsync<List<SeriesResponse>>("/api/series");
+        return await _apiClient.GetAsync<List<SeriesResponse>>("/api/series", cancellationToken);
     }
 
-    public async Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id)
+    public async Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}");
+        return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
     }
 
     public async Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request)

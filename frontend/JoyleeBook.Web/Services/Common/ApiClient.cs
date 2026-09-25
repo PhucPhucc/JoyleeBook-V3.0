@@ -15,30 +15,32 @@ public class ApiClient : IApiClient
         _snackbar = snackbar;
     }
 
-    public async Task<ApiResponse<T>> GetAsync<T>(string url)
+    public async Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken = default)
     {
         try
         {
-            var response = await _httpClient.GetAsync(url);
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
             if (response.IsSuccessStatusCode)
             {
-                var data = await response.Content.ReadFromJsonAsync<T>();
-                return ApiResponse<T>.Success(data!, (int)response.StatusCode);
+                var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+                return data is null
+                    ? ApiResponse<T>.Fail("Phản hồi không có dữ liệu hợp lệ.", 502)
+                    : ApiResponse<T>.Success(data, (int)response.StatusCode);
             }
-
-            return await HandleErrorResponse<T>(response);
+            // GET pages render a single contextual error state, including an expected 404.
+            return ApiResponse<T>.Fail(ErrorMessage((int)response.StatusCode), (int)response.StatusCode);
         }
-        catch (Exception ex)
-        {
-            return HandleException<T>(ex);
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (HttpRequestException) { return ApiResponse<T>.Fail("Không kết nối được máy chủ. Vui lòng thử lại.", 503); }
+        catch (System.Text.Json.JsonException) { return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502); }
     }
 
     public async Task<ApiResponse<T>> PostAsync<T>(string url, object payload)
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(url, payload);
+            using var response = await _httpClient.PostAsJsonAsync(url, payload);
             if (response.IsSuccessStatusCode)
             {
                 var data = await response.Content.ReadFromJsonAsync<T>();
@@ -57,7 +59,7 @@ public class ApiClient : IApiClient
     {
         try
         {
-            var response = await _httpClient.PutAsJsonAsync(url, payload);
+            using var response = await _httpClient.PutAsJsonAsync(url, payload);
             if (response.IsSuccessStatusCode)
             {
                 var data = await response.Content.ReadFromJsonAsync<T>();
@@ -76,7 +78,7 @@ public class ApiClient : IApiClient
     {
         try
         {
-            var response = await _httpClient.DeleteAsync(url);
+            using var response = await _httpClient.DeleteAsync(url);
             if (response.IsSuccessStatusCode)
             {
                 return ApiResponse<bool>.Success(true, (int)response.StatusCode);
@@ -94,28 +96,27 @@ public class ApiClient : IApiClient
         }
     }
 
-    private async Task<ApiResponse<T>> HandleErrorResponse<T>(HttpResponseMessage response)
+    private static string ErrorMessage(int statusCode) => statusCode switch
     {
-        // Try to read error message from response body if possible, otherwise use reason phrase
-        string errorMessage = response.ReasonPhrase ?? "Unknown error occurred";
-        try
-        {
-            var content = await response.Content.ReadAsStringAsync();
-            if (!string.IsNullOrWhiteSpace(content))
-            {
-                errorMessage = content; // Can be parsed further if API returns standard error format
-            }
-        }
-        catch { }
+        400 or 422 => "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại thông tin.",
+        401 => "Bạn cần đăng nhập để thực hiện thao tác này.",
+        403 => "Bạn không có quyền truy cập dữ liệu này.",
+        404 => "Dữ liệu không tồn tại hoặc đã được xóa.",
+        409 => "Dữ liệu đã thay đổi. Vui lòng tải lại và thử lại.",
+        _ => "Máy chủ tạm thời không sẵn sàng. Vui lòng thử lại."
+    };
 
-        _snackbar.Add($"Lỗi [{(int)response.StatusCode}]: Cú pháp hoặc Server từ chối.", Severity.Error);
-        return ApiResponse<T>.Fail(errorMessage, (int)response.StatusCode);
+    private Task<ApiResponse<T>> HandleErrorResponse<T>(HttpResponseMessage response)
+    {
+        var message = ErrorMessage((int)response.StatusCode);
+        _snackbar.Add(message, Severity.Error);
+        return Task.FromResult(ApiResponse<T>.Fail(message, (int)response.StatusCode));
     }
 
     private ApiResponse<T> HandleException<T>(Exception ex)
     {
-        Console.WriteLine($"API Client Error: {ex}");
-        _snackbar.Add("Lỗi kết nối tới Server. Vui lòng kiểm tra lại mạng hoặc thử lại sau.", Severity.Error);
-        return ApiResponse<T>.Fail(ex.Message, 500);
+        const string message = "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";
+        _snackbar.Add(message, Severity.Error);
+        return ApiResponse<T>.Fail(message, 503);
     }
 }

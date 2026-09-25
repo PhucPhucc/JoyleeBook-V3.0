@@ -1,0 +1,6 @@
+ .jl-cover { aspect-ratio: 2 / 3; width: 100%; overflow: hidden; border-radius: var(--jl-radius-md); background: var(--jl-color-bg-surface-subtle); }
+img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-fallback { height: 100%; padding: var(--jl-space-6); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: var(--jl-space-4); border: 1px solid var(--jl-color-border-default); border-radius: inherit; color: var(--jl-color-text-secondary); }
+.cover-fallback span { font-size: .65rem; letter-spacing: .18em; }
+.cover-fallback strong { font-family: var(--jl-font-reader); font-size: clamp(1.125rem, 2vw, 1.6rem); font-weight: 500; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-fallback small { font-size: .75rem; }

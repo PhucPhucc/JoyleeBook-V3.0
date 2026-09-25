@@ -1,0 +1,14 @@
+<MudChip T="string" Color="BadgeColor" Variant="Variant.Text" Class="ma-0">@ChildContent</MudChip>
+
+@code {
+    [Parameter] public string Tone { get; set; } = "neutral";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private Color BadgeColor => Tone switch
+    {
+        "success" => Color.Success,
+        "warning" => Color.Warning,
+        "brand" => Color.Primary,
+        _ => Color.Default
+    };
+}
