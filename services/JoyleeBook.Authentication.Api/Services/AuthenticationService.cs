@@ -11,6 +11,33 @@ public sealed class AuthenticationService(
     IPasswordHasher<UserAccount> passwordHasher,
     IJwtTokenService jwtTokenService) : IAuthenticationService
 {
+    public async Task<SignInResponse?> SignUpAsync(
+        SignUpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var username = request.Username.Trim();
+        var normalizedUsername = username.ToUpperInvariant();
+        if (await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+        {
+            return null;
+        }
+
+        var account = new UserAccount
+        {
+            Id = Guid.NewGuid(),
+            Username = username,
+            NormalizedUsername = normalizedUsername,
+            Role = "User",
+            IsActive = true,
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        };
+        account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
+
+        return await userAccounts.CreateAsync(account, cancellationToken)
+            ? jwtTokenService.CreateAccessToken(account)
+            : null;
+    }
+
     public async Task<SignInResponse?> SignInAsync(SignInRequest request, CancellationToken cancellationToken)
     {
         var normalizedUsername = request.Username.Trim().ToUpperInvariant();
