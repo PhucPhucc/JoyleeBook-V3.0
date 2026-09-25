@@ -313,7 +313,15 @@ Compose sẽ chạy lại Frontend, Gateway và cả sáu API trong Docker, đ�
 <a id="frontend-dev"></a>
 ## Chỉ sửa frontend
 
-Màn hình tham chiếu UI: [Series](http://localhost:5080/series). Xem [hướng dẫn frontend](frontend/JoyleeBook.Web/FRONTEND_GUIDE.md) để dùng theme MudBlazor, layout/shared components và chạy test. Khi kiểm tra Series local, gateway `5081` phải trỏ tới Series API `5107`; hướng dẫn Compose bên dưới không thay cho cấu hình service local này.
+Màn hình tham chiếu UI: [Series](http://localhost:5080/series) và [Author Studio](http://localhost:5080/studio/series). Xem [Design System](frontend/JoyleeBook.Web/Design-System.md) để dùng theme MudBlazor, layout/shared components và semantic tokens. Khi kiểm tra Series local, gateway `5081` phải trỏ tới Series API `5107`; hướng dẫn Compose bên dưới không thay cho cấu hình service local này.
+
+Author Studio yêu cầu đăng nhập. Hai endpoint danh sách/chi tiết tác phẩm của tác giả kiểm tra `UserAccount.Id` trong JWT với `AuthorId` trên URL. Khi chạy Series API trực tiếp, tạo cấu hình local từ file mẫu và điền cùng `SERVICES_DB_PASSWORD` và JWT signing key đang dùng bởi Authentication API; không commit hai giá trị này:
+
+```bash
+cp services/Joyleebook.SeriesService.Api/appsettings.Local.example.json \
+  services/Joyleebook.SeriesService.Api/appsettings.Local.json
+dotnet watch --project services/Joyleebook.SeriesService.Api run --launch-profile http
+```
 
 
 ```bash

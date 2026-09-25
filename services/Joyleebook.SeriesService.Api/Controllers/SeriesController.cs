@@ -1,3 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
@@ -27,9 +30,15 @@ public class SeriesController : BaseApiController
     /// <summary>Lấy danh sách tất cả Series của một tác giả.</summary>
     [HttpGet("author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series")]
+    [Authorize]
     [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult> GetByAuthorId(Guid authorId, CancellationToken cancellationToken)
     {
+        if (!CurrentUserMatches(authorId))
+        {
+            return Forbid();
+        }
+
         var result = await _seriesService.GetByAuthorIdAsync(authorId, cancellationToken);
         return HandleResult(result);
     }
@@ -47,11 +56,17 @@ public class SeriesController : BaseApiController
     /// <summary>Lấy chi tiết một Series của tác giả (kiểm tra quyền sở hữu).</summary>
     [HttpGet("{id:guid}/author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series/{id:guid}")]
+    [Authorize]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> GetMySeriesDetail(Guid id, Guid authorId, CancellationToken cancellationToken)
     {
+        if (!CurrentUserMatches(authorId))
+        {
+            return Forbid();
+        }
+
         var result = await _seriesService.GetMySeriesDetailAsync(id, authorId, cancellationToken);
         return HandleResult(result);
     }
@@ -85,5 +100,13 @@ public class SeriesController : BaseApiController
     {
         var result = await _seriesService.DeleteAsync(id, cancellationToken);
         return HandleResult(result);
+    }
+
+    private bool CurrentUserMatches(Guid authorId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+
+        return Guid.TryParse(userId, out var currentUserId) && currentUserId == authorId;
     }
 }
