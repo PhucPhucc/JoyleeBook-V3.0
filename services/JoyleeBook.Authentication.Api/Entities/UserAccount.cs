@@ -1,3 +1,5 @@
+using JoyleeBook.Authentication.Api.Authorization;
+
 namespace JoyleeBook.Authentication.Api.Entities;
 
 public sealed class UserAccount
@@ -6,7 +8,7 @@ public sealed class UserAccount
     public string Username { get; set; } = string.Empty;
     public string NormalizedUsername { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
-    public string Role { get; set; } = "User";
+    public string Role { get; set; } = UserRoles.Reader;
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -8,6 +8,7 @@ using Yarp.ReverseProxy.Transforms;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+const string seriesAuthoringPolicy = "series-authoring";
 
 // Load appsettings.Local.json khi chạy local (ưu tiên nếu có)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
@@ -106,6 +107,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("authenticated", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(seriesAuthoringPolicy, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole("Admin", "Author"));
 });
 
 builder.Services.AddReverseProxy()

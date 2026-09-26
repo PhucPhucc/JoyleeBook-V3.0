@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using JoyleeBook.SeriesService.Api.Authentication;
+using JoyleeBook.SeriesService.Api.Authorization;
 using JoyleeBook.SeriesService.Api.Data;
 using JoyleeBook.SeriesService.Api.HealthChecks;
 using JoyleeBook.SeriesService.Api.Repositories;
@@ -29,7 +30,11 @@ builder.Services.AddControllers();
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
         GatewayHeaderAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddPolicy(
+    SeriesAuthorization.AuthoringPolicy,
+    policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole(SeriesAuthorization.AdminRole, SeriesAuthorization.AuthorRole)));
 
 // EF Core - SQL Server
 builder.Services.AddDbContext<SeriesDbContext>(options =>

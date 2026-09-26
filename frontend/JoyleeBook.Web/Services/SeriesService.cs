@@ -19,6 +19,12 @@ public class SeriesService : ISeriesService
         return await _apiClient.GetAsync<List<SeriesResponse>>("/api/series", cancellationToken);
     }
 
+    public async Task<ApiResponse<List<SeriesResponse>>> GetAllManagedAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<List<SeriesResponse>>("/api/series", cancellationToken);
+    }
+
     public async Task<ApiResponse<List<SeriesResponse>>> GetMySeriesAsync(
         Guid authorId,
         CancellationToken cancellationToken = default)
@@ -31,6 +37,13 @@ public class SeriesService : ISeriesService
     public async Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> GetManagedByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
     }
 
     public async Task<ApiResponse<SeriesResponse>> GetMySeriesDetailAsync(
