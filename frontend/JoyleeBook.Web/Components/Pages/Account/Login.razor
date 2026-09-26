@@ -75,7 +75,8 @@
         </EditForm>
 
         <p class="auth-note">
-            JWT chỉ được lưu trong phiên trình duyệt này. Khi đăng xuất, token hiện tại sẽ bị thu hồi.
+            Chưa có tài khoản? <a class="text-link" href="/register">Tạo tài khoản miễn phí</a>.
+            JWT chỉ được lưu trong phiên trình duyệt này.
         </p>
     </div>
 </section>
@@ -145,6 +146,6 @@
             return ReturnUrl;
         }
 
-        return "/view-list-series";
+        return "/series";
     }
 }

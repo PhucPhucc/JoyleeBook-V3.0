@@ -11,6 +11,9 @@ public interface IAuthenticationService
     string? Username { get; }
 
     Task InitializeAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<SignInResponse>> SignUpAsync(
+        SignUpRequest request,
+        CancellationToken cancellationToken = default);
     Task<ApiResponse<SignInResponse>> SignInAsync(
         SignInRequest request,
         CancellationToken cancellationToken = default);
