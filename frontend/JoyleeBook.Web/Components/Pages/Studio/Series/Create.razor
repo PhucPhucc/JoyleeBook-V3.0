@@ -1,5 +1,6 @@
-@page "/series/create"
+@page "/studio/series/create"
 @inject ISeriesService SeriesService
+@inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.Series
 
@@ -70,7 +71,7 @@
                 <div class="d-flex gap-3 mt-4">
                     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
                                Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                               Disabled="isSaving" Class="rounded-pill">
+                               Disabled="@(isSaving || !sessionReady)" Class="rounded-pill">
                         @(isSaving ? "Đang lưu..." : "Lưu lại")
                     </MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Default"
@@ -85,13 +86,26 @@
 </MudPaper>
 
 @code {
-    private CreateSeriesRequest request = new()
-    {
-        AuthorId = Guid.NewGuid() // TODO: Lấy từ SessionState khi có xác thực
-    };
+    private CreateSeriesRequest request = new();
 
     private bool isSaving = false;
+    private bool sessionReady;
     private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is not Guid authorId)
+        {
+            Navigation.NavigateTo("/login?returnUrl=%2Fstudio%2Fseries%2Fcreate", replace: true);
+            return;
+        }
+
+        request.AuthorId = authorId;
+        sessionReady = true;
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task HandleSubmit()
     {
@@ -102,7 +116,7 @@
 
         if (response.IsSuccess)
         {
-            Navigation.NavigateTo("/series");
+            Navigation.NavigateTo("/studio/series");
         }
         else
         {
@@ -112,5 +126,5 @@
         isSaving = false;
     }
 
-    private void Cancel() => Navigation.NavigateTo("/series");
+    private void Cancel() => Navigation.NavigateTo("/studio/series");
 }

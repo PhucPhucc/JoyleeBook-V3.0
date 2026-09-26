@@ -8,6 +8,10 @@ public interface IUserAccountRepository
         string normalizedUsername,
         CancellationToken cancellationToken);
 
+    Task<bool> CreateAsync(
+        UserAccount account,
+        CancellationToken cancellationToken);
+
     Task UpdatePasswordHashAsync(
         UserAccount account,
         string passwordHash,

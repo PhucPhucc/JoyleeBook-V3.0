@@ -173,6 +173,20 @@ h1[tabindex="-1"]:focus {
     background: var(--surface-subtle);
 }
 
+.account-register-link {
+    color: var(--jl-color-text-secondary);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration-color: transparent;
+    text-underline-offset: 4px;
+    transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.account-register-link:hover {
+    color: var(--jl-color-text-link);
+    text-decoration-color: currentColor;
+}
+
 .account-name {
     display: inline-flex;
     max-width: 170px;
@@ -399,6 +413,12 @@ h1[tabindex="-1"]:focus {
     font-size: 0.78rem;
 }
 
+.form-help {
+    color: var(--ink-secondary);
+    font-size: 0.75rem;
+    line-height: 1.45;
+}
+
 .form-alert {
     display: grid;
     grid-template-columns: 24px 1fr;
@@ -540,6 +560,10 @@ h1[tabindex="-1"]:focus {
     .account-actions {
         min-width: auto;
         gap: 4px;
+    }
+
+    .account-register-link {
+        display: none;
     }
 
     .button--compact {

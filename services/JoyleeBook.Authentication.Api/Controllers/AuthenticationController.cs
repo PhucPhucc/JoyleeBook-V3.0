@@ -13,6 +13,20 @@ public sealed class AuthenticationController(
     IAuthenticationService authenticationService,
     ITokenRevocationService tokenRevocationService) : ControllerBase
 {
+    [HttpPost("sign-up")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<SignInResponse>> SignUp(
+        SignUpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await authenticationService.SignUpAsync(request, cancellationToken);
+        return response is null
+            ? Conflict(new { message = "Username is already in use." })
+            : StatusCode(StatusCodes.Status201Created, response);
+    }
+
     [HttpPost("sign-in")]
     [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

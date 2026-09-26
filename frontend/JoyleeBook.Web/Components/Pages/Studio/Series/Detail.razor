@@ -65,9 +65,7 @@ else if (_series is not null)
                                   StartIcon="@Icons.Material.Filled.ArrowBack">
                         Về danh sách
                     </JoyleeButton>
-                    <MudTooltip Text="Chỉnh sửa tác phẩm sẽ được tích hợp ở giai đoạn sau">
-                        <span><JoyleeButton Disabled="true" StartIcon="@Icons.Material.Outlined.Edit">Chỉnh sửa · Sắp có</JoyleeButton></span>
-                    </MudTooltip>
+                    <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">Chỉnh sửa</JoyleeButton>
                 </div>
             </div>
         </section>

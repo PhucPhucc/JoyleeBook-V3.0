@@ -74,6 +74,30 @@ public sealed class AuthenticationService(
         return response;
     }
 
+    public async Task<ApiResponse<SignInResponse>> SignUpAsync(
+        SignUpRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await apiClient.PostAsync<SignInResponse>(
+            "/api/auth/sign-up",
+            request,
+            cancellationToken);
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            return response;
+        }
+
+        _session = new BrowserAuthSession(
+            response.Data.AccessToken,
+            request.Username.Trim(),
+            response.Data.ExpiresAtUtc);
+        _initialized = true;
+        await sessionStore.SetAsync(_session, cancellationToken);
+        SessionChanged?.Invoke();
+        return response;
+    }
+
     public async Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken);

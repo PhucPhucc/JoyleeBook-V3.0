@@ -16,8 +16,6 @@
             <span>Cập nhật @Series.UpdatedAt.ToString("dd/MM/yyyy")</span>
             <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" AriaLabel="@($"Thao tác với {Series.Title}")" Class="jl-series-menu">
                 <MudMenuItem Href="@($"/series/{Series.Id}")">Xem chi tiết</MudMenuItem>
-                <MudMenuItem Href="@($"/series/edit/{Series.Id}")">Chỉnh sửa</MudMenuItem>
-                <MudMenuItem OnClick="() => OnDelete.InvokeAsync(Series)" Disabled="Busy">Xóa bộ truyện</MudMenuItem>
             </MudMenu>
         </div>
     </div>
@@ -25,6 +23,4 @@
 
 @code {
     [Parameter, EditorRequired] public SeriesResponse Series { get; set; } = default!;
-    [Parameter] public bool Busy { get; set; }
-    [Parameter] public EventCallback<SeriesResponse> OnDelete { get; set; }
 }

@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Yarp.ReverseProxy.Transforms;
 
+using System.Threading.RateLimiting;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Load appsettings.Local.json khi chạy local (ưu tiên nếu có)
@@ -13,6 +15,23 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:5080")
     .AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        (httpContext.Request.Path.Equals("/api/auth/sign-up", StringComparison.OrdinalIgnoreCase)
+         || httpContext.Request.Path.Equals("/api/auth/sign-up/", StringComparison.OrdinalIgnoreCase))
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                "sign-up-global",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 30,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                })
+            : RateLimitPartition.GetNoLimiter("unlimited"));
+});
 
 // Cấu hình JWT Bearer Authentication cho Gateway
 var jwtKey = builder.Configuration["Jwt:Key"];
@@ -29,6 +48,13 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "JoyleeBook.Authentication";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "JoyleeBook.Api";
+var authenticationBaseUrl = builder.Configuration["Authentication:BaseUrl"] ?? "http://localhost:5101/";
+
+builder.Services.AddHttpClient("authentication-revocation", client =>
+{
+    client.BaseAddress = new Uri(authenticationBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -44,6 +70,36 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+                if (string.IsNullOrWhiteSpace(jwtId))
+                {
+                    context.Fail("The access token does not contain a jti claim.");
+                    return;
+                }
+
+                try
+                {
+                    var clients = context.HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
+                    var client = clients.CreateClient("authentication-revocation");
+                    using var response = await client.GetAsync(
+                        $"internal/auth/tokens/{Uri.EscapeDataString(jwtId)}",
+                        context.HttpContext.RequestAborted);
+
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        context.Fail("The access token is revoked or could not be validated.");
+                    }
+                }
+                catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+                {
+                    context.Fail("The access token revocation status could not be validated.");
+                }
+            }
         };
     });
 
@@ -95,6 +151,7 @@ builder.Services.AddReverseProxy()
 var app = builder.Build();
 
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

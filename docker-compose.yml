@@ -109,6 +109,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Frontend__Origin: http://localhost:5080
       Jwt__Key: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Authentication__BaseUrl: http://authentication:8080/
       ReverseProxy__Clusters__authentication__Destinations__primary__Address: http://authentication:8080/
       ReverseProxy__Clusters__story__Destinations__primary__Address: http://story:8080/
       ReverseProxy__Clusters__chapters__Destinations__primary__Address: http://chapters:8080/

@@ -1,5 +1,6 @@
-@page "/series/edit/{Id:guid}"
+@page "/studio/series/{Id:guid}/edit"
 @inject ISeriesService SeriesService
+@inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.Series
 
@@ -107,9 +108,18 @@ else
     private bool isSaving = false;
     private string? errorMessage;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var response = await SeriesService.GetByIdAsync(Id);
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is not Guid authorId)
+        {
+            var returnUrl = Uri.EscapeDataString($"/studio/series/{Id}/edit");
+            Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+            return;
+        }
+
+        var response = await SeriesService.GetMySeriesDetailAsync(Id, authorId);
 
         if (response.IsSuccess && response.Data is not null)
         {
@@ -140,7 +150,7 @@ else
 
         if (response.IsSuccess)
         {
-            Navigation.NavigateTo("/series");
+            Navigation.NavigateTo($"/studio/series/{Id}");
         }
         else
         {
@@ -150,6 +160,6 @@ else
         isSaving = false;
     }
 
-    private void GoBack() => Navigation.NavigateTo("/series");
-    private void Cancel() => Navigation.NavigateTo("/series");
+    private void GoBack() => Navigation.NavigateTo("/studio/series");
+    private void Cancel() => Navigation.NavigateTo($"/studio/series/{Id}");
 }

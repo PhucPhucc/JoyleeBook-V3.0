@@ -1,14 +1,11 @@
 @page "/series"
 @implements IDisposable
 @inject ISeriesService SeriesService
-@inject IDialogService DialogService
 
 <PageTitle>Bộ truyện — JoyleeBook</PageTitle>
 
 <p class="jl-eyebrow page-eyebrow">Những thế giới đang chờ bạn</p>
-<JoyleePageHeader Title="Khám phá bộ truyện" Subtitle="Tìm một câu chuyện để đắm mình, hoặc bắt đầu viết nên thế giới của riêng bạn.">
-    <HeaderActions><JoyleeButton Href="/series/create" StartIcon="@Icons.Material.Filled.Add">Thêm bộ truyện</JoyleeButton></HeaderActions>
-</JoyleePageHeader>
+<JoyleePageHeader Title="Khám phá bộ truyện" Subtitle="Tìm một câu chuyện để đắm mình trong thế giới của riêng bạn." />
 
 <div class="series-toolbar">
     <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
@@ -32,9 +29,7 @@ else if (_error is not null)
 }
 else if (_series.Count == 0)
 {
-    <JoyleeFeedback Title="Chưa có bộ truyện nào" Description="Câu chuyện đầu tiên đang chờ được viết.">
-        <JoyleeButton Href="/series/create">Thêm bộ truyện</JoyleeButton>
-    </JoyleeFeedback>
+    <JoyleeFeedback Title="Chưa có bộ truyện nào" Description="Những câu chuyện đầu tiên đang được chuẩn bị." />
 }
 else
 {
@@ -52,7 +47,7 @@ else
         <div class="jl-series-grid">
             @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
             {
-                <SeriesCard @key="item.Id" Series="item" Busy="_deleting" OnDelete="ConfirmDelete" />
+                <SeriesCard @key="item.Id" Series="item" />
             }
         </div>
         <nav class="jl-pagination" aria-label="Phân trang bộ truyện">
@@ -68,7 +63,6 @@ else
 @code {
     private List<SeriesResponse> _series = new();
     private bool _loading = true;
-    private bool _deleting;
     private bool _disposed;
     private string? _error;
     private string? _query;
@@ -104,28 +98,6 @@ else
     private void SearchChanged(string value) { _query = value; _page = 1; }
     private void StatusChanged(int value) { _status = value; _page = 1; }
     private void ResetFilters() { _query = string.Empty; _status = -1; _page = 1; }
-
-    private async Task ConfirmDelete(SeriesResponse item)
-    {
-        if (_deleting) return;
-        _deleting = true;
-        try
-        {
-            var parameters = new DialogParameters<JoyleeDialog>
-            {
-                { x => x.ContentText, $"Xóa bộ truyện ‘{item.Title}’? Bộ truyện sẽ không còn xuất hiện trong danh sách." },
-                { x => x.SubmitText, "Xóa bộ truyện" },
-                { x => x.SubmitColor, Color.Error },
-                { x => x.Icon, Icons.Material.Outlined.Delete }
-            };
-            var dialog = await DialogService.ShowAsync<JoyleeDialog>("Xác nhận xóa", parameters);
-            var result = await dialog.Result;
-            if (result is not { Canceled: false } || _disposed) return;
-            var response = await SeriesService.DeleteAsync(item.Id);
-            if (response.IsSuccess && !_disposed) await LoadData();
-        }
-        finally { _deleting = false; }
-    }
 
     public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
 }
