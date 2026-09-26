@@ -12,6 +12,7 @@ public interface IAuthenticationService
     string? Username { get; }
     string? Role { get; }
     bool CanManageSeries { get; }
+    bool CanManageUsers { get; }
 
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<SignInResponse>> SignUpAsync(

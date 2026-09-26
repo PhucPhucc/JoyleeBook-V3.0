@@ -19,6 +19,7 @@ public sealed class AuthenticationService(
     public string? Username => IsSignedIn ? _session!.Username : null;
     public string? Role => IsSignedIn ? JwtClaimReader.TryReadRole(_session!.AccessToken) : null;
     public bool CanManageSeries => UserRoles.CanManageSeries(Role);
+    public bool CanManageUsers => UserRoles.CanManageUsers(Role);
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {

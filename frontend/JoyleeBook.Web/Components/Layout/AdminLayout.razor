@@ -1,0 +1,152 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<AppProviders />
+
+@if (!_ready)
+{
+    <div class="admin-boot" role="status" aria-live="polite">
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+        <span>Đang mở khu vực quản trị…</span>
+    </div>
+}
+else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUsers)
+{
+    <MudLayout Class="admin-layout">
+        <MudAppBar Elevation="0" Class="admin-appbar">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                           Edge="Edge.Start"
+                           Color="Color.Inherit"
+                           OnClick="ToggleDrawer"
+                           aria-label="Mở điều hướng quản trị" />
+            <a class="admin-wordmark" href="/admin/users" aria-label="Joyleebook Admin">
+                <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
+                <span>Joyleebook</span>
+                <small>Admin</small>
+            </a>
+            <MudSpacer />
+            <a class="admin-public-link" href="/series">Trang đọc</a>
+            <ThemePicker />
+            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="Tài khoản quản trị">
+                <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
+                <MudMenuItem OnClick="SignOutAsync">Đăng xuất</MudMenuItem>
+            </MudMenu>
+        </MudAppBar>
+
+        <MudDrawer @bind-Open="_drawerOpen"
+                   Variant="DrawerVariant.Responsive"
+                   Breakpoint="Breakpoint.Md"
+                   Elevation="0"
+                   Class="admin-drawer">
+            <div class="admin-profile">
+                <MudAvatar Color="Color.Primary" Size="Size.Medium">@UserInitial</MudAvatar>
+                <div>
+                    <strong>@AuthenticationService.Username</strong>
+                    <span>Quản trị viên hệ thống</span>
+                </div>
+            </div>
+
+            <nav class="admin-navigation" aria-label="Điều hướng quản trị">
+                <p>Quản lý nền tảng</p>
+                <MudNavLink Href="/admin/users"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.ManageAccounts">
+                    Người dùng
+                </MudNavLink>
+                <div class="admin-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.Category" />
+                    <span>Thể loại</span><small>Sắp có</small>
+                </div>
+                <div class="admin-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
+                    <span>Thống kê hệ thống</span><small>Sắp có</small>
+                </div>
+
+                <p>Kiểm duyệt</p>
+                <div class="admin-nav-disabled" aria-disabled="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.Flag" />
+                    <span>Báo cáo vi phạm</span><small>Sắp có</small>
+                </div>
+            </nav>
+
+            <div class="admin-security-note">
+                <MudIcon Icon="@Icons.Material.Outlined.Security" Color="Color.Primary" />
+                <div><strong>Khu vực được bảo vệ</strong><span>Mọi thao tác yêu cầu quyền Admin</span></div>
+            </div>
+        </MudDrawer>
+
+        <MudMainContent Class="admin-main">
+            <main id="admin-main-content" class="admin-content" tabindex="-1">
+                @Body
+            </main>
+        </MudMainContent>
+    </MudLayout>
+}
+
+@code {
+    private bool _ready;
+    private bool _drawerOpen = true;
+
+    private string UserInitial => string.IsNullOrWhiteSpace(AuthenticationService.Username)
+        ? "A"
+        : AuthenticationService.Username[..1].ToUpperInvariant();
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (!AuthenticationService.IsSignedIn || AuthenticationService.UserId is null)
+        {
+            NavigateToLogin();
+            return;
+        }
+
+        if (!AuthenticationService.CanManageUsers)
+        {
+            Navigation.NavigateTo("/series", replace: true);
+            return;
+        }
+
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private async Task SignOutAsync()
+    {
+        var response = await AuthenticationService.SignOutAsync();
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers");
+            return;
+        }
+
+        Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại.", Severity.Error);
+    }
+
+    private void HandleSessionChanged()
+    {
+        if (_ready && !AuthenticationService.IsSignedIn)
+        {
+            NavigateToLogin();
+            return;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void NavigateToLogin()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}", replace: true);
+    }
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

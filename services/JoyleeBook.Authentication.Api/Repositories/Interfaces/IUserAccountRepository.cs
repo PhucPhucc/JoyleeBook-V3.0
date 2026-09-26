@@ -4,6 +4,10 @@ namespace JoyleeBook.Authentication.Api.Repositories.Interfaces;
 
 public interface IUserAccountRepository
 {
+    Task<IReadOnlyList<UserAccount>> GetAllAsync(CancellationToken cancellationToken);
+
+    Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
+
     Task<UserAccount?> FindByNormalizedUsernameAsync(
         string normalizedUsername,
         CancellationToken cancellationToken);
@@ -16,4 +20,8 @@ public interface IUserAccountRepository
         UserAccount account,
         string passwordHash,
         CancellationToken cancellationToken);
+
+    Task<bool> UpdateAsync(UserAccount account, CancellationToken cancellationToken);
+
+    Task DeleteAsync(UserAccount account, CancellationToken cancellationToken);
 }
