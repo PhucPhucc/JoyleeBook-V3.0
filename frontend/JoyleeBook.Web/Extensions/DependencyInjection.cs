@@ -14,7 +14,7 @@ public static class DependencyInjection
         services.AddScoped(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
-            var gatewayUrl = config["Gateway:PublicUrl"];
+            var gatewayUrl = config["Gateway:BaseUrl"] ?? config["Gateway:PublicUrl"];
             return new HttpClient
             {
                 BaseAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl)

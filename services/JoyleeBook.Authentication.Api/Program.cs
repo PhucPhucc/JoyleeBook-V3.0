@@ -30,6 +30,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddControllers();
 builder.Services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddScoped<AdminAccountSeeder>();
 builder.Services.AddOptions<JwtOptions>()
     .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
     .ValidateDataAnnotations()
@@ -95,6 +96,11 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 var app = builder.Build();
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
+    await adminSeeder.SeedAsync();
+}
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.PreSerializeFilters.Add((document, _) => document.Servers = [new OpenApiServer { Url = "/" }]));

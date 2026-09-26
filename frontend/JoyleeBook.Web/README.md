@@ -21,7 +21,7 @@ Frontend không có DbContext, không nhận mật khẩu SQL và không gọi d
 - App.razor và _Imports.razor: root component, router và import dùng chung.
 - wwwroot/css/site.css: CSS; wwwroot/js/api-client.js: HTTP helper và logic trang trạng thái.
 - wwwroot/images: ảnh; chưa có bundler/package.json hoặc npm install.
-- appsettings.json: Gateway:PublicUrl mặc định http://localhost:5081.
+- appsettings.json: `Gateway:BaseUrl` là địa chỉ frontend server dùng để gọi Gateway; `Gateway:PublicUrl` là địa chỉ trình duyệt dùng. Cả hai mặc định là `http://localhost:5081` khi chạy local.
 
 ## Chỉ code frontend, backend chạy Docker
 
@@ -62,7 +62,7 @@ Tại **thư mục frontend**:
 Gateway__PublicUrl=http://localhost:5081 dotnet watch run --launch-profile http
 ```
 
-URL được đưa vào HTML để trình duyệt gọi. Tên gateway:8080 chỉ có nghĩa trong Docker network, không dùng làm Gateway:PublicUrl cho trình duyệt host. Nếu đổi origin frontend (scheme/host/port), cập nhật Frontend:Origin tại gateway. Khi frontend HTTPS, gateway công khai cũng phải HTTPS.
+`Gateway:PublicUrl` được đưa vào HTML để trình duyệt gọi. Tên `gateway:8080` chỉ có nghĩa trong Docker network nên Compose chỉ dùng nó cho `Gateway:BaseUrl`; không dùng làm `Gateway:PublicUrl` cho trình duyệt host. Nếu đổi origin frontend (scheme/host/port), cập nhật `Frontend:Origin` tại gateway. Khi frontend HTTPS, gateway công khai cũng phải HTTPS.
 
 ## Build và kiểm tra
 
