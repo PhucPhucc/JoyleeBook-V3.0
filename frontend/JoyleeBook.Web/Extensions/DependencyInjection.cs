@@ -29,7 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ISeriesService, SeriesService>();
         services.AddScoped<ChapterService>();
         services.AddScoped<CategoryService>();
-        services.AddScoped<UserService>();
+        services.AddScoped<IUserService, UserService>();
 
         return services;
     }

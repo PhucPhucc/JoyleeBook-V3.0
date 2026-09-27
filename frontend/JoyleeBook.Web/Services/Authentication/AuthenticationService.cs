@@ -17,6 +17,9 @@ public sealed class AuthenticationService(
     public bool IsSignedIn => _session is not null && _session.ExpiresAtUtc > DateTimeOffset.UtcNow;
     public Guid? UserId => IsSignedIn ? JwtClaimReader.TryReadUserId(_session!.AccessToken) : null;
     public string? Username => IsSignedIn ? _session!.Username : null;
+    public string? Role => IsSignedIn ? JwtClaimReader.TryReadRole(_session!.AccessToken) : null;
+    public bool CanManageSeries => UserRoles.CanManageSeries(Role);
+    public bool CanManageUsers => UserRoles.CanManageUsers(Role);
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -34,7 +37,7 @@ public sealed class AuthenticationService(
             return;
         }
 
-        if (_session is not null && UserId is null)
+        if (_session is not null && (UserId is null || !UserRoles.IsKnown(Role)))
         {
             await ClearSessionAsync(cancellationToken);
             return;
@@ -64,6 +67,13 @@ public sealed class AuthenticationService(
                 StatusCodes.Status502BadGateway);
         }
 
+        if (!UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken)))
+        {
+            return ApiResponse<SignInResponse>.Fail(
+                "Phiên đăng nhập không chứa vai trò người dùng hợp lệ.",
+                StatusCodes.Status502BadGateway);
+        }
+
         _session = new BrowserAuthSession(
             response.Data.AccessToken,
             request.Username.Trim(),
@@ -86,6 +96,14 @@ public sealed class AuthenticationService(
         if (!response.IsSuccess || response.Data is null)
         {
             return response;
+        }
+
+        if (JwtClaimReader.TryReadUserId(response.Data.AccessToken) is null
+            || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken)))
+        {
+            return ApiResponse<SignInResponse>.Fail(
+                "Phiên đăng nhập không chứa định danh hoặc vai trò người dùng hợp lệ.",
+                StatusCodes.Status502BadGateway);
         }
 
         _session = new BrowserAuthSession(

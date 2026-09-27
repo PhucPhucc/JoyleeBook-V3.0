@@ -8,6 +8,8 @@ using Yarp.ReverseProxy.Transforms;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+const string seriesAuthoringPolicy = "series-authoring";
+const string adminPolicy = "admin";
 
 // Load appsettings.Local.json khi chạy local (ưu tiên nếu có)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
@@ -76,9 +78,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnTokenValidated = async context =>
             {
                 var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
-                if (string.IsNullOrWhiteSpace(jwtId))
+                var userId = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                var role = context.Principal?.FindFirst(ClaimTypes.Role)?.Value;
+                if (string.IsNullOrWhiteSpace(jwtId)
+                    || !Guid.TryParse(userId, out _)
+                    || string.IsNullOrWhiteSpace(role))
                 {
-                    context.Fail("The access token does not contain a jti claim.");
+                    context.Fail("The access token does not contain the required claims.");
                     return;
                 }
 
@@ -87,7 +94,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     var clients = context.HttpContext.RequestServices.GetRequiredService<IHttpClientFactory>();
                     var client = clients.CreateClient("authentication-revocation");
                     using var response = await client.GetAsync(
-                        $"internal/auth/tokens/{Uri.EscapeDataString(jwtId)}",
+                        $"internal/auth/tokens/{Uri.EscapeDataString(jwtId)}" +
+                        $"?userId={Uri.EscapeDataString(userId)}&role={Uri.EscapeDataString(role)}",
                         context.HttpContext.RequestAborted);
 
                     if (!response.IsSuccessStatusCode)
@@ -106,6 +114,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("authenticated", policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(adminPolicy, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole("Admin"));
+    options.AddPolicy(seriesAuthoringPolicy, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole("Admin", "Author"));
 });
 
 builder.Services.AddReverseProxy()

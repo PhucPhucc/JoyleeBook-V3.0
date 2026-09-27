@@ -14,11 +14,11 @@ public class SeriesRepository : ISeriesRepository
         _dbContext = dbContext;
     }
 
-    public async Task<IReadOnlyList<Series>> GetAllAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Series>> GetAllAsync(bool publishedOnly, CancellationToken cancellationToken)
     {
         return await _dbContext.Series
             .AsNoTracking()
-            .Where(s => !s.IsDeleted)
+            .Where(s => !s.IsDeleted && (!publishedOnly || s.IsPublish))
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(cancellationToken);
     }

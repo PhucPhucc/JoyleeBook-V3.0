@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -61,16 +62,26 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnTokenValidated = async context =>
             {
                 var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
-                if (string.IsNullOrWhiteSpace(jwtId))
+                var userAccountIdValue = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                var role = context.Principal?.FindFirst(ClaimTypes.Role)?.Value;
+                if (string.IsNullOrWhiteSpace(jwtId)
+                    || !Guid.TryParse(userAccountIdValue, out var userAccountId)
+                    || string.IsNullOrWhiteSpace(role))
                 {
-                    context.Fail("The access token does not contain a jti claim.");
+                    context.Fail("The access token does not contain the required claims.");
                     return;
                 }
 
-                var revocations = context.HttpContext.RequestServices.GetRequiredService<ITokenRevocationService>();
-                if (await revocations.IsRevokedAsync(jwtId, context.HttpContext.RequestAborted))
+                var tokenValidation = context.HttpContext.RequestServices
+                    .GetRequiredService<IAccessTokenValidationService>();
+                if (!await tokenValidation.IsValidAsync(
+                        jwtId,
+                        userAccountId,
+                        role,
+                        context.HttpContext.RequestAborted))
                 {
-                    context.Fail("The access token has been revoked.");
+                    context.Fail("The access token is no longer valid for this account.");
                 }
             }
         };
@@ -82,6 +93,8 @@ builder.Services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepo
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<ITokenRevocationService, TokenRevocationService>();
+builder.Services.AddScoped<IAccessTokenValidationService, AccessTokenValidationService>();
+builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options =>
 {

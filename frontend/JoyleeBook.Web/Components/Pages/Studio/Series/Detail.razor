@@ -140,7 +140,9 @@ else if (_series is not null)
 
         try
         {
-            var response = await SeriesService.GetMySeriesDetailAsync(Id, authorId, request.Token);
+            var response = AuthenticationService.Role == UserRoles.Admin
+                ? await SeriesService.GetManagedByIdAsync(Id, request.Token)
+                : await SeriesService.GetMySeriesDetailAsync(Id, authorId, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess && response.Data is not null)

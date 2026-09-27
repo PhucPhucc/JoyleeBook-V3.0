@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data;
@@ -42,7 +43,7 @@ public sealed class AdminAccountSeeder(
             Id = Guid.NewGuid(),
             Username = username,
             NormalizedUsername = normalizedUsername,
-            Role = "Admin",
+            Role = UserRoles.Admin,
             IsActive = true,
             CreatedAtUtc = DateTimeOffset.UtcNow
         };

@@ -1,0 +1,11 @@
+.user-editor-intro {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--jl-space-3);
+    margin-bottom: var(--jl-space-5);
+}
+
+.user-editor-intro > div {
+    display: grid;
+    gap: var(--jl-space-1);
+}
