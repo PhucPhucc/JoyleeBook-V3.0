@@ -8,5 +8,13 @@ for key in MSSQL_SA_PASSWORD SERVICES_DB_PASSWORD; do
         exit 1
     fi
 done
+if [[ "${1:-}" == "--validate-only" ]]; then
+    exit 0
+fi
 export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
-exec /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -C -b -i /init/init.sql
+# SQL errors can include the expanded password from CREATE/ALTER LOGIN.
+if ! /opt/mssql-tools18/bin/sqlcmd -S "${SQL_INIT_HOST:-sqlserver-db}" -U sa -C -b -l 5 -i /init/init.sql > /dev/null 2>&1; then
+    echo "Database initialization failed. Check SQL availability, credentials and init.sql; SQL output is suppressed to protect secrets." >&2
+    exit 1
+fi
+echo "Service databases and logins initialized successfully."

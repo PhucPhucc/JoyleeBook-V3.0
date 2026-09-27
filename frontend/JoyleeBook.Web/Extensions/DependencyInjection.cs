@@ -25,7 +25,6 @@ public static class DependencyInjection
         services.AddScoped<IAuthSessionStore, BrowserAuthSessionStore>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
 
-        services.AddScoped<IReadingBookService, ReadingBookService>();
         services.AddScoped<ISeriesService, SeriesService>();
         services.AddScoped<ChapterService>();
         services.AddScoped<CategoryService>();

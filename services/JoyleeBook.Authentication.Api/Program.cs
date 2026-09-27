@@ -29,6 +29,20 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");
 }
 
+// Explicit deployment job mode: never seed demo data during normal API startup.
+if (args.Contains("--seed-demo", StringComparer.Ordinal))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Demo seed jobs may only run in Development.");
+    await using var database = new AuthenticationDbContext(
+        new DbContextOptionsBuilder<AuthenticationDbContext>().UseSqlServer(connectionString).Options);
+    await DemoDataSeeder.SeedAsync(database, builder.Configuration);
+    if (!string.IsNullOrWhiteSpace(builder.Configuration["AdminSeed:Password"]))
+        await new AdminAccountSeeder(database, new PasswordHasher<UserAccount>(), builder.Configuration).SeedAsync();
+    Console.WriteLine("Authentication seed job completed.");
+    return;
+}
+
 builder.Services.AddControllers();
 builder.Services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<AdminAccountSeeder>();

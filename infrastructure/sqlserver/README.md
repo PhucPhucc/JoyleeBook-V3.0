@@ -1,84 +1,64 @@
-# SQL Server và sql-init
+# Hai luồng Docker cho demo và phát triển local
 
-Hạ tầng local gồm SQL Server 2022 Developer và một container sql-init chạy một lần. [Hướng dẫn toàn hệ thống](../../README.md)
+Chạy lệnh từ gốc solution. Chuẩn bị `.env` một lần theo [.env.example](../../.env.example): hai mật khẩu SQL, JWT signing key và `DEMO_SEED_PASSWORD` (12–256 ký tự). Không commit file local hoặc in secret.
 
-## Cơ chế khởi tạo
-
-docker-compose.yml ở gốc solution mount named volume sql-data vào /var/opt/mssql. Healthcheck chạy SELECT 1 bằng sqlcmd. Khi SQL healthy, sql-init chạy /init/init.sh từ bind mount infrastructure/sqlserver.
-
-init.sh kiểm tra `MSSQL_SA_PASSWORD` và `SERVICES_DB_PASSWORD` theo tập ký tự cho phép, truyền mật khẩu sa bằng `SQLCMDPASSWORD` rồi chạy init.sql với `-b` để lỗi SQL làm tiến trình thất bại. Không dùng mật khẩu làm tham số `-P`.
-
-init.sql lần lượt kiểm tra/tạo database và login nếu thiếu; login đã tồn tại được đồng bộ về `SERVICES_DB_PASSWORD` khi mật khẩu khác. Script tạo user trong database và thêm `db_owner` chỉ trong database sở hữu. Nó không tạo bảng nghiệp vụ, không restore database hoàn chỉnh và không scaffold code C#. Sáu API đợi sql-init thoát 0.
-
-- AuthenticationDb → joyleebook_authentication → SERVICES_DB_PASSWORD.
-- StoryDb → joyleebook_story → SERVICES_DB_PASSWORD.
-- ChaptersDb → joyleebook_chapters → SERVICES_DB_PASSWORD.
-- LibraryDb → joyleebook_library → SERVICES_DB_PASSWORD.
-- CommunityDb → joyleebook_community → SERVICES_DB_PASSWORD.
-- NotificationDb → joyleebook_notification → SERVICES_DB_PASSWORD.
-
-MSSQL_SA_PASSWORD chỉ phục vụ quản trị/khởi tạo; không cấp sa cho API. `db_owner` là quyền Development để nhóm có thể áp dụng EF Core Migrations trong đúng database sở hữu; production cần tách tài khoản triển khai schema khỏi tài khoản runtime và thu hẹp quyền.
-
-## Vai trò trong quy trình Code First
-
-Class Entity và configuration trong C# được quản lý làm nguồn sự thật. `sql-init` chỉ chuẩn bị sáu database và login cho môi trường local; database mới từ named volume chưa có bảng nghiệp vụ.
-
-Cấu trúc bảng và các thay đổi schema được khởi tạo và áp dụng bằng **EF Core Migrations** của từng service (`dotnet ef database update`). Không dùng `EnsureCreated` hay `EnsureDeleted` trên môi trường thực tế và không chạy migration chéo database giữa các service. Xem [hướng dẫn service](../../services/Guide.md#8-thứ-tự-triển-khai-một-chức-năng-mới).
-
-## Chạy và kết nối local
-
-Mọi lệnh ở trang này chạy tại **gốc solution**; từ thư mục infrastructure/sqlserver chạy `cd ../..`. Chuẩn bị .env theo [hướng dẫn](../../README.md#setup):
+## 1. Chạy toàn bộ project
 
 ```bash
-docker compose up -d sqlserver
-docker compose run --rm sql-init
+docker compose up
+```
+
+Compose tự build image chưa có, chuẩn bị database/schema/data rồi bật sáu API, gateway và Blazor. Frontend: http://localhost:5080; gateway: http://localhost:5081. Để chạy nền và nhận code mới sau khi pull, dùng `docker compose up -d --build`.
+
+Đây là demo/test tích hợp bằng Docker, dùng Development và SQL Developer. Production thật cần cấu hình TLS, secret, backup, SQL được cấp phép và deployment job riêng; không seed tài khoản demo.
+
+## 2. Chỉ chuẩn bị database cho code local
+
+```bash
+docker compose up -d --build sqlserver
+```
+
+Một lệnh tạo sáu database/login, áp dụng migrations đã commit và thêm dữ liệu mẫu. Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
+
+Chuỗi phụ thuộc: `sqlserver-db` healthy → `authentication-migrations` (migration + seed) → `series-migrations` (migration + seed) → `sqlserver` thoát 0. Các API container chỉ khởi động sau chuỗi này. Kiểm tra khi cần:
+
+```bash
 docker compose ps -a
-docker compose logs --tail=100 sqlserver sql-init
+docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations sqlserver
 ```
 
-Hai mật khẩu dài 16–128 ký tự, gồm chữ hoa/thường/số, chỉ dùng A-Z a-z 0-9 _ ! @ # % -. Dùng mật khẩu `sa` và mật khẩu service khác nhau. `.env` hiện có phải được giữ lại; không commit hoặc đưa vào image. Compose mount `:ro,z` để init chỉ đọc và chia sẻ nhãn SELinux trên host phù hợp.
+`sqlserver` là service điều phối chạy một lần, không phải SQL engine; `Exited (0)` là thành công. Lỗi migration/seed chặn hoàn tất và chặn API startup. SQL thật là `sqlserver-db`, giữ cổng host `localhost,14333`; container dùng `sqlserver-db,1433`.
 
-Dùng SQL client với địa chỉ localhost,14333, SQL authentication, login database tương ứng. Container API dùng sqlserver,1433. Mẫu Story local:
+Nếu đang chạy toàn bộ stack, `up sqlserver` không tắt các API đã chạy. Chuyển sang local bằng `docker compose down` (không `-v`) rồi chạy lệnh database-only.
 
-```text
-Server=localhost,14333;Database=StoryDb;User Id=joyleebook_story;Password=<SERVICES_DB_PASSWORD>;Encrypt=True;TrustServerCertificate=True;Connect Timeout=3
-```
+## Dữ liệu mẫu và quyền sở hữu
 
-TrustServerCertificate=True chỉ dành cho SQL local dùng chứng chỉ dev. Kiểm tra database đang có bằng quản trị, không xuất bí mật:
+- AuthenticationDb / joyleebook_authentication: bảng UserAccounts, RevokedAccessTokens, __EFMigrationsHistory; `demo.reader`, `demo.author`, `demo.admin`, tương ứng Reader/Author/Admin, dùng chung mật khẩu `DEMO_SEED_PASSWORD`, lưu hash ASP.NET Core Identity.
+- SeriesDb / joyleebook_series: bảng Series và __EFMigrationsHistory; ba Series thuộc demo.author, hai xuất bản và một bản nháp; giao diện dùng placeholder bìa sẵn có.
+- ChaptersDb, LibraryDb, CommunityDb, NotificationDb: login joyleebook_chapters/library/community/notification. Hiện chưa có migrations/entities nghiệp vụ, nên chỉ tạo database, không bịa bảng hoặc dữ liệu.
 
-```bash
-docker compose exec -T sqlserver bash -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT name FROM sys.databases ORDER BY name"'
-```
+Seed dùng ID cố định; chỉ thêm bản ghi thiếu, không sửa bản ghi đã có, kể cả nội dung, mật khẩu, role, trạng thái hoặc soft delete. Username mẫu trùng tài khoản khác ID làm job thất bại thay vì gán truyện nhầm chủ. Authentication và Series dùng cùng ID author mẫu, mỗi job chỉ truy cập database mình sở hữu.
 
-## Dừng, chạy lại và bảo toàn dữ liệu
+`DEMO_SEED_ENABLED=false` tắt thêm dữ liệu mẫu nhưng vẫn chạy migrations; không xóa dữ liệu đã seed. Đổi DEMO_SEED_PASSWORD không reset mật khẩu của tài khoản tồn tại. Tuỳ chọn ADMIN_PASSWORD/ADMIN_USERNAME tạo thêm admin riêng khi được cấu hình.
 
-```bash
-docker compose stop sqlserver
-docker compose start sqlserver
-docker compose run --rm sql-init
-```
+Seed chạy qua chế độ `--seed-demo` của từng service, chỉ cho phép Development, không mở HTTP server. Normal API startup không chạy demo seed. Migration bundles áp dụng schema; không dùng EnsureCreated/EnsureDeleted hay tự sinh migrations khi clone.
 
-Dừng SQL làm readiness các API lỗi; liveness vẫn chạy. Chờ SQL healthy trước khi kết luận health. docker compose down giữ named volume; down -v xóa volume và dữ liệu, không dùng để sửa lỗi cấu hình.
+## SQL startup, dữ liệu cũ và bảo mật
 
-Chạy init lại an toàn với database/login đã tồn tại. Khi `SERVICES_DB_PASSWORD` thay đổi, init đồng bộ mật khẩu của sáu login rồi các API được recreate với connection string mới. `MSSQL_SA_PASSWORD` của volume cũ không được tự đổi; muốn xoay mật khẩu `sa` vẫn cần quy trình quản trị riêng. Backup/restore SQL phải có kế hoạch riêng; volume không thay thế backup.
+`start.sh` khởi động SQL, chờ tempdb và các database online rồi chạy `init.sql`. Deadline 180 giây; lỗi làm container thoát khác 0. Healthcheck chỉ báo healthy sau initialization thành công. Tín hiệu dừng được chuyển tới SQL; dấu hiệu sẵn sàng bị xóa mỗi startup.
 
-## Kiểm tra
+Script tạo database/login/user còn thiếu và đồng bộ mật khẩu service; mỗi login có db_owner chỉ trong database của mình (Development). Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa/thường/số và chỉ dùng A-Z a-z 0-9 _ ! @ # % -. Mật khẩu sa truyền qua SQLCMDPASSWORD; SQL error output của init bị ẩn để tránh lộ nội dung CREATE/ALTER LOGIN. Không đổi mật khẩu sa của volume cũ.
 
-- `bash -n infrastructure/sqlserver/init.sh`: kiểm tra cú pháp shell, không chứng minh SQL chạy được.
-- `docker compose config --quiet`: kiểm tra Compose mà không in cấu hình chứa mật khẩu.
-- Kết nối thật: readiness và health API; xem README từng service.
-- Kiểm tra quyền truy cập và trạng thái database qua readiness/health API; không dùng metadata kiểm thử tạm.
+Named volume `sql-data` giữ nguyên. `docker compose down` chỉ gỡ container/network; không dùng `down -v` vì sẽ xóa dữ liệu mà vẫn không rebuild image. `restart` không nạp lại .env. Sau khi đổi mật khẩu service, dùng lệnh up để recreate rồi cập nhật cấu hình API local tương ứng.
 
-## Production
+Nếu nâng cấp từ Compose cũ có SQL engine tên `sqlserver`, chạy `docker compose down` một lần trước khi dùng cấu hình mới để giải phóng cổng 14333. Giữ nguyên tên Compose project để tái sử dụng đúng volume.
 
-SQL Developer trong Compose không dùng production. Chuẩn bị SQL production được cấp phép phù hợp, chứng chỉ tin cậy, kết nối mạng riêng, backup/restore và sáu tài khoản runtime quyền tối thiểu. [Microsoft SQL Server FAQ](https://learn.microsoft.com/en-us/sql/linux/sql-server-linux-faq?view=sql-server-ver17).
+Service `sql-init` trong profile maintenance được giữ cho thao tác quản trị thủ công: `docker compose run --rm sql-init`. Không cần lệnh này trong hai luồng thông thường.
 
-Mẫu production trong [README tổng](../../README.md#production) dùng SQL quản trị bên ngoài, không chạy container sql-init này. init.sh hard-code sqlserver nên không dùng nguyên file để provision SQL từ xa. Quản trị viên có thể dựa trên init.sql để thiết kế quy trình tạo database/login riêng, kiểm soát secret và quyền. Schema database phải được triển khai thông qua job chạy EF Core Migrations được kiểm soát trước khi ứng dụng nhận traffic.
+## Kiểm chứng
 
-## Lỗi thường gặp
+Khi thêm service hoặc schema cho một API còn rỗng, làm theo [checklist thêm service](../../README.md#new-service): database/login trong init.sql, migrations trong API sở hữu, migration target/job và dependency của coordinator. Không tạo bảng nghiệp vụ trong init.sql.
 
-- sql-init Exited (0): thành công, không cần giữ container chạy.
-- sql-init exit khác 0: kiểm tra thiếu/mật khẩu không hợp lệ, SQL chưa truy cập được, quyền hoặc script lỗi.
-- SQL unhealthy: xem log, quyền volume, tài nguyên và mật khẩu sa; image cần tài nguyên SQL cùng các ứng dụng.
-- API 503 sau sửa .env: login SQL chưa đổi mật khẩu hoặc sai database/host. 
-- Client host gọi sqlserver: tên này chỉ có trong mạng Compose, dùng localwhost,14333 trên host.
+Nếu chỉ sửa init.sql trong bind mount khi SQL engine đang chạy, `up` không tự chạy lại entrypoint. Trong bước tích hợp service mới, down không `-v` rồi chạy database-only, hoặc dùng job maintenance sql-init trước migration mới. Plain `docker compose up` cũng không tự rebuild image hiện có; các ngoại lệ bảo trì nằm trong [README](../../README.md#maintenance).
+
+Xem [Verification.md](../../docs/Verification.md). Kiểm tra cú pháp bằng `bash -n infrastructure/sqlserver/start.sh infrastructure/sqlserver/init.sh` và cấu hình bằng `docker compose config --quiet`. Kiểm chứng SQL, migration, HTTP và browser được ghi riêng; không coi build thành công là bằng chứng runtime.
