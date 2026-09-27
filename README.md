@@ -40,6 +40,8 @@ chmod 600 .env
 
 `.env` được Compose đọc để thay biến. Khi chạy API trực tiếp bằng `dotnet run/watch`, tạo `appsettings.Local.json` từ file mẫu của API và điền cùng `SERVICES_DB_PASSWORD`; file local này bị loại khỏi Git và Docker image. Biến môi trường `ConnectionStrings__Database` vẫn được ưu tiên nếu có. `sql-init` chỉ tạo database/login và đồng bộ mật khẩu sáu login service; nó không tạo schema nghiệp vụ từ database hoàn chỉnh của nhóm.
 
+Trong Docker Development, đặt `ADMIN_PASSWORD` trong `.env` để Authentication API tạo tài khoản quản trị `admin` ở lần khởi động đầu tiên (có thể đổi username bằng `ADMIN_USERNAME`). Mật khẩu được băm bằng ASP.NET Core Identity trước khi lưu. Nếu tài khoản cùng username đã tồn tại, seed không thay đổi mật khẩu hoặc quyền của tài khoản đó. Compose chạy `authentication-migrations` sau `sql-init` và trước Authentication API để áp dụng schema rồi mới seed tài khoản. Để seed khi chạy API trực tiếp, đặt `AdminSeed__Username` và `AdminSeed__Password` trong môi trường; cần áp dụng Authentication migrations trước khi khởi động API.
+
 <a id="code-first"></a>
 ## Quản lý database theo Code First
 
