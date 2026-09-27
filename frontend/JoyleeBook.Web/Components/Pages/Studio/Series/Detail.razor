@@ -151,6 +151,7 @@ else if (_series is not null)
             }
             else if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
+                await AuthenticationService.ClearSessionAsync();
                 var returnUrl = Uri.EscapeDataString($"/studio/series/{Id}");
                 Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
             }

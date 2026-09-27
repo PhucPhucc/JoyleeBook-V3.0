@@ -224,7 +224,7 @@ else
             }
             else if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
-                NavigateToLogin();
+                await NavigateToLoginAsync();
             }
             else if (response.StatusCode == StatusCodes.Status403Forbidden)
             {
@@ -376,7 +376,11 @@ else
     }
 
     private bool IsBusy(Guid id) => _busyUserId == id;
-    private void NavigateToLogin() => Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers", replace: true);
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers", replace: true);
+    }
     private static string Initial(string username) => string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
 
     private static string RoleLabel(string role) => role switch

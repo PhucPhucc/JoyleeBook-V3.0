@@ -22,4 +22,5 @@ public interface IAuthenticationService
         SignInRequest request,
         CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default);
+    Task ClearSessionAsync(CancellationToken cancellationToken = default);
 }

@@ -80,7 +80,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
                 var userId = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
                     ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-                var role = context.Principal?.FindFirst(ClaimTypes.Role)?.Value;
+                var role = context.Principal?.FindFirst(ClaimTypes.Role)?.Value
+                    ?? context.Principal?.FindFirst("role")?.Value;
                 if (string.IsNullOrWhiteSpace(jwtId)
                     || !Guid.TryParse(userId, out _)
                     || string.IsNullOrWhiteSpace(role))
@@ -144,7 +145,8 @@ builder.Services.AddReverseProxy()
                     transformContext.ProxyRequest.Headers.Add("X-User-Id", userId);
                 }
 
-                var role = user.FindFirst(ClaimTypes.Role)?.Value;
+                var role = user.FindFirst(ClaimTypes.Role)?.Value
+                    ?? user.FindFirst("role")?.Value;
                 if (!string.IsNullOrWhiteSpace(role))
                 {
                     transformContext.ProxyRequest.Headers.Add("X-User-Role", role);

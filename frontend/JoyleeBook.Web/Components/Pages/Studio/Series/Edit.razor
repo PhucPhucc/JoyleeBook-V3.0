@@ -129,7 +129,14 @@ else
             ? await SeriesService.GetManagedByIdAsync(Id)
             : await SeriesService.GetMySeriesDetailAsync(Id, authorId);
 
-        if (response.IsSuccess && response.Data is not null)
+        if (response.StatusCode == StatusCodes.Status401Unauthorized)
+        {
+            await AuthenticationService.ClearSessionAsync();
+            var returnUrl = Uri.EscapeDataString($"/studio/series/{Id}/edit");
+            Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+            return;
+        }
+        else if (response.IsSuccess && response.Data is not null)
         {
             var data = response.Data;
             request = new UpdateSeriesRequest

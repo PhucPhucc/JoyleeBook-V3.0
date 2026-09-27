@@ -138,7 +138,7 @@ public sealed class AuthenticationService(
         return response;
     }
 
-    private async Task ClearSessionAsync(CancellationToken cancellationToken)
+    public async Task ClearSessionAsync(CancellationToken cancellationToken = default)
     {
         _session = null;
         _initialized = true;
