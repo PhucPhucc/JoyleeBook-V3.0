@@ -10,4 +10,4 @@ public sealed record PagedResponse<T>(
 
 public sealed record ChapterSummaryResponse(
     Guid Id, Guid SeriesId, Guid AuthorId, int SortOrder, string Title,
-    DateTime? PublishedAt, DateTime UpdatedAt);
+    DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt);

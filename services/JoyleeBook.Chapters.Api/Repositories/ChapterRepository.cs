@@ -20,6 +20,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
         var items = await query
             .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.CreatedAt)
             .Skip(skip)
             .Take(take)
             .ToListAsync(cancellationToken);
