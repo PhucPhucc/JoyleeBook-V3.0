@@ -22,33 +22,31 @@ namespace JoyleeBook.Chapters.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("JoyleeBook.Chapters.Api.Entities.Chapters", b =>
+            modelBuilder.Entity("JoyleeBook.Chapters.Api.Entities.Chapter", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("IsDeleted")
+                    b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<DateTime>("IsPublish")
+                    b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("int");
 
                     b.Property<Guid>("SeriesId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("Status")
+                    b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<string>("Title")
@@ -61,7 +59,11 @@ namespace JoyleeBook.Chapters.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Chapters");
+                    b.HasIndex("SeriesId", "SortOrder")
+                        .HasDatabaseName("IX_Chapters_SeriesId_SortOrder_Published")
+                        .HasFilter("[DeletedAt] IS NULL AND [PublishedAt] IS NOT NULL");
+
+                    b.ToTable("Chapters", (string)null);
                 });
 #pragma warning restore 612, 618
         }

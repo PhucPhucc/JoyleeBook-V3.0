@@ -1,29 +1,23 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using JoyleeBook.Chapters.Api.Entities;
+using Microsoft.EntityFrameworkCore;
 namespace JoyleeBook.Chapters.Api.Data;
 
-public class ChaptersDbContext : DbContext
+public sealed class ChaptersDbContext(DbContextOptions<ChaptersDbContext> options) : DbContext(options)
 {
-    public ChaptersDbContext(DbContextOptions<ChaptersDbContext> options) : base(options) { }
-    public DbSet<JoyleeBook.Chapters.Api.Entities.Chapters> Chapters => Set<JoyleeBook.Chapters.Api.Entities.Chapters>();
+    public DbSet<Chapter> Chapters => Set<Chapter>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        base.OnModelCreating(modelBuilder);
+        var chapter = modelBuilder.Entity<Chapter>();
 
-        // Cấu hình Chapters
-        modelBuilder.Entity<JoyleeBook.Chapters.Api.Entities.Chapters>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.SeriesId).IsRequired();
-            entity.Property(e => e.Order).IsRequired();
-            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
-            entity.Property(e => e.Content).HasMaxLength(5000).IsRequired();
-            entity.Property(e => e.Status).IsRequired();
+        chapter.ToTable("Chapters");
+        chapter.HasKey(c => c.Id);
+        chapter.Property(c => c.Id).ValueGeneratedNever();
+        chapter.Property(c => c.Content).IsRequired();
+        chapter.Property(c => c.Title).IsRequired().HasMaxLength(200);
 
-            entity.Property(e => e.IsPublish).IsRequired();
-            entity.Property(e => e.IsDeleted).IsRequired();
-            entity.Property(e => e.CreatedAt).IsRequired();
-            entity.Property(e => e.UpdatedAt).IsRequired();
-        });
+        chapter.HasIndex(c => new { c.SeriesId, c.SortOrder })
+        .HasFilter("[DeletedAt] IS NULL AND [PublishedAt] IS NOT NULL")
+        .HasDatabaseName("IX_Chapters_SeriesId_SortOrder_Published");
     }
-
 }
+
