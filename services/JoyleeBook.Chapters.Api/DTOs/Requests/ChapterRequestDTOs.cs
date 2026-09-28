@@ -9,3 +9,11 @@ public sealed record CreateChapterRequest(
     int? SortOrder,
     DateTime? PublishedAt
 );
+
+public sealed record UpdateChapterRequest(
+    [property: Required, StringLength(255, MinimumLength = 1)] string Title,
+    [property: Required] string Content,
+    int SortOrder,
+    DateTime? PublishedAt
+);
+

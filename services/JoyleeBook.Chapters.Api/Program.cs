@@ -21,6 +21,7 @@ builder.Services.AddScoped<IChapterRepository, ChapterRepository>();
 builder.Services.AddScoped<IChapterService, ChapterService>();
 
 var connectionString = builder.Configuration.GetConnectionString("Database");
+Console.WriteLine($"Connection: {connectionString}");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException("Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");

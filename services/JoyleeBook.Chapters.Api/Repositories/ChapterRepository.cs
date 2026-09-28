@@ -1,4 +1,4 @@
-using JoyleeBook.Chapters.Api.Data;
+﻿using JoyleeBook.Chapters.Api.Data;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -26,5 +26,11 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default)
+    {
+        await dbContext.Chapters.AddAsync(chapter, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 }
