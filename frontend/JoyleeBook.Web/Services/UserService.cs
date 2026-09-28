@@ -10,6 +10,9 @@ public sealed class UserService(IApiClient apiClient) : IUserService
     public Task<ApiResponse<List<UserResponse>>> GetAllAsync(CancellationToken cancellationToken = default) =>
         apiClient.GetAuthorizedAsync<List<UserResponse>>("/api/users", cancellationToken);
 
+    public Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<UserResponse>($"/api/users/{id}", cancellationToken);
+
     public Task<ApiResponse<UserResponse>> CreateAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken = default) =>

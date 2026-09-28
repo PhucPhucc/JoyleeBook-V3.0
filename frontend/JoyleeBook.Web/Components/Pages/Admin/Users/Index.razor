@@ -144,6 +144,9 @@ else
                     </MudTd>
                     <MudTd DataLabel="Ngày tạo">@user.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</MudTd>
                     <MudTd DataLabel="Thao tác" Class="user-actions">
+                        <JoyleeIconButton Label="@($"Xem chi tiết {user.Username}")"
+                                          Icon="@Icons.Material.Outlined.Visibility"
+                                          OnClick="@(_ => Navigation.NavigateTo($"/admin/users/{user.Id}"))" />
                         <JoyleeIconButton Label="@($"Chỉnh sửa {user.Username}")"
                                           Icon="@Icons.Material.Outlined.Edit"
                                           Disabled="@IsBusy(user.Id)"
