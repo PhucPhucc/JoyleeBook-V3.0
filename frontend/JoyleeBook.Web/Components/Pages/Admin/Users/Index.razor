@@ -1,0 +1,411 @@
+@page "/admin/users"
+@implements IDisposable
+@inject IUserService UserService
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Quản lý người dùng — JoyleeBook Admin</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">Joyleebook Admin</p>
+        <h1>Quản lý người dùng</h1>
+        <p>Xem tài khoản, cập nhật quyền truy cập và xử lý các tài khoản không còn hợp lệ.</p>
+    </div>
+    <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Filled.PersonAdd">
+        Tạo tài khoản
+    </JoyleeButton>
+</header>
+
+@if (_loading)
+{
+    <section class="user-stats" aria-label="Đang tải tổng quan người dùng">
+        @for (var index = 0; index < 4; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+        }
+    </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" Class="rounded-lg" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="Chưa thể tải danh sách người dùng"
+                    Description="@_error"
+                    OnRetry="LoadUsersAsync" />
+}
+else
+{
+    <section class="user-stats" aria-label="Tổng quan người dùng">
+        <MudPaper Class="user-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Groups" Color="Color.Primary" />
+            <span>Tổng tài khoản</span>
+            <strong>@_users.Count</strong>
+        </MudPaper>
+        <MudPaper Class="user-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.VerifiedUser" Color="Color.Success" />
+            <span>Đang hoạt động</span>
+            <strong>@_users.Count(user => user.IsActive)</strong>
+        </MudPaper>
+        <MudPaper Class="user-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Block" Color="Color.Error" />
+            <span>Đã bị khóa</span>
+            <strong>@_users.Count(user => !user.IsActive)</strong>
+        </MudPaper>
+        <MudPaper Class="user-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" Color="Color.Warning" />
+            <span>Quản trị viên</span>
+            <strong>@_users.Count(user => user.Role == UserRoles.Admin)</strong>
+        </MudPaper>
+    </section>
+
+    <section class="user-list-panel" aria-labelledby="user-list-title">
+        <div class="user-list-heading">
+            <div>
+                <h2 id="user-list-title">Danh sách tài khoản</h2>
+                <p>@FilteredUsers.Count tài khoản phù hợp</p>
+            </div>
+            <JoyleeButton Variant="Variant.Text"
+                          Color="Color.Default"
+                          OnClick="ReloadAsync"
+                          StartIcon="@Icons.Material.Filled.Refresh">
+                Tải lại
+            </JoyleeButton>
+        </div>
+
+        <div class="user-toolbar">
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Label="Tìm theo tên đăng nhập"
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          Clearable="true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+            <MudSelect T="string" @bind-Value="_roleFilter" Label="Vai trò" Variant="Variant.Outlined">
+                <MudSelectItem T="string" Value="@("all")">Tất cả vai trò</MudSelectItem>
+                @foreach (var role in UserRoles.All)
+                {
+                    <MudSelectItem T="string" Value="@role">@RoleLabel(role)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" @bind-Value="_statusFilter" Label="Trạng thái" Variant="Variant.Outlined">
+                <MudSelectItem T="string" Value="@("all")">Tất cả trạng thái</MudSelectItem>
+                <MudSelectItem T="string" Value="@("active")">Đang hoạt động</MudSelectItem>
+                <MudSelectItem T="string" Value="@("banned")">Đã bị khóa</MudSelectItem>
+            </MudSelect>
+        </div>
+
+        @if (FilteredUsers.Count == 0)
+        {
+            <JoyleeFeedback Title="Không có tài khoản phù hợp"
+                            Description="Thử đổi từ khóa hoặc bộ lọc để xem kết quả khác." />
+        }
+        else
+        {
+            <MudTable T="UserResponse"
+                      Items="FilteredUsers"
+                      Hover="true"
+                      Dense="true"
+                      Breakpoint="Breakpoint.Sm"
+                      RowsPerPage="10"
+                      Class="user-table">
+                <HeaderContent>
+                    <MudTh>Người dùng</MudTh>
+                    <MudTh>Vai trò</MudTh>
+                    <MudTh>Trạng thái</MudTh>
+                    <MudTh>Ngày tạo</MudTh>
+                    <MudTh Class="text-right">Thao tác</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="user">
+                    <MudTd DataLabel="Người dùng">
+                        <div class="user-identity">
+                            <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(user.Username)</MudAvatar>
+                            <div>
+                                <strong>@user.Username</strong>
+                                @if (user.Id == AuthenticationService.UserId)
+                                {
+                                    <small>Tài khoản của bạn</small>
+                                }
+                            </div>
+                        </div>
+                    </MudTd>
+                    <MudTd DataLabel="Vai trò">
+                        <MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(user.Role)" Size="Size.Small">
+                            @RoleLabel(user.Role)
+                        </MudChip>
+                    </MudTd>
+                    <MudTd DataLabel="Trạng thái">
+                        <JoyleeStatusBadge Tone="@(user.IsActive ? "success" : "danger")">
+                            @(user.IsActive ? "Hoạt động" : "Đã khóa")
+                        </JoyleeStatusBadge>
+                    </MudTd>
+                    <MudTd DataLabel="Ngày tạo">@user.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</MudTd>
+                    <MudTd DataLabel="Thao tác" Class="user-actions">
+                        <JoyleeIconButton Label="@($"Xem chi tiết {user.Username}")"
+                                          Icon="@Icons.Material.Outlined.Visibility"
+                                          OnClick="@(_ => Navigation.NavigateTo($"/admin/users/{user.Id}"))" />
+                        <JoyleeIconButton Label="@($"Chỉnh sửa {user.Username}")"
+                                          Icon="@Icons.Material.Outlined.Edit"
+                                          Disabled="@IsBusy(user.Id)"
+                                          OnClick="@(_ => OpenEditDialogAsync(user))" />
+                        <JoyleeIconButton Label="@(user.IsActive ? $"Khóa {user.Username}" : $"Mở khóa {user.Username}")"
+                                          Icon="@(user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen)"
+                                          Color="@(user.IsActive ? Color.Warning : Color.Success)"
+                                          Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
+                                          OnClick="@(_ => ConfirmStatusChangeAsync(user))" />
+                        <JoyleeIconButton Label="@($"Xóa {user.Username}")"
+                                          Icon="@Icons.Material.Outlined.Delete"
+                                          Color="Color.Error"
+                                          Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
+                                          OnClick="@(_ => ConfirmDeleteAsync(user))" />
+                    </MudTd>
+                </RowTemplate>
+                <PagerContent>
+                    <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+                </PagerContent>
+            </MudTable>
+        }
+    </section>
+}
+
+@code {
+    private readonly List<UserResponse> _users = [];
+    private CancellationTokenSource? _load;
+    private bool _loading = true;
+    private bool _disposed;
+    private string? _error;
+    private string? _query;
+    private string _roleFilter = "all";
+    private string _statusFilter = "all";
+    private Guid? _busyUserId;
+
+    private List<UserResponse> FilteredUsers => _users
+        .Where(user => string.IsNullOrWhiteSpace(_query)
+            || user.Username.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(user => _roleFilter == "all" || user.Role == _roleFilter)
+        .Where(user => _statusFilter switch
+        {
+            "active" => user.IsActive,
+            "banned" => !user.IsActive,
+            _ => true
+        })
+        .OrderByDescending(user => user.CreatedAtUtc)
+        .ToList();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.CanManageUsers)
+        {
+            await LoadUsersAsync();
+        }
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await UserService.GetAllAsync(request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _users.Clear();
+                _users.AddRange(response.Data ?? []);
+            }
+            else if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await NavigateToLoginAsync();
+            }
+            else if (response.StatusCode == StatusCodes.Status403Forbidden)
+            {
+                Navigation.NavigateTo("/series", replace: true);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => LoadUsersAsync();
+
+    private async Task OpenCreateDialogAsync(MouseEventArgs _)
+    {
+        var result = await ShowEditorAsync("Tạo tài khoản", null);
+        if (result is null) return;
+
+        _users.Add(result);
+        Snackbar.Add($"Đã tạo tài khoản {result.Username}.", Severity.Success);
+    }
+
+    private async Task OpenEditDialogAsync(UserResponse user)
+    {
+        var result = await ShowEditorAsync("Cập nhật người dùng", user);
+        if (result is null) return;
+
+        ReplaceUser(result);
+        Snackbar.Add($"Đã cập nhật tài khoản {result.Username}.", Severity.Success);
+    }
+
+    private async Task<UserResponse?> ShowEditorAsync(string title, UserResponse? user)
+    {
+        var parameters = new DialogParameters();
+        if (user is not null)
+        {
+            parameters.Add(nameof(UserEditorDialog.User), user);
+        }
+
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<UserEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is null || result.Canceled ? null : result.Data as UserResponse;
+    }
+
+    private async Task ConfirmStatusChangeAsync(UserResponse user)
+    {
+        var action = user.IsActive ? "khóa" : "mở khóa";
+        var impact = user.IsActive
+            ? "Quyền truy cập từ các phiên hiện tại sẽ bị chặn ngay và người dùng không thể đăng nhập lại."
+            : "Người dùng có thể đăng nhập và sử dụng nền tảng trở lại.";
+        if (!await ConfirmAsync(
+                user.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản",
+                $"Bạn có chắc muốn {action} tài khoản {user.Username}? {impact}",
+                user.IsActive ? "Khóa tài khoản" : "Mở khóa",
+                user.IsActive ? Color.Warning : Color.Success,
+                user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen))
+        {
+            return;
+        }
+
+        _busyUserId = user.Id;
+        try
+        {
+            var response = await UserService.SetStatusAsync(user.Id, !user.IsActive);
+            if (response.IsSuccess && response.Data is not null)
+            {
+                ReplaceUser(response.Data);
+                Snackbar.Add($"Đã {action} tài khoản {user.Username}.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? $"Chưa thể {action} tài khoản.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _busyUserId = null;
+        }
+    }
+
+    private async Task ConfirmDeleteAsync(UserResponse user)
+    {
+        if (!await ConfirmAsync(
+                "Xóa tài khoản",
+                $"Xóa vĩnh viễn tài khoản {user.Username}? Hành động này không thể hoàn tác.",
+                "Xóa tài khoản",
+                Color.Error,
+                Icons.Material.Outlined.DeleteForever))
+        {
+            return;
+        }
+
+        _busyUserId = user.Id;
+        try
+        {
+            var response = await UserService.DeleteAsync(user.Id);
+            if (response.IsSuccess)
+            {
+                _users.RemoveAll(item => item.Id == user.Id);
+                Snackbar.Add($"Đã xóa tài khoản {user.Username}.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? "Chưa thể xóa tài khoản.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _busyUserId = null;
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(
+        string title,
+        string content,
+        string submitText,
+        Color submitColor,
+        string icon)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = content,
+            [nameof(JoyleeDialog.SubmitText)] = submitText,
+            [nameof(JoyleeDialog.SubmitColor)] = submitColor,
+            [nameof(JoyleeDialog.Icon)] = icon,
+            [nameof(JoyleeDialog.IconColor)] = submitColor
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is not null && !result.Canceled;
+    }
+
+    private void ReplaceUser(UserResponse updated)
+    {
+        var index = _users.FindIndex(user => user.Id == updated.Id);
+        if (index >= 0) _users[index] = updated;
+    }
+
+    private bool IsBusy(Guid id) => _busyUserId == id;
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers", replace: true);
+    }
+    private static string Initial(string username) => string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
+
+    private static string RoleLabel(string role) => role switch
+    {
+        UserRoles.Admin => "Quản trị viên",
+        UserRoles.Censor => "Kiểm duyệt viên",
+        UserRoles.Author => "Tác giả",
+        _ => "Độc giả"
+    };
+
+    private static Color RoleColor(string role) => role switch
+    {
+        UserRoles.Admin => Color.Error,
+        UserRoles.Censor => Color.Warning,
+        UserRoles.Author => Color.Primary,
+        _ => Color.Default
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

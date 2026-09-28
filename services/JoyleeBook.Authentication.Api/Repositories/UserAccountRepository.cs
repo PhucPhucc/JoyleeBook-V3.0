@@ -8,6 +8,15 @@ namespace JoyleeBook.Authentication.Api.Repositories;
 
 public sealed class UserAccountRepository(AuthenticationDbContext database) : IUserAccountRepository
 {
+    public async Task<IReadOnlyList<UserAccount>> GetAllAsync(CancellationToken cancellationToken) =>
+        await database.UserAccounts
+            .AsNoTracking()
+            .OrderBy(account => account.Username)
+            .ToListAsync(cancellationToken);
+
+    public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
+
     public Task<UserAccount?> FindByNormalizedUsernameAsync(
         string normalizedUsername,
         CancellationToken cancellationToken) =>
@@ -40,6 +49,27 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
         CancellationToken cancellationToken)
     {
         account.PasswordHash = passwordHash;
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> UpdateAsync(UserAccount account, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            database.Entry(account).State = EntityState.Unchanged;
+            return false;
+        }
+    }
+
+    public async Task DeleteAsync(UserAccount account, CancellationToken cancellationToken)
+    {
+        database.UserAccounts.Remove(account);
         await database.SaveChangesAsync(cancellationToken);
     }
 }

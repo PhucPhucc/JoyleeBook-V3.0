@@ -1,0 +1,14 @@
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Models.User;
+
+namespace JoyleeBook.Web.Interfaces;
+
+public interface IUserService
+{
+    Task<ApiResponse<List<UserResponse>>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ApiResponse<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default);
+    Task<ApiResponse<UserResponse>> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken cancellationToken = default);
+    Task<ApiResponse<UserResponse>> SetStatusAsync(Guid id, bool isActive, CancellationToken cancellationToken = default);
+    Task<ApiResponse<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+}

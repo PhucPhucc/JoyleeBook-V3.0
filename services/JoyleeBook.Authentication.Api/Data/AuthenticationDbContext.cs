@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data;
@@ -10,7 +11,9 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var user = modelBuilder.Entity<UserAccount>();
-        user.ToTable("UserAccounts");
+        user.ToTable("UserAccounts", table => table.HasCheckConstraint(
+            "CK_UserAccounts_Role",
+            $"[Role] IN (N'{UserRoles.Admin}', N'{UserRoles.Censor}', N'{UserRoles.Author}', N'{UserRoles.Reader}')"));
         user.HasKey(account => account.Id);
         user.Property(account => account.Username).HasMaxLength(64).IsRequired();
         user.Property(account => account.NormalizedUsername).HasMaxLength(64).IsRequired();

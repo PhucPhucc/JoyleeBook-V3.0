@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -27,7 +28,7 @@ public sealed class AuthenticationService(
             Id = Guid.NewGuid(),
             Username = username,
             NormalizedUsername = normalizedUsername,
-            Role = "User",
+            Role = UserRoles.Reader,
             IsActive = true,
             CreatedAtUtc = DateTimeOffset.UtcNow
         };

@@ -1,118 +1,54 @@
-# JoyleeBook.Gateway — YARP
+# JoyleeBook.Gateway — routing và xác thực
 
-Gateway net8.0 chuyển tiếp HTTP giữa frontend và sáu API, xử lý CORS và route Swagger Development. Không có database, entity hoặc nghiệp vụ. [README tổng](../../README.md)
+Gateway .NET 8 dùng YARP, CORS, JWT/policy và kiểm tra trạng thái tài khoản/token qua Authentication API. Gateway không truy cập database hoặc chứa nghiệp vụ truyện. Xem [hai luồng chạy](../../README.md).
 
-## Request đi đâu
+Team chọn xác thực JWT tập trung tại Gateway; không bổ sung JWT vào từng service nghiệp vụ. Service kiểm tra quyền/ownership trên danh tính được chuyển tiếp. Authentication API hiện vẫn có kiểm tra JWT cho endpoint riêng của nó; thay đổi này không sửa pipeline đó.
 
-Program.cs đăng ký CORS theo Frontend:Origin, nạp ReverseProxy từ cấu hình, mở /health/live và MapReverseProxy.
+## Chạy cùng hệ thống
 
-- /api/auth và /api/users → authentication.
-- /api/story, /api/authors và /api/categories → story.
-- /api/chapters → chapters.
-- /api/library → library.
-- /api/comments, /api/reviews và /api/reports → community.
-- /api/notifications → notification.
+Demo/test: từ solution root chạy `docker compose up`. Compose đặt destinations thành `http://<service>:8080/`, publish Gateway tại `localhost:5081`.
 
-Mỗi pattern có /{**catch-all}, bao phủ cả gốc lẫn con; không bỏ prefix /api. API chưa triển khai path đó trả 404. Gateway không tạo CRUD thay cho service.
-
-appsettings.json có route API và destination localhost:5101–5106. appsettings.Development.json bổ sung /docs/<service>/swagger/{**catch-all}, bỏ /docs/<service> trước khi proxy. Production không nạp file Development nên docs không có route. Mỗi API cũng phải tự tắt Swagger ở Production.
-
-Ví dụ /docs/story/swagger/v1/swagger.json → Story /swagger/v1/swagger.json. JSON server / làm Try it out gọi /api/story/health trên origin gateway. Probe /health/ready của API không được expose; /health/live của gateway chỉ phản ánh chính gateway.
-
-## Chạy local khi sáu API local
-
-Tại **thư mục gateway**, từ gốc solution: `cd gateway/JoyleeBook.Gateway`.
+Phát triển: chuẩn bị SQL bằng `docker compose up -d --build sqlserver`, chạy API bằng dotnet/IDE rồi Gateway:
 
 ```bash
-# Dừng container gateway đang publish 5081, nếu có:
-(cd ../.. && docker compose stop gateway)
-dotnet restore
-dotnet watch run --launch-profile http
-```
-
-Profile http: Development, localhost:5081. Khởi động API theo [quy trình local](../../README.md#local). Không cần secret database cho gateway.
-
-```bash
-curl -i http://localhost:5081/health/live
-curl -i http://localhost:5081/api/story/health
-curl -i http://localhost:5081/docs/story/swagger/v1/swagger.json
-curl -i -H 'Origin: http://localhost:5080' http://localhost:5081/api/story/health
-```
-
-Với API/SQL khỏe, health trả 200; CORS header Access-Control-Allow-Origin phải là http://localhost:5080. Origin khác không nhận header cho phép. CORS không thay thế authentication.
-
-## Chạy gateway Docker
-
-Tại **gốc solution**:
-
-```bash
-docker compose up -d --build gateway
-docker compose logs --tail=100 gateway
-```
-
-Compose tự chạy sáu API, SQL/sql-init cần thiết và override destinations thành http://<service>:8080/. Gateway publish 5081 → 8080. Không dùng destination localhost:5102 cho gateway container để gọi API host; localhost đó là chính container.
-
-Nếu sửa code/cấu hình trong image, khi dependencies đã chạy: `docker compose up -d --build --no-deps gateway`. Nếu chỉ sửa cấu hình Compose, up -d sẽ recreate khi cần; restart không nạp thay đổi environment trong Compose.
-
-## Debug gateway local với API Docker
-
-Để không phải chạy sáu API local, tại gốc solution tự tạo `compose.dev-gateway.yml` (mẫu chưa có sẵn):
-
-```yaml
-services:
-  authentication:
-    ports: ["127.0.0.1:5101:8080"]
-  story:
-    ports: ["127.0.0.1:5102:8080"]
-  chapters:
-    ports: ["127.0.0.1:5103:8080"]
-  library:
-    ports: ["127.0.0.1:5104:8080"]
-  community:
-    ports: ["127.0.0.1:5105:8080"]
-  notification:
-    ports: ["127.0.0.1:5106:8080"]
-```
-
-Dừng các watch API cũ đang giữ cổng. Tại **gốc solution**:
-
-```bash
-docker compose stop gateway
-docker compose -f docker-compose.yml -f compose.dev-gateway.yml up -d --build authentication story chapters library community notification
+[ -f gateway/JoyleeBook.Gateway/appsettings.Local.json ] || cp gateway/JoyleeBook.Gateway/appsettings.Local.example.json gateway/JoyleeBook.Gateway/appsettings.Local.json
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
-Nếu frontend container đã chạy, trình duyệt vẫn gọi localhost:5081 nên dùng được gateway local. Nếu chưa có frontend, mở terminal khác chạy Razor local; đừng chạy compose up frontend lúc debug vì dependency có thể khởi động lại gateway container và chiếm cổng 5081.
+Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL.
 
-Sau khi debug, Ctrl+C gateway local và chạy `docker compose -f docker-compose.yml up -d --build` để trở về full Docker, bỏ các port API của override. Trường hợp chỉ một API local xem [hybrid](../../README.md#hybrid).
+Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
 
-## Cấu hình cần biết
+`Frontend:Origin` phải khớp FE, mặc định `http://localhost:5080`. Địa chỉ cluster là địa chỉ Gateway truy cập được; localhost trong container không phải host.
 
-- Frontend:Origin / Frontend__Origin: origin trình duyệt được CORS cho phép; mặc định http://localhost:5080.
-- ReverseProxy:Clusters:<service>:Destinations:primary:Address: địa chỉ backend mà tiến trình gateway truy cập được.
-- Biến môi trường tương đương, ví dụ ReverseProxy__Clusters__story__Destinations__primary__Address.
-- Swagger routes chỉ trong appsettings.Development.json; giữ JSON relative và OpenAPI server / bên API.
+## Route và policy
 
-Không trỏ route Chapters sang /api/story nếu chưa thiết kế ưu tiên route; prefix hiện tại xác định rõ service sở hữu.
+- `/api/auth` → Authentication; sign-in/sign-up public, sign-out có Authorize tại API.
+- `/api/users` → Authentication, Gateway yêu cầu Admin.
+- `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
+- `/api/chapters`, `/api/library`, `/api/comments|reviews|reports`, `/api/notifications` → API tương ứng. Hiện bốn API chỉ có health; route chưa áp policy nghiệp vụ mặc định.
 
-## Build và production
+Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ các X-User-* do caller gửi và lấy lại danh tính từ claims.
 
-Tại **thư mục gateway**:
+Series hiện tin trực tiếp header nếu bị gọi bỏ qua Gateway. Xác thực tại Gateway không khắc phục được đường vào trực tiếp này; xem [review](../../docs/Project-Review.md).
 
-```bash
-dotnet build JoyleeBook.Gateway.csproj -m:1
-# Dừng watch trước khi kiểm tra Production trên cùng cổng:
-DOTNET_ENVIRONMENT=Production ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5081 dotnet run -c Release --no-launch-profile
-```
+Routes `/api/story`, `/api/authors`, `/api/categories` và `/docs/story` còn sót, trỏ `localhost:5102`, không có Story API hiện hành. Chúng được liệt kê để dọn, chưa bị xóa trong lần cập nhật tài liệu.
 
-Ở terminal khác, xác minh /health/live 200; các /docs/<service>/swagger/index.html và /swagger/v1/swagger.json dưới prefix docs trả 404. /api cần API đích đang chạy để thành công.
-
-Tại **gốc solution**:
+## Kiểm tra
 
 ```bash
-docker build -f gateway/JoyleeBook.Gateway/Dockerfile -t joyleebook-gateway:release-001 .
+curl -i http://localhost:5081/health/live
+curl -i http://localhost:5081/api/series/health
+curl -i http://localhost:5081/docs/series/swagger/v1/swagger.json
+curl -i -H 'Origin: http://localhost:5080' http://localhost:5081/api/series/health
 ```
 
-Production dùng destinations mạng riêng, Frontend__Origin bằng origin HTTPS thật và reverse proxy TLS phía trước. Xem [mẫu phát hành](../../README.md#production); không dùng localhost destinations mặc định trong container hoặc bật Development để chữa docs 404.
+Gateway live chỉ phản ánh chính Gateway. Health API cần API và SQL hoạt động. Header CORS cho phép đúng origin FE; CORS không thay thế xác thực.
 
-502 thường là backend không truy cập được; 503 body tên service thường là SQL lỗi ở API; 404 có thể là endpoint chưa triển khai hoặc docs bị tắt. Kiểm tra response/log và môi trường trước khi sửa route.
+Swagger Development dùng `/docs/<service>/swagger/index.html`, với service authentication, series, chapters, library, community, notification. Proxy bỏ prefix docs của service, giữ JSON tương đối và OpenAPI server `/`. Production không có các route docs.
+
+## Cấu hình và giới hạn
+
+`Program.cs` hiện nạp appsettings.Local.json sau cấu hình mặc định, không giới hạn Development; file này có thể ghi đè biến môi trường. Không đóng gói hoặc triển khai file local. Đây là điểm cần sửa code riêng, không phải hành vi ưu tiên env đã được bảo đảm.
+
+502 thường do API chưa sẵn sàng/destination sai; 503 từ health API thường do SQL; 401/403 cần kiểm tra token/role/ownership. Lệnh rebuild và chuyển chế độ nằm trong [bảo trì](../../README.md#maintenance). Hai luồng đang dùng Development; triển khai Production cần mạng riêng/TLS, secret và xử lý các vấn đề review trước.

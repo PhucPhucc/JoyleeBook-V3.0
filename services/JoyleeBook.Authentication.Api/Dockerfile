@@ -17,12 +17,12 @@ ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
 FROM runtime AS migrations
+COPY --from=build /app/publish .
 COPY --from=build /app/migrations/efbundle ./efbundle
 USER app
-ENTRYPOINT ["./efbundle"]
+ENTRYPOINT ["/bin/sh", "-c", "./efbundle && if [ \"$ASPNETCORE_ENVIRONMENT\" = \"Development\" ]; then exec dotnet JoyleeBook.Authentication.Api.dll --seed-demo; fi"]
 
 FROM runtime AS final
 COPY --from=build /app/publish .
 USER app
 ENTRYPOINT ["dotnet", "JoyleeBook.Authentication.Api.dll"]
-

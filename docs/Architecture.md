@@ -1,230 +1,75 @@
 # Kiến trúc JoyleeBook
 
-Tài liệu chuyển từ `outputs/Architecture.md` của bản thiết kế gốc. Các phần nghiệp vụ bên dưới là định hướng mở rộng, chưa được triển khai trong bộ khung .NET 8 này.
+## 1. Cấu trúc đang chạy
 
+Solution .NET 8 có tám ứng dụng: một Blazor Web App Interactive Server, một YARP Gateway và sáu API: Authentication, Series, Chapters, Library, Community, Notification. Tên Series thay cho các tham chiếu Story cũ trong tài liệu; không có Story API hoạt động trong solution hiện tại.
 
-## 1. Kiến trúc tổng thể
+Blazor component → service C# → `IApiClient` → Gateway → controller → service nghiệp vụ → repository → DbContext → database của API. JavaScript trên trang health gọi Gateway qua URL công khai. FE không có DbContext hoặc SQL credentials.
 
-- **Frontend:** ASP.NET Core Blazor Web App trên .NET 8, dùng Interactive Server Components và JavaScript.
-- **Gateway:** ASP.NET Core + YARP, nhận request API từ frontend và chuyển tới service phù hợp.
-- **Backend:** 6 project ASP.NET Core Web API độc lập: Authentication, Story, Chapters, Library, Community, Notification.
-- **Database:** một SQL Server container chứa 6 database riêng, mỗi service sở hữu một database.
-- **Docker Compose:** cấu hình và khởi động toàn bộ hệ thống.
+Nhóm demo Teacher/ReadingBook gọi API ngoài Gateway đã được gỡ. Các tích hợp nghiệp vụ tiếp tục dùng IApiClient qua Gateway.
 
-```text
-Trình duyệt --> Blazor Web App: render component và tải CSS, JavaScript
-JavaScript --> YARP Gateway
-                  ├── Authentication API --> AuthenticationDb
-                  ├── Story API         --> StoryDb
-                  ├── Chapters API       --> ChaptersDb
-                  ├── Library API        --> LibraryDb
-                  ├── Community API      --> CommunityDb
-                  └── Notification API   --> NotificationDb
+Các ứng dụng không tham chiếu project của nhau. Giao tiếp xuyên service bằng HTTP; không join bảng, tạo foreign key hoặc truy cập database của service khác. Chỉ lưu ID tham chiếu như `StoryId` khi contract đã thống nhất; đổi tên service không tự đổi field của contract.
 
-Các database nằm trong cùng SQL Server container.
-```
+## 2. FE và Gateway
 
-Các service có thể build, chạy và triển khai độc lập. Mỗi service chỉ truy cập trực tiếp database của mình; khi cần dữ liệu service khác thì gọi API, không join bảng hoặc tạo foreign key xuyên database. Việc dùng chung SQL Server là lựa chọn hạ tầng cho đồ án, đồng nghĩa các database cùng phụ thuộc vào instance này.
+FE nằm trong `frontend/JoyleeBook.Web`. Layout ở `Components/Layout`, UI dùng lại ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web/Design-System.md).
 
-Gateway không xử lý nghiệp vụ hoặc truy cập database. Các Blazor component gọi backend qua gateway; frontend không truy cập trực tiếp database.
+`Gateway:BaseUrl` dành cho HttpClient trên Blazor server; `Gateway:PublicUrl` dành cho trình duyệt. Trong Docker, BaseUrl là `http://gateway:8080`, PublicUrl là `http://localhost:5081`. Local cả hai là `http://localhost:5081`.
 
-## 2. Cấu trúc repository
+Gateway quản lý routing, CORS, JWT/policy và kiểm tra token/tài khoản với Authentication qua HTTP; không có DbContext hoặc nghiệp vụ truyện. Gateway xóa X-User-Id/Role/Name từ caller rồi tạo lại từ claims đã xác thực.
 
-```text
-JoyleeBook/
-├── JoyleeBook.sln
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-├── README.md
-├── docs/
-│   └── Architecture.md
-│
-├── frontend/
-│   └── JoyleeBook.Web/
-│
-├── gateway/
-│   └── JoyleeBook.Gateway/
-│
-├── services/
-│   ├── JoyleeBook.Authentication.Api/
-│   ├── JoyleeBook.Story.Api/
-│   ├── JoyleeBook.Chapters.Api/
-│   ├── JoyleeBook.Library.Api/
-│   ├── JoyleeBook.Community.Api/
-│   └── JoyleeBook.Notification.Api/
-│
-```
+- `/api/auth`, `/api/users` → Authentication.
+- `/api/series` → Series.
+- `/api/chapters` → Chapters.
+- `/api/library` → Library.
+- `/api/comments`, `/api/reviews`, `/api/reports` → Community.
+- `/api/notifications` → Notification.
 
-- **8 project ứng dụng:** 1 frontend, 1 gateway, 6 backend service.
-- **9 container dự kiến:** 8 ứng dụng và SQL Server.
-- Mỗi project ứng dụng có Dockerfile riêng; SQL Server dùng image có sẵn và volume lưu dữ liệu.
-- Compose khai báo build, cổng, mạng, biến môi trường và volume. `.env.example` chỉ chứa cấu hình mẫu.
+Route phải bao phủ gốc/con và giữ nguyên path. Gateway hiện còn routes Story/authors/categories và Swagger Story trỏ cluster không có API; đây là cấu hình dư chưa xóa. Không dùng alias `/api/authors/...` để gọi Series.
 
-### Phạm vi của từng service
+Swagger chỉ bật Development: `/docs/<service>/swagger/...` bỏ prefix `/docs/<service>` trước khi proxy; API dùng JSON tương đối `./v1/swagger.json` và OpenAPI server `/`.
 
-- **Authentication:** tài khoản, đăng nhập, hồ sơ và quản lý vai trò. Các API nghiệp vụ vẫn kiểm tra quyền thực hiện thao tác.
-- **Story:** thông tin truyện, tác giả, thể loại, tìm kiếm và trạng thái truyện.
-- **Chapters:** chương, nội dung, thứ tự và xuất bản chương; liên kết truyện qua `StoryId`.
-- **Library:** tủ sách, theo dõi, lịch sử và tiến độ đọc.
-- **Community:** bình luận, đánh giá và báo cáo nội dung vi phạm.
-- **Notification:** thông báo cá nhân, số lượng chưa đọc và đánh dấu đã đọc.
+## 3. Xác thực và phân quyền hiện tại
 
-## 3. Cấu trúc project Blazor Web App
+Quyết định của team: xác thực JWT tập trung tại Gateway, giảm xử lý và cấu hình lặp ở service nghiệp vụ. Không bổ sung xác thực JWT riêng cho Series hoặc mỗi service. Service vẫn kiểm tra role/ownership và cần nhận danh tính qua đường vào nội bộ đáng tin cậy. Xác minh nguồn Gateway là trách nhiệm khác với xác thực lại JWT người dùng.
 
-Frontend hiện dùng theme MudBlazor chung và semantic CSS tokens. Layout đặt trong `Components/Layout`, control dùng lại trong `Components/Shared`, route/state trong `Components/Pages`. Series list/detail gọi `ISeriesService → IApiClient → gateway /api/series`; API Series local hiện ở port 5107. Xem [hướng dẫn thiết kế frontend](../frontend/JoyleeBook.Web/Design-System.md) cho cấu trúc thiết kế giao diện hiện tại.
+Authentication phát JWT, quản lý tài khoản và token bị thu hồi. Gateway kiểm tra signature, issuer, audience, lifetime và claims; gọi `/internal/auth/tokens/{jwtId}` để kiểm tra token/tài khoản. Kiểm tra thất bại thì không xác lập danh tính.
 
+Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ của nó; đây là hành vi source đang có, chưa được thay đổi trong đợt dọn tài liệu/demo này.
 
-```text
-JoyleeBook.Web/
-├── JoyleeBook.Web.csproj
-├── Program.cs
-├── appsettings.json
-├── appsettings.Development.json
-├── Dockerfile
-│
-├── Components/
-│   ├── Pages/
-│   │   ├── ReadingBook/
-│   │   ├── Chapter/
-│   │   ├── Category/
-│   │   └── User/
-│   ├── Layout/
-│   └── Shared/
-├── App.razor
-├── _Imports.razor
-│
-├── wwwroot/
-│   ├── css/
-│   ├── images/
-│   └── js/
-│       ├── api-client.js
-│       ├── story.js
-│       ├── reader.js
-│       └── notifications.js
-│
-└── Properties/
-    └── launchSettings.json
-```
+Policy `admin` áp dụng cho `/api/users`; `series-authoring` cho route author và POST/PUT/DELETE Series. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Bốn API scaffold hiện chỉ có health; không suy ra rằng các endpoint nghiệp vụ thêm sau sẽ tự được bảo vệ.
 
-- `.razor`: Blazor page và component, kết hợp markup với C#.
-- `App.razor`: root component, router và HTML shell của ứng dụng.
-- `Components/Layout` và `Components/Shared`: layout và component dùng chung.
-- `wwwroot`: tài nguyên tĩnh; JavaScript hỗ trợ tương tác và gọi API qua gateway khi cần.
-- `Program.cs`: đăng ký Razor Components, Interactive Server render mode và MudBlazor.
-- `api-client.js`: tập trung địa chỉ gateway và cách gửi/nhận HTTP dùng chung.
-- Frontend không chứa DbContext hoặc truy cập SQL Server.
+Series kiểm tra Author/Admin và ownership. API hiện dùng `GatewayHeaderAuthenticationHandler`, chỉ tin header mà không xác minh nguồn Gateway. Caller truy cập trực tiếp Series có thể giả mạo danh tính; không publish port API ở Compose giúp hạn chế truy cập từ host nhưng không chứng minh request trong mạng nội bộ đáng tin cậy. Cần sửa ranh giới này trước khi coi xác thực đầu cuối là hoàn chỉnh.
 
-## 4. Cấu trúc project Gateway
+Author Studio gọi `GET /api/series/author/{authorId}` và `GET /api/series/{id}/author/{authorId}`. Frontend không phải nơi quyết định quyền; backend phải thực thi quyền trên mọi thao tác.
 
-```text
-JoyleeBook.Gateway/
-├── JoyleeBook.Gateway.csproj
-├── Program.cs
-├── appsettings.json
-├── appsettings.Development.json
-├── Dockerfile
-│
-└── Properties/
-    └── launchSettings.json
-```
+## 4. Database, schema và startup
 
-- `Program.cs`: đăng ký YARP và middleware cần thiết.
-- `appsettings*.json`: routes, clusters và địa chỉ backend theo môi trường.
-- Không có entity nghiệp vụ, DbContext hoặc công cụ quản lý schema.
+Một SQL Server engine chứa sáu database, với sáu login riêng:
 
-Định hướng phân tuyến:
+- AuthenticationDb: UserAccounts, RevokedAccessTokens và lịch sử migrations.
+- SeriesDb: Series và lịch sử migrations.
+- ChaptersDb, LibraryDb, CommunityDb, NotificationDb: hiện là database rỗng, chưa có schema nghiệp vụ.
 
-```text
-/api/auth/...          --> Authentication API
-/api/users/...         --> Authentication API
-/api/story/...        --> Story API
-/api/authors/...       --> Story API
-/api/categories/...    --> Story API
-/api/chapters/...      --> Chapters API
-/api/library/...       --> Library API
-/api/comments/...      --> Community API
-/api/reviews/...       --> Community API
-/api/reports/...       --> Community API
-/api/notifications/... --> Notification API
-/api/series/...        --> Series API
-```
+Dùng EF Core Code First: entity/configuration và migrations đã commit là nguồn sự thật; không EnsureCreated/EnsureDeleted. Script SQL dùng chung chỉ tạo database/login/user/quyền Development, không tạo bảng nghiệp vụ. Migrations nằm trong API sở hữu.
 
-Các tiền tố trên cần bao phủ cả đường dẫn gốc và đường dẫn con khi cấu hình YARP. Với cách phân tuyến này, lấy chương theo truyện có thể dùng `GET /api/chapters?storyId=...`; không đặt endpoint Chapters dưới `/api/story/...` nếu chưa cấu hình route cụ thể ưu tiên hơn.
+Hai luồng chuẩn:
 
-Author Studio gọi `GET /api/series/author/{authorId}` và `GET /api/series/{id}/author/{authorId}`. Gateway xác thực Bearer token, loại bỏ header giả mạo và chuyển `X-User-Id` xuống Series API. Series API xác thực nội bộ qua header và kiểm tra quyền tác giả (chỉ chấp nhận khi `X-User-Id` trùng với `authorId` hoặc tác giả sở hữu tác phẩm); frontend không dùng alias `/api/authors/...` vì prefix đó thuộc Story API tại gateway.
+- `docker compose up`: toàn bộ hệ thống cho demo/test.
+- `docker compose up -d --build sqlserver`: SQL và migration/seed jobs; sau đó team chạy dotnet/IDE riêng.
 
-## 5. Service mẫu — Story API
+Chuỗi startup: sqlserver-db healthy → Authentication migrations/seed → Series migrations/seed → coordinator sqlserver thoát 0 → API → Gateway → FE. API chờ schema; Gateway/FE chỉ chờ dependency started, không chờ HTTP readiness. `sql-init` thuộc profile maintenance, dùng chạy lại initialization thủ công.
 
-```text
-JoyleeBook.Story.Api/
-├── JoyleeBook.Story.Api.csproj
-├── Program.cs
-├── appsettings.json
-├── appsettings.Development.json
-├── Dockerfile
-│
-├── Controllers/
-│   ├── StoryController.cs
-│   ├── AuthorsController.cs
-│   └── CategoriesController.cs
-│
-├── Services/
-│   ├── Interfaces/
-│   │   └── IStoryService.cs
-│   └── StoryService.cs
-│
-├── Repositories/
-│   ├── Interfaces/
-│   │   └── ISeriesRepository.cs
-│   └── SeriesRepository.cs
-│
-├── DTOs/
-│   └── Story/
-│       ├── CreateStoryRequest.cs
-│       ├── UpdateStoryRequest.cs
-│       └── StoryResponse.cs
-│
-├── Entities/
-│   ├── NovelStory.cs       # Entity định nghĩa model Code First
-│   ├── Author.cs            # Entity định nghĩa model Code First
-│   └── Category.cs          # Entity định nghĩa model Code First
-│
-├── Data/
-│   ├── StoryDbContext.cs   # DbContext của Story service
-│   └── Migrations/          # Quản lý EF Core Migrations
-│
-└── Properties/
-    └── launchSettings.json
-```
+Có chín container chạy lâu dài trong full stack và ba job chạy một lần. Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
-- **Controllers:** tiếp nhận HTTP request, gọi lớp xử lý và trả response.
-- **Services:** quy tắc nghiệp vụ của service.
-- **Repositories:** đóng gói truy vấn/lưu dữ liệu theo aggregate hoặc use case; chỉ repository nghiệp vụ được truy cập `DbContext` trực tiếp.
-- **DTOs:** hợp đồng dữ liệu đầu vào/đầu ra; không trả trực tiếp EF entity.
-- **Entities:** mô hình dữ liệu domain nội bộ định nghĩa theo Code First.
-- **Data:** chứa DbContext, Fluent API configuration và thư mục `Migrations/` lưu trữ EF Core Migrations của service.
-- **Program.cs:** cấu hình dependency injection, database, xác thực và pipeline API.
-- **Dockerfile:** build/publish và đóng gói service thành image độc lập.
+Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Container ứng dụng nghe 8080; Compose không publish port API.
 
-Các service khác áp dụng cấu trúc tương tự, sở hữu database riêng, tự định nghĩa `DbContext`/Entities và quản lý migration độc lập. Folder `Services/` bên trong project chứa lớp nghiệp vụ; **toàn bộ project `JoyleeBook.Story.Api` mới là một microservice**.
+`/health/live` độc lập SQL; readiness và health API trả 503 khi database không truy cập được, không lộ chi tiết lỗi. Kiểm tra kết nối thành công không xác nhận đủ bảng.
 
-Tên gọi đã thống nhất: `Authentication` thay cho `Identity`, `Story` thay cho `Catalog`, `Chapters` thay cho `Content`. Các ví dụ mới dùng `StoryId` làm ID truyện; `Library`, `Community`, `Notification` giữ nguyên.
+## 5. Hiện trạng và định hướng
 
-## 6. Bộ khung hiện tại
+Authentication đã có đăng ký/đăng nhập/đăng xuất, quản trị tài khoản; Series có CRUD, public list/detail và Author Studio. Các chức năng chương, tủ sách, cộng đồng, thông báo còn là phạm vi mở rộng; bốn API này hiện chỉ có health.
 
-Kiến trúc mục tiêu và hướng dẫn triển khai RabbitMQ cho các luồng bất đồng bộ được trình bày riêng trong [RabbitMQ.md](RabbitMQ.md). RabbitMQ chưa được tích hợp vào bộ khung hiện tại.
+Redis có interface/implementation trong Series nhưng chưa được đăng ký hoặc gọi trong runtime. [RabbitMQ](RabbitMQ.md) là đề xuất, chưa tích hợp. Không coi các hướng dẫn thiết kế này là chức năng đã triển khai.
 
-Solution có 8 ứng dụng. StoryController và các DTO trong ví dụ thiết kế ở trên chưa được tạo; mỗi API hiện chỉ có HealthController.
-
-JoyleeBook dùng **EF Core Code First**. Class Entity, cấu hình `DbContext` và các EF Core Migration được commit là nguồn sự thật cho schema sở hữu bởi từng service. Tạo và cập nhật schema bằng EF Core Migrations (`dotnet ef migrations add` và `dotnet ef database update`). Không dùng `EnsureCreated` hoặc `EnsureDeleted`. Entity và DbContext không phải HTTP contract; controller luôn nhận/trả DTO riêng.
-
-Mỗi API đăng ký DbContext SQL Server riêng. /health/live độc lập database; /health/ready và /api/<prefix>/health trả 503 khi mất kết nối và không trả chi tiết lỗi. Authentication dùng prefix auth, Community dùng comments, Notification dùng notifications.
-
-YARP giữ nguyên đường dẫn /api, gồm cả gốc lẫn con. Trong Development, /docs/<service>/swagger/... bỏ /docs/<service> trước khi proxy; UI dùng JSON tương đối và OpenAPI server / để Try it out qua gateway. Production không nạp route docs và không phục vụ Swagger tại API. CORS cho origin frontend chính xác.
-
-Compose có 9 container thường xuyên và sql-init chạy một lần sau healthcheck SQL Server. Sáu login sở hữu riêng sáu database; không có quyền server hoặc quyền database của service khác. Script khởi tạo `sql-init` chỉ phục vụ tạo database/login và cấp quyền; bảng nghiệp vụ và cập nhật schema do EF Core Migrations của từng service quản lý.
-
-Frontend localhost:5080, gateway localhost:5081, SQL Server localhost:14333. API local lần lượt 5101–5106; trong Docker không publish API. Tất cả ứng dụng container nghe 8080. Named volume giữ dữ liệu; không dùng docker compose down -v nếu muốn giữ dữ liệu.
-
-Swagger tham khảo [Microsoft Swashbuckle cho ASP.NET Core 8](https://learn.microsoft.com/en-us/aspnet/core/tutorials/getting-started-with-swashbuckle?view=aspnetcore-8.0). Xem README.md cho cách chạy và docs/Verification.md cho bằng chứng kiểm tra.
+Cách chạy và thêm service nằm trong [README](../README.md#new-service); bằng chứng theo từng lần chạy trong [Verification](Verification.md).

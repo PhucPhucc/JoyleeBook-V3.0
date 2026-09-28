@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using JoyleeBook.SeriesService.Api.Authentication;
+using JoyleeBook.SeriesService.Api.Authorization;
 using JoyleeBook.SeriesService.Api.Data;
 using JoyleeBook.SeriesService.Api.HealthChecks;
 using JoyleeBook.SeriesService.Api.Repositories;
@@ -22,6 +23,18 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");
 }
 
+// Explicit deployment job mode, without starting an HTTP server.
+if (args.Contains("--seed-demo", StringComparer.Ordinal))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Demo seed jobs may only run in Development.");
+    await using var database = new SeriesDbContext(
+        new DbContextOptionsBuilder<SeriesDbContext>().UseSqlServer(connectionString).Options);
+    await DemoDataSeeder.SeedAsync(database, builder.Configuration);
+    Console.WriteLine("Series seed job completed.");
+    return;
+}
+
 // --- DI Registration ---
 builder.Services.AddControllers();
 
@@ -29,7 +42,11 @@ builder.Services.AddControllers();
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
         GatewayHeaderAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddPolicy(
+    SeriesAuthorization.AuthoringPolicy,
+    policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole(SeriesAuthorization.AdminRole, SeriesAuthorization.AuthorRole)));
 
 // EF Core - SQL Server
 builder.Services.AddDbContext<SeriesDbContext>(options =>

@@ -2,6 +2,8 @@
 
 > Định hướng triển khai, chưa phải tính năng có sẵn. Chỉ thêm broker khi có nhu cầu thật.
 
+Service quản lý truyện hiện có tên Series. Các field StoryId và routing key story.* bên dưới là hợp đồng đề xuất, chưa triển khai; tên này không chỉ tới một Story API riêng.
+
 ## Quyết định
 
 - RabbitMQ **không bắt buộc**. Dùng khi cần thông báo bất đồng bộ sau một thao tác; số lượng nhỏ thì HTTP đủ và dễ vận hành hơn.
@@ -23,7 +25,7 @@ Event chỉ mang `EventId`, `OccurredAt`, `StoryId`, `ChapterId` — không đư
 | Routing key | Publisher | Consumer | Payload chính |
 | --- | --- | --- | --- |
 | `chapter.published.v1` | Chapters | Library | `StoryId`, `ChapterId` |
-| `story.status-changed.v1` | Story | Library | `StoryId`, `OldStatus`, `NewStatus` |
+| `story.status-changed.v1` | Series | Library | `StoryId`, `OldStatus`, `NewStatus` |
 | `notification.requested.v1` | Library | Notification | `SourceEventId`, `UserId`, `Kind`, ID nguồn |
 | `comment.replied.v1` | Community | Notification | `CommentId`, `ParentCommentId`, `RecipientUserId` |
 | `report.resolved.v1` | Community | Notification | `ReportId`, `ReporterUserId`, `ResultCode`, lần xử lý |

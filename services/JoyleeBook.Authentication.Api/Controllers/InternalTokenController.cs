@@ -8,15 +8,18 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]
 [Route("internal/auth/tokens")]
-public sealed class InternalTokenController(ITokenRevocationService tokenRevocationService) : ControllerBase
+public sealed class InternalTokenController(IAccessTokenValidationService tokenValidation) : ControllerBase
 {
     [HttpGet("{jwtId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Validate(string jwtId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Validate(
+        string jwtId,
+        [FromQuery] Guid userId,
+        [FromQuery] string role,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(jwtId)
-            || await tokenRevocationService.IsRevokedAsync(jwtId, cancellationToken))
+        if (!await tokenValidation.IsValidAsync(jwtId, userId, role, cancellationToken))
         {
             return Unauthorized();
         }

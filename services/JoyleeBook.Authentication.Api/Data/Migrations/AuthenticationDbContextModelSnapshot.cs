@@ -91,7 +91,10 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                     b.HasIndex("NormalizedUsername")
                         .IsUnique();
 
-                    b.ToTable("UserAccounts", (string)null);
+                    b.ToTable("UserAccounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserAccounts_Role", "[Role] IN (N'Admin', N'Censor', N'Author', N'Reader')");
+                        });
                 });
 
             modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.RevokedAccessToken", b =>
