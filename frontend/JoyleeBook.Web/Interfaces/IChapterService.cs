@@ -14,4 +14,45 @@ public interface IChapterService
         int page = 1,
         int pageSize = 20,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy danh sách chương chưa xuất bản của một bộ truyện, có phân trang.
+    /// GET /api/chapters/drafts?seriesId={seriesId}&page={page}&pageSize={pageSize}
+    /// </summary>
+    Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetDraftsPageBySeriesAsync(
+        Guid seriesId,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy chi tiết một chương cụ thể.
+    /// GET /api/chapters/{id}
+    /// </summary>
+    Task<ApiResponse<ChapterDetailResponse>> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tạo chương mới (dành cho quản trị viên).
+    /// POST /api/chapters
+    /// </summary>
+    Task<ApiResponse<ChapterDetailResponse>> CreateAsync(
+        CreateChapterRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cập nhật thông tin chương (dành cho quản trị viên).
+    /// PUT /api/chapters/{id}
+    /// </summary>
+    Task<ApiResponse<ChapterDetailResponse>> UpdateAsync(
+        Guid id,
+        UpdateChapterRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Xóa chương (dành cho quản trị viên).
+    /// DELETE /api/chapters/{id}
+    /// </summary>
+    Task<ApiResponse<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }

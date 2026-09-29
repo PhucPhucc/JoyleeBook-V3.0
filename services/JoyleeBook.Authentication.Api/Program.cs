@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -100,6 +100,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
     await adminSeeder.SeedAsync();
+}
+if (args.Contains("--seed-demo"))
+{
+    return;
 }
 if (app.Environment.IsDevelopment())
 {

@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Authentication;
+using JoyleeBook.Chapters.Api.Authentication;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
@@ -29,13 +31,9 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.Authority = builder.Configuration["Jwt:Authority"];
-        options.Audience = builder.Configuration["Jwt:Audience"];
-        options.RequireHttpsMetadata = false;
-    });
+    .AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
+        GatewayHeaderAuthenticationHandler.SchemeName, null);
 
 builder.Services.AddAuthorization();
 
@@ -50,14 +48,12 @@ builder.Services.AddSwaggerGen(options =>
         Version = "v1"
     });
 
-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    options.AddSecurityDefinition("GatewayUserId", new OpenApiSecurityScheme
     {
-        Name = "Authorization",
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
+        Name = GatewayHeaderAuthenticationHandler.HeaderUserId,
+        Type = SecuritySchemeType.ApiKey,
         In = ParameterLocation.Header,
-        Description = "Enter JWT token"
+        Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực."
     });
 
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -68,7 +64,7 @@ builder.Services.AddSwaggerGen(options =>
                 Reference = new OpenApiReference
                 {
                     Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
+                    Id = "GatewayUserId"
                 }
             },
             Array.Empty<string>()

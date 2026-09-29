@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
@@ -86,6 +86,11 @@ if (app.Environment.IsDevelopment())
     {
         var seeder = scope.ServiceProvider.GetRequiredService<SeriesDataSeeder>();
         await seeder.SeedAsync();
+    }
+
+    if (args.Contains("--seed-demo"))
+    {
+        return;
     }
 
     app.UseSwagger(options =>
