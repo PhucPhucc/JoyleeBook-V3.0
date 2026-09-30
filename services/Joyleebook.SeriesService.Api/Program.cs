@@ -58,6 +58,7 @@ builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly));
 // Repositories & Services
 builder.Services.AddScoped<ISeriesRepository, SeriesRepository>();
 builder.Services.AddScoped<ISeriesService, SeriesService>();
+builder.Services.AddScoped<SeriesDataSeeder>();
 
 // HealthChecks
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
@@ -98,6 +99,12 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var seeder = scope.ServiceProvider.GetRequiredService<SeriesDataSeeder>();
+        await seeder.SeedAsync();
+    }
+
     app.UseSwagger(options =>
         options.PreSerializeFilters.Add((document, _) =>
             document.Servers = [new OpenApiServer { Url = "/" }]));

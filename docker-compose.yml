@@ -30,6 +30,8 @@ services:
         condition: service_completed_successfully
       series-migrations:
         condition: service_completed_successfully
+      chapters-migrations:
+        condition: service_completed_successfully
     restart: "no"
   sql-init:
     profiles: ["maintenance"]
@@ -145,6 +147,17 @@ services:
     depends_on:
       authentication-migrations:
         condition: service_completed_successfully
+    restart: "no"
+  chapters-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Chapters.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
     restart: "no"
   gateway:
     build:
