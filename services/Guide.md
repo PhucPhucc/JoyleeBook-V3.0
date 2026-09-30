@@ -3,22 +3,22 @@
 Tài liệu này áp dụng chung cho sáu API:
 
 - `JoyleeBook.Authentication.Api`
-- `JoyleeBook.Series.Api`
+- `JoyleeBook.Story.Api`
 - `JoyleeBook.Chapters.Api`
 - `JoyleeBook.Library.Api`
 - `JoyleeBook.Community.Api`
 - `JoyleeBook.Notification.Api`
 
-Ví dụ chính sử dụng `JoyleeBook.Series.Api`, service sở hữu thông tin truyện, tác giả và thể loại. Các service còn lại tuân theo cùng cấu trúc, nhưng quản lý nghiệp vụ và database riêng.
+Ví dụ chính sử dụng `JoyleeBook.Story.Api`, service sở hữu thông tin truyện, tác giả và thể loại. Các service còn lại tuân theo cùng cấu trúc, nhưng quản lý nghiệp vụ và database riêng.
 
 ## 1. Một service là gì?
 
-Một service là một ứng dụng ASP.NET Core độc lập. Toàn bộ project `JoyleeBook.Series.Api` là một microservice; folder `Services` bên trong chỉ chứa lớp xử lý nghiệp vụ.
+Một service là một ứng dụng ASP.NET Core độc lập. Toàn bộ project `JoyleeBook.Story.Api` là một microservice; folder `Services` bên trong chỉ chứa lớp xử lý nghiệp vụ.
 
 Mỗi service có trách nhiệm:
 
 - Sở hữu một nhóm nghiệp vụ rõ ràng.
-- Sở hữu database riêng; `DbContext`, entity và mapping được scaffold từ database đó.
+- Sở hữu database riêng; `DbContext`, entity, Fluent API configuration và EF Core Migrations thuộc về service đó.
 - Cung cấp API HTTP cho frontend hoặc service khác.
 - Có thể build, chạy, kiểm thử và triển khai độc lập.
 - Không tham chiếu project, entity hoặc `DbContext` của service khác.
@@ -26,31 +26,36 @@ Mỗi service có trách nhiệm:
 ## 2. Cấu trúc tổng thể
 
 ```text
-JoyleeBook.Series.Api/
+JoyleeBook.Story.Api/
 ├── Controllers/
 │   ├── HealthController.cs
-│   ├── SeriesController.cs
+│   ├── StoryController.cs
 │   ├── AuthorsController.cs
 │   └── CategoriesController.cs
 │
 ├── Services/
 │   ├── Interfaces/
-│   │   └── ISeriesService.cs
-│   └── SeriesService.cs
+│   │   └── IStoryService.cs
+│   └── StoryService.cs
+│
+├── Repositories/
+│   ├── Interfaces/
+│   │   └── ISeriesRepository.cs
+│   └── SeriesRepository.cs
 │
 ├── DTOs/
-│   └── Series/
-│       ├── CreateSeriesRequest.cs
-│       ├── UpdateSeriesRequest.cs
-│       └── SeriesResponse.cs
+│   └── Story/
+│       ├── CreateStoryRequest.cs
+│       ├── UpdateStoryRequest.cs
+│       └── StoryResponse.cs
 │
 ├── Entities/
-│   ├── NovelSeries.cs
+│   ├── NovelStory.cs
 │   ├── Author.cs
 │   └── Category.cs
 │
 ├── Data/
-│   └── SeriesDbContext.cs
+│   └── StoryDbContext.cs
 │
 ├── HealthChecks/
 │   └── DatabaseHealthCheck.cs
@@ -62,7 +67,7 @@ JoyleeBook.Series.Api/
 ├── appsettings.json
 ├── appsettings.Development.json
 ├── Dockerfile
-├── JoyleeBook.Series.Api.csproj
+├── JoyleeBook.Story.Api.csproj
 └── README.md
 ```
 
@@ -72,13 +77,13 @@ Ví dụ người dùng tạo một truyện:
 
 ```mermaid
 flowchart LR
-    A["JavaScript trên frontend"] -->|"POST /api/series"| B["YARP Gateway"]
-    B --> C["SeriesController"]
-    C --> D["ISeriesService"]
-    D --> E["SeriesService"]
-    E --> F["SeriesDbContext"]
-    F --> G[("SeriesDb")]
-    G --> F["SeriesResponse DTO"]
+    A["JavaScript trên frontend"] -->|"POST /api/story"| B["YARP Gateway"]
+    B --> C["StoryController"]
+    C --> D["IStoryService"]
+    D --> E["StoryService"]
+    E --> F["StoryDbContext"]
+    F --> G[("StoryDb")]
+    G --> F["StoryResponse DTO"]
     F --> C
     C -->|"HTTP 201 Created"| B
     B --> A
@@ -86,25 +91,25 @@ flowchart LR
 
 Luồng xử lý:
 
-1. JavaScript gửi `POST /api/series` đến gateway.
-2. YARP nhận diện prefix `/api/series` và chuyển request đến Series API.
-3. ASP.NET Core chuyển JSON thành `CreateSeriesRequest`.
-4. `SeriesController` kiểm tra request ở mức HTTP rồi gọi `ISeriesService`.
-5. `SeriesService` kiểm tra quy tắc nghiệp vụ.
-6. Service tạo entity `NovelSeries`.
-7. `SeriesDbContext` dùng EF Core ghi entity vào `SeriesDb`.
-8. Service chuyển kết quả thành `SeriesResponse`.
+1. JavaScript gửi `POST /api/story` đến gateway.
+2. YARP nhận diện prefix `/api/story` và chuyển request đến Story API.
+3. ASP.NET Core chuyển JSON thành `CreateStoryRequest`.
+4. `StoryController` kiểm tra request ở mức HTTP rồi gọi `IStoryService`.
+5. `StoryService` kiểm tra quy tắc nghiệp vụ.
+6. Service tạo entity `NovelStory`.
+7. `StoryDbContext` dùng EF Core ghi entity vào `StoryDb`.
+8. Service chuyển kết quả thành `StoryResponse`.
 9. Controller trả `201 Created`.
 10. Gateway chuyển response về frontend.
 
 Gateway không hiểu nghiệp vụ và không truy cập database. Controller không chứa toàn bộ nghiệp vụ. Entity không được trả trực tiếp ra ngoài API.
 
-## 4. Ví dụ đầy đủ: `POST /api/series`
+## 4. Ví dụ đầy đủ: `POST /api/story`
 
 Request từ frontend:
 
 ```http
-POST /api/series
+POST /api/story
 Content-Type: application/json
 
 {
@@ -115,22 +120,22 @@ Content-Type: application/json
 
 Quá trình xử lý:
 
-1. Gateway chuyển request đến Series API.
-2. `[ApiController]` bind JSON thành `CreateSeriesRequest`.
+1. Gateway chuyển request đến Story API.
+2. `[ApiController]` bind JSON thành `CreateStoryRequest`.
 3. Data Annotation kiểm tra `title` và độ dài.
 4. Controller gọi `CreateAsync`.
 5. Service trim tiêu đề và tạo slug.
 6. Service kiểm tra quy tắc trùng slug.
-7. Service tạo `NovelSeries`.
-8. EF Core phát lệnh `INSERT` vào `SeriesDb`.
-9. Service chuyển entity thành `SeriesResponse`.
+7. Service tạo `NovelStory`.
+8. EF Core phát lệnh `INSERT` vào `StoryDb`.
+9. Service chuyển entity thành `StoryResponse`.
 10. Controller trả `201 Created` cùng URL của resource mới.
 
 Response ví dụ:
 
 ```http
 HTTP/1.1 201 Created
-Location: /api/series/40c890ad-0000-0000-0000-000000000000
+Location: /api/story/40c890ad-0000-0000-0000-000000000000
 
 {
   "id": "40c890ad-0000-0000-0000-000000000000",
@@ -157,26 +162,26 @@ Giả sử Chapters API nhận request:
 
 ```json
 {
-  "seriesId": "40c890ad-0000-0000-0000-000000000000",
+  "storyId": "40c890ad-0000-0000-0000-000000000000",
   "title": "Chương 1",
   "content": "..."
 }
 ```
 
-Chapters API được lưu `SeriesId`, nhưng không được:
+Chapters API được lưu `StoryId`, nhưng không được:
 
-- Tham chiếu project `JoyleeBook.Series.Api`.
-- Sử dụng `SeriesDbContext`.
-- Join bảng trong `SeriesDb`.
-- Tạo foreign key từ `ChaptersDb` sang `SeriesDb`.
-- Truy cập trực tiếp database của Series service.
+- Tham chiếu project `JoyleeBook.Story.Api`.
+- Sử dụng `StoryDbContext`.
+- Join bảng trong `StoryDb`.
+- Tạo foreign key từ `ChaptersDb` sang `StoryDb`.
+- Truy cập trực tiếp database của Story service.
 
-Nếu cần xác nhận truyện tồn tại, Chapters API gọi Series API qua HTTP. Chapters chỉ lưu ID cần thiết trong database của mình.
+Nếu cần xác nhận truyện tồn tại, Chapters API gọi Story API qua HTTP. Chapters chỉ lưu ID cần thiết trong database của mình.
 
 Phạm vi sở hữu dữ liệu:
 
 - Authentication sở hữu tài khoản, hồ sơ và vai trò.
-- Series sở hữu truyện, tác giả và thể loại.
+- Story sở hữu truyện, tác giả và thể loại.
 - Chapters sở hữu chương và nội dung chương.
 - Library sở hữu tủ sách, lịch sử và tiến độ đọc.
 - Community sở hữu bình luận, đánh giá và báo cáo.
@@ -197,10 +202,19 @@ Phạm vi sở hữu dữ liệu:
 
 - Chứa quy tắc nghiệp vụ và điều phối thao tác dữ liệu.
 - Dùng async cho mọi thao tác I/O.
-- Truyền `CancellationToken` đến EF Core và HTTP client.
+- Chỉ truy cập dữ liệu qua repository; không inject hoặc gọi `DbContext`/`DbSet` trực tiếp.
+- Truyền `CancellationToken` đến repository và HTTP client.
 - Không trả `IActionResult`.
 - Không phụ thuộc vào controller.
 - Dùng transaction khi nhiều thay đổi trong cùng database phải thành công cùng nhau.
+
+### Repository
+
+- Interface nằm trong `Repositories/Interfaces`; implementation nằm trong `Repositories`.
+- Chỉ repository nghiệp vụ được inject `DbContext` trực tiếp.
+- Thiết kế method theo aggregate/use case, ví dụ `FindBySlugAsync` hoặc `AddAsync`; không tạo generic CRUD repository chỉ để bọc `DbSet`.
+- Không chứa quy tắc nghiệp vụ, không trả `IActionResult` và không dùng DTO HTTP làm model lưu trữ.
+- Dùng async và truyền `CancellationToken` đến EF Core.
 
 ### DTO
 
@@ -215,7 +229,7 @@ Phạm vi sở hữu dữ liệu:
 - Dùng UTC cho thời gian lưu trữ.
 - Thêm unique index và constraint cho invariant quan trọng.
 - Không tạo quan hệ database xuyên service.
-- Khi tham chiếu dữ liệu service khác, chỉ lưu ID cần thiết như `SeriesId`.
+- Khi tham chiếu dữ liệu service khác, chỉ lưu ID cần thiết như `StoryId`.
 
 ### Chiều phụ thuộc
 
@@ -226,12 +240,16 @@ Service interface
     ↓
 Service implementation
     ↓
+Repository interface
+    ↓
+Repository implementation
+    ↓
 DbContext và Entity
     ↓
 Database riêng của service
 ```
 
-Không tạo chiều phụ thuộc ngược như `DbContext → Service` hoặc `Entity → Controller`.
+Không tạo phụ thuộc ngược từ repository về service/controller, từ `DbContext` về repository/service hoặc từ entity về controller. Controller và service nghiệp vụ không được truy cập `DbContext` trực tiếp.
 
 ## 7. Validation và xử lý lỗi
 
@@ -245,15 +263,15 @@ Không bắt mọi exception trong controller rồi trả `400`. Lỗi request, 
 
 ## 8. Lần đầu triển khai một service 
 
-Ví dụ một thành viên nhận `JoyleeBook.Series.Api` và triển khai chức năng tạo truyện.
+Ví dụ một thành viên nhận `JoyleeBook.Story.Api` và triển khai chức năng tạo truyện.
 
 ### 8.1. Người nhận một service bắt đầu từ đâu?
 
-Trước khi code, người nhận Series phải xác nhận đủ bốn điều:
+Trước khi code, người nhận Story phải xác nhận đủ bốn điều:
 
-1. Nghiệp vụ và dữ liệu thực sự thuộc Series service.
-2. `SeriesDb` đã có đầy đủ bảng cần dùng và không chứa bảng của service khác.
-3. `ConnectionStrings:Database` trỏ đúng `SeriesDb` bằng login `joyleebook_series`.
+1. Nghiệp vụ và dữ liệu thực sự thuộc Story service.
+2. Cấu trúc Entity và configuration trong `Data/` đã thiết kế chuẩn Code First.
+3. `ConnectionStrings:Database` trỏ đúng `StoryDb` bằng login `joyleebook_story`.
 4. Endpoint, request, response, status code và các trường hợp lỗi đã được thống nhất.
 
 Chuẩn bị tool và database:
@@ -265,50 +283,48 @@ docker compose up -d sqlserver
 docker compose run --rm sql-init
 ```
 
-Tạo `services/JoyleeBook.Series.Api/appsettings.Local.json` từ file mẫu và điền connection string local. File này bị Git bỏ qua; không commit hoặc đưa mật khẩu vào log. Lệnh dưới đặt `DOTNET_ENVIRONMENT=Development` để startup project đọc file local; cũng có thể dùng biến môi trường `ConnectionStrings__Database` thay cho file. Chạy tại gốc solution:
+Tạo `services/JoyleeBook.Story.Api/appsettings.Local.json` từ file mẫu và điền connection string local. File này bị Git bỏ qua; không commit hoặc đưa mật khẩu vào log.
+
+Tạo và cập nhật migration ban đầu (chạy tại gốc solution):
 
 ```bash
-DOTNET_ENVIRONMENT=Development \
-dotnet ef dbcontext scaffold \
-  Name=ConnectionStrings:Database \
-  Microsoft.EntityFrameworkCore.SqlServer \
-  --project services/JoyleeBook.Series.Api \
-  --startup-project services/JoyleeBook.Series.Api \
-  --context SeriesDbContext \
-  --context-dir Data \
-  --output-dir Entities \
-  --namespace JoyleeBook.Series.Api.Entities \
-  --context-namespace JoyleeBook.Series.Api.Data \
-  --no-onconfiguring \
-  --force
+# 1. Tạo migration ban đầu từ Entity và DbContext
+dotnet ef migrations add InitialCreate \
+  --project services/JoyleeBook.Story.Api \
+  --startup-project services/JoyleeBook.Story.Api \
+  --output-dir Data/Migrations
+
+# 2. Cập nhật database local
+dotnet ef database update \
+  --project services/JoyleeBook.Story.Api \
+  --startup-project services/JoyleeBook.Story.Api
 ```
 
-`--force` chỉ phù hợp ở lần scaffold đầu khi `Data/SeriesDbContext.cs` vẫn là placeholder, hoặc khi đã kiểm tra chắc chắn generated file có thể ghi đè. Sau lệnh này phải xem diff và xác nhận:
+Sau khi tạo migration, xem diff và kiểm tra:
 
-- Chỉ có entity/DbSet thuộc `SeriesDb`.
-- Connection string không bị ghi vào source code.
-- Không sinh folder `Migrations` và không gọi `EnsureCreated`.
-- Kiểu dữ liệu, nullable, key, index, relationship và constraint khớp SQL.
-- Code tùy chỉnh không nằm trong generated file; dùng partial class/file riêng nếu cần giữ qua lần scaffold sau.
+- Thư mục `Data/Migrations` sinh ra các file `.cs` và file snapshot chứa thiết kế bảng.
+- Connection string không bị hard-code vào code C#.
+- Không dùng `EnsureCreated` hoặc `EnsureDeleted`.
+- Kiểu dữ liệu, nullable, primary key, index, relationship và constraint chính xác.
 
-Thay `Series`, `SeriesDbContext`, namespace và đường dẫn project bằng service tương ứng khi một thành viên nhận Authentication, Chapters, Library, Community hoặc Notification. Mỗi lần chỉ scaffold database mà service đó sở hữu.
+Thay `JoyleeBook.Story.Api` bằng path service tương ứng khi một thành viên nhận Authentication, Chapters, Library, Community hoặc Notification.
 
-### 8.2. Viết code từ database ra HTTP API
+### 8.2. Viết code từ Entities/DbContext ra HTTP API
 
-Sau khi scaffold thành công, viết từ lớp trong ra lớp ngoài theo thứ tự sau.
+Sau khi thiết kế Entity và DbContext, viết từ lớp trong ra lớp ngoài theo thứ tự sau.
 
-**Bước 1 — DTO:** tạo `DTOs/Series/CreateSeriesRequest.cs` và `SeriesResponse.cs`. DTO là hợp đồng HTTP, không dùng generated entity làm request/response.
+**Bước 1 — DTO:** tạo `DTOs/Story/CreateStoryRequest.cs` và `StoryResponse.cs`. DTO là hợp đồng HTTP, không dùng generated entity làm request/response.
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-namespace JoyleeBook.Series.Api.DTOs.Series;
+namespace JoyleeBook.Story.Api.DTOs.Story;
 
-public sealed record CreateSeriesRequest(
+public sealed record CreateStoryRequest(
     [property: Required, StringLength(200)] string Title,
     string? Description);
 
-public sealed record SeriesResponse(
+public sealed record StoryResponse(
     Guid Id,
     string Title,
     string Slug,
@@ -316,48 +332,48 @@ public sealed record SeriesResponse(
     string Status);
 ```
 
-**Bước 2 — interface nghiệp vụ:** tạo `Services/Interfaces/ISeriesService.cs`. Interface không trả `IActionResult` và mọi I/O nhận `CancellationToken`.
+**Bước 2 — interface nghiệp vụ:** tạo `Services/Interfaces/IStoryService.cs`. Interface không trả `IActionResult` và mọi I/O nhận `CancellationToken`.
 
 ```csharp
-using JoyleeBook.Series.Api.DTOs.Series;
+using JoyleeBook.Story.Api.DTOs.Story;
 
-namespace JoyleeBook.Series.Api.Services.Interfaces;
+namespace JoyleeBook.Story.Api.Services.Interfaces;
 
-public interface ISeriesService
+public interface IStoryService
 {
-    Task<SeriesResponse> CreateAsync(
-        CreateSeriesRequest request,
+    Task<StoryResponse> CreateAsync(
+        CreateStoryRequest request,
         CancellationToken cancellationToken);
 }
 ```
 
-**Bước 3 — service implementation:** tạo `Services/SeriesService.cs`, dùng generated `SeriesDbContext` và entity. Đây là nơi xử lý quy tắc nghiệp vụ, kiểm tra trùng và mapping entity sang DTO.
+**Bước 3 — service implementation:** tạo `Services/StoryService.cs`, dùng `StoryDbContext` và entity. Đây là nơi xử lý quy tắc nghiệp vụ, kiểm tra trùng và mapping entity sang DTO.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using JoyleeBook.Series.Api.Data;
-using JoyleeBook.Series.Api.DTOs.Series;
-using JoyleeBook.Series.Api.Entities;
-using JoyleeBook.Series.Api.Services.Interfaces;
+using JoyleeBook.Story.Api.Data;
+using JoyleeBook.Story.Api.DTOs.Story;
+using JoyleeBook.Story.Api.Entities;
+using JoyleeBook.Story.Api.Services.Interfaces;
 
-namespace JoyleeBook.Series.Api.Services;
+namespace JoyleeBook.Story.Api.Services;
 
-public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
+public sealed class StoryService(StoryDbContext dbContext) : IStoryService
 {
-    public async Task<SeriesResponse> CreateAsync(
-        CreateSeriesRequest request,
+    public async Task<StoryResponse> CreateAsync(
+        CreateStoryRequest request,
         CancellationToken cancellationToken)
     {
         var title = request.Title.Trim();
         var slug = CreateSlug(title);
 
-        if (await dbContext.Set<NovelSeries>()
+        if (await dbContext.Set<NovelStory>()
             .AnyAsync(item => item.Slug == slug, cancellationToken))
         {
-            throw new InvalidOperationException("Series slug already exists.");
+            throw new InvalidOperationException("Story slug already exists.");
         }
 
-        var entity = new NovelSeries
+        var entity = new NovelStory
         {
             Id = Guid.NewGuid(),
             Title = title,
@@ -370,7 +386,7 @@ public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
         dbContext.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return new SeriesResponse(
+        return new StoryResponse(
             entity.Id,
             entity.Title,
             entity.Slug,
@@ -380,45 +396,42 @@ public sealed class SeriesService(SeriesDbContext dbContext) : ISeriesService
 
     private static string CreateSlug(string title)
     {
-        // Ví dụ tối giản; production cần quy tắc slug thống nhất và test riêng.
         return title.Trim().ToLowerInvariant().Replace(' ', '-');
     }
 }
 ```
 
-Exception trong ví dụ chỉ minh họa nơi phát hiện conflict. Trước khi hoàn thiện API, ánh xạ conflict sang `409 ProblemDetails` bằng cơ chế xử lý lỗi tập trung; không để exception nghiệp vụ trở thành `500` và không bắt mọi exception rồi trả `400`.
-
 **Bước 4 — đăng ký dependency:** thêm vào `Program.cs`:
 
 ```csharp
-builder.Services.AddScoped<ISeriesService, SeriesService>();
+builder.Services.AddScoped<IStoryService, StoryService>();
 ```
 
-**Bước 5 — controller:** tạo `Controllers/SeriesController.cs`. Controller chỉ phụ trách HTTP và chuyển xử lý xuống service.
+**Bước 5 — controller:** tạo `Controllers/StoryController.cs`. Controller chỉ phụ trách HTTP và chuyển xử lý xuống service.
 
 ```csharp
 using Microsoft.AspNetCore.Mvc;
-using JoyleeBook.Series.Api.DTOs.Series;
-using JoyleeBook.Series.Api.Services.Interfaces;
+using JoyleeBook.Story.Api.DTOs.Story;
+using JoyleeBook.Story.Api.Services.Interfaces;
 
-namespace JoyleeBook.Series.Api.Controllers;
+namespace JoyleeBook.Story.Api.Controllers;
 
 [ApiController]
-[Route("api/series")]
-public sealed class SeriesController(ISeriesService seriesService) : ControllerBase
+[Route("api/story")]
+public sealed class StoryController(IStoryService storyService) : ControllerBase
 {
     [HttpPost]
-    public async Task<ActionResult<SeriesResponse>> Create(
-        CreateSeriesRequest request,
+    public async Task<ActionResult<StoryResponse>> Create(
+        CreateStoryRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await seriesService.CreateAsync(request, cancellationToken);
-        return Created($"/api/series/{result.Id}", result);
+        var result = await storyService.CreateAsync(request, cancellationToken);
+        return Created($"/api/story/{result.Id}", result);
     }
 }
 ```
 
-Ví dụ trên mô tả đúng vị trí và chiều phụ thuộc của code. Tên property phải theo entity thực tế được scaffold; không sửa generated entity chỉ để làm cho ví dụ biên dịch.
+Ví dụ trên mô tả đúng vị trí và chiều phụ thuộc của code. Tên property theo đúng Entity và configuration được định nghĩa trong service.
 
 ### 8.3. Kiểm tra trước khi bàn giao
 
@@ -426,7 +439,7 @@ Thực hiện kiểm tra phù hợp với service vừa code:
 
 ```bash
 dotnet build JoyleeBook.sln --no-restore -m:1
-dotnet watch --project services/JoyleeBook.Series.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Story.Api run --launch-profile http
 ```
 
 Sau đó kiểm tra riêng và báo riêng từng lớp bằng chứng:
@@ -434,18 +447,30 @@ Sau đó kiểm tra riêng và báo riêng từng lớp bằng chứng:
 1. Test cho happy path, validation, not found và conflict.
 2. `/health/live`, `/health/ready` và endpoint trực tiếp của service.
 3. Swagger trực tiếp trong Development.
-4. Request đi qua gateway với đúng prefix `/api/series`.
+4. Request đi qua gateway với đúng prefix `/api/story`.
 5. Nếu kiểm tra bằng trình duyệt, xác nhận frontend chỉ gọi gateway; không nói đã bấm Swagger **Try it out** nếu mới chỉ dùng `curl`.
 
 ### 8.4. Khi schema thay đổi sau lần đầu
 
-Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung, không xóa volume và tạo lại database. Quy trình là:
+Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung, quy trình thay đổi schema như sau:
 
-1. Viết SQL script có version cho thay đổi schema và review script.
-2. Backup khi cần rồi áp dụng script vào đúng database.
-3. Scaffold lại đúng service với cùng lệnh, chỉ thêm `--force` sau khi đã bảo vệ code tùy chỉnh.
-4. Kiểm tra diff generated code trước khi sửa DTO và nghiệp vụ liên quan.
-5. Build, test và kiểm tra HTTP lại; kết quả cũ không phải bằng chứng cho schema mới.
+1. Chỉnh sửa class Entity hoặc Fluent API configuration trong `DbContext`.
+2. Tạo một migration bổ sung có tên rõ nghĩa:
+   ```bash
+   dotnet ef migrations add <MigrationName> \
+     --project services/JoyleeBook.<Service>.Api \
+     --startup-project services/JoyleeBook.<Service>.Api \
+     --output-dir Data/Migrations
+   ```
+3. Kiểm tra code trong file migration mới được sinh ra và model snapshot.
+4. Áp dụng migration vào database local:
+   ```bash
+   dotnet ef database update \
+     --project services/JoyleeBook.<Service>.Api \
+     --startup-project services/JoyleeBook.<Service>.Api
+   ```
+5. Cập nhật các DTO và service logic tương ứng.
+6. Build, test và kiểm tra lại HTTP endpoints.
 
 ## 9. Câu hỏi tự kiểm tra trước khi hoàn thành
 
@@ -456,7 +481,7 @@ Sau khi nhiều người đã có dữ liệu hoặc môi trường dùng chung,
 - Entity có bị trả trực tiếp qua API không?
 - Tất cả I/O có dùng async và truyền `CancellationToken` không?
 - Invariant quan trọng đã được bảo vệ ở database chưa?
-- Schema database và generated `DbContext`/entity đã đồng bộ sau lần scaffold gần nhất chưa?
+- Schema database và các EF Core Migration đã được tạo và apply thành công chưa?
 - Exception nội bộ có bị lộ ra response không?
 - Swagger có chỉ bật trong Development không?
 - Đã có test cho happy path, validation, not found và conflict chưa?

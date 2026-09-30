@@ -1,0 +1,17 @@
+using JoyleeBook.Chapters.Api.Common;
+using JoyleeBook.Chapters.Api.DTOs.Response;
+
+namespace JoyleeBook.Chapters.Api.Services.Interfaces;
+
+public interface IChapterService
+{
+    Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
+        Guid seriesId,
+        string? search = null,
+        bool sortDescending = false,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, CancellationToken cancellationToken = default);
+}

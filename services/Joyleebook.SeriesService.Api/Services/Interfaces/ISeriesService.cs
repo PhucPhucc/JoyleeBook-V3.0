@@ -1,0 +1,16 @@
+using JoyleeBook.SeriesService.Api.Common;
+using JoyleeBook.SeriesService.Api.DTOs.Requests;
+using JoyleeBook.SeriesService.Api.DTOs.Responses;
+
+namespace JoyleeBook.SeriesService.Api.Services.Interfaces;
+
+public interface ISeriesService
+{
+    Task<Result<IReadOnlyList<SeriesResponse>>> GetAllAsync(CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, Guid currentUserId, CancellationToken cancellationToken);
+    Task<Result> DeleteAsync(Guid id, Guid currentUserId, CancellationToken cancellationToken);
+}

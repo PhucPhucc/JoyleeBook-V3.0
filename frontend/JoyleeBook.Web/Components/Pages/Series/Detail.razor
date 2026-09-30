@@ -1,0 +1,371 @@
+@page "/series/{Id:guid}"
+@implements IDisposable
+@inject ISeriesService SeriesService
+@inject IChapterService ChapterService
+@using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Interfaces
+
+<PageTitle>@(_series is null ? "Chi tiết bộ truyện" : _series.Title) — JoyleeBook</PageTitle>
+
+<MudBreadcrumbs Items="_items"></MudBreadcrumbs>
+
+@if (_loading)
+{
+    <SeriesSkeleton Detail="true" />
+}
+else if (_notFound)
+{
+    <JoyleeFeedback Title="Không tìm thấy bộ truyện" Description="Bộ truyện không tồn tại hoặc đã được xóa.">
+        <JoyleeButton Href="/series" Variant="Variant.Outlined">Về danh sách</JoyleeButton>
+    </JoyleeFeedback>
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="Chưa thể tải thông tin" Description="@_error" OnRetry="LoadData" />
+}
+else if (_series is not null)
+{
+    <article>
+        <section class="series-hero" aria-labelledby="series-title">
+            <div class="detail-cover"><JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" /></div>
+            <div class="hero-content">
+                <p class="jl-eyebrow">Một câu chuyện từ JoyleeBook</p>
+                <h1 id="series-title">@_series.Title</h1>
+                <div class="jl-badges">
+                    <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
+                    <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")</JoyleeStatusBadge>
+                </div>
+                <dl class="dates">
+                    <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                    <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                </dl>
+                <JoyleeButton Href="/series" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Về danh sách bộ truyện</JoyleeButton>
+            </div>
+        </section>
+        <section class="introduction" aria-labelledby="introduction-title">
+            <p class="jl-eyebrow">Về câu chuyện</p>
+            <h2 id="introduction-title">Giới thiệu tác phẩm</h2>
+            <div class="description">@(string.IsNullOrWhiteSpace(_series.Description) ? "Bộ truyện này chưa có phần giới thiệu." : _series.Description)</div>
+        </section>
+        <details class="extra-info">
+            <summary>Thông tin bổ sung</summary>
+            <dl>
+                <div><dt>Mã bộ truyện</dt><dd>@_series.Id</dd></div>
+                <div><dt>Mã tác giả</dt><dd>@_series.AuthorId</dd></div>
+                <div><dt>Đã xóa</dt><dd>@(_series.IsDeleted ? "Có" : "Không")</dd></div>
+            </dl>
+        </details>
+
+        @* ── Danh sách chương ─────────────────────────────── *@
+        <section class="chapter-list-section" aria-labelledby="chapter-list-title">
+
+            @* Tab bar *@
+            <div class="cl-tabs" role="tablist">
+                <button role="tab" aria-selected="true" class="cl-tab is-active"
+                        aria-controls="panel-chapters">
+                    <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" aria-hidden="true" />
+                    Danh sách chương
+                    <span class="cl-tab-count">@(_chaptersTotalCount > 0 ? _chaptersTotalCount.ToString() : "—")</span>
+                </button>
+                <button role="tab" aria-selected="false" class="cl-tab" disabled
+                        title="Sẽ mở sau khi Community service được tích hợp">
+                    <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Small" aria-hidden="true" />
+                    Thảo luận &amp; Đánh giá
+                    <span class="cl-tab-count">—</span>
+                </button>
+            </div>
+
+            @* Toolbar: Search + Sort + Filter (Server-Side) *@
+            <div class="cl-toolbar" role="search">
+                <JoyleeSearchField Value="@_searchQuery"
+                                   ValueChanged="OnSearchChanged"
+                                   Label="Tìm theo số hoặc tên chương..."
+                                   Class="cl-search" />
+                <div class="cl-sort-group">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.SwapVert"
+                               OnClick="ToggleSort"
+                               aria-label="Đổi thứ tự sắp xếp">
+                        @(_sortOldest ? "Cũ nhất trước" : "Mới nhất trước")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.FilterList"
+                               OnClick="@ToggleFilter"
+                               aria-label="Lọc chương">
+                        @(_filterOnlyNew ? "Chương mới" : "Tất cả")
+                    </MudButton>
+                </div>
+            </div>
+
+            @* Nội dung tab chương *@
+            <div id="panel-chapters" role="tabpanel">
+                @if (_chaptersLoading)
+                {
+                    @* Skeleton giữ đúng layout chapter row *@
+                    @for (var i = 0; i < 5; i++)
+                    {
+                        <div class="chapter-row-skeleton" aria-hidden="true">
+                            <MudSkeleton Width="2rem" Height="1rem" />
+                            <div class="ch-skeleton-body">
+                                <MudSkeleton Width="55%" Height="0.9rem" />
+                                <MudSkeleton Width="35%" Height="0.75rem" />
+                            </div>
+                            <MudSkeleton Width="3.5rem" Height="0.75rem" />
+                        </div>
+                    }
+                }
+                else if (_chaptersError is not null)
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Error="true"
+                                        Title="Không tải được danh sách chương"
+                                        Description="@_chaptersError"
+                                        OnRetry="LoadChapters" />
+                    </div>
+                }
+                else if (_chapters.Count == 0)
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Title="Chưa có chương nào"
+                                        Description="Bộ truyện này chưa có chương được đăng. Quay lại sau nhé!" />
+                    </div>
+                }
+                else if (!FilteredChapters.Any())
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Title="Không tìm thấy chương nào"
+                                        Description="@($"Không có chương nào khớp với điều kiện tìm kiếm hiện tại.")" />
+                    </div>
+                }
+                else
+                {
+                    <div role="list">
+                        @foreach (var ch in FilteredChapters)
+                        {
+                            <ChapterItem Chapter="ch"
+                                         SeriesId="Id"
+                                         ReadStatus="unread"
+                                         IsNew="@IsNewChapter(ch)" />
+                        }
+                    </div>
+
+                    @* Footer *@
+                    @if (_hasMoreChapters)
+                    {
+                        <div class="cl-footer">
+                            <span class="cl-footer-info">
+                                Đang xem 1 – @_chapters.Count trong tổng số @_chaptersTotalCount chương
+                            </span>
+                            <JoyleeButton Variant="Variant.Outlined"
+                                          Size="Size.Small"
+                                          EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+                                          OnClick="LoadMoreChapters"
+                                          Loading="_chaptersLoadingMore">
+                                Xem thêm @(Math.Min(_chaptersTotalCount - _chapters.Count, _pageSize)) chương khác
+                            </JoyleeButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="cl-footer">
+                            <span class="cl-footer-info">
+                                Đang xem 1 – @_chapters.Count trong tổng số @_chaptersTotalCount chương
+                            </span>
+                        </div>
+                    }
+                }
+            </div>
+
+        </section>
+    </article>
+}
+
+@code {
+
+    // ── Series ──────────────────────────────────────────────────────────────
+    [Parameter] public Guid Id { get; set; }
+    private SeriesResponse? _series;
+    private bool _loading = true;
+    private bool _notFound;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    private readonly List<BreadcrumbItem> _items =
+    [
+        new("Bộ truyện", href: "series"),
+        new("Chi tiết", href: "#", true)
+    ];
+
+    protected override Task OnParametersSetAsync() => LoadData();
+
+    private async Task LoadData()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _series = null;
+        _error = null;
+        _notFound = false;
+        try
+        {
+            var response = await SeriesService.GetByIdAsync(Id, request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            if (response.IsSuccess && response.Data is not null) _series = response.Data;
+            else if (response.StatusCode == 404) _notFound = true;
+            else _error = response.ErrorMessage ?? "Phản hồi chưa có thông tin bộ truyện. Vui lòng thử lại.";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                StateHasChanged();
+                if (_series is not null)
+                {
+                    await LoadChapters();
+                }
+            }
+        }
+    }
+
+    public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
+
+    // ── Chapters ─────────────────────────────────────────────────────────────
+
+    private const int _pageSize = 5;
+    private int _currentPage = 1;
+
+    private readonly List<ChapterSummaryResponse> _chapters = [];
+    private bool _chaptersLoading = true;
+    private bool _chaptersLoadingMore;
+    private string? _chaptersError;
+    private int _chaptersTotalCount;
+    private bool _hasMoreChapters => _chapters.Count < _chaptersTotalCount;
+
+    // Filter / sort state
+    private string? _searchQuery;
+    private bool _sortOldest = true;
+    private bool _filterOnlyNew;
+
+    private async Task ToggleSort()
+    {
+        _sortOldest = !_sortOldest;
+        await LoadChapters();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchQuery = value;
+        await LoadChapters();
+    }
+
+    private void ToggleFilter()
+    {
+        _filterOnlyNew = !_filterOnlyNew;
+    }
+
+    private IEnumerable<ChapterSummaryResponse> FilteredChapters =>
+        _filterOnlyNew ? _chapters.Where(IsNewChapter) : _chapters;
+
+    private static bool IsNewChapter(ChapterSummaryResponse ch) =>
+        ch.PublishedAt.HasValue &&
+        (DateTime.UtcNow - ch.PublishedAt.Value).TotalHours <= 72;
+
+    /// <summary>
+    /// Tải trang đầu tiên của danh sách chương từ Server (kèm search & sort).
+    /// </summary>
+    private async Task LoadChapters()
+    {
+        if (_disposed) return;
+        _chaptersLoading = true;
+        _chaptersError = null;
+        _currentPage = 1;
+        _chapters.Clear();
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: 1,
+                pageSize: _pageSize);
+
+            if (_disposed) return;
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapters.AddRange(response.Data.Items);
+                _chaptersTotalCount = response.Data.TotalCount;
+            }
+            else
+            {
+                _chaptersError = response.ErrorMessage ?? "Không tải được danh sách chương. Vui lòng thử lại.";
+            }
+        }
+        catch (Exception)
+        {
+            if (!_disposed)
+                _chaptersError = "Đã xảy ra lỗi kết nối. Vui lòng thử lại.";
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _chaptersLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tải thêm trang kế tiếp từ Server, append vào danh sách hiện có.
+    /// </summary>
+    private async Task LoadMoreChapters()
+    {
+        if (_disposed || _chaptersLoadingMore || !_hasMoreChapters) return;
+        _chaptersLoadingMore = true;
+        StateHasChanged();
+
+        try
+        {
+            _currentPage++;
+            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: _currentPage,
+                pageSize: _pageSize);
+
+            if (_disposed) return;
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapters.AddRange(response.Data.Items);
+                _chaptersTotalCount = response.Data.TotalCount;
+            }
+            else
+            {
+                // Rollback page nếu thất bại để không bị lệch
+                _currentPage--;
+            }
+        }
+        catch (Exception)
+        {
+            if (!_disposed) _currentPage--;
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _chaptersLoadingMore = false;
+                StateHasChanged();
+            }
+        }
+    }
+}
+

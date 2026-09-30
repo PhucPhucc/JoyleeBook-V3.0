@@ -1,0 +1,67 @@
+@using JoyleeBook.Web.Models.Series
+
+<MudPaper Elevation="0">
+<article class="author-series-card">
+    <a class="author-cover" href="@($"/studio/series/{Series.Id}")" tabindex="-1" aria-hidden="true">
+        <JoyleeCover Source="@Series.CoverImageUrl" Title="@Series.Title" />
+    </a>
+
+    <div class="author-series-content">
+        <div class="author-series-heading">
+            <div class="jl-badges">
+                <MudChip T="string"
+                         Color="@(Series.Status == 0 ? Color.Success : Color.Primary)"
+                         Variant="Variant.Text"
+                         Size="Size.Small">
+                    @Series.StatusLabel
+                </MudChip>
+                <MudChip T="string"
+                         Color="@(Series.IsPublish ? Color.Default : Color.Warning)"
+                         Variant="Variant.Text"
+                         Size="Size.Small">
+                    @(Series.IsPublish ? "Đã xuất bản" : "Bản nháp")
+                </MudChip>
+            </div>
+            <span class="author-updated">Cập nhật @Series.UpdatedAt.ToString("dd/MM/yyyy")</span>
+        </div>
+
+        <h2><a href="@($"/studio/series/{Series.Id}")">@Series.Title</a></h2>
+        <p class="author-description">
+            @(string.IsNullOrWhiteSpace(Series.Description) ? "Tác phẩm này chưa có phần giới thiệu." : Series.Description)
+        </p>
+
+        <div class="author-metrics" aria-label="Số liệu tác phẩm đang chờ API">
+            @foreach (var label in LockedMetrics)
+            {
+                <div title="Chưa có API cung cấp số liệu này">
+                    <span>@label</span>
+                    <strong>—</strong>
+                </div>
+            }
+            <small>Sắp có</small>
+        </div>
+
+        <div class="author-card-footer">
+            <span>Tạo ngày @Series.CreatedAt.ToString("dd/MM/yyyy")</span>
+            <div class="author-actions">
+                <JoyleeButton Href="@($"/studio/series/{Series.Id}")"
+                              Variant="Variant.Outlined"
+                              Size="Size.Small"
+                              StartIcon="@Icons.Material.Outlined.Visibility">
+                    Xem chi tiết
+                </JoyleeButton>
+                <MudTooltip Text="Sắp có khi Chapter API được tích hợp">
+                    <span><MudButton Disabled="true" Size="Size.Small" StartIcon="@Icons.Material.Outlined.EditNote">Quản lý chương</MudButton></span>
+                </MudTooltip>
+            </div>
+        </div>
+    </div>
+</article>
+</MudPaper>
+
+@code {
+    private static readonly string[] LockedMetrics = ["Chương", "Từ", "Lượt đọc", "Doanh thu"];
+
+    [Parameter, EditorRequired]
+    public SeriesResponse Series { get; set; } = default!;
+}

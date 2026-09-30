@@ -1,0 +1,75 @@
+using JoyleeBook.Chapters.Api.Data;
+using JoyleeBook.Chapters.Api.Entities;
+using JoyleeBook.Chapters.Api.Repositories.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace JoyleeBook.Chapters.Api.Repositories;
+
+public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRepository
+{
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetPublishedPageBySeriesAsync(
+        Guid seriesId,
+        string? search = null,
+        bool sortDescending = false,
+        int skip = 0,
+        int take = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId
+                     && c.DeletedAt == null
+                     && c.PublishedAt != null);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var trimmed = search.Trim();
+            if (int.TryParse(trimmed, out var sortOrder))
+            {
+                query = query.Where(c => c.Title.Contains(trimmed) || c.SortOrder == sortOrder);
+            }
+            else
+            {
+                query = query.Where(c => c.Title.Contains(trimmed));
+            }
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var orderedQuery = sortDescending
+            ? query.OrderByDescending(c => c.SortOrder).ThenByDescending(c => c.CreatedAt)
+            : query.OrderBy(c => c.SortOrder).ThenBy(c => c.CreatedAt);
+
+        var items = await orderedQuery
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
+    public async Task<Chapter?> GetChapterAsyncById(Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+        .AsNoTracking()
+        .Where(
+            c => c.Id == chapterId
+            && c.DeletedAt == null
+            && c.PublishedAt != null);
+
+        return await query.FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+        .AsNoTracking()
+        .Where(
+            c => c.SeriesId == seriesId
+            && c.DeletedAt == null
+            && c.PublishedAt != null);
+
+        return await query.CountAsync(cancellationToken);
+    }
+}
+

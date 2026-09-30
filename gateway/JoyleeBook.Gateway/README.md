@@ -7,7 +7,7 @@ Gateway net8.0 chuyển tiếp HTTP giữa frontend và sáu API, xử lý CORS 
 Program.cs đăng ký CORS theo Frontend:Origin, nạp ReverseProxy từ cấu hình, mở /health/live và MapReverseProxy.
 
 - /api/auth và /api/users → authentication.
-- /api/series, /api/authors và /api/categories → series.
+- /api/story, /api/authors và /api/categories → story.
 - /api/chapters → chapters.
 - /api/library → library.
 - /api/comments, /api/reviews và /api/reports → community.
@@ -17,7 +17,7 @@ Mỗi pattern có /{**catch-all}, bao phủ cả gốc lẫn con; không bỏ pr
 
 appsettings.json có route API và destination localhost:5101–5106. appsettings.Development.json bổ sung /docs/<service>/swagger/{**catch-all}, bỏ /docs/<service> trước khi proxy. Production không nạp file Development nên docs không có route. Mỗi API cũng phải tự tắt Swagger ở Production.
 
-Ví dụ /docs/series/swagger/v1/swagger.json → Series /swagger/v1/swagger.json. JSON server / làm Try it out gọi /api/series/health trên origin gateway. Probe /health/ready của API không được expose; /health/live của gateway chỉ phản ánh chính gateway.
+Ví dụ /docs/story/swagger/v1/swagger.json → Story /swagger/v1/swagger.json. JSON server / làm Try it out gọi /api/story/health trên origin gateway. Probe /health/ready của API không được expose; /health/live của gateway chỉ phản ánh chính gateway.
 
 ## Chạy local khi sáu API local
 
@@ -34,9 +34,9 @@ Profile http: Development, localhost:5081. Khởi động API theo [quy trình l
 
 ```bash
 curl -i http://localhost:5081/health/live
-curl -i http://localhost:5081/api/series/health
-curl -i http://localhost:5081/docs/series/swagger/v1/swagger.json
-curl -i -H 'Origin: http://localhost:5080' http://localhost:5081/api/series/health
+curl -i http://localhost:5081/api/story/health
+curl -i http://localhost:5081/docs/story/swagger/v1/swagger.json
+curl -i -H 'Origin: http://localhost:5080' http://localhost:5081/api/story/health
 ```
 
 Với API/SQL khỏe, health trả 200; CORS header Access-Control-Allow-Origin phải là http://localhost:5080. Origin khác không nhận header cho phép. CORS không thay thế authentication.
@@ -62,7 +62,7 @@ Nếu sửa code/cấu hình trong image, khi dependencies đã chạy: `docker 
 services:
   authentication:
     ports: ["127.0.0.1:5101:8080"]
-  series:
+  story:
     ports: ["127.0.0.1:5102:8080"]
   chapters:
     ports: ["127.0.0.1:5103:8080"]
@@ -78,7 +78,7 @@ Dừng các watch API cũ đang giữ cổng. Tại **gốc solution**:
 
 ```bash
 docker compose stop gateway
-docker compose -f docker-compose.yml -f compose.dev-gateway.yml up -d --build authentication series chapters library community notification
+docker compose -f docker-compose.yml -f compose.dev-gateway.yml up -d --build authentication story chapters library community notification
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
@@ -90,10 +90,10 @@ Sau khi debug, Ctrl+C gateway local và chạy `docker compose -f docker-compose
 
 - Frontend:Origin / Frontend__Origin: origin trình duyệt được CORS cho phép; mặc định http://localhost:5080.
 - ReverseProxy:Clusters:<service>:Destinations:primary:Address: địa chỉ backend mà tiến trình gateway truy cập được.
-- Biến môi trường tương đương, ví dụ ReverseProxy__Clusters__series__Destinations__primary__Address.
+- Biến môi trường tương đương, ví dụ ReverseProxy__Clusters__story__Destinations__primary__Address.
 - Swagger routes chỉ trong appsettings.Development.json; giữ JSON relative và OpenAPI server / bên API.
 
-Không trỏ route Chapters sang /api/series nếu chưa thiết kế ưu tiên route; prefix hiện tại xác định rõ service sở hữu.
+Không trỏ route Chapters sang /api/story nếu chưa thiết kế ưu tiên route; prefix hiện tại xác định rõ service sở hữu.
 
 ## Build và production
 

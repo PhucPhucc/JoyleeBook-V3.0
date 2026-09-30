@@ -1,32 +1,61 @@
-# Hướng dẫn làm việc với JoyleeBook
+# Working Guidelines for JoyleeBook
 
-## Thư mục và tài liệu
+## Repository and documentation
 
-- Gốc solution là thư mục chứa file này và `JoyleeBook.sln`; chạy lệnh tại đây, không ở thư mục cha chứa `PLAN.md`.
-- Đọc `README.md` để chạy dự án, `docs/Architecture.md` để hiểu kiến trúc và `docs/Verification.md` để biết phạm vi kiểm tra trước đây. Không coi kết quả cũ là bằng chứng cho thay đổi mới.
-- Trao đổi và viết tài liệu bằng tiếng Việt; giữ nguyên tên project, API, field và thuật ngữ kỹ thuật cần thiết.
+- The solution root is the directory containing this file and `JoyleeBook.sln`. Run commands from this directory, not from the parent directory containing `PLAN.md`.
+- Read `README.md` for setup and runtime instructions, `docs/Architecture.md` for the system design, and `docs/Verification.md` for previously verified behavior. Never treat old verification results as evidence for a new change.
+- Communicate with the user in Vietnamese. Keep project names, API paths, field names, and required technical terms unchanged.
 
-## Kiến trúc và phạm vi
+## Architecture and scope
 
-- Dùng .NET 8 theo `global.json`: Razor Pages + JavaScript → YARP → 6 API → SQL Server.
-- `frontend/JoyleeBook.Web`: Razor Pages và tài nguyên trong `wwwroot`; HTTP dùng chung ở `wwwroot/js/api-client.js`. Frontend gọi backend qua gateway, không truy cập database.
-- `gateway/JoyleeBook.Gateway`: định tuyến và CORS; không chứa DbContext hoặc nghiệp vụ.
-- `services/JoyleeBook.<Tên>.Api`: giữ đúng sáu tên Authentication, Series, Chapters, Library, Community, Notification. Các ứng dụng không tham chiếu project của nhau; giao tiếp qua HTTP.
-- Mỗi API sở hữu DbContext, database và login riêng; không join bảng, tạo foreign key hoặc truy cập trực tiếp database của service khác. Dùng `SeriesId` khi liên kết truyện qua ranh giới service.
-- Đặt controller trong `Controllers`, xử lý nghiệp vụ trong `Services`, interface trong `Services/Interfaces`, hợp đồng HTTP trong `DTOs`; `DbContext`, entity và mapping scaffold từ database nằm trong `Data` và `Entities` của service tương ứng.
-- Dùng Database First: schema SQL Server được quản lý là nguồn sự thật. Không dùng EF Migrations hoặc `EnsureCreated` để tạo/cập nhật schema; thay đổi database bằng SQL script có version rồi scaffold lại đúng service.
-- Không sửa trực tiếp file được scaffold nếu thay đổi cần tồn tại lâu dài; đặt code tùy chỉnh trong partial class/file riêng và luôn kiểm tra diff sau khi dùng `--force`.
-- Bộ khung repository chưa chứa generated entity/DbSet của database nghiệp vụ hoàn chỉnh. Chỉ scaffold khi đã xác nhận đúng database, connection string và phạm vi bảng; không ghi đè code chưa hoàn thành.
-- Theo phong cách C# hiện có: nullable, implicit usings, namespace theo project, async và CancellationToken cho thao tác I/O.
+- Use .NET 8 as pinned by `global.json`: Blazor Web App (Interactive Server) + JavaScript -> YARP -> APIs -> SQL Server.
+- `frontend/JoyleeBook.Web` contains Razor components under `Components` and assets under `wwwroot`. Blazor pages call C# services through `Services/Common/IApiClient`; browser health checks use `wwwroot/js/api-client.js`. All frontend API calls go through the gateway; the frontend never accesses a database directly.
+- Keep layout components in `Components/Layout`, reusable UI in `Components/Shared`, and page orchestration in `Components/Pages`. Use the shared MudBlazor theme and semantic `--jl-*` tokens; follow `frontend/JoyleeBook.Web/Design-System.md`. Do not duplicate providers or hardcode colors in pages. Prefer native MudBlazor components for controls, navigation, feedback, and containers; shared wrappers should only add reusable product defaults. Use custom Razor/CSS for product-specific composition and responsive layout that MudBlazor parameters do not cover.
+- `gateway/JoyleeBook.Gateway` owns routing and CORS only. It must not contain a `DbContext` or business logic.
+- Keep exactly six API services: Authentication, Story, Chapters, Library, Community, and Notification. The Story project is currently `services/JoyleeBook.StoryService.Api`. Applications must not reference one another's projects; communicate across service boundaries through HTTP.
+- Each API owns its own `DbContext`, database, SQL login, entities, and migrations. Never join tables, create foreign keys, or directly access another service's database. Use `StoryId` when referencing a story across service boundaries.
+- Put controllers in `Controllers`, business logic in `Services`, interfaces in `Services/Interfaces`, HTTP contracts in `DTOs`, entities in `Entities`, and the service's `DbContext` and EF configuration in `Data`.
+- Do not expose EF entities as HTTP request or response contracts. Controllers must use DTOs and delegate business rules to services.
+- Follow the existing C# style: nullable reference types, implicit usings, project-based namespaces, async I/O, and `CancellationToken` propagation.es`, and the service's `DbContext` and EF configuration in `Data`.
+- Do not expose EF entities as HTTP request or response contracts. Controllers must use DTOs and delegate business rules to services.
+- Follow the existing C# style: nullable reference types, implicit usings, project-based namespaces, async I/O, and `CancellationToken` propagation.
+>>>>>>> origin/view-list-story
 
-## Hợp đồng hạ tầng
+## Entity Framework Core and Code First
 
-- `/health/live` không phụ thuộc SQL; `/health/ready` và health API trả 503 khi database lỗi, không lộ connection string hay lỗi nội bộ.
-- YARP giữ nguyên path API, bao phủ cả gốc và đường dẫn con. Prefix chính: auth, series, chapters, library, comments, notifications; xem appsettings để biết các nhóm route phụ.
-- Swagger và route `/docs/<service>/swagger/...` chỉ bật trong Development. Bỏ tiền tố `/docs/<service>` khi proxy; giữ JSON tương đối `./v1/swagger.json` và OpenAPI server `/`.
-- `Gateway:PublicUrl` phải truy cập được từ trình duyệt; `Frontend:Origin` phải khớp origin frontend. Không dùng DNS container làm URL JavaScript trên host.
+- Use Code First. Entity classes, `DbContext` configuration, and committed EF Core migrations are the source of truth for the schema owned by each service.
+- Keep migrations inside the owning API, normally under `Data/Migrations` or the service's existing `Migrations` directory. Never place migrations for multiple databases in one project.
+- Create a migration only after reviewing the entity and model configuration. Use a descriptive migration name and inspect the generated migration and model snapshot before committing.
+- Applied migrations are immutable. Do not edit or remove a migration that may already have been applied; create a new corrective migration instead.
+- Never use `EnsureCreated` or `EnsureDeleted`. Update schemas with EF Core migrations.
+- Apply migrations explicitly with `dotnet ef database update` during local development. In staging and production, apply migrations through a controlled deployment job before the API receives traffic; do not let normal production startup mutate the schema automatically.
+- `sql-init` creates databases, logins, users, and development permissions only. Business tables are created and updated by the migrations of the owning service.
+- Always confirm the target project, startup project, connection string, database name, and migration diff before applying a migration. Never apply one service's migration to another service's database.
+- Do not print connection strings or secrets in commands, logs, migration files, or tracked configuration.
 
-## Lệnh kiểm tra thủ công
+Example commands, run from the solution root:
+
+```sh
+dotnet ef migrations add <MigrationName> \
+  --project services/JoyleeBook.<Service>.Api \
+  --startup-project services/JoyleeBook.<Service>.Api \
+  --output-dir Data/Migrations
+
+dotnet ef database update \
+  --project services/JoyleeBook.<Service>.Api \
+  --startup-project services/JoyleeBook.<Service>.Api
+```
+
+Use `services/JoyleeBook.StoryService.Api` for the Story service instead of the generic path shown above.
+
+## Infrastructure contracts
+
+- `/health/live` must not depend on SQL Server. `/health/ready` and the service health API must return HTTP 503 when the database is unavailable, without exposing connection strings or internal exception details.
+- YARP preserves API paths and must match both route roots and child paths. Primary prefixes are `auth`, `story`, `chapters`, `library`, `comments`, and `notifications`; inspect gateway configuration for additional route groups.
+- Swagger and `/docs/<service>/swagger/...` routes are enabled only in Development. Remove `/docs/<service>` when proxying, keep the relative JSON path `./v1/swagger.json`, and keep the OpenAPI server URL `/`.
+- `Gateway:PublicUrl` must be reachable by the browser. `Frontend:Origin` must exactly match the frontend origin. Never expose a Docker-only DNS name as a browser JavaScript URL.
+
+## Manual verification
 
 ```sh
 dotnet restore JoyleeBook.sln
@@ -36,12 +65,13 @@ docker compose config --quiet
 docker compose up -d --build
 ```
 
-- Chọn kiểm tra phù hợp thay đổi. Báo riêng kết quả build, HTTP/container và kiểm tra bằng trình duyệt.
+- Select checks appropriate to the change. Report build, migration/database, HTTP/container, and browser verification separately.
+- A successful build does not prove that a migration was applied or that an endpoint works against the real database.
 
-## Docker và dữ liệu
+## Docker and data safety
 
-- Frontend localhost:5080, gateway localhost:5081, SQL host localhost,14333. API local 5101–5106 theo thứ tự sáu service ở trên; trong Docker nghe 8080 và không publish API.
-- Build context của 8 Dockerfile là gốc solution. Compose chạy SQL healthy → sql-init thành công → API; sql-init Exited (0) là bình thường.
-- Docker dùng `.env`; API chạy local dùng `appsettings.Local.json` bị Git/Docker bỏ qua hoặc biến môi trường. Không in mật khẩu, commit file local, ghi bí mật vào appsettings được theo dõi hoặc đưa chúng vào image. Không chép đè `.env` đã tồn tại.
-- Giữ named volume SQL và tính chạy lại an toàn của script init. Không dùng `docker compose down -v` hoặc xóa dữ liệu nếu người dùng chưa yêu cầu.
-- `MSSQL_SA_PASSWORD` dùng riêng cho quản trị; sáu login service dùng chung `SERVICES_DB_PASSWORD` trong Development. `sql-init` đồng bộ mật khẩu sáu login đã tồn tại nhưng không đổi mật khẩu `sa` của volume cũ.
+- The frontend uses `localhost:5080`, the gateway uses `localhost:5081`, and SQL Server uses `localhost:14333` from the host. Local APIs use ports 5101-5106 in service order. Containers listen on port 8080, and the root Compose file does not publish API ports.
+- All eight Dockerfiles use the solution root as their build context. Compose starts SQL Server healthy, then runs `sql-init`, then starts the APIs. `sql-init` exiting with code 0 is expected.
+- Docker reads `.env`. Locally running APIs use ignored `appsettings.Local.json` files or environment variables. Never print passwords, commit local configuration, store secrets in tracked appsettings files, bake secrets into images, or overwrite an existing `.env` file.
+- Preserve the SQL named volume and keep initialization scripts safe to rerun. Never run `docker compose down -v`, delete databases, or remove data unless the user explicitly requests it.
+- `MSSQL_SA_PASSWORD` is only for administration. The six service logins share `SERVICES_DB_PASSWORD` in Development but each login is restricted to its own database. `sql-init` may synchronize existing service login passwords but must not change the `sa` password of an existing volume.

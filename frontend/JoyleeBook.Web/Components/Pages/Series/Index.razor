@@ -1,0 +1,103 @@
+@page "/series"
+@implements IDisposable
+@inject ISeriesService SeriesService
+
+<PageTitle>Bộ truyện — JoyleeBook</PageTitle>
+
+<p class="jl-eyebrow page-eyebrow">Những thế giới đang chờ bạn</p>
+<JoyleePageHeader Title="Khám phá bộ truyện" Subtitle="Tìm một câu chuyện để đắm mình trong thế giới của riêng bạn." />
+
+<div class="series-toolbar">
+    <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
+    <div class="status-filter">
+        <MudSelect T="int" Value="_status" ValueChanged="StatusChanged" Label="Trạng thái"
+                   Variant="Variant.Outlined" Class="mt-0">
+            <MudSelectItem Value="-1">Tất cả trạng thái</MudSelectItem>
+            <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
+            <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
+        </MudSelect>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <SeriesSkeleton />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="Chưa thể tải bộ truyện" Description="@_error" OnRetry="LoadData" />
+}
+else if (_series.Count == 0)
+{
+    <JoyleeFeedback Title="Chưa có bộ truyện nào" Description="Những câu chuyện đầu tiên đang được chuẩn bị." />
+}
+else
+{
+    var filtered = SeriesListing.Filter(_series, _query, StatusFilter);
+    var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
+    <p class="result-count" role="status">@filtered.Count bộ truyện</p>
+    @if (filtered.Count == 0)
+    {
+        <JoyleeFeedback Title="Không tìm thấy bộ truyện" Description="Thử từ khóa hoặc trạng thái khác.">
+            <JoyleeButton Variant="Variant.Outlined" OnClick="ResetFilters">Xóa bộ lọc</JoyleeButton>
+        </JoyleeFeedback>
+    }
+    else
+    {
+        <div class="jl-series-grid">
+            @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
+            {
+                <SeriesCard @key="item.Id" Series="item" />
+            }
+        </div>
+        <nav class="jl-pagination" aria-label="Phân trang bộ truyện">
+            <span>Trang @_page / @pageCount · @filtered.Count bộ truyện</span>
+            <div class="page-actions">
+                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page <= 1)" OnClick="() => _page--" aria-label="Trang trước">Trước</JoyleeButton>
+                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page >= pageCount)" OnClick="() => _page++" aria-label="Trang tiếp theo">Tiếp</JoyleeButton>
+            </div>
+        </nav>
+    }
+}
+
+@code {
+    private List<SeriesResponse> _series = new();
+    private bool _loading = true;
+    private bool _disposed;
+    private string? _error;
+    private string? _query;
+    private int _status = -1;
+    private int _page = 1;
+    private CancellationTokenSource? _load;
+    private int? StatusFilter => _status < 0 ? null : _status;
+
+    protected override Task OnInitializedAsync() => LoadData();
+
+    private async Task LoadData()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        try
+        {
+            var response = await SeriesService.GetAllAsync(request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            if (response.IsSuccess)
+            {
+                _series = response.Data ?? new();
+                _page = 1;
+            }
+            else _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (!_disposed && !request.IsCancellationRequested) _loading = false; }
+    }
+
+    private void SearchChanged(string value) { _query = value; _page = 1; }
+    private void StatusChanged(int value) { _status = value; _page = 1; }
+    private void ResetFilters() { _query = string.Empty; _status = -1; _page = 1; }
+
+    public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
+}

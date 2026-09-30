@@ -1,0 +1,33 @@
+@implements IAsyncDisposable
+@inject ThemeState ThemeState
+@inject IJSRuntime JS
+@using JoyleeBook.Web.Theme
+
+<MudThemeProvider Theme="_theme" IsDarkMode="ThemeState.IsDark" ObserveSystemDarkModeChange="false" />
+
+@code {
+    private readonly MudTheme _theme = JoyleeTheme.Create();
+    private DotNetObjectReference<JoyleeThemeProvider>? _reference;
+    protected override void OnInitialized() => ThemeState.Changed += OnChanged;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _reference = DotNetObjectReference.Create(this);
+        var state = await JS.InvokeAsync<BrowserTheme>("joyleeTheme.connect", _reference);
+        ThemeState.Set(state.Preference, state.SystemDark);
+    }
+    [JSInvokable]
+    public void ThemeChanged(string preference, bool systemDark) => ThemeState.Set(preference, systemDark);
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    public async ValueTask DisposeAsync()
+    {
+        ThemeState.Changed -= OnChanged;
+        if (_reference is not null)
+        {
+            try { await JS.InvokeVoidAsync("joyleeTheme.disconnect"); }
+            catch (JSDisconnectedException) { }
+            _reference.Dispose();
+        }
+    }
+    public sealed record BrowserTheme(string Preference, bool SystemDark);
+}

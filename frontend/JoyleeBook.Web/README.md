@@ -1,11 +1,11 @@
 # JoyleeBook.Web — Blazor Web App và JavaScript
 
-Frontend net8.0 phục vụ trang kiểm tra kết nối JoyleeBook. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
+Frontend net8.0 dùng Blazor Interactive Server + MudBlazor 9.9.0. Trang `/series` và `/series/{Id:guid}` sử dụng theme chung, dữ liệu thật qua gateway; `/` giữ trang kiểm tra kết nối. Xem [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) để áp dụng theme và shared component. [Hướng dẫn toàn hệ thống](../../README.md) · [Gateway](../../gateway/JoyleeBook.Gateway/README.md)
 
 ## Luồng hoạt động
 
 1. `Program.cs` đăng ký Razor Components với Interactive Server render mode, phục vụ tài nguyên `wwwroot` và `/health/live`.
-2. `App.razor` là root component, chứa router và HTML shell của ứng dụng.
+2. `App.razor` là HTML shell; `Routes.razor` chứa router và providers dùng chung.
 3. Các trang nằm trong `Components/Pages` dưới dạng component `.razor`; layout và component dùng chung nằm trong `Components/Layout` và `Components/Shared`.
 4. Các component gọi service C# để dùng API client; JavaScript dùng `wwwroot/js/api-client.js` cho những tương tác phía trình duyệt cần thiết.
 5. MudBlazor được đăng ký trong `Program.cs` và dùng bởi các component giao diện.
@@ -21,7 +21,7 @@ Frontend không có DbContext, không nhận mật khẩu SQL và không gọi d
 - App.razor và _Imports.razor: root component, router và import dùng chung.
 - wwwroot/css/site.css: CSS; wwwroot/js/api-client.js: HTTP helper và logic trang trạng thái.
 - wwwroot/images: ảnh; chưa có bundler/package.json hoặc npm install.
-- appsettings.json: Gateway:PublicUrl mặc định http://localhost:5081.
+- appsettings.json: `Gateway:BaseUrl` là địa chỉ frontend server dùng để gọi Gateway; `Gateway:PublicUrl` là địa chỉ trình duyệt dùng. Cả hai mặc định là `http://localhost:5081` khi chạy local.
 
 ## Chỉ code frontend, backend chạy Docker
 
@@ -62,7 +62,7 @@ Tại **thư mục frontend**:
 Gateway__PublicUrl=http://localhost:5081 dotnet watch run --launch-profile http
 ```
 
-URL được đưa vào HTML để trình duyệt gọi. Tên gateway:8080 chỉ có nghĩa trong Docker network, không dùng làm Gateway:PublicUrl cho trình duyệt host. Nếu đổi origin frontend (scheme/host/port), cập nhật Frontend:Origin tại gateway. Khi frontend HTTPS, gateway công khai cũng phải HTTPS.
+`Gateway:PublicUrl` được đưa vào HTML để trình duyệt gọi. Tên `gateway:8080` chỉ có nghĩa trong Docker network nên Compose chỉ dùng nó cho `Gateway:BaseUrl`; không dùng làm `Gateway:PublicUrl` cho trình duyệt host. Nếu đổi origin frontend (scheme/host/port), cập nhật `Frontend:Origin` tại gateway. Khi frontend HTTPS, gateway công khai cũng phải HTTPS.
 
 ## Build và kiểm tra
 

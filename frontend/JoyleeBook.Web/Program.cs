@@ -9,6 +9,7 @@ builder.Services.AddRazorComponents()
 
 // Thêm MudBlazor Services
 builder.Services.AddMudServices();
+builder.Services.AddScoped<ThemeState>();
 
 // Đăng ký toàn bộ Services (HttpClient, Custom Services) từ file DependencyInjection.cs
 builder.Services.AddWebProjectServices(builder.Configuration);

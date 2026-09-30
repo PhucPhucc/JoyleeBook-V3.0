@@ -4,7 +4,7 @@
 >
 > Hướng hình ảnh: **Warm Editorial** — ấm, tập trung vào việc đọc lâu, hiện đại nhưng không lạnh lẽo.
 
-Figma: https://www.figma.com/design/BxDsY5EQNOBv19TCquqJqo
+Stitch AI: https://stitch.withgoogle.com/projects/18202587658350678725
 
 ## 1. Product foundation
 
@@ -110,7 +110,7 @@ Figma Starter chỉ hỗ trợ một mode cho mỗi collection. Vì vậy Joylee
 | `color/bg/danger` | `#FFF0EE` | `#B74B43` | Error/destructive |
 | `color/text/primary` | `#1D1917` | `#FFFCF7` | Tiêu đề, nội dung chính |
 | `color/text/secondary` | `#574A43` | `#C9BDB3` | Metadata |
-| `color/text/muted` | `#8A7A70` | `#AA9A8F` | Placeholder, chú thích |
+| `color/text/muted` | `#574A43` | `#AA9A8F` | Placeholder, chú thích |
 | `color/text/disabled` | `#AA9A8F` | `#8A7A70` | Disabled |
 | `color/text/on-brand` | `#FFFFFF` | `#FFFFFF` | Trên brand fill |
 | `color/text/on-accent` | `#1D1917` | `#1D1917` | Trên amber fill |
@@ -122,7 +122,7 @@ Figma Starter chỉ hỗ trợ một mode cho mỗi collection. Vì vậy Joylee
 | `color/border/default` | `#E2D9D2` | `#574A43` | Border thường |
 | `color/border/strong` | `#C9BDB3` | `#6D5E56` | Divider/strong border |
 | `color/border/brand` | `#914FA7` | `#AD72BF` | Brand border |
-| `color/border/focus` | `#C89AD5` | `#F0BD5A` | Focus ring |
+| `color/border/focus` | `#914FA7` | `#F0BD5A` | Focus ring |
 | `color/border/danger` | `#B74B43` | `#B74B43` | Error field |
 | `color/icon/default` | `#574A43` | `#C9BDB3` | Icon thường |
 | `color/icon/muted` | `#8A7A70` | `#AA9A8F` | Icon phụ |
@@ -384,7 +384,7 @@ Design system nên được kiểm chứng bằng các màn hình sau:
   --jl-color-bg-brand: #773b8e;
   --jl-color-text-on-brand: #ffffff;
   --jl-color-border-default: #e2d9d2;
-  --jl-color-border-focus: #c89ad5;
+  --jl-color-border-focus: #914fa7;
 }
 
 [data-theme="dark"] {
@@ -477,3 +477,15 @@ Cần tiếp tục từ `P1.c` khi Figma MCP Starter cho phép gọi lại:
 Continuation instruction:
 
 > Continue Joyleebook design system build, run ID `joyleebook-v1`, Figma file key `BxDsY5EQNOBv19TCquqJqo`. Load `figma-use` and `figma-generate-library`, reconstruct file state, then resume from `P1.c` without duplicating existing tokens.
+
+
+## 14. Áp dụng trên web MudBlazor
+
+Web dùng `Theme/JoyleeTheme.cs` làm nguồn palette/typography; `tokens.css` ánh xạ semantic CSS sang biến palette MudBlazor và khai báo token riêng. Tham khảo [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) và hai trang Series đang triển khai.
+
+- UI: Inter; Literata được khai báo cho nội dung reader tương lai. Breakpoint CSS sản phẩm 600/1024/1440, độc lập breakpoint có sẵn của MudBlazor.
+- Theme Sáng/Tối/Hệ thống đồng bộ `data-theme` tại html với MudThemeProvider; preference lưu local trên trình duyệt.
+- Muted text light dùng `#574A43` để đáp ứng 4.5:1; focus light dùng `#914FA7` để đáp ứng 3:1. Primitive cũ vẫn giữ để dùng cho trường hợp phù hợp như disabled/decorative.
+- Trên web, muted dark alias text secondary `#C9BDB3`. Status nền nhẹ và màu hành động MudBlazor là hai vai trò riêng: status success dark dùng nền `#234333`/chữ `#B1E1C7`, warning/accent-subtle dùng `#49351F`/`#F8D88F`, danger dùng `#542C29`/`#F0A49D` để giữ chữ rõ trên badge.
+- DoD web: build và test component thành công; kiểm tra browser light/dark, keyboard/focus, mobile, ảnh lỗi, loading/empty/error và dữ liệu thật qua gateway. Các quy tắc Auto Layout/variable collections ở phần Figma không phải kiểm chứng runtime web.
+- Stitch Story Detail tham chiếu: screen `e236f699291141949fa852aa12a16553`, project `18202587658350678725`. Chỉ triển khai phần có dữ liệu Series; không thêm nội dung giả cho các service chưa tích hợp.

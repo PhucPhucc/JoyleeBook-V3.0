@@ -8,6 +8,9 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 COPY --from=build /app/publish .
+USER root
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys \
+    && chown -R app:app /home/app/.aspnet
 USER app
 ENTRYPOINT ["dotnet", "JoyleeBook.Web.dll"]
 
