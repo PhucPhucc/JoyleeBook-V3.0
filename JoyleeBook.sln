@@ -21,9 +21,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Community.Api", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Library.Api", "services\JoyleeBook.Library.Api\JoyleeBook.Library.Api.csproj", "{A8D33C01-847B-4BD9-94BE-FE170CDB52F8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notification.Api", "services\JoyleeBook.Notification.Api\JoyleeBook.Notification.Api.csproj", "{B1B41250-5769-490D-A9B1-3EE17066B766}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notifications.Api", "services\JoyleeBook.Notifications.Api\JoyleeBook.Notifications.Api.csproj", "{B1B41250-5769-490D-A9B1-3EE17066B766}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.SeriesService.Api", "services\Joyleebook.SeriesService.Api\JoyleeBook.SeriesService.Api.csproj", "{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{1D3D5662-0D88-4C08-9B87-39C2D88577CD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notifications.Api.Tests", "tests\JoyleeBook.Notifications.Api.Tests\JoyleeBook.Notifications.Api.Tests.csproj", "{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -66,6 +70,10 @@ Global
 		{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17}.Release|Any CPU.Build.0 = Release|Any CPU
+		{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{E81CD04B-89A6-45E7-AC56-6ECCB52D71B1} = {0CAF2297-9AC0-4E64-A64E-53C658F81A72}
@@ -76,5 +84,6 @@ Global
 		{A8D33C01-847B-4BD9-94BE-FE170CDB52F8} = {062581C7-619C-4798-A441-D7DB30998298}
 		{B1B41250-5769-490D-A9B1-3EE17066B766} = {062581C7-619C-4798-A441-D7DB30998298}
 		{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17} = {062581C7-619C-4798-A441-D7DB30998298}
+		{53FA4F6C-C538-44C1-A1DC-1F018ED3EECC} = {1D3D5662-0D88-4C08-9B87-39C2D88577CD}
 	EndGlobalSection
 EndGlobal

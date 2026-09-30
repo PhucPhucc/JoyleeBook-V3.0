@@ -13,6 +13,7 @@ const string adminPolicy = "admin";
 
 // Load appsettings.Local.json khi chạy local (ưu tiên nếu có)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+builder.Configuration.AddEnvironmentVariables();
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:5080")
@@ -46,6 +47,13 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
     }
 
     throw new InvalidOperationException("Jwt:Key is not configured or contains less than 32 UTF-8 bytes.");
+}
+
+var notificationGatewayKey = builder.Configuration["GatewayTrust:Key"];
+if (string.IsNullOrWhiteSpace(notificationGatewayKey) || Encoding.UTF8.GetByteCount(notificationGatewayKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.");
 }
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "JoyleeBook.Authentication";
@@ -127,12 +135,18 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddTransforms(builderContext =>
     {
+        var forwardsToNotifications = builderContext.Route.ClusterId == "notification";
         builderContext.AddRequestTransform(transformContext =>
         {
             // 1. Chống giả mạo: Xóa triệt để các header định danh do client gửi lên
             transformContext.ProxyRequest.Headers.Remove("X-User-Id");
             transformContext.ProxyRequest.Headers.Remove("X-User-Role");
             transformContext.ProxyRequest.Headers.Remove("X-User-Name");
+            transformContext.ProxyRequest.Headers.Remove("X-Gateway-Key");
+            if (forwardsToNotifications)
+            {
+                transformContext.ProxyRequest.Headers.Add("X-Gateway-Key", notificationGatewayKey);
+            }
 
             // 2. Nếu người dùng đã xác thực JWT hợp lệ, trích xuất claims và forward xuống downstream
             var user = transformContext.HttpContext.User;

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using JoyleeBook.Notification.Api.Data;
-namespace JoyleeBook.Notification.Api.HealthChecks;
+using JoyleeBook.Notifications.Api.Data;
+
+namespace JoyleeBook.Notifications.Api.HealthChecks;
 public sealed class DatabaseHealthCheck(NotificationDbContext database) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)

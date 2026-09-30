@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-namespace JoyleeBook.Notification.Api.Controllers;
+namespace JoyleeBook.Notifications.Api.Controllers;
 [ApiController]
 [Route("api/notifications/health")]
 public sealed class HealthController(HealthCheckService healthChecks) : ControllerBase

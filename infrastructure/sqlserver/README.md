@@ -20,11 +20,11 @@ docker compose up -d --build sqlserver
 
 Một lệnh tạo sáu database/login, áp dụng migrations đã commit và thêm dữ liệu mẫu. Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
 
-Chuỗi phụ thuộc: `sqlserver-db` healthy → `authentication-migrations` (migration + seed) → `series-migrations` (migration + seed) → `sqlserver` thoát 0. Các API container chỉ khởi động sau chuỗi này. Kiểm tra khi cần:
+Chuỗi phụ thuộc: `sqlserver-db` healthy → `authentication-migrations` (migration + seed) → `series-migrations` (migration + seed). `chapters-migrations` và `notification-migrations` chạy độc lập sau khi SQL healthy. `sqlserver` chờ cả bốn migration jobs thành công rồi thoát 0; các API container chỉ khởi động sau coordinator. Kiểm tra khi cần:
 
 ```bash
 docker compose ps -a
-docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations sqlserver
+docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations sqlserver
 ```
 
 `sqlserver` là service điều phối chạy một lần, không phải SQL engine; `Exited (0)` là thành công. Lỗi migration/seed chặn hoàn tất và chặn API startup. SQL thật là `sqlserver-db`, giữ cổng host `localhost,14333`; container dùng `sqlserver-db,1433`.
@@ -35,7 +35,9 @@ Nếu đang chạy toàn bộ stack, `up sqlserver` không tắt các API đã c
 
 - AuthenticationDb / joyleebook_authentication: bảng UserAccounts, RevokedAccessTokens, __EFMigrationsHistory; `demo.reader`, `demo.author`, `demo.admin`, tương ứng Reader/Author/Admin, dùng chung mật khẩu `DEMO_SEED_PASSWORD`, lưu hash ASP.NET Core Identity.
 - SeriesDb / joyleebook_series: bảng Series và __EFMigrationsHistory; ba Series thuộc demo.author, hai xuất bản và một bản nháp; giao diện dùng placeholder bìa sẵn có.
-- ChaptersDb, LibraryDb, CommunityDb, NotificationDb: login joyleebook_chapters/library/community/notification. Hiện chưa có migrations/entities nghiệp vụ, nên chỉ tạo database, không bịa bảng hoặc dữ liệu.
+- ChaptersDb / joyleebook_chapters: bảng Chapters và __EFMigrationsHistory; không có demo seed.
+- NotificationDb / joyleebook_notification: bảng Notifications và __EFMigrationsHistory; không có demo seed. Project/Dockerfile nằm trong `services/JoyleeBook.Notifications.Api`; tên Compose service vẫn là `notification`.
+- LibraryDb, CommunityDb: login joyleebook_library/community. Hiện chưa có migrations/entities nghiệp vụ, nên chỉ tạo database, không bịa bảng hoặc dữ liệu.
 
 Seed dùng ID cố định; chỉ thêm bản ghi thiếu, không sửa bản ghi đã có, kể cả nội dung, mật khẩu, role, trạng thái hoặc soft delete. Username mẫu trùng tài khoản khác ID làm job thất bại thay vì gán truyện nhầm chủ. Authentication và Series dùng cùng ID author mẫu, mỗi job chỉ truy cập database mình sở hữu.
 
