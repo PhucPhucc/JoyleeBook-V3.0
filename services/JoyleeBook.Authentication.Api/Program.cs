@@ -82,6 +82,8 @@ builder.Services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepo
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<ITokenRevocationService, TokenRevocationService>();
+builder.Services.AddScoped<IAccessTokenValidationService, AccessTokenValidationService>();
+builder.Services.AddScoped<IUserManagementService, UserManagementService>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options =>
 {
