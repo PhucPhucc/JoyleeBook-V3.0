@@ -114,3 +114,21 @@
     justify-content: center;
     margin-top: var(--jl-space-4);
 }
+
+.comment-section.is-embedded {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.comment-chapter {
+    display: inline-block;
+    margin-top: var(--jl-space-1);
+    font-size: 0.8rem;
+    color: var(--jl-color-text-link);
+    text-decoration: none;
+}
+
+.comment-chapter:hover {
+    text-decoration: underline;
+}

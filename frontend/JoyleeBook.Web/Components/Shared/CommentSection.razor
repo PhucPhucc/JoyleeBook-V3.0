@@ -1,23 +1,52 @@
 @implements IDisposable
 @inject ICommentService CommentService
+@inject IChapterService ChapterService
 @inject IAuthenticationService AuthenticationService
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @using JoyleeBook.Web.Models.Comment
 
-<section class="comment-section" aria-labelledby="comment-heading">
+<section class="@($"comment-section {(IsSeriesMode ? "is-embedded" : "")}")" aria-labelledby="comment-heading">
     <h2 id="comment-heading" class="comment-heading">
         <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" Size="Size.Small" />
-        <span>Bình luận</span>
+        <span>@(IsSeriesMode ? "Thảo luận" : "Bình luận")</span>
         <span class="comment-count">@_totalCount</span>
     </h2>
 
-    @if (AuthenticationService.IsSignedIn)
+    @if (!AuthenticationService.IsSignedIn)
+    {
+        <div class="comment-signin">
+            <span>Đăng nhập để tham gia bình luận.</span>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="GoToLogin">
+                Đăng nhập
+            </MudButton>
+        </div>
+    }
+    else if (IsSeriesMode && _chapterOptions.Count == 0)
+    {
+        <p class="comment-empty">Bộ truyện chưa có chương nào để bình luận.</p>
+    }
+    else
     {
         <div class="comment-composer">
+            @if (IsSeriesMode)
+            {
+                <MudSelect T="Guid"
+                           @bind-Value="_selectedChapterId"
+                           Label="Bình luận cho chương"
+                           Variant="Variant.Outlined"
+                           Dense="true"
+                           Class="mb-3"
+                           Disabled="_submitting">
+                    @foreach (var option in _chapterOptions)
+                    {
+                        <MudSelectItem T="Guid" Value="@option.Id">@option.Label</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             <MudTextField @bind-Value="_newContent"
-                          Placeholder="Chia sẻ cảm nghĩ của bạn về chương này..."
+                          Placeholder="@(IsSeriesMode ? "Chia sẻ cảm nghĩ của bạn..." : "Chia sẻ cảm nghĩ của bạn về chương này...")"
                           Variant="Variant.Outlined"
                           Lines="3"
                           MaxLength="@MaxContentLength"
@@ -29,20 +58,11 @@
                            Color="Color.Primary"
                            Size="Size.Small"
                            StartIcon="@Icons.Material.Filled.Send"
-                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_newContent))"
+                           Disabled="@(_submitting || TargetChapterId == Guid.Empty || string.IsNullOrWhiteSpace(_newContent))"
                            OnClick="SubmitAsync">
                     Gửi bình luận
                 </MudButton>
             </div>
-        </div>
-    }
-    else
-    {
-        <div class="comment-signin">
-            <span>Đăng nhập để tham gia bình luận.</span>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="GoToLogin">
-                Đăng nhập
-            </MudButton>
         </div>
     }
 
@@ -113,6 +133,13 @@
                             <p class="comment-content">@comment.Content</p>
                         }
 
+                        @if (IsSeriesMode)
+                        {
+                            <a class="comment-chapter" href="@($"/series/{SeriesId}/chapters/{comment.ChapterId}")">
+                                @ChapterLabel(comment.ChapterId)
+                            </a>
+                        }
+
                         @if (_reportingId == comment.Id)
                         {
                             <MudTextField @bind-Value="_reportReason"
@@ -171,11 +198,18 @@
     private const int MaxReasonLength = 500;
     private const int PageSize = 10;
 
+    // Bắt buộc: bộ truyện chứa bình luận
     [Parameter, EditorRequired] public Guid SeriesId { get; set; }
-    [Parameter, EditorRequired] public Guid ChapterId { get; set; }
+    // Có ChapterId => chế độ trang chương; không có => chế độ cả bộ truyện (tab Thảo luận & Đánh giá)
+    [Parameter] public Guid? ChapterId { get; set; }
+    // Báo cho trang cha khi tổng số bình luận thay đổi (để cập nhật số trên tab)
+    [Parameter] public EventCallback<int> OnCountChanged { get; set; }
 
     private readonly List<CommentResponse> _comments = [];
-    private Guid _loadedChapterId;
+    private readonly List<(Guid Id, string Label)> _chapterOptions = [];
+    private readonly Dictionary<Guid, string> _chapterTitles = [];
+    private (Guid SeriesId, Guid? ChapterId)? _loadedKey;
+    private Guid _selectedChapterId;
     private int _page;
     private int _totalPages;
     private int _totalCount;
@@ -187,6 +221,11 @@
     private string _editContent = string.Empty;
     private Guid? _reportingId;
     private string _reportReason = string.Empty;
+
+    private bool IsSeriesMode => ChapterId is null;
+
+    // Chương sẽ nhận bình luận mới: chương hiện tại, hoặc chương đang chọn trong dropdown
+    private Guid TargetChapterId => ChapterId ?? _selectedChapterId;
 
     // Theo dõi đăng nhập/đăng xuất để vẽ lại nút bấm
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
@@ -200,15 +239,42 @@
         StateHasChanged();
     }
 
-    // Đổi sang chương khác => tải lại bình luận từ đầu
+    // Đổi sang chương/bộ truyện khác => tải lại bình luận từ đầu
     protected override async Task OnParametersSetAsync()
     {
-        if (ChapterId == _loadedChapterId) return;
+        var key = (SeriesId, ChapterId);
+        if (_loadedKey == key) return;
 
-        _loadedChapterId = ChapterId;
+        _loadedKey = key;
         CancelEdit();
         CancelReport();
+
+        if (IsSeriesMode)
+        {
+            await LoadChapterOptionsAsync();
+        }
+
         await ReloadAsync();
+    }
+
+    // Chế độ bộ truyện: lấy danh sách chương cho dropdown và nhãn "Chương X: tên" dưới mỗi bình luận
+    private async Task LoadChapterOptionsAsync()
+    {
+        _chapterOptions.Clear();
+        _chapterTitles.Clear();
+
+        var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            foreach (var chapter in response.Data.Items.OrderBy(c => c.SortOrder))
+            {
+                var label = $"Chương {chapter.SortOrder}: {chapter.Title}";
+                _chapterTitles[chapter.Id] = label;
+                _chapterOptions.Add((chapter.Id, label));
+            }
+        }
+
+        _selectedChapterId = _chapterOptions.Count > 0 ? _chapterOptions[0].Id : Guid.Empty;
     }
 
     private async Task ReloadAsync()
@@ -227,14 +293,17 @@
         _error = null;
 
         var nextPage = _page + 1;
-        var response = await CommentService.GetByChapterAsync(ChapterId, nextPage, PageSize);
+        var response = ChapterId is { } chapterId
+            ? await CommentService.GetByChapterAsync(chapterId, nextPage, PageSize)
+            : await CommentService.GetBySeriesAsync(SeriesId, nextPage, PageSize);
+
         if (response.IsSuccess && response.Data is not null)
         {
             var knownIds = _comments.Select(c => c.Id).ToHashSet();
             _comments.AddRange(response.Data.Items.Where(c => !knownIds.Contains(c.Id)));
             _page = response.Data.Page;
             _totalPages = response.Data.TotalPages;
-            _totalCount = response.Data.TotalCount;
+            await SetTotalCountAsync(response.Data.TotalCount);
         }
         else if (_comments.Count == 0)
         {
@@ -244,21 +313,21 @@
         _loading = false;
     }
 
-    // Gửi bình luận mới, thành công thì chèn lên đầu danh sách
+    // US-37: gửi bình luận mới, thành công thì chèn lên đầu danh sách
     private async Task SubmitAsync()
     {
         var content = _newContent.Trim();
-        if (string.IsNullOrEmpty(content)) return;
+        if (string.IsNullOrEmpty(content) || TargetChapterId == Guid.Empty) return;
 
         _submitting = true;
-        var response = await CommentService.CreateAsync(SeriesId, ChapterId, content);
+        var response = await CommentService.CreateAsync(SeriesId, TargetChapterId, content);
         _submitting = false;
 
         if (response.IsSuccess && response.Data is not null)
         {
             _comments.Insert(0, response.Data);
-            _totalCount++;
             _newContent = string.Empty;
+            await SetTotalCountAsync(_totalCount + 1);
             Snackbar.Add("Đã đăng bình luận.", Severity.Success);
         }
         else
@@ -267,7 +336,7 @@
         }
     }
 
-    // Bật chế độ sửa inline cho 1 bình luận
+    // US-38: bật chế độ sửa inline cho 1 bình luận (chỉ chủ bình luận thấy nút Sửa)
     private void StartEdit(CommentResponse comment)
     {
         CancelReport();
@@ -304,7 +373,7 @@
         }
     }
 
-    // Hỏi xác nhận bằng JoyleeDialog rồi mới xóa
+    // US-39: hỏi xác nhận bằng JoyleeDialog rồi mới xóa (chỉ chủ bình luận thấy nút Xóa)
     private async Task DeleteAsync(CommentResponse comment)
     {
         var parameters = new DialogParameters
@@ -324,7 +393,7 @@
         if (response.IsSuccess)
         {
             _comments.RemoveAll(c => c.Id == comment.Id);
-            _totalCount = Math.Max(0, _totalCount - 1);
+            await SetTotalCountAsync(Math.Max(0, _totalCount - 1));
             Snackbar.Add("Đã xóa bình luận.", Severity.Success);
         }
         else
@@ -333,7 +402,7 @@
         }
     }
 
-    // Mở ô nhập lý do báo cáo
+    // US-41: mở ô nhập lý do báo cáo (chỉ hiện trên bình luận của người khác)
     private void StartReport(CommentResponse comment)
     {
         CancelEdit();
@@ -372,6 +441,18 @@
             Snackbar.Add(response.ErrorMessage ?? "Không thể gửi báo cáo.", Severity.Warning);
         }
     }
+
+    // Cập nhật tổng số và báo trang cha nếu số thay đổi
+    private async Task SetTotalCountAsync(int count)
+    {
+        if (count == _totalCount) return;
+
+        _totalCount = count;
+        await OnCountChanged.InvokeAsync(count);
+    }
+
+    private string ChapterLabel(Guid chapterId) =>
+        _chapterTitles.TryGetValue(chapterId, out var title) ? title : "Xem chương";
 
     private void GoToLogin()
     {

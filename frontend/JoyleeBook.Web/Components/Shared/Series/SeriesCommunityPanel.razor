@@ -1,10 +1,7 @@
 @implements IDisposable
 @inject IRatingService RatingService
-@inject ICommentService CommentService
-@inject IChapterService ChapterService
 @inject IAuthenticationService AuthenticationService
 @inject ISnackbar Snackbar
-@using JoyleeBook.Web.Models.Comment
 @using JoyleeBook.Web.Models.Rating
 
 <div class="community-panel">
@@ -51,6 +48,9 @@
                     </MudButton>
                 }
             </div>
+            <p class="panel-hint">
+                @(_myScore > 0 ? $"Bạn đã chấm {_myScore} sao. Bấm số sao khác để cập nhật." : "Bấm vào số sao để đánh giá bộ truyện.")
+            </p>
         }
         else
         {
@@ -58,83 +58,25 @@
         }
     </section>
 
-    <section class="discussion" aria-labelledby="discussion-title">
-        <h3 id="discussion-title" class="panel-title">Thảo luận gần đây</h3>
-        <p class="panel-hint">Bình luận được viết ở cuối mỗi chương.</p>
-
-        @if (_commentsLoading && _comments.Count == 0)
-        {
-            @for (var i = 0; i < 3; i++)
-            {
-                <MudSkeleton Width="100%" Height="3rem" Class="mb-2" />
-            }
-        }
-        else if (_comments.Count == 0)
-        {
-            <p class="discussion-empty">Chưa có bình luận nào cho bộ truyện này.</p>
-        }
-        else
-        {
-            <ul class="discussion-list">
-                @foreach (var comment in _comments)
-                {
-                    <li class="discussion-item" @key="comment.Id">
-                        <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(comment.Username)</MudAvatar>
-                        <div class="discussion-body">
-                            <div class="discussion-meta">
-                                <strong>@comment.Username</strong>
-                                <span>@comment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
-                                @if (comment.IsEdited)
-                                {
-                                    <span class="discussion-edited">(đã chỉnh sửa)</span>
-                                }
-                            </div>
-                            <p class="discussion-content">@comment.Content</p>
-                            <a class="discussion-chapter" href="@($"/series/{SeriesId}/chapters/{comment.ChapterId}")">
-                                @ChapterLabel(comment.ChapterId)
-                            </a>
-                        </div>
-                    </li>
-                }
-            </ul>
-
-            @if (_page < _totalPages)
-            {
-                <div class="discussion-more">
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_commentsLoading" OnClick="LoadMoreCommentsAsync">
-                        @(_commentsLoading ? "Đang tải..." : "Xem thêm bình luận")
-                    </MudButton>
-                </div>
-            }
-        }
-    </section>
+    <CommentSection SeriesId="SeriesId" OnCountChanged="OnCommentCountChanged" />
 </div>
 
 @code {
-    private const int PageSize = 10;
-
     [Parameter, EditorRequired] public Guid SeriesId { get; set; }
+    // Báo trang cha tải lại điểm trung bình ở phần đầu trang
     [Parameter] public EventCallback OnRatingChanged { get; set; }
+    // Báo trang cha cập nhật số bình luận trên tab
+    [Parameter] public EventCallback<int> OnCommentCountChanged { get; set; }
 
     private StoryRatingSummaryResponse? _summary;
     private int _myScore;
     private bool _ratingBusy;
 
-    private readonly List<CommentResponse> _comments = [];
-    private readonly Dictionary<Guid, string> _chapterTitles = [];
-    private int _page;
-    private int _totalPages;
-    private bool _commentsLoading;
-
     private int RoundedAverage => _summary is null ? 0 : (int)Math.Round(_summary.AverageRating);
 
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
 
-    // Tải song song: thống kê đánh giá, tên các chương, trang bình luận đầu tiên
-    protected override async Task OnInitializedAsync()
-    {
-        await Task.WhenAll(LoadSummaryAsync(), LoadChapterTitlesAsync(), LoadMoreCommentsAsync());
-    }
+    protected override Task OnInitializedAsync() => LoadSummaryAsync();
 
     // Sau render đầu mới đọc được phiên đăng nhập => tải đánh giá của mình
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -146,6 +88,7 @@
         StateHasChanged();
     }
 
+    // Thống kê công khai: trung bình, tổng lượt, phân bố sao
     private async Task LoadSummaryAsync()
     {
         var response = await RatingService.GetStoryRatingSummaryAsync(SeriesId);
@@ -155,6 +98,7 @@
         }
     }
 
+    // Đánh giá của chính mình (chưa đăng nhập hoặc chưa đánh giá => 0 sao)
     private async Task LoadMyRatingAsync()
     {
         if (!AuthenticationService.IsSignedIn)
@@ -167,7 +111,7 @@
         _myScore = response.IsSuccess && response.Data is not null ? response.Data.Score : 0;
     }
 
-    // Chấm sao: cập nhật UI trước, lỗi thì trả về điểm cũ; xong báo trang cha cập nhật điểm ở phần đầu
+    // US-35/US-36: lần đầu bấm sao => tạo đánh giá, bấm lại sao khác => cập nhật; lỗi thì trả về điểm cũ
     private async Task RateAsync(int score)
     {
         if (score is < 1 or > 5 || _ratingBusy) return;
@@ -181,7 +125,7 @@
 
         if (response.IsSuccess)
         {
-            Snackbar.Add("Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
+            Snackbar.Add(previous > 0 ? "Đã cập nhật đánh giá của bạn." : "Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
             await LoadSummaryAsync();
             await OnRatingChanged.InvokeAsync();
         }
@@ -212,48 +156,12 @@
         }
     }
 
-    // Map ChapterId => "Chương X: tên" để hiện link chương dưới mỗi bình luận
-    private async Task LoadChapterTitlesAsync()
-    {
-        var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
-        if (response.IsSuccess && response.Data is not null)
-        {
-            foreach (var chapter in response.Data.Items)
-            {
-                _chapterTitles[chapter.Id] = $"Chương {chapter.SortOrder}: {chapter.Title}";
-            }
-        }
-    }
-
-    // Tải thêm bình luận của cả bộ truyện
-    private async Task LoadMoreCommentsAsync()
-    {
-        _commentsLoading = true;
-
-        var response = await CommentService.GetBySeriesAsync(SeriesId, _page + 1, PageSize);
-        if (response.IsSuccess && response.Data is not null)
-        {
-            var knownIds = _comments.Select(c => c.Id).ToHashSet();
-            _comments.AddRange(response.Data.Items.Where(c => !knownIds.Contains(c.Id)));
-            _page = response.Data.Page;
-            _totalPages = response.Data.TotalPages;
-        }
-
-        _commentsLoading = false;
-    }
-
     private int StarCount(int star) =>
         _summary?.Distribution.TryGetValue(star, out var count) == true ? count : 0;
 
     // Độ dài thanh phân bố = số lượt mức sao / tổng lượt
     private double Percent(int count) =>
         _summary is null || _summary.TotalRatings == 0 ? 0 : count * 100.0 / _summary.TotalRatings;
-
-    private string ChapterLabel(Guid chapterId) =>
-        _chapterTitles.TryGetValue(chapterId, out var title) ? title : "Xem chương";
-
-    private static string Initial(string username) =>
-        string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
 
     private void HandleSessionChanged() => _ = InvokeAsync(async () =>
     {

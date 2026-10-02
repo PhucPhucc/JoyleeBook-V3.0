@@ -96,7 +96,7 @@ else if (_series is not null)
             @if (_showCommunity)
             {
                 <div id="panel-community" role="tabpanel">
-                    <SeriesCommunityPanel SeriesId="Id" OnRatingChanged="LoadRatingAsync" />
+                    <SeriesCommunityPanel SeriesId="Id" OnRatingChanged="LoadRatingAsync" OnCommentCountChanged="count => _commentCount = count" />
                 </div>
             }
             else
