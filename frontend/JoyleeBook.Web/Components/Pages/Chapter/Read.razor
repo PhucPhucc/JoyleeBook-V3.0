@@ -1,0 +1,358 @@
+@page "/series/{SeriesId:guid}/chapters/{ChapterId:guid}"
+@page "/chapters/{ChapterId:guid}"
+@layout ReaderLayout
+@implements IDisposable
+@inject IChapterService ChapterService
+@inject ISeriesService SeriesService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Models.Series
+@using JoyleeBook.Web.Interfaces
+@using JoyleeBook.Web.Components.Layout
+
+<PageTitle>@(_chapter is null ? "Đọc truyện" : $"{_chapter.Title} — {(_series?.Title ?? "JoyleeBook")}")</PageTitle>
+
+<div class="reader-shell">
+    @* ── Top Sticky Reader Toolbar ────────────────────────────── *@
+    <header class="reader-toolbar">
+        <div class="reader-toolbar-left">
+            <a href="@($"/series/{EffectiveSeriesId}")" class="reader-back-btn" title="Quay lại trang truyện">
+                <MudIcon Icon="@Icons.Material.Filled.ArrowBack" Size="Size.Small" />
+                <span>Trang tác phẩm</span>
+            </a>
+            @if (_series is not null)
+            {
+                <span class="reader-sep" aria-hidden="true">/</span>
+                <a href="@($"/series/{EffectiveSeriesId}")" class="reader-series-title" title="@_series.Title">
+                    @_series.Title
+                </a>
+            }
+        </div>
+
+        <div class="reader-toolbar-center">
+            <button class="reader-nav-btn"
+                    disabled="@(_prevChapter is null)"
+                    @onclick="GoToPrevChapter"
+                    title="Chương trước"
+                    aria-label="Chương trước">
+                <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" />
+            </button>
+
+            @* Quick jump Chapter Dropdown Menu *@
+            <MudMenu StartIcon="@Icons.Material.Filled.MenuBook"
+                     EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+                     Label="@($"Chương {(_chapter?.SortOrder ?? 0)} / {(_chapter?.TotalChapters ?? _allChapters.Count)}")"
+                     Variant="Variant.Outlined"
+                     Size="Size.Small"
+                     Class="reader-chapter-dropdown-btn"
+                     AnchorOrigin="Origin.BottomCenter"
+                     TransformOrigin="Origin.TopCenter"
+                     Dense="true"
+                     MaxHeight="380">
+                @if (_allChapters.Count == 0)
+                {
+                    <MudMenuItem Disabled="true">Đang tải danh sách...</MudMenuItem>
+                }
+                else
+                {
+                    @foreach (var ch in _allChapters)
+                    {
+                        var isSelected = ch.Id == ChapterId;
+                        <MudMenuItem OnClick="@(() => NavigateToChapter(ch.Id))"
+                                     Class="@(isSelected ? "mud-theme-primary" : "")">
+                            <span style="@(isSelected ? "font-weight: 700; color: var(--jl-color-text-brand);" : "")">
+                                #@ch.SortOrder.ToString("D2"): @ch.Title
+                            </span>
+                        </MudMenuItem>
+                    }
+                }
+            </MudMenu>
+
+            <button class="reader-nav-btn"
+                    disabled="@(_nextChapter is null)"
+                    @onclick="GoToNextChapter"
+                    title="Chương tiếp theo"
+                    aria-label="Chương tiếp theo">
+                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" />
+            </button>
+        </div>
+
+        <div class="reader-toolbar-right">
+            <MudIconButton Icon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
+                           Color="@(_isBookmarked ? Color.Primary : Color.Default)"
+                           Size="Size.Small"
+                           OnClick="ToggleBookmark"
+                           aria-label="@(_isBookmarked ? "Đã đánh dấu" : "Đánh dấu trang")" />
+
+            <MudIconButton Icon="@Icons.Material.Filled.Settings"
+                           Size="Size.Small"
+                           OnClick="ToggleSettingsMenu"
+                           aria-label="Cài đặt đọc" />
+        </div>
+    </header>
+
+    @* ── Main Reading Content ─────────────────────────────────── *@
+    <main class="reader-content-wrap">
+        @if (_loading)
+        {
+            <div class="reader-hero-card" style="margin-bottom: 2rem;">
+                <MudSkeleton Width="30%" Height="1.2rem" Class="mb-2" />
+                <MudSkeleton Width="80%" Height="2.2rem" Class="mb-4" />
+                <div style="display:flex; gap:1rem;">
+                    <MudSkeleton Width="100px" Height="1rem" />
+                    <MudSkeleton Width="80px" Height="1rem" />
+                    <MudSkeleton Width="120px" Height="1rem" />
+                </div>
+            </div>
+
+            @for (int i = 0; i < 6; i++)
+            {
+                <MudSkeleton Width="100%" Height="1.2rem" Class="mb-3" />
+                <MudSkeleton Width="95%" Height="1.2rem" Class="mb-3" />
+                <MudSkeleton Width="70%" Height="1.2rem" Class="mb-6" />
+            }
+        }
+        else if (_error is not null)
+        {
+            <div style="padding: var(--jl-space-12) 0;">
+                <JoyleeFeedback Error="true"
+                                Title="Không tải được nội dung chương"
+                                Description="@_error"
+                                OnRetry="LoadChapterData" />
+            </div>
+        }
+        else if (_chapter is not null)
+        {
+            @* ── Hero Header Card ─────────────────────────────── *@
+            <section class="reader-hero-card">
+                <div class="reader-hero-subtitle">
+                    <MudIcon Icon="@Icons.Material.Filled.AutoStories" Size="Size.Small" />
+                    <span>@(_series?.Title ?? "TÁC PHẨM") · CHƯƠNG @_chapter.SortOrder</span>
+                </div>
+
+                <h1 class="reader-hero-title">@_chapter.Title</h1>
+
+                <div class="reader-hero-meta">
+                    @if (_chapter.PublishedAt.HasValue)
+                    {
+                        <span class="reader-meta-item">
+                            <MudIcon Icon="@Icons.Material.Outlined.CalendarToday" Size="Size.Small" />
+                            @_chapter.PublishedAt.Value.ToString("dd/MM/yyyy")
+                        </span>
+                    }
+
+                    <span class="reader-meta-item">
+                        <MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />
+                        @WordCount.ToString("N0") từ
+                    </span>
+
+                    <span class="reader-meta-item">
+                        <MudIcon Icon="@Icons.Material.Outlined.AccessTime" Size="Size.Small" />
+                        Ước tính @ReadMinutes phút đọc
+                    </span>
+
+                    <JoyleeStatusBadge Tone="warning">Đã xuất bản</JoyleeStatusBadge>
+                </div>
+            </section>
+
+            @* ── Paragraph Content ────────────────────────────── *@
+            <article class="reader-body">
+                @foreach (var paragraph in Paragraphs)
+                {
+                    <p class="reader-paragraph">@paragraph</p>
+                }
+            </article>
+
+            @* ── End of chapter ornament ──────────────────────── *@
+            <div class="reader-ornament" aria-hidden="true">
+                <MudIcon Icon="@Icons.Material.Filled.AcUnit" Size="Size.Small" />
+            </div>
+
+            @* ── Bottom Navigation ────────────────────────────── *@
+            <nav class="reader-bottom-nav" aria-label="Điều hướng chương">
+                @if (_prevChapter is not null)
+                {
+                    <a href="@($"/series/{EffectiveSeriesId}/chapters/{_prevChapter.Id}")" class="reader-nav-card prev">
+                        <span class="reader-nav-card-label">← Chương trước</span>
+                        <span class="reader-nav-card-title">@_prevChapter.Title</span>
+                    </a>
+                }
+                else
+                {
+                    <div></div>
+                }
+
+                @if (_nextChapter is not null)
+                {
+                    <a href="@($"/series/{EffectiveSeriesId}/chapters/{_nextChapter.Id}")" class="reader-nav-card next">
+                        <span class="reader-nav-card-label">Chương tiếp theo →</span>
+                        <span class="reader-nav-card-title">@_nextChapter.Title</span>
+                    </a>
+                }
+            </nav>
+        }
+    </main>
+</div>
+
+@code {
+    [Parameter] public Guid? SeriesId { get; set; }
+    [Parameter] public Guid ChapterId { get; set; }
+
+    private ChapterDetailResponse? _chapter;
+    private SeriesResponse? _series;
+    private readonly List<ChapterSummaryResponse> _allChapters = [];
+    private ChapterSummaryResponse? _prevChapter;
+    private ChapterSummaryResponse? _nextChapter;
+
+    private bool _loading = true;
+    private string? _error;
+    private bool _disposed;
+    private bool _isBookmarked;
+    private CancellationTokenSource? _loadCts;
+
+    private Guid EffectiveSeriesId => SeriesId ?? _chapter?.SeriesId ?? Guid.Empty;
+
+    private int WordCount => _chapter?.Content is null ? 0 :
+        _chapter.Content.Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
+
+    private int ReadMinutes => Math.Max(1, (int)Math.Ceiling(WordCount / 200.0));
+
+    private IEnumerable<string> Paragraphs
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_chapter?.Content)) yield break;
+            var parts = _chapter.Content.Split(new[] { "\r\n\r\n", "\n\n", "\r\r" }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var part in parts)
+            {
+                var trimmed = part.Trim();
+                if (!string.IsNullOrEmpty(trimmed)) yield return trimmed;
+            }
+        }
+    }
+
+    protected override Task OnParametersSetAsync() => LoadChapterData();
+
+    private async Task LoadChapterData()
+    {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var request = _loadCts = new CancellationTokenSource();
+
+        _loading = true;
+        _error = null;
+        _chapter = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterService.GetChapterDetailByIdAsync(ChapterId, request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapter = response.Data;
+
+                // Tải thông tin Series nếu chưa có
+                if (_series is null && _chapter.SeriesId != Guid.Empty)
+                {
+                    var seriesResponse = await SeriesService.GetByIdAsync(_chapter.SeriesId, request.Token);
+                    if (seriesResponse.IsSuccess && seriesResponse.Data is not null)
+                    {
+                        _series = seriesResponse.Data;
+                    }
+                }
+
+                // Tải danh sách các chương để phục vụ mục lục và Next/Prev
+                await LoadAllChaptersAsync(_chapter.SeriesId, request.Token);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? "Không tìm thấy nội dung chương. Chương có thể chưa được xuất bản hoặc đã bị xóa.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!_disposed) _error = "Đã xảy ra lỗi kết nối khi tải chương. Vui lòng thử lại.";
+        }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task LoadAllChaptersAsync(Guid sId, CancellationToken token)
+    {
+        if (sId == Guid.Empty) return;
+        try
+        {
+            var chaptersResponse = await ChapterService.GetPublishedPageBySeriesAsync(
+                sId, page: 1, pageSize: 100, cancellationToken: token);
+
+            if (chaptersResponse.IsSuccess && chaptersResponse.Data is not null)
+            {
+                _allChapters.Clear();
+                _allChapters.AddRange(chaptersResponse.Data.Items.OrderBy(c => c.SortOrder));
+
+                UpdatePrevNextChapters();
+            }
+        }
+        catch { }
+    }
+
+    private void UpdatePrevNextChapters()
+    {
+        if (_chapter is null || _allChapters.Count == 0) return;
+
+        var currentIndex = _allChapters.FindIndex(c => c.Id == ChapterId);
+        if (currentIndex >= 0)
+        {
+            _prevChapter = currentIndex > 0 ? _allChapters[currentIndex - 1] : null;
+            _nextChapter = currentIndex < _allChapters.Count - 1 ? _allChapters[currentIndex + 1] : null;
+        }
+        else
+        {
+            _prevChapter = _allChapters.LastOrDefault(c => c.SortOrder < _chapter.SortOrder);
+            _nextChapter = _allChapters.FirstOrDefault(c => c.SortOrder > _chapter.SortOrder);
+        }
+    }
+
+    private void NavigateToChapter(Guid targetChapterId)
+    {
+        NavigationManager.NavigateTo($"/series/{EffectiveSeriesId}/chapters/{targetChapterId}");
+    }
+
+    private void GoToPrevChapter()
+    {
+        if (_prevChapter is not null) NavigateToChapter(_prevChapter.Id);
+    }
+
+    private void GoToNextChapter()
+    {
+        if (_nextChapter is not null) NavigateToChapter(_nextChapter.Id);
+    }
+
+    private void ToggleBookmark()
+    {
+        _isBookmarked = !_isBookmarked;
+        Snackbar.Add(_isBookmarked ? "Đã lưu vị trí đọc." : "Đã hủy đánh dấu.", Severity.Info);
+    }
+
+    private void ToggleSettingsMenu()
+    {
+        Snackbar.Add("Cài đặt kích thước font & chế độ đọc sẽ được mở rộng trong phiên bản tiếp theo.", Severity.Normal);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+    }
+}

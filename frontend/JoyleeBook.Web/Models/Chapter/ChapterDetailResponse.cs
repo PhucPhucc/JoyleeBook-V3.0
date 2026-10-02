@@ -9,4 +9,5 @@ public sealed record ChapterDetailResponse(
     string? Content,
     DateTime CreatedAt,
     DateTime? PublishedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    int TotalChapters = 0);

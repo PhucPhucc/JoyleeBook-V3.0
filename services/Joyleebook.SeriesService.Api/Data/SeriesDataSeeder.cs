@@ -1,4 +1,4 @@
-﻿using Joyleebook.SeriesService.Api.Entities;
+using Joyleebook.SeriesService.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.SeriesService.Api.Data;

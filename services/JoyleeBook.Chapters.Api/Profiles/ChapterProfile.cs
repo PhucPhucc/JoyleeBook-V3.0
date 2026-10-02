@@ -9,5 +9,7 @@ public class ChapterProfile : Profile
     public ChapterProfile()
     {
         CreateMap<Chapter, ChapterSummaryResponse>();
+        CreateMap<Chapter, ChapterDetailResponse>()
+            .ForCtorParam(nameof(ChapterDetailResponse.TotalChapters), opt => opt.MapFrom(_ => 0));
     }
 }

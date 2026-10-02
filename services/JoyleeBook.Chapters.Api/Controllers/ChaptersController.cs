@@ -16,6 +16,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     [HttpGet]
     public async Task<ActionResult<PagedResponse<ChapterSummaryResponse>>> GetBySeries(
         [FromQuery] Guid seriesId,
+        [FromQuery] string? search = null,
+        [FromQuery] bool sortDescending = false,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = DefaultPageSize,
         CancellationToken cancellationToken = default)
@@ -31,7 +33,15 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var result = await chapterService.GetPublishedPageBySeriesAsync(
-            seriesId, page, pageSize, cancellationToken);
+            seriesId, search, sortDescending, page, pageSize, cancellationToken);
+
+        return HandleResult(result);
+    }
+
+    [HttpGet("{chapterId:guid}")]
+    public async Task<ActionResult<ChapterDetailResponse>> GetById(Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var result = await chapterService.GetChapterDetailByIdAsync(chapterId, cancellationToken);
 
         return HandleResult(result);
     }

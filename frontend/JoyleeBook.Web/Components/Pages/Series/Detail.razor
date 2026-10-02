@@ -75,16 +75,24 @@ else if (_series is not null)
                 </button>
             </div>
 
-            @* Toolbar: Search + Sort *@
+            @* Toolbar: Search + Sort + Filter (Server-Side) *@
             <div class="cl-toolbar" role="search">
-                <JoyleeSearchField @bind-Value="_searchQuery"
+                <JoyleeSearchField Value="@_searchQuery"
+                                   ValueChanged="OnSearchChanged"
                                    Label="Tìm theo số hoặc tên chương..."
                                    Class="cl-search" />
                 <div class="cl-sort-group">
                     <MudButton Variant="Variant.Outlined" Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.SwapVert"
+                               OnClick="ToggleSort"
                                aria-label="Đổi thứ tự sắp xếp">
                         @(_sortOldest ? "Cũ nhất trước" : "Mới nhất trước")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.FilterList"
+                               OnClick="@ToggleFilter"
+                               aria-label="Lọc chương">
+                        @(_filterOnlyNew ? "Chương mới" : "Tất cả")
                     </MudButton>
                 </div>
             </div>
@@ -120,6 +128,13 @@ else if (_series is not null)
                     <div style="padding: var(--jl-space-8)">
                         <JoyleeFeedback Title="Chưa có chương nào"
                                         Description="Bộ truyện này chưa có chương được đăng. Quay lại sau nhé!" />
+                    </div>
+                }
+                else if (!FilteredChapters.Any())
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Title="Không tìm thấy chương nào"
+                                        Description="@($"Không có chương nào khớp với điều kiện tìm kiếm hiện tại.")" />
                     </div>
                 }
                 else
@@ -207,8 +222,11 @@ else if (_series is not null)
             if (!_disposed && !request.IsCancellationRequested)
             {
                 _loading = false;
-                // Tải chương sau khi series load xong
-                await LoadChapters();
+                StateHasChanged();
+                if (_series is not null)
+                {
+                    await LoadChapters();
+                }
             }
         }
     }
@@ -216,9 +234,8 @@ else if (_series is not null)
     public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
 
     // ── Chapters ─────────────────────────────────────────────────────────────
-    // TODO (bạn xử lý): kết nối ChapterService vào LoadChapters và LoadMoreChapters
 
-    private const int _pageSize = 20;
+    private const int _pageSize = 5;
     private int _currentPage = 1;
 
     private readonly List<ChapterSummaryResponse> _chapters = [];
@@ -231,34 +248,34 @@ else if (_series is not null)
     // Filter / sort state
     private string? _searchQuery;
     private bool _sortOldest = true;
+    private bool _filterOnlyNew;
 
-    private IEnumerable<ChapterSummaryResponse> FilteredChapters
+    private async Task ToggleSort()
     {
-        get
-        {
-            var list = _chapters.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
-            {
-                var q = _searchQuery.Trim();
-                list = list.Where(c =>
-                    c.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    c.SortOrder.ToString().Contains(q));
-            }
-
-            return _sortOldest
-                ? list.OrderBy(c => c.SortOrder)
-                : list.OrderByDescending(c => c.SortOrder);
-        }
+        _sortOldest = !_sortOldest;
+        await LoadChapters();
     }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchQuery = value;
+        await LoadChapters();
+    }
+
+    private void ToggleFilter()
+    {
+        _filterOnlyNew = !_filterOnlyNew;
+    }
+
+    private IEnumerable<ChapterSummaryResponse> FilteredChapters =>
+        _filterOnlyNew ? _chapters.Where(IsNewChapter) : _chapters;
 
     private static bool IsNewChapter(ChapterSummaryResponse ch) =>
         ch.PublishedAt.HasValue &&
         (DateTime.UtcNow - ch.PublishedAt.Value).TotalHours <= 72;
 
     /// <summary>
-    /// Tải trang đầu tiên của danh sách chương.
-    /// Gọi sau khi series load xong.
+    /// Tải trang đầu tiên của danh sách chương từ Server (kèm search & sort).
     /// </summary>
     private async Task LoadChapters()
     {
@@ -272,7 +289,11 @@ else if (_series is not null)
         try
         {
             var response = await ChapterService.GetPublishedPageBySeriesAsync(
-                Id, page: 1, pageSize: _pageSize);
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: 1,
+                pageSize: _pageSize);
 
             if (_disposed) return;
 
@@ -302,7 +323,7 @@ else if (_series is not null)
     }
 
     /// <summary>
-    /// Tải thêm trang kế tiếp, append vào danh sách hiện có.
+    /// Tải thêm trang kế tiếp từ Server, append vào danh sách hiện có.
     /// </summary>
     private async Task LoadMoreChapters()
     {
@@ -314,7 +335,11 @@ else if (_series is not null)
         {
             _currentPage++;
             var response = await ChapterService.GetPublishedPageBySeriesAsync(
-                Id, page: _currentPage, pageSize: _pageSize);
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: _currentPage,
+                pageSize: _pageSize);
 
             if (_disposed) return;
 
@@ -343,4 +368,3 @@ else if (_series is not null)
         }
     }
 }
-

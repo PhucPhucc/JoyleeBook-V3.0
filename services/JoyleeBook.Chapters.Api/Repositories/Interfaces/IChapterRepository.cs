@@ -7,9 +7,14 @@ public interface IChapterRepository
     Task<(IReadOnlyList<Chapter> Items, int TotalCount)>
     GetPublishedPageBySeriesAsync(
         Guid seriesId,
-        int skip,
-        int take,
+        string? search = null,
+        bool sortDescending = false,
+        int skip = 0,
+        int take = 20,
         CancellationToken cancellationToken = default);
 
     Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default);
+
+    Task<Chapter?> GetChapterAsyncById(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

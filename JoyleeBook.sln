@@ -21,7 +21,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Community.Api", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Library.Api", "services\JoyleeBook.Library.Api\JoyleeBook.Library.Api.csproj", "{A8D33C01-847B-4BD9-94BE-FE170CDB52F8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notification.Api", "services\JoyleeBook.Notification.Api\JoyleeBook.Notification.Api.csproj", "{B1B41250-5769-490D-A9B1-3EE17066B766}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.Notifications.Api", "services\JoyleeBook.Notifications.Api\JoyleeBook.Notifications.Api.csproj", "{B1B41250-5769-490D-A9B1-3EE17066B766}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoyleeBook.SeriesService.Api", "services\Joyleebook.SeriesService.Api\JoyleeBook.SeriesService.Api.csproj", "{6A4FD9CB-C92B-479E-AA34-A5ED909EDA17}"
 EndProject

@@ -7,9 +7,15 @@ namespace JoyleeBook.Chapters.Api.Services.Interfaces;
 public interface IChapterService
 {
     Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
-        Guid seriesId, int page, int pageSize, CancellationToken cancellationToken);
+        Guid seriesId,
+        string? search = null,
+        bool sortDescending = false,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, CancellationToken cancellationToken = default);
 
     Task<Result<ChapterSummaryResponse>> CreateAsync(
         CreateChapterRequest request, Guid authorId, CancellationToken cancellationToken = default);
 }
-
