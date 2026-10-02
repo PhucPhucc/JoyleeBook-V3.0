@@ -25,13 +25,16 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddControllers();
 
+// Xác thực bằng header X-User-* do Gateway gửi xuống (Gateway đã kiểm tra JWT trước đó)
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
         GatewayHeaderAuthenticationHandler.SchemeName, null);
 builder.Services.AddAuthorization();
 
+// EF Core kết nối SQL Server, database CommunityDb
 builder.Services.AddDbContext<CommunityDbContext>(options => options.UseSqlServer(connectionString));
 
+// Đăng ký DI: mỗi HTTP request tạo 1 instance Repository/Service mới (Scoped)
 builder.Services.AddScoped<IRatingRepository, RatingRepository>();
 builder.Services.AddScoped<IRatingService, RatingService>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
@@ -82,6 +85,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI(options => options.SwaggerEndpoint("./v1/swagger.json", "JoyleeBook Community API v1"));
 }
 
+// Thứ tự bắt buộc: xác thực (biết user là ai) rồi mới phân quyền ([Authorize])
 app.UseAuthentication();
 app.UseAuthorization();
 

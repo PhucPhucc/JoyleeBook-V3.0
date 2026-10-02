@@ -5,8 +5,10 @@ using JoyleeBook.Web.Services.Common;
 
 namespace JoyleeBook.Web.Services;
 
+// Gọi API bình luận qua Gateway; ApiClient tự gắn Bearer token khi đã đăng nhập
 public class CommentService(IApiClient apiClient) : ICommentService
 {
+    // Bình luận của cả bộ truyện (tab Thảo luận & Đánh giá)
     public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(
         Guid seriesId,
         int page = 1,
@@ -18,6 +20,7 @@ public class CommentService(IApiClient apiClient) : ICommentService
             cancellationToken);
     }
 
+    // Bình luận của 1 chương (cuối trang đọc)
     public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetByChapterAsync(
         Guid chapterId,
         int page = 1,
@@ -29,6 +32,7 @@ public class CommentService(IApiClient apiClient) : ICommentService
             cancellationToken);
     }
 
+    // Viết bình luận mới
     public async Task<ApiResponse<CommentResponse>> CreateAsync(
         Guid seriesId,
         Guid chapterId,
@@ -41,6 +45,7 @@ public class CommentService(IApiClient apiClient) : ICommentService
             cancellationToken);
     }
 
+    // Sửa bình luận
     public async Task<ApiResponse<CommentResponse>> UpdateAsync(
         Guid commentId,
         string content,
@@ -52,6 +57,7 @@ public class CommentService(IApiClient apiClient) : ICommentService
             cancellationToken);
     }
 
+    // Xóa bình luận
     public async Task<ApiResponse<bool>> DeleteAsync(
         Guid commentId,
         CancellationToken cancellationToken = default)
@@ -61,6 +67,7 @@ public class CommentService(IApiClient apiClient) : ICommentService
             cancellationToken);
     }
 
+    // Báo cáo bình luận vi phạm
     public async Task<ApiResponse<CommentReportResponse>> ReportAsync(
         Guid commentId,
         string reason,

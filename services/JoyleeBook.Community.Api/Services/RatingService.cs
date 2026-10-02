@@ -7,8 +7,10 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Services;
 
+// Service: chứa nghiệp vụ đánh giá (validate, quyết định tạo mới hay cập nhật)
 public class RatingService(IRatingRepository ratingRepository) : IRatingService
 {
+    // US-35: đánh giá truyện
     public async Task<Result<RatingResponse>> RateStoryAsync(
         RateStoryRequest request,
         Guid userId,
@@ -20,6 +22,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
                 Error.Validation("Rating.InvalidStoryId", "Mã bộ truyện không hợp lệ."));
         }
 
+        // Chặn điểm ngoài 1-5 (phòng trường hợp bỏ qua validate ở DTO)
         if (request.Score < 1 || request.Score > 5)
         {
             return Result<RatingResponse>.Failure(
@@ -31,6 +34,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
 
         var now = DateTime.UtcNow;
 
+        // Đã từng đánh giá => cập nhật điểm (US-36), không tạo bản ghi trùng
         if (existingRating != null)
         {
             existingRating.Score = request.Score;
@@ -41,6 +45,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
             return Result<RatingResponse>.Success(MapToResponse(existingRating));
         }
 
+        // Chưa có => tạo mới
         var rating = new Rating
         {
             Id = Guid.NewGuid(),
@@ -57,6 +62,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         return Result<RatingResponse>.Success(MapToResponse(rating));
     }
 
+    // US-36: cập nhật điểm; chưa từng đánh giá => 404
     public async Task<Result<RatingResponse>> UpdateRatingAsync(
         Guid storyId,
         UpdateRatingRequest request,
@@ -91,6 +97,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         return Result<RatingResponse>.Success(MapToResponse(rating));
     }
 
+    // Lấy đánh giá của chính user hiện tại
     public async Task<Result<RatingResponse>> GetUserRatingAsync(
         Guid storyId,
         Guid userId,
@@ -106,6 +113,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         return Result<RatingResponse>.Success(MapToResponse(rating));
     }
 
+    // Thống kê công khai: trung bình, tổng lượt, phân bố sao
     public async Task<Result<StoryRatingSummaryResponse>> GetStoryRatingSummaryAsync(
         Guid storyId,
         CancellationToken cancellationToken = default)
@@ -120,6 +128,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         return Result<StoryRatingSummaryResponse>.Success(summary);
     }
 
+    // Xóa đánh giá của chính mình
     public async Task<Result> DeleteRatingAsync(
         Guid storyId,
         Guid userId,
@@ -138,6 +147,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         return Result.Success();
     }
 
+    // Entity => DTO (không trả entity ra ngoài API)
     private static RatingResponse MapToResponse(Rating r) =>
         new(r.Id, r.StoryId, r.UserId, r.Score, r.CreatedAt, r.UpdatedAt);
 }

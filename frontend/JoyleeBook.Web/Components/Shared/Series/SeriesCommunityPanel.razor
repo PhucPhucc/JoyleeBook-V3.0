@@ -130,11 +130,13 @@
 
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
 
+    // Tải song song: thống kê đánh giá, tên các chương, trang bình luận đầu tiên
     protected override async Task OnInitializedAsync()
     {
         await Task.WhenAll(LoadSummaryAsync(), LoadChapterTitlesAsync(), LoadMoreCommentsAsync());
     }
 
+    // Sau render đầu mới đọc được phiên đăng nhập => tải đánh giá của mình
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -165,6 +167,7 @@
         _myScore = response.IsSuccess && response.Data is not null ? response.Data.Score : 0;
     }
 
+    // Chấm sao: cập nhật UI trước, lỗi thì trả về điểm cũ; xong báo trang cha cập nhật điểm ở phần đầu
     private async Task RateAsync(int score)
     {
         if (score is < 1 or > 5 || _ratingBusy) return;
@@ -189,6 +192,7 @@
         }
     }
 
+    // Xóa đánh giá của mình rồi tải lại thống kê
     private async Task DeleteRatingAsync()
     {
         _ratingBusy = true;
@@ -208,6 +212,7 @@
         }
     }
 
+    // Map ChapterId => "Chương X: tên" để hiện link chương dưới mỗi bình luận
     private async Task LoadChapterTitlesAsync()
     {
         var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
@@ -220,6 +225,7 @@
         }
     }
 
+    // Tải thêm bình luận của cả bộ truyện
     private async Task LoadMoreCommentsAsync()
     {
         _commentsLoading = true;
@@ -239,6 +245,7 @@
     private int StarCount(int star) =>
         _summary?.Distribution.TryGetValue(star, out var count) == true ? count : 0;
 
+    // Độ dài thanh phân bố = số lượt mức sao / tổng lượt
     private double Percent(int count) =>
         _summary is null || _summary.TotalRatings == 0 ? 0 : count * 100.0 / _summary.TotalRatings;
 

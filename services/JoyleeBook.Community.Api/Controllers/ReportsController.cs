@@ -6,9 +6,11 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Controllers;
 
+// API cho kiểm duyệt viên: /api/reports (Gateway route reports => Community)
 [Route("api/reports")]
 public class ReportsController(ICommentReportService reportService) : BaseApiController
 {
+    // Chỉ Admin/Censor: danh sách báo cáo bình luận, ?status=Pending để lọc
     [HttpGet("comments")]
     [Authorize(Roles = "Admin,Censor")]
     [ProducesResponseType(typeof(PagedResponse<CommentReportResponse>), StatusCodes.Status200OK)]

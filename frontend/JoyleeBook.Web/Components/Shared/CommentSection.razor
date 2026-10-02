@@ -188,8 +188,10 @@
     private Guid? _reportingId;
     private string _reportReason = string.Empty;
 
+    // Theo dõi đăng nhập/đăng xuất để vẽ lại nút bấm
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
 
+    // Phiên đăng nhập nằm ở trình duyệt nên chỉ đọc được sau lần render đầu
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -198,6 +200,7 @@
         StateHasChanged();
     }
 
+    // Đổi sang chương khác => tải lại bình luận từ đầu
     protected override async Task OnParametersSetAsync()
     {
         if (ChapterId == _loadedChapterId) return;
@@ -217,6 +220,7 @@
         await LoadMoreAsync();
     }
 
+    // Tải trang kế tiếp và nối vào danh sách (nút "Xem thêm")
     private async Task LoadMoreAsync()
     {
         _loading = true;
@@ -240,6 +244,7 @@
         _loading = false;
     }
 
+    // Gửi bình luận mới, thành công thì chèn lên đầu danh sách
     private async Task SubmitAsync()
     {
         var content = _newContent.Trim();
@@ -262,6 +267,7 @@
         }
     }
 
+    // Bật chế độ sửa inline cho 1 bình luận
     private void StartEdit(CommentResponse comment)
     {
         CancelReport();
@@ -275,6 +281,7 @@
         _editContent = string.Empty;
     }
 
+    // Lưu nội dung đã sửa, thay bình luận cũ trong danh sách
     private async Task SaveEditAsync(CommentResponse comment)
     {
         var content = _editContent.Trim();
@@ -297,6 +304,7 @@
         }
     }
 
+    // Hỏi xác nhận bằng JoyleeDialog rồi mới xóa
     private async Task DeleteAsync(CommentResponse comment)
     {
         var parameters = new DialogParameters
@@ -325,6 +333,7 @@
         }
     }
 
+    // Mở ô nhập lý do báo cáo
     private void StartReport(CommentResponse comment)
     {
         CancelEdit();
@@ -338,6 +347,7 @@
         _reportReason = string.Empty;
     }
 
+    // Gửi báo cáo; 409 nghĩa là đã báo cáo trước đó
     private async Task SubmitReportAsync(CommentResponse comment)
     {
         var reason = _reportReason.Trim();

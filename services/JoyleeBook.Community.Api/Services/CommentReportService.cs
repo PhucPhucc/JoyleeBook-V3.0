@@ -7,6 +7,7 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Services;
 
+// Service: nghiệp vụ báo cáo bình luận vi phạm
 public class CommentReportService(
     ICommentRepository commentRepository,
     ICommentReportRepository reportRepository) : ICommentReportService
@@ -14,12 +15,14 @@ public class CommentReportService(
     private const int MaxReasonLength = 500;
     private const int MaxPageSize = 50;
 
+    // US-41: báo cáo bình luận
     public async Task<Result<CommentReportResponse>> ReportAsync(
         Guid commentId,
         ReportCommentRequest request,
         Guid reporterUserId,
         CancellationToken cancellationToken = default)
     {
+        // Lý do bắt buộc, tối đa 500 ký tự
         var reason = request.Reason?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(reason))
         {
@@ -33,6 +36,7 @@ public class CommentReportService(
                 Error.Validation("Report.ReasonTooLong", $"Lý do báo cáo tối đa {MaxReasonLength} ký tự."));
         }
 
+        // Bình luận phải tồn tại
         var comment = await commentRepository.GetByIdAsync(commentId, cancellationToken);
         if (comment is null)
         {
@@ -40,18 +44,21 @@ public class CommentReportService(
                 Error.NotFound("Comment.NotFound", "Không tìm thấy bình luận."));
         }
 
+        // Không được tự báo cáo bình luận của mình
         if (comment.UserId == reporterUserId)
         {
             return Result<CommentReportResponse>.Failure(
                 Error.Validation("Report.OwnComment", "Bạn không thể báo cáo bình luận của chính mình."));
         }
 
+        // Đã báo cáo rồi => 409 Conflict
         if (await reportRepository.ExistsAsync(commentId, reporterUserId, cancellationToken))
         {
             return Result<CommentReportResponse>.Failure(
                 Error.Conflict("Report.Duplicate", "Bạn đã báo cáo bình luận này rồi."));
         }
 
+        // Tạo báo cáo ở trạng thái Pending chờ kiểm duyệt
         var report = new CommentReport
         {
             Id = Guid.NewGuid(),
@@ -69,6 +76,7 @@ public class CommentReportService(
         return Result<CommentReportResponse>.Success(MapToResponse(report));
     }
 
+    // Kiểm duyệt viên xem danh sách báo cáo, có lọc trạng thái
     public async Task<Result<PagedResponse<CommentReportResponse>>> GetReportsAsync(
         CommentReportStatus? status,
         int page,
@@ -85,6 +93,7 @@ public class CommentReportService(
             new PagedResponse<CommentReportResponse>(items.Select(MapToResponse).ToList(), page, pageSize, totalCount, totalPages));
     }
 
+    // Entity => DTO, kèm thông tin bình luận bị báo cáo
     private static CommentReportResponse MapToResponse(CommentReport r) =>
         new(
             r.Id,

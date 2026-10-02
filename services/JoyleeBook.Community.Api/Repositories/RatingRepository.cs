@@ -6,25 +6,31 @@ using JoyleeBook.Community.Api.Repositories.Interfaces;
 
 namespace JoyleeBook.Community.Api.Repositories;
 
+// Repository: chỉ truy cập DB bảng Ratings, không chứa nghiệp vụ
 public class RatingRepository(CommunityDbContext context) : IRatingRepository
 {
+    // Tìm đánh giá của 1 user cho 1 truyện (có tracking để còn sửa/xóa)
     public async Task<Rating?> GetByUserAndStoryAsync(Guid storyId, Guid userId, CancellationToken cancellationToken = default)
     {
         return await context.Ratings
             .FirstOrDefaultAsync(r => r.StoryId == storyId && r.UserId == userId, cancellationToken);
     }
 
+    // Thống kê đánh giá của 1 truyện
     public async Task<StoryRatingSummaryResponse> GetSummaryByStoryAsync(Guid storyId, CancellationToken cancellationToken = default)
     {
+        // GROUP BY Score ngay trong SQL => { số sao: số lượt }
         var counts = await context.Ratings
             .Where(r => r.StoryId == storyId)
             .GroupBy(r => r.Score)
             .Select(g => new { Score = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Score, x => x.Count, cancellationToken);
 
+        // Đủ 5 mức sao, mức nào không có lượt thì = 0
         var distribution = Enumerable.Range(1, 5)
             .ToDictionary(score => score, score => counts.GetValueOrDefault(score));
 
+        // Tổng lượt và điểm trung bình (làm tròn 1 chữ số)
         var total = distribution.Values.Sum();
         var average = total > 0
             ? Math.Round(distribution.Sum(d => d.Key * d.Value) / (double)total, 1)
@@ -33,6 +39,7 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
         return new StoryRatingSummaryResponse(storyId, average, total, distribution);
     }
 
+    // Add/Update/Delete chỉ đánh dấu thay đổi, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(Rating rating, CancellationToken cancellationToken = default)
     {
         await context.Ratings.AddAsync(rating, cancellationToken);
@@ -48,6 +55,7 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
         context.Ratings.Remove(rating);
     }
 
+    // Ghi mọi thay đổi xuống DB trong 1 transaction
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return await context.SaveChangesAsync(cancellationToken);

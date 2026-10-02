@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.Community.Api.Authentication;
 
+// Handler xác thực: biến header do Gateway gửi thành User (ClaimsPrincipal) cho controller dùng
 public sealed class GatewayHeaderAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -17,6 +18,7 @@ public sealed class GatewayHeaderAuthenticationHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        // Không có X-User-Id => khách (NoResult), endpoint [Authorize] sẽ trả 401
         if (!Request.Headers.TryGetValue(HeaderUserId, out var userIdValues) ||
             string.IsNullOrWhiteSpace(userIdValues.FirstOrDefault()))
         {
@@ -24,11 +26,13 @@ public sealed class GatewayHeaderAuthenticationHandler(
         }
 
         var userId = userIdValues.First()!;
+        // X-User-Id phải là GUID hợp lệ
         if (!Guid.TryParse(userId, out _))
         {
             return Task.FromResult(AuthenticateResult.Fail("Header X-User-Id không phải định dạng GUID hợp lệ."));
         }
 
+        // Tạo các claim: Id, Role, Name để controller đọc qua User
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, userId),
@@ -47,6 +51,7 @@ public sealed class GatewayHeaderAuthenticationHandler(
             claims.Add(new Claim(ClaimTypes.Name, nameValues.First()!));
         }
 
+        // Gói claims thành ticket => request được coi là đã đăng nhập
         var identity = new ClaimsIdentity(claims, SchemeName);
         var principal = new ClaimsPrincipal(identity);
         var ticket = new AuthenticationTicket(principal, SchemeName);

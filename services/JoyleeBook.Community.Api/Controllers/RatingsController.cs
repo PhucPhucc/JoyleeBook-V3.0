@@ -6,9 +6,11 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Controllers;
 
+// API đánh giá: /api/ratings (Gateway route ratings => Community)
 [Route("api/ratings")]
 public class RatingsController(IRatingService ratingService) : BaseApiController
 {
+    // Công khai: thống kê đánh giá của truyện
     [HttpGet("story/{storyId:guid}")]
     [ProducesResponseType(typeof(StoryRatingSummaryResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -18,6 +20,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
         return HandleResult(result);
     }
 
+    // Cần đăng nhập: đánh giá của chính mình
     [HttpGet("story/{storyId:guid}/my-rating")]
     [Authorize]
     [ProducesResponseType(typeof(RatingResponse), StatusCodes.Status200OK)]
@@ -34,6 +37,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
         return HandleResult(result);
     }
 
+    // Cần đăng nhập: đánh giá (lần đầu tạo, lần sau cập nhật)
     [HttpPost]
     [Authorize]
     [ProducesResponseType(typeof(RatingResponse), StatusCodes.Status200OK)]
@@ -50,6 +54,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
         return HandleResult(result);
     }
 
+    // Cần đăng nhập: cập nhật điểm
     [HttpPut("story/{storyId:guid}")]
     [Authorize]
     [ProducesResponseType(typeof(RatingResponse), StatusCodes.Status200OK)]
@@ -70,6 +75,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
         return HandleResult(result);
     }
 
+    // Cần đăng nhập: xóa đánh giá của mình
     [HttpDelete("story/{storyId:guid}")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
