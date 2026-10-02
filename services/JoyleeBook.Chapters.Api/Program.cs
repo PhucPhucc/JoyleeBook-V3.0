@@ -10,7 +10,6 @@ using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.Repositories;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
 using JoyleeBook.Chapters.Api.Services;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment()
@@ -45,15 +44,19 @@ builder.Services.AddSwaggerGen(options =>
     options.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "JoyleeBook Chapters API",
-        Version = "v1"
+        Version = "v1",
+        Description = "Để gọi API có xác thực, mở Swagger qua Gateway tại /docs/chapters/swagger/index.html. " +
+            "Bearer token được xác thực tại Gateway; gọi trực tiếp Chapters với token sẽ trả 401."
     });
 
-    options.AddSecurityDefinition("GatewayUserId", new OpenApiSecurityScheme
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Name = GatewayHeaderAuthenticationHandler.HeaderUserId,
-        Type = SecuritySchemeType.ApiKey,
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực."
+        Description = "Chỉ nhập accessToken, không thêm tiền tố Bearer. Sử dụng Swagger qua Gateway."
     });
 
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
@@ -64,7 +67,7 @@ builder.Services.AddSwaggerGen(options =>
                 Reference = new OpenApiReference
                 {
                     Type = ReferenceType.SecurityScheme,
-                    Id = "GatewayUserId"
+                    Id = "Bearer"
                 }
             },
             Array.Empty<string>()

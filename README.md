@@ -144,6 +144,14 @@ curl -i http://localhost:5081/api/series
 
 Health API khác dùng `auth`, `chapters`, `library`, `comments`, `notifications`. Swagger Gateway dùng `/docs/<service>/swagger/index.html`, với service là authentication, series, chapters, library, community, notification; chỉ có trong Development.
 
+Để test tạo chapter bằng Swagger khi chạy local:
+
+1. Chạy Authentication, Chapters và Gateway; đăng nhập qua `POST http://localhost:5081/api/auth/sign-in` để lấy `accessToken`.
+2. Mở `http://localhost:5081/docs/chapters/swagger/index.html`, chọn **Authorize** và chỉ dán `accessToken` (không thêm `Bearer`).
+3. Gọi `POST /api/chapters` với `seriesId` của truyện cần thêm chương. Request URL phải là `http://localhost:5081/api/chapters`.
+
+Swagger tự gửi `Authorization: Bearer <accessToken>`; Gateway xác thực rồi chuyển danh tính sang Chapters. Swagger trực tiếp tại cổng `5103` không xác thực Bearer token, nên POST có token vẫn trả 401. Không nhập token vào `X-User-Id` hoặc tự gửi header danh tính. Hiện `CreateAsync` gán `AuthorId` từ người gọi nhưng chưa kiểm tra Series tồn tại hoặc thuộc người gọi; kiểm tra này cần được bổ sung qua HTTP tới Series.
+
 Khách xem truyện đã xuất bản; Author xem/sửa truyện của mình; Admin có quyền quản trị. Gateway kiểm tra JWT và trạng thái tài khoản/token với Authentication, loại bỏ header danh tính do client tự gửi. Series kiểm tra role/ownership nhưng hiện tin header từ caller trực tiếp: đây là lỗi cần sửa riêng, không phải ranh giới xác thực đã an toàn.
 
 <a id="code-first"></a>

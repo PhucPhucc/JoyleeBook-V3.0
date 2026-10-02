@@ -4,16 +4,19 @@ using JoyleeBook.Chapters.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace JoyleeBook.Chapters.Api.Data.Migrations
+namespace JoyleeBook.Chapters.Api.Migrations
 {
     [DbContext(typeof(ChaptersDbContext))]
-    partial class ChaptersDbContextModelSnapshot : ModelSnapshot
+    [Migration("20261002144303_InitChapter")]
+    partial class InitChapter
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
