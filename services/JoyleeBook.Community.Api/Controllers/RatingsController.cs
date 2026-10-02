@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.Community.Api.DTOs.Requests;
@@ -85,11 +84,5 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
 
         var result = await ratingService.DeleteRatingAsync(storyId, userId, cancellationToken);
         return HandleResult(result);
-    }
-
-    private bool TryGetCurrentUserId(out Guid currentUserId)
-    {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(userId, out currentUserId);
     }
 }

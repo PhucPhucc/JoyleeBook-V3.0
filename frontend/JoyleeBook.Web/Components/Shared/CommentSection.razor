@@ -1,0 +1,382 @@
+@implements IDisposable
+@inject ICommentService CommentService
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Comment
+
+<section class="comment-section" aria-labelledby="comment-heading">
+    <h2 id="comment-heading" class="comment-heading">
+        <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" Size="Size.Small" />
+        <span>Bình luận</span>
+        <span class="comment-count">@_totalCount</span>
+    </h2>
+
+    @if (AuthenticationService.IsSignedIn)
+    {
+        <div class="comment-composer">
+            <MudTextField @bind-Value="_newContent"
+                          Placeholder="Chia sẻ cảm nghĩ của bạn về chương này..."
+                          Variant="Variant.Outlined"
+                          Lines="3"
+                          MaxLength="@MaxContentLength"
+                          Counter="@MaxContentLength"
+                          Immediate="true"
+                          Disabled="_submitting" />
+            <div class="comment-composer-actions">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Send"
+                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_newContent))"
+                           OnClick="SubmitAsync">
+                    Gửi bình luận
+                </MudButton>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="comment-signin">
+            <span>Đăng nhập để tham gia bình luận.</span>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="GoToLogin">
+                Đăng nhập
+            </MudButton>
+        </div>
+    }
+
+    @if (_loading && _comments.Count == 0)
+    {
+        @for (var i = 0; i < 3; i++)
+        {
+            <div class="comment-item">
+                <MudSkeleton SkeletonType="SkeletonType.Circle" Width="36px" Height="36px" />
+                <div class="comment-body">
+                    <MudSkeleton Width="30%" Height="1rem" />
+                    <MudSkeleton Width="90%" Height="1rem" />
+                </div>
+            </div>
+        }
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="Không tải được bình luận"
+                        Description="@_error"
+                        OnRetry="ReloadAsync" />
+    }
+    else if (_comments.Count == 0)
+    {
+        <p class="comment-empty">Chưa có bình luận nào. Hãy là người đầu tiên!</p>
+    }
+    else
+    {
+        <ul class="comment-list">
+            @foreach (var comment in _comments)
+            {
+                var isOwner = AuthenticationService.UserId == comment.UserId;
+                <li class="comment-item" @key="comment.Id">
+                    <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(comment.Username)</MudAvatar>
+                    <div class="comment-body">
+                        <div class="comment-meta">
+                            <strong>@comment.Username</strong>
+                            <span>@comment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                            @if (comment.IsEdited)
+                            {
+                                <span class="comment-edited">(đã chỉnh sửa)</span>
+                            }
+                        </div>
+
+                        @if (_editingId == comment.Id)
+                        {
+                            <MudTextField @bind-Value="_editContent"
+                                          Variant="Variant.Outlined"
+                                          Lines="3"
+                                          MaxLength="@MaxContentLength"
+                                          Counter="@MaxContentLength"
+                                          Immediate="true"
+                                          Disabled="_submitting" />
+                            <div class="comment-inline-actions">
+                                <MudButton Size="Size.Small" OnClick="CancelEdit" Disabled="_submitting">Hủy</MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_editContent))"
+                                           OnClick="() => SaveEditAsync(comment)">
+                                    Lưu
+                                </MudButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="comment-content">@comment.Content</p>
+                        }
+
+                        @if (_reportingId == comment.Id)
+                        {
+                            <MudTextField @bind-Value="_reportReason"
+                                          Label="Lý do báo cáo"
+                                          Placeholder="Ví dụ: spam, ngôn từ xúc phạm, tiết lộ nội dung..."
+                                          Variant="Variant.Outlined"
+                                          Lines="2"
+                                          MaxLength="@MaxReasonLength"
+                                          Counter="@MaxReasonLength"
+                                          Immediate="true"
+                                          Disabled="_submitting" />
+                            <div class="comment-inline-actions">
+                                <MudButton Size="Size.Small" OnClick="CancelReport" Disabled="_submitting">Hủy</MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Warning"
+                                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_reportReason))"
+                                           OnClick="() => SubmitReportAsync(comment)">
+                                    Gửi báo cáo
+                                </MudButton>
+                            </div>
+                        }
+
+                        @if (AuthenticationService.IsSignedIn && _editingId != comment.Id && _reportingId != comment.Id)
+                        {
+                            <div class="comment-actions">
+                                @if (isOwner)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => StartEdit(comment)">Sửa</MudButton>
+                                }
+                                @if (isOwner || IsModerator)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="() => DeleteAsync(comment)">Xóa</MudButton>
+                                }
+                                @if (!isOwner)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Flag" OnClick="() => StartReport(comment)">Báo cáo</MudButton>
+                                }
+                            </div>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (_page < _totalPages)
+        {
+            <div class="comment-more">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_loading" OnClick="LoadMoreAsync">
+                    @(_loading ? "Đang tải..." : "Xem thêm bình luận")
+                </MudButton>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private const int MaxContentLength = 1000;
+    private const int MaxReasonLength = 500;
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired] public Guid ChapterId { get; set; }
+
+    private readonly List<CommentResponse> _comments = [];
+    private Guid _loadedChapterId;
+    private int _page;
+    private int _totalPages;
+    private int _totalCount;
+    private bool _loading;
+    private bool _submitting;
+    private string? _error;
+    private string _newContent = string.Empty;
+    private Guid? _editingId;
+    private string _editContent = string.Empty;
+    private Guid? _reportingId;
+    private string _reportReason = string.Empty;
+
+    private bool IsModerator => AuthenticationService.Role is UserRoles.Admin or UserRoles.Censor;
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        StateHasChanged();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ChapterId == _loadedChapterId) return;
+
+        _loadedChapterId = ChapterId;
+        CancelEdit();
+        CancelReport();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _comments.Clear();
+        _page = 0;
+        _totalPages = 0;
+        _totalCount = 0;
+        await LoadMoreAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        var nextPage = _page + 1;
+        var response = await CommentService.GetByChapterAsync(ChapterId, nextPage, PageSize);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var knownIds = _comments.Select(c => c.Id).ToHashSet();
+            _comments.AddRange(response.Data.Items.Where(c => !knownIds.Contains(c.Id)));
+            _page = response.Data.Page;
+            _totalPages = response.Data.TotalPages;
+            _totalCount = response.Data.TotalCount;
+        }
+        else if (_comments.Count == 0)
+        {
+            _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+        }
+
+        _loading = false;
+    }
+
+    private async Task SubmitAsync()
+    {
+        var content = _newContent.Trim();
+        if (string.IsNullOrEmpty(content)) return;
+
+        _submitting = true;
+        var response = await CommentService.CreateAsync(ChapterId, content);
+        _submitting = false;
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _comments.Insert(0, response.Data);
+            _totalCount++;
+            _newContent = string.Empty;
+            Snackbar.Add("Đã đăng bình luận.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể đăng bình luận.", Severity.Warning);
+        }
+    }
+
+    private void StartEdit(CommentResponse comment)
+    {
+        CancelReport();
+        _editingId = comment.Id;
+        _editContent = comment.Content;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editContent = string.Empty;
+    }
+
+    private async Task SaveEditAsync(CommentResponse comment)
+    {
+        var content = _editContent.Trim();
+        if (string.IsNullOrEmpty(content)) return;
+
+        _submitting = true;
+        var response = await CommentService.UpdateAsync(comment.Id, content);
+        _submitting = false;
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var index = _comments.FindIndex(c => c.Id == comment.Id);
+            if (index >= 0) _comments[index] = response.Data;
+            CancelEdit();
+            Snackbar.Add("Đã cập nhật bình luận.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể cập nhật bình luận.", Severity.Warning);
+        }
+    }
+
+    private async Task DeleteAsync(CommentResponse comment)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = "Bình luận sẽ bị xóa vĩnh viễn. Bạn có chắc chắn?",
+            [nameof(JoyleeDialog.SubmitText)] = "Xóa",
+            [nameof(JoyleeDialog.SubmitColor)] = Color.Error,
+            [nameof(JoyleeDialog.Icon)] = Icons.Material.Outlined.Delete,
+            [nameof(JoyleeDialog.IconColor)] = Color.Error
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>("Xóa bình luận", parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        var response = await CommentService.DeleteAsync(comment.Id);
+        if (response.IsSuccess)
+        {
+            _comments.RemoveAll(c => c.Id == comment.Id);
+            _totalCount = Math.Max(0, _totalCount - 1);
+            Snackbar.Add("Đã xóa bình luận.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể xóa bình luận.", Severity.Warning);
+        }
+    }
+
+    private void StartReport(CommentResponse comment)
+    {
+        CancelEdit();
+        _reportingId = comment.Id;
+        _reportReason = string.Empty;
+    }
+
+    private void CancelReport()
+    {
+        _reportingId = null;
+        _reportReason = string.Empty;
+    }
+
+    private async Task SubmitReportAsync(CommentResponse comment)
+    {
+        var reason = _reportReason.Trim();
+        if (string.IsNullOrEmpty(reason)) return;
+
+        _submitting = true;
+        var response = await CommentService.ReportAsync(comment.Id, reason);
+        _submitting = false;
+
+        if (response.IsSuccess)
+        {
+            CancelReport();
+            Snackbar.Add("Đã gửi báo cáo. Kiểm duyệt viên sẽ xem xét bình luận này.", Severity.Success);
+        }
+        else if (response.StatusCode == 409)
+        {
+            CancelReport();
+            Snackbar.Add("Bạn đã báo cáo bình luận này rồi.", Severity.Info);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể gửi báo cáo.", Severity.Warning);
+        }
+    }
+
+    private void GoToLogin()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}");
+    }
+
+    private static string Initial(string username) =>
+        string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
+
+    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

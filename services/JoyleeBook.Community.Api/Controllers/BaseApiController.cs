@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.Community.Api.Common;
 
@@ -6,6 +7,12 @@ namespace JoyleeBook.Community.Api.Controllers;
 [ApiController]
 public abstract class BaseApiController : ControllerBase
 {
+    protected bool TryGetCurrentUserId(out Guid currentUserId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(userId, out currentUserId);
+    }
+
     protected ActionResult HandleResult<T>(Result<T> result)
     {
         if (result.IsSuccess)
