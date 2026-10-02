@@ -12,22 +12,28 @@ public class CommentService(ICommentRepository commentRepository) : ICommentServ
     private const int MaxContentLength = 1000;
     private const int MaxPageSize = 50;
 
-    public async Task<Result<PagedResponse<CommentResponse>>> GetByChapterAsync(
-        Guid chapterId,
+    public async Task<Result<PagedResponse<CommentResponse>>> GetPageAsync(
+        Guid? seriesId,
+        Guid? chapterId,
         int page,
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        if (chapterId == Guid.Empty)
+        if (seriesId.GetValueOrDefault() == Guid.Empty && chapterId.GetValueOrDefault() == Guid.Empty)
         {
             return Result<PagedResponse<CommentResponse>>.Failure(
-                Error.Validation("Comment.InvalidChapterId", "Mã chương không hợp lệ."));
+                Error.Validation("Comment.MissingFilter", "Cần cung cấp mã bộ truyện hoặc mã chương."));
         }
 
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var (items, totalCount) = await commentRepository.GetPageByChapterAsync(chapterId, page, pageSize, cancellationToken);
+        var (items, totalCount) = await commentRepository.GetPageAsync(
+            seriesId == Guid.Empty ? null : seriesId,
+            chapterId == Guid.Empty ? null : chapterId,
+            page,
+            pageSize,
+            cancellationToken);
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
         return Result<PagedResponse<CommentResponse>>.Success(
@@ -40,10 +46,10 @@ public class CommentService(ICommentRepository commentRepository) : ICommentServ
         string username,
         CancellationToken cancellationToken = default)
     {
-        if (request.ChapterId == Guid.Empty)
+        if (request.SeriesId == Guid.Empty || request.ChapterId == Guid.Empty)
         {
             return Result<CommentResponse>.Failure(
-                Error.Validation("Comment.InvalidChapterId", "Mã chương không hợp lệ."));
+                Error.Validation("Comment.InvalidTarget", "Mã bộ truyện hoặc mã chương không hợp lệ."));
         }
 
         var content = request.Content?.Trim() ?? string.Empty;
@@ -57,6 +63,7 @@ public class CommentService(ICommentRepository commentRepository) : ICommentServ
         var comment = new Comment
         {
             Id = Guid.NewGuid(),
+            SeriesId = request.SeriesId,
             ChapterId = request.ChapterId,
             UserId = userId,
             Username = string.IsNullOrWhiteSpace(username) ? "Người dùng" : username.Trim(),
@@ -147,5 +154,5 @@ public class CommentService(ICommentRepository commentRepository) : ICommentServ
     }
 
     private static CommentResponse MapToResponse(Comment c) =>
-        new(c.Id, c.ChapterId, c.UserId, c.Username, c.Content, c.CreatedAt, c.UpdatedAt, c.UpdatedAt > c.CreatedAt);
+        new(c.Id, c.SeriesId, c.ChapterId, c.UserId, c.Username, c.Content, c.CreatedAt, c.UpdatedAt, c.UpdatedAt > c.CreatedAt);
 }

@@ -7,6 +7,17 @@ namespace JoyleeBook.Web.Services;
 
 public class CommentService(IApiClient apiClient) : ICommentService
 {
+    public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(
+        Guid seriesId,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.GetAsync<PagedResponse<CommentResponse>>(
+            $"/api/comments?seriesId={seriesId}&page={page}&pageSize={pageSize}",
+            cancellationToken);
+    }
+
     public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetByChapterAsync(
         Guid chapterId,
         int page = 1,
@@ -19,13 +30,14 @@ public class CommentService(IApiClient apiClient) : ICommentService
     }
 
     public async Task<ApiResponse<CommentResponse>> CreateAsync(
+        Guid seriesId,
         Guid chapterId,
         string content,
         CancellationToken cancellationToken = default)
     {
         return await apiClient.PostAsync<CommentResponse>(
             "/api/comments",
-            new CreateCommentRequest(chapterId, content),
+            new CreateCommentRequest(seriesId, chapterId, content),
             cancellationToken);
     }
 

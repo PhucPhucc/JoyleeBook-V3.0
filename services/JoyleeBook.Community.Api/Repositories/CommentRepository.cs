@@ -12,15 +12,24 @@ public class CommentRepository(CommunityDbContext context) : ICommentRepository
         return await context.Comments.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
-    public async Task<(IReadOnlyList<Comment> Items, int TotalCount)> GetPageByChapterAsync(
-        Guid chapterId,
+    public async Task<(IReadOnlyList<Comment> Items, int TotalCount)> GetPageAsync(
+        Guid? seriesId,
+        Guid? chapterId,
         int page,
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = context.Comments
-            .AsNoTracking()
-            .Where(c => c.ChapterId == chapterId);
+        var query = context.Comments.AsNoTracking();
+
+        if (seriesId.HasValue)
+        {
+            query = query.Where(c => c.SeriesId == seriesId.Value);
+        }
+
+        if (chapterId.HasValue)
+        {
+            query = query.Where(c => c.ChapterId == chapterId.Value);
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query

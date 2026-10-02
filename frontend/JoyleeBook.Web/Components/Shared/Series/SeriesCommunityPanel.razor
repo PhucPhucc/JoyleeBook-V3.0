@@ -1,0 +1,258 @@
+@implements IDisposable
+@inject IRatingService RatingService
+@inject ICommentService CommentService
+@inject IChapterService ChapterService
+@inject IAuthenticationService AuthenticationService
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Comment
+@using JoyleeBook.Web.Models.Rating
+
+<div class="community-panel">
+    <section class="rating-card" aria-labelledby="rating-title">
+        <h3 id="rating-title" class="panel-title">Đánh giá</h3>
+        <div class="rating-overview">
+            <div class="rating-score">
+                <strong>@(_summary?.TotalRatings > 0 ? _summary.AverageRating.ToString("0.0") : "—")</strong>
+                <MudRating SelectedValue="@RoundedAverage" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
+                <span>@(_summary?.TotalRatings ?? 0) lượt đánh giá</span>
+            </div>
+            <ul class="rating-bars">
+                @for (var star = 5; star >= 1; star--)
+                {
+                    var count = StarCount(star);
+                    <li>
+                        <span class="rating-bar-label">@star ★</span>
+                        <MudProgressLinear Value="@Percent(count)" Color="Color.Warning" Rounded="true" Size="Size.Small" Class="rating-bar" />
+                        <span class="rating-bar-count">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @if (AuthenticationService.IsSignedIn)
+        {
+            <div class="my-rating">
+                <span>Đánh giá của bạn:</span>
+                <MudRating SelectedValue="@_myScore"
+                           SelectedValueChanged="RateAsync"
+                           MaxValue="5"
+                           Size="Size.Medium"
+                           Color="Color.Warning"
+                           Disabled="_ratingBusy" />
+                @if (_myScore > 0)
+                {
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Text"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Outlined.Delete"
+                               Disabled="_ratingBusy"
+                               OnClick="DeleteRatingAsync">
+                        Xóa đánh giá
+                    </MudButton>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="panel-hint">Đăng nhập để đánh giá bộ truyện này.</p>
+        }
+    </section>
+
+    <section class="discussion" aria-labelledby="discussion-title">
+        <h3 id="discussion-title" class="panel-title">Thảo luận gần đây</h3>
+        <p class="panel-hint">Bình luận được viết ở cuối mỗi chương.</p>
+
+        @if (_commentsLoading && _comments.Count == 0)
+        {
+            @for (var i = 0; i < 3; i++)
+            {
+                <MudSkeleton Width="100%" Height="3rem" Class="mb-2" />
+            }
+        }
+        else if (_comments.Count == 0)
+        {
+            <p class="discussion-empty">Chưa có bình luận nào cho bộ truyện này.</p>
+        }
+        else
+        {
+            <ul class="discussion-list">
+                @foreach (var comment in _comments)
+                {
+                    <li class="discussion-item" @key="comment.Id">
+                        <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(comment.Username)</MudAvatar>
+                        <div class="discussion-body">
+                            <div class="discussion-meta">
+                                <strong>@comment.Username</strong>
+                                <span>@comment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                                @if (comment.IsEdited)
+                                {
+                                    <span class="discussion-edited">(đã chỉnh sửa)</span>
+                                }
+                            </div>
+                            <p class="discussion-content">@comment.Content</p>
+                            <a class="discussion-chapter" href="@($"/series/{SeriesId}/chapters/{comment.ChapterId}")">
+                                @ChapterLabel(comment.ChapterId)
+                            </a>
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            @if (_page < _totalPages)
+            {
+                <div class="discussion-more">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_commentsLoading" OnClick="LoadMoreCommentsAsync">
+                        @(_commentsLoading ? "Đang tải..." : "Xem thêm bình luận")
+                    </MudButton>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    private const int PageSize = 10;
+
+    [Parameter, EditorRequired] public Guid SeriesId { get; set; }
+    [Parameter] public EventCallback OnRatingChanged { get; set; }
+
+    private StoryRatingSummaryResponse? _summary;
+    private int _myScore;
+    private bool _ratingBusy;
+
+    private readonly List<CommentResponse> _comments = [];
+    private readonly Dictionary<Guid, string> _chapterTitles = [];
+    private int _page;
+    private int _totalPages;
+    private bool _commentsLoading;
+
+    private int RoundedAverage => _summary is null ? 0 : (int)Math.Round(_summary.AverageRating);
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(LoadSummaryAsync(), LoadChapterTitlesAsync(), LoadMoreCommentsAsync());
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        await LoadMyRatingAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        var response = await RatingService.GetStoryRatingSummaryAsync(SeriesId);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _summary = response.Data;
+        }
+    }
+
+    private async Task LoadMyRatingAsync()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _myScore = 0;
+            return;
+        }
+
+        var response = await RatingService.GetMyRatingAsync(SeriesId);
+        _myScore = response.IsSuccess && response.Data is not null ? response.Data.Score : 0;
+    }
+
+    private async Task RateAsync(int score)
+    {
+        if (score is < 1 or > 5 || _ratingBusy) return;
+
+        var previous = _myScore;
+        _myScore = score;
+        _ratingBusy = true;
+
+        var response = await RatingService.RateStoryAsync(SeriesId, score);
+        _ratingBusy = false;
+
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
+            await LoadSummaryAsync();
+            await OnRatingChanged.InvokeAsync();
+        }
+        else
+        {
+            _myScore = previous;
+            Snackbar.Add(response.ErrorMessage ?? "Không thể gửi đánh giá.", Severity.Warning);
+        }
+    }
+
+    private async Task DeleteRatingAsync()
+    {
+        _ratingBusy = true;
+        var response = await RatingService.DeleteRatingAsync(SeriesId);
+        _ratingBusy = false;
+
+        if (response.IsSuccess)
+        {
+            _myScore = 0;
+            Snackbar.Add("Đã xóa đánh giá của bạn.", Severity.Success);
+            await LoadSummaryAsync();
+            await OnRatingChanged.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể xóa đánh giá.", Severity.Warning);
+        }
+    }
+
+    private async Task LoadChapterTitlesAsync()
+    {
+        var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            foreach (var chapter in response.Data.Items)
+            {
+                _chapterTitles[chapter.Id] = $"Chương {chapter.SortOrder}: {chapter.Title}";
+            }
+        }
+    }
+
+    private async Task LoadMoreCommentsAsync()
+    {
+        _commentsLoading = true;
+
+        var response = await CommentService.GetBySeriesAsync(SeriesId, _page + 1, PageSize);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var knownIds = _comments.Select(c => c.Id).ToHashSet();
+            _comments.AddRange(response.Data.Items.Where(c => !knownIds.Contains(c.Id)));
+            _page = response.Data.Page;
+            _totalPages = response.Data.TotalPages;
+        }
+
+        _commentsLoading = false;
+    }
+
+    private int StarCount(int star) =>
+        _summary?.Distribution.TryGetValue(star, out var count) == true ? count : 0;
+
+    private double Percent(int count) =>
+        _summary is null || _summary.TotalRatings == 0 ? 0 : count * 100.0 / _summary.TotalRatings;
+
+    private string ChapterLabel(Guid chapterId) =>
+        _chapterTitles.TryGetValue(chapterId, out var title) ? title : "Xem chương";
+
+    private static string Initial(string username) =>
+        string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadMyRatingAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

@@ -142,12 +142,9 @@
                                 @if (isOwner)
                                 {
                                     <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => StartEdit(comment)">Sửa</MudButton>
-                                }
-                                @if (isOwner || IsModerator)
-                                {
                                     <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="() => DeleteAsync(comment)">Xóa</MudButton>
                                 }
-                                @if (!isOwner)
+                                else
                                 {
                                     <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Flag" OnClick="() => StartReport(comment)">Báo cáo</MudButton>
                                 }
@@ -174,6 +171,7 @@
     private const int MaxReasonLength = 500;
     private const int PageSize = 10;
 
+    [Parameter, EditorRequired] public Guid SeriesId { get; set; }
     [Parameter, EditorRequired] public Guid ChapterId { get; set; }
 
     private readonly List<CommentResponse> _comments = [];
@@ -189,8 +187,6 @@
     private string _editContent = string.Empty;
     private Guid? _reportingId;
     private string _reportReason = string.Empty;
-
-    private bool IsModerator => AuthenticationService.Role is UserRoles.Admin or UserRoles.Censor;
 
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
 
@@ -250,7 +246,7 @@
         if (string.IsNullOrEmpty(content)) return;
 
         _submitting = true;
-        var response = await CommentService.CreateAsync(ChapterId, content);
+        var response = await CommentService.CreateAsync(SeriesId, ChapterId, content);
         _submitting = false;
 
         if (response.IsSuccess && response.Data is not null)

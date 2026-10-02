@@ -68,6 +68,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
             entity.HasIndex(c => new { c.ChapterId, c.CreatedAt })
                 .HasDatabaseName("IX_Comments_ChapterId_CreatedAt");
+
+            entity.HasIndex(c => new { c.SeriesId, c.CreatedAt })
+                .HasDatabaseName("IX_Comments_SeriesId_CreatedAt");
         });
 
         modelBuilder.Entity<CommentReport>(entity =>

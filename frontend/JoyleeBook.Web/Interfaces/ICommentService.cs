@@ -5,8 +5,9 @@ namespace JoyleeBook.Web.Interfaces;
 
 public interface ICommentService
 {
+    Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(Guid seriesId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
     Task<ApiResponse<PagedResponse<CommentResponse>>> GetByChapterAsync(Guid chapterId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
-    Task<ApiResponse<CommentResponse>> CreateAsync(Guid chapterId, string content, CancellationToken cancellationToken = default);
+    Task<ApiResponse<CommentResponse>> CreateAsync(Guid seriesId, Guid chapterId, string content, CancellationToken cancellationToken = default);
     Task<ApiResponse<CommentResponse>> UpdateAsync(Guid commentId, string content, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> DeleteAsync(Guid commentId, CancellationToken cancellationToken = default);
     Task<ApiResponse<CommentReportResponse>> ReportAsync(Guid commentId, string reason, CancellationToken cancellationToken = default);

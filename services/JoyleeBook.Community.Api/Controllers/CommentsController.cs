@@ -17,13 +17,14 @@ public class CommentsController(
     [HttpGet]
     [ProducesResponseType(typeof(PagedResponse<CommentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult> GetByChapter(
-        [FromQuery] Guid chapterId,
+    public async Task<ActionResult> GetComments(
+        [FromQuery] Guid? seriesId,
+        [FromQuery] Guid? chapterId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        var result = await commentService.GetByChapterAsync(chapterId, page, pageSize, cancellationToken);
+        var result = await commentService.GetPageAsync(seriesId, chapterId, page, pageSize, cancellationToken);
         return HandleResult(result);
     }
 

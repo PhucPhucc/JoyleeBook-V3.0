@@ -4,6 +4,8 @@ public class Comment
 {
     public Guid Id { get; set; }
 
+    public Guid SeriesId { get; set; }
+
     public Guid ChapterId { get; set; }
 
     public Guid UserId { get; set; }

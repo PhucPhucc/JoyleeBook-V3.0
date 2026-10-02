@@ -3,6 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace JoyleeBook.Community.Api.DTOs.Requests;
 
 public sealed record CreateCommentRequest(
+    [Required(ErrorMessage = "SeriesId là bắt buộc.")]
+    Guid SeriesId,
+
     [Required(ErrorMessage = "ChapterId là bắt buộc.")]
     Guid ChapterId,
 

@@ -39,6 +39,9 @@ namespace JoyleeBook.Community.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -54,6 +57,9 @@ namespace JoyleeBook.Community.Api.Data.Migrations
 
                     b.HasIndex("ChapterId", "CreatedAt")
                         .HasDatabaseName("IX_Comments_ChapterId_CreatedAt");
+
+                    b.HasIndex("SeriesId", "CreatedAt")
+                        .HasDatabaseName("IX_Comments_SeriesId_CreatedAt");
 
                     b.ToTable("Comments", (string)null);
                 });
