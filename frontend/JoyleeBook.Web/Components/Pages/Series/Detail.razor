@@ -2,7 +2,10 @@
 @implements IDisposable
 @inject ISeriesService SeriesService
 @inject IChapterService ChapterService
+@inject IRatingService RatingService
+@inject ISnackbar Snackbar
 @using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Models.Rating
 @using JoyleeBook.Web.Interfaces
 
 <PageTitle>@(_series is null ? "Chi tiết bộ truyện" : _series.Title) — JoyleeBook</PageTitle>
@@ -34,6 +37,31 @@ else if (_series is not null)
                 <div class="jl-badges">
                     <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
                     <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")</JoyleeStatusBadge>
+                </div>
+
+                <div class="d-flex flex-column gap-1 my-3">
+                    <div class="d-flex align-center gap-2">
+                        <MudRating SelectedValue="@_ratingDisplayValue" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
+                        <span style="font-weight: 600; font-size: 0.95rem;">
+                            @(_ratingSummary?.AverageRating > 0 ? _ratingSummary.AverageRating.ToString("0.0") : "Chưa có đánh giá")
+                        </span>
+                        @if (_ratingSummary?.TotalRatings > 0)
+                        {
+                            <span class="text-caption" style="color: var(--jl-color-text-subtle, #757575);">(@_ratingSummary.TotalRatings lượt đánh giá)</span>
+                        }
+                    </div>
+                    <div class="d-flex align-center gap-2">
+                        <span class="text-caption" style="color: var(--jl-color-text-subtle, #757575);">Đánh giá của bạn:</span>
+                        <MudRating SelectedValue="@_userScore"
+                                   SelectedValueChanged="OnUserRateChanged"
+                                   MaxValue="5"
+                                   Size="Size.Small"
+                                   Color="Color.Warning" />
+                        @if (_userScore > 0)
+                        {
+                            <span class="text-caption text-success font-weight-bold">(@_userScore★)</span>
+                        }
+                    </div>
                 </div>
                 <dl class="dates">
                     <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
@@ -226,6 +254,7 @@ else if (_series is not null)
                 if (_series is not null)
                 {
                     await LoadChapters();
+                    await LoadRatingAsync();
                 }
             }
         }
@@ -365,6 +394,55 @@ else if (_series is not null)
                 _chaptersLoadingMore = false;
                 StateHasChanged();
             }
+        }
+    }
+
+    private StoryRatingSummaryResponse? _ratingSummary;
+    private int _userScore = 0;
+    private int _ratingDisplayValue => _ratingSummary is not null && _ratingSummary.AverageRating > 0
+        ? (int)Math.Round(_ratingSummary.AverageRating)
+        : 0;
+
+    private async Task LoadRatingAsync()
+    {
+        try
+        {
+            var summaryRes = await RatingService.GetStoryRatingSummaryAsync(Id);
+            if (summaryRes.IsSuccess && summaryRes.Data is not null)
+            {
+                _ratingSummary = summaryRes.Data;
+            }
+
+            var myRatingRes = await RatingService.GetMyRatingAsync(Id);
+            if (myRatingRes.IsSuccess && myRatingRes.Data is not null)
+            {
+                _userScore = myRatingRes.Data.Score;
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private async Task OnUserRateChanged(int newScore)
+    {
+        if (newScore <= 0 || newScore > 5) return;
+        var oldScore = _userScore;
+        _userScore = newScore;
+        StateHasChanged();
+
+        var res = await RatingService.RateStoryAsync(Id, newScore);
+        if (res.IsSuccess)
+        {
+            Snackbar.Add("Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
+            await LoadRatingAsync();
+            StateHasChanged();
+        }
+        else
+        {
+            _userScore = oldScore;
+            Snackbar.Add(res.ErrorMessage ?? "Không thể gửi đánh giá. Vui lòng đăng nhập.", Severity.Warning);
+            StateHasChanged();
         }
     }
 }

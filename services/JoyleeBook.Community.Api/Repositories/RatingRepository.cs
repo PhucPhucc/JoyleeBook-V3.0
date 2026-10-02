@@ -1,0 +1,55 @@
+using Microsoft.EntityFrameworkCore;
+using JoyleeBook.Community.Api.Data;
+using JoyleeBook.Community.Api.DTOs.Responses;
+using JoyleeBook.Community.Api.Entities;
+using JoyleeBook.Community.Api.Repositories.Interfaces;
+
+namespace JoyleeBook.Community.Api.Repositories;
+
+public class RatingRepository(CommunityDbContext context) : IRatingRepository
+{
+    public async Task<Rating?> GetByUserAndStoryAsync(Guid storyId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.Ratings
+            .FirstOrDefaultAsync(r => r.StoryId == storyId && r.UserId == userId, cancellationToken);
+    }
+
+    public async Task<StoryRatingSummaryResponse> GetSummaryByStoryAsync(Guid storyId, CancellationToken cancellationToken = default)
+    {
+        var counts = await context.Ratings
+            .Where(r => r.StoryId == storyId)
+            .GroupBy(r => r.Score)
+            .Select(g => new { Score = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Score, x => x.Count, cancellationToken);
+
+        var distribution = Enumerable.Range(1, 5)
+            .ToDictionary(score => score, score => counts.GetValueOrDefault(score));
+
+        var total = distribution.Values.Sum();
+        var average = total > 0
+            ? Math.Round(distribution.Sum(d => d.Key * d.Value) / (double)total, 1)
+            : 0.0;
+
+        return new StoryRatingSummaryResponse(storyId, average, total, distribution);
+    }
+
+    public async Task AddAsync(Rating rating, CancellationToken cancellationToken = default)
+    {
+        await context.Ratings.AddAsync(rating, cancellationToken);
+    }
+
+    public void Update(Rating rating)
+    {
+        context.Ratings.Update(rating);
+    }
+
+    public void Delete(Rating rating)
+    {
+        context.Ratings.Remove(rating);
+    }
+
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.SaveChangesAsync(cancellationToken);
+    }
+}
