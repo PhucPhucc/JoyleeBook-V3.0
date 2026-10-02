@@ -1,4 +1,4 @@
-name: joyleebook
+﻿name: joyleebook
 services:
   sqlserver-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -148,6 +148,12 @@ services:
       authentication-migrations:
         condition: service_completed_successfully
     restart: "no"
+  media:
+    build:
+      context: .
+      dockerfile: services/Joyleebook.MediaService.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
   chapters-migrations:
     build:
       context: .

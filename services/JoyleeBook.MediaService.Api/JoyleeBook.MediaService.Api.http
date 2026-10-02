@@ -1,0 +1,6 @@
+@JoyleeBook.MediaService.Api_HostAddress = http://localhost:5193
+
+GET {{JoyleeBook.MediaService.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
