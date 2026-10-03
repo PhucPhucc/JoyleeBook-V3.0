@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Web.Interfaces;
@@ -181,5 +181,21 @@ public sealed class ApiClient(
         const string message = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
         snackbar.Add(message, Severity.Error);
         return ApiResponse<T>.Fail(message, 503);
+    }
+
+    public async Task<ApiResponse<T>> PostMultipartAsync<T>(string url, MultipartFormDataContent content, CancellationToken cancellationToken = default)
+    {
+       try
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        await AttachAuthorizationHeaderAsync(request, cancellationToken);
+        request.Content = content;
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        return await ReadResponseAsync<T>(response, cancellationToken);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+    {
+        return HandleConnectionError<T>();
+    }
     }
 }

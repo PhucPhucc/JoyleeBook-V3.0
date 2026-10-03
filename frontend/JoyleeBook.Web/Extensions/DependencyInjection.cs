@@ -1,4 +1,4 @@
-using JoyleeBook.Web.Interfaces;
+﻿using JoyleeBook.Web.Interfaces;
 using JoyleeBook.Web.Services;
 using JoyleeBook.Web.Services.Authentication;
 using JoyleeBook.Web.Services.Common;
@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IChapterService, ChapterService>();
         services.AddScoped<CategoryService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IMediaService, MediaService>();
 
         return services;
     }

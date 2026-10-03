@@ -1,6 +1,8 @@
-@page "/studio/series/{Id:guid}/edit"
+﻿@page "/studio/series/{Id:guid}/edit"
 @inject ISeriesService SeriesService
 @inject IAuthenticationService AuthenticationService
+@inject IMediaService MediaService
+@inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.Series
 
@@ -35,38 +37,58 @@ else
 
             <MudGrid>
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="request.Title"
-                                  Label="Tiêu đề bộ truyện *"
-                                  For="@(() => request.Title)"
-                                  Variant="Variant.Outlined"
-                                  Adornment="Adornment.Start"
+                    <MudTextField @bind-Value="request.Title" Label="Tiêu đề bộ truyện *" For="@(() => request.Title)"
+                                  Variant="Variant.Outlined" Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Title" />
                 </MudItem>
 
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="request.Description"
-                                  Label="Mô tả"
-                                  For="@(() => request.Description)"
-                                  Variant="Variant.Outlined"
-                                  Lines="4"
-                                  Adornment="Adornment.Start"
+                    <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
+                                  Variant="Variant.Outlined" Lines="4" Adornment="Adornment.Start"
                                   AdornmentIcon="@Icons.Material.Filled.Description" />
                 </MudItem>
 
+                <!-- Khối Ảnh bìa & Xem trước -->
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="request.CoverImageUrl"
-                                  Label="URL Ảnh bìa *"
-                                  For="@(() => request.CoverImageUrl)"
-                                  Variant="Variant.Outlined"
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Filled.Image"
-                                  Placeholder="https://..." />
+                    <MudText Typo="Typo.subtitle2" Class="mb-1">Ảnh bìa bộ truyện *</MudText>
+
+                    <!-- Ưu tiên hiển thị ảnh tạm preview (nếu vừa chọn file mới), hoặc hiển thị ảnh hiện tại -->
+                    @if (!string.IsNullOrEmpty(previewImageUrl ?? request.CoverImageUrl))
+                    {
+                        <div class="mb-3 d-flex flex-column align-start">
+                            <MudImage Src="@(previewImageUrl ?? request.CoverImageUrl)" Alt="Ảnh bìa truyện" Width="160"
+                                      Height="220" ObjectFit="ObjectFit.Cover" Elevation="3"
+                                      Class="rounded-lg border-2 border-solid mud-border-warning" />
+                            @if (selectedCoverFile is not null)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Warning" Class="mt-1">
+                                    (Đã chọn ảnh mới - Sẽ cập nhật lên đám mây khi bấm Cập nhật)
+                                </MudText>
+                            }
+                        </div>
+                    }
+
+                    <div class="d-flex align-center gap-4">
+                        <MudFileUpload T="IBrowserFile" FilesChanged="HandleFileSelected" Accept=".jpg, .jpeg, .png, .webp"
+                                       Disabled="isSaving">
+                            <ActivatorContent>
+                                <MudButton Variant="Variant.Filled" Color="Color.Warning"
+                                           StartIcon="@Icons.Material.Filled.PhotoLibrary" Disabled="isSaving">
+                                    Thay đổi ảnh bìa
+                                </MudButton>
+                            </ActivatorContent>
+                        </MudFileUpload>
+
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            Chấp nhận JPG, PNG, WEBP (Tối đa 5MB)
+                        </MudText>
+                    </div>
+
+                    <MudTextField @bind-Value="request.CoverImageUrl" For="@(() => request.CoverImageUrl)" Class="d-none" />
                 </MudItem>
 
                 <MudItem xs="12" sm="6">
-                    <MudSelect @bind-Value="request.Status"
-                               Label="Trạng thái *"
-                               Variant="Variant.Outlined"
+                    <MudSelect @bind-Value="request.Status" Label="Trạng thái *" Variant="Variant.Outlined"
                                AnchorOrigin="Origin.BottomCenter">
                         <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
                         <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
@@ -74,24 +96,20 @@ else
                 </MudItem>
 
                 <MudItem xs="12" sm="6" Class="d-flex align-center">
-                    <MudSwitch @bind-Value="request.IsPublish"
-                               Label="Xuất bản"
-                               Color="Color.Primary" />
+                    <MudSwitch @bind-Value="request.IsPublish" Label="Xuất bản" Color="Color.Primary" />
                 </MudItem>
 
                 <MudItem xs="12">
                     <MudDivider Class="my-2" />
                     <div class="d-flex gap-3 mt-4">
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
-                               Color="Color.Warning" StartIcon="@Icons.Material.Filled.Save"
-                               Disabled="isSaving" Class="rounded-pill">
-                        @(isSaving ? "Đang lưu..." : "Cập nhật")
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Default"
-                               StartIcon="@Icons.Material.Filled.Cancel"
-                               OnClick="Cancel" Class="rounded-pill">
-                        Hủy
-                    </MudButton>
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Warning"
+                                   StartIcon="@Icons.Material.Filled.Save" Disabled="isSaving" Class="rounded-pill">
+                            @(isSaving ? saveStatusText : "Cập nhật")
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Default" StartIcon="@Icons.Material.Filled.Cancel"
+                                   OnClick="Cancel" Class="rounded-pill">
+                            Hủy
+                        </MudButton>
                     </div>
                 </MudItem>
             </MudGrid>
@@ -103,9 +121,13 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private UpdateSeriesRequest request = new();
+    private IBrowserFile? selectedCoverFile;
+    private string? previewImageUrl;
+
     private bool isLoading = true;
     private bool notFound = false;
     private bool isSaving = false;
+    private string saveStatusText = "Đang lưu...";
     private string? errorMessage;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -138,14 +160,13 @@ else
         }
         else if (response.IsSuccess && response.Data is not null)
         {
-            var data = response.Data;
             request = new UpdateSeriesRequest
             {
-                Title = data.Title,
-                Description = data.Description,
-                CoverImageUrl = data.CoverImageUrl,
-                Status = data.Status,
-                IsPublish = data.IsPublish
+                Title = response.Data.Title,
+                Description = response.Data.Description,
+                CoverImageUrl = response.Data.CoverImageUrl,
+                Status = response.Data.Status,
+                IsPublish = response.Data.IsPublish
             };
         }
         else
@@ -154,27 +175,82 @@ else
         }
 
         isLoading = false;
+        await InvokeAsync(StateHasChanged);
     }
 
+    // 1. Khi chọn ảnh mới: Chỉ đọc Base64 hiển thị tạm
+    private async Task HandleFileSelected(IBrowserFile? file)
+    {
+        if (file is null) return;
+
+        if (file.Size > 5 * 1024 * 1024)
+        {
+            errorMessage = "Kích thước ảnh tối đa cho phép là 5MB.";
+            Snackbar.Add(errorMessage, Severity.Error);
+            return;
+        }
+
+        errorMessage = null;
+        selectedCoverFile = file;
+
+        using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        previewImageUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+    }
+
+    // 2. Khi bấm "Cập nhật": Nếu có chọn ảnh mới thì mới upload, không thì giữ nguyên ảnh cũ
     private async Task HandleSubmit()
     {
         isSaving = true;
         errorMessage = null;
 
-        var response = await SeriesService.UpdateAsync(Id, request);
-
-        if (response.IsSuccess)
+        try
         {
-            Navigation.NavigateTo($"/studio/series/{Id}");
-        }
-        else
-        {
-            errorMessage = response.ErrorMessage ?? "Cập nhật thất bại. Vui lòng thử lại.";
-        }
+            // Chỉ upload lên Cloudinary nếu người dùng thực sự có chọn ảnh mới
+            if (selectedCoverFile is not null)
+            {
+                saveStatusText = "Đang cập nhật ảnh bìa mới lên đám mây...";
+                StateHasChanged();
 
-        isSaving = false;
+                // Ghi đè vào chính Id của Series này trên Cloudinary
+                var uploadResponse = await MediaService.UploadCoverAsync(selectedCoverFile, seriesId: Id);
+                if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
+                {
+                    errorMessage = uploadResponse.ErrorMessage ?? "Không thể tải ảnh bìa mới lên.";
+                    Snackbar.Add(errorMessage, Severity.Error);
+                    isSaving = false;
+                    return;
+                }
+
+                request.CoverImageUrl = uploadResponse.Data.Url;
+            }
+
+            saveStatusText = "Đang lưu thay đổi bộ truyện...";
+            StateHasChanged();
+
+            var response = await SeriesService.UpdateAsync(Id, request);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Cập nhật bộ truyện thành công!", Severity.Success);
+                Navigation.NavigateTo("/studio/series");
+            }
+            else
+            {
+                errorMessage = response.ErrorMessage ?? "Cập nhật Series thất bại. Vui lòng thử lại.";
+                Snackbar.Add(errorMessage, Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Đã xảy ra lỗi: " + ex.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
+    private void Cancel() => Navigation.NavigateTo("/studio/series");
     private void GoBack() => Navigation.NavigateTo("/studio/series");
-    private void Cancel() => Navigation.NavigateTo($"/studio/series/{Id}");
 }
