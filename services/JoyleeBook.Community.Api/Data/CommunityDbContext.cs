@@ -23,7 +23,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             entity.Property(r => r.Score)
                 .IsRequired();
 
-            entity.Property(r => r.StoryId)
+            entity.Property(r => r.SeriesId)
                 .IsRequired();
 
             entity.Property(r => r.UserId)
@@ -36,13 +36,13 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
                 .IsRequired();
 
             // Unique: mỗi user chỉ đánh giá 1 lần trên 1 truyện
-            entity.HasIndex(r => new { r.StoryId, r.UserId })
+            entity.HasIndex(r => new { r.SeriesId, r.UserId })
                 .IsUnique()
-                .HasDatabaseName("IX_Ratings_StoryId_UserId");
+                .HasDatabaseName("IX_Ratings_SeriesId_UserId");
 
             // Index để tính thống kê theo truyện nhanh
-            entity.HasIndex(r => r.StoryId)
-                .HasDatabaseName("IX_Ratings_StoryId");
+            entity.HasIndex(r => r.SeriesId)
+                .HasDatabaseName("IX_Ratings_SeriesId");
         });
 
         // Cấu hình bảng Comments

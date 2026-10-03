@@ -6,9 +6,9 @@ namespace JoyleeBook.Community.Api.Services.Interfaces;
 
 public interface IRatingService
 {
-    Task<Result<RatingResponse>> RateStoryAsync(RateStoryRequest request, Guid userId, CancellationToken cancellationToken = default);
-    Task<Result<RatingResponse>> UpdateRatingAsync(Guid storyId, UpdateRatingRequest request, Guid userId, CancellationToken cancellationToken = default);
-    Task<Result<RatingResponse>> GetUserRatingAsync(Guid storyId, Guid userId, CancellationToken cancellationToken = default);
-    Task<Result<StoryRatingSummaryResponse>> GetStoryRatingSummaryAsync(Guid storyId, CancellationToken cancellationToken = default);
-    Task<Result> DeleteRatingAsync(Guid storyId, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<RatingResponse>> RateSeriesAsync(RateSeriesRequest request, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<RatingResponse>> UpdateRatingAsync(Guid seriesId, UpdateRatingRequest request, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<RatingResponse>> GetUserRatingAsync(Guid seriesId, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task<Result> DeleteRatingAsync(Guid seriesId, Guid userId, CancellationToken cancellationToken = default);
 }

@@ -397,7 +397,7 @@ else if (_series is not null)
         }
     }
 
-    private StoryRatingSummaryResponse? _ratingSummary;
+    private SeriesRatingSummaryResponse? _ratingSummary;
     private bool _showCommunity;
     private int _commentCount;
     private int _ratingDisplayValue => _ratingSummary is not null && _ratingSummary.AverageRating > 0
@@ -408,7 +408,7 @@ else if (_series is not null)
     {
         try
         {
-            var summaryRes = await RatingService.GetStoryRatingSummaryAsync(Id);
+            var summaryRes = await RatingService.GetSeriesRatingSummaryAsync(Id);
             if (summaryRes.IsSuccess && summaryRes.Data is not null)
             {
                 _ratingSummary = summaryRes.Data;

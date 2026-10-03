@@ -9,56 +9,56 @@ namespace JoyleeBook.Web.Services;
 public class RatingService(IApiClient apiClient) : IRatingService
 {
     // Thống kê đánh giá (không cần đăng nhập)
-    public async Task<ApiResponse<StoryRatingSummaryResponse>> GetStoryRatingSummaryAsync(
-        Guid storyId,
+    public async Task<ApiResponse<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(
+        Guid seriesId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAsync<StoryRatingSummaryResponse>(
-            $"/api/ratings/story/{storyId}",
+        return await apiClient.GetAsync<SeriesRatingSummaryResponse>(
+            $"/api/ratings/series/{seriesId}",
             cancellationToken);
     }
 
     // Đánh giá của mình: GetAuthorizedAsync trả 401 ngay nếu chưa đăng nhập
     public async Task<ApiResponse<RatingResponse>> GetMyRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         CancellationToken cancellationToken = default)
     {
         return await apiClient.GetAuthorizedAsync<RatingResponse>(
-            $"/api/ratings/story/{storyId}/my-rating",
+            $"/api/ratings/series/{seriesId}/my-rating",
             cancellationToken);
     }
 
     // Gửi đánh giá (backend tự tạo mới hoặc cập nhật)
-    public async Task<ApiResponse<RatingResponse>> RateStoryAsync(
-        Guid storyId,
+    public async Task<ApiResponse<RatingResponse>> RateSeriesAsync(
+        Guid seriesId,
         int score,
         CancellationToken cancellationToken = default)
     {
         return await apiClient.PostAsync<RatingResponse>(
             "/api/ratings",
-            new RateStoryRequest(storyId, score),
+            new RateSeriesRequest(seriesId, score),
             cancellationToken);
     }
 
     // Sửa điểm đánh giá
     public async Task<ApiResponse<RatingResponse>> UpdateRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         int score,
         CancellationToken cancellationToken = default)
     {
         return await apiClient.PutAsync<RatingResponse>(
-            $"/api/ratings/story/{storyId}",
+            $"/api/ratings/series/{seriesId}",
             new UpdateRatingRequest(score),
             cancellationToken);
     }
 
     // Xóa đánh giá của mình
     public async Task<ApiResponse<bool>> DeleteRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         CancellationToken cancellationToken = default)
     {
         return await apiClient.DeleteAsync(
-            $"/api/ratings/story/{storyId}",
+            $"/api/ratings/series/{seriesId}",
             cancellationToken);
     }
 }

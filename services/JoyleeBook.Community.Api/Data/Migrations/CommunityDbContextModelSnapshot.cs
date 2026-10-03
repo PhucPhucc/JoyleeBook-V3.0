@@ -111,7 +111,7 @@ namespace JoyleeBook.Community.Api.Data.Migrations
                     b.Property<int>("Score")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("StoryId")
+                    b.Property<Guid>("SeriesId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -122,12 +122,12 @@ namespace JoyleeBook.Community.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StoryId")
-                        .HasDatabaseName("IX_Ratings_StoryId");
+                    b.HasIndex("SeriesId")
+                        .HasDatabaseName("IX_Ratings_SeriesId");
 
-                    b.HasIndex("StoryId", "UserId")
+                    b.HasIndex("SeriesId", "UserId")
                         .IsUnique()
-                        .HasDatabaseName("IX_Ratings_StoryId_UserId");
+                        .HasDatabaseName("IX_Ratings_SeriesId_UserId");
 
                     b.ToTable("Ratings", (string)null);
                 });

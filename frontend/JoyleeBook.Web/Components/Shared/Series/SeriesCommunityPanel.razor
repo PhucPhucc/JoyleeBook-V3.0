@@ -68,7 +68,7 @@
     // Báo trang cha cập nhật số bình luận trên tab
     [Parameter] public EventCallback<int> OnCommentCountChanged { get; set; }
 
-    private StoryRatingSummaryResponse? _summary;
+    private SeriesRatingSummaryResponse? _summary;
     private int _myScore;
     private bool _ratingBusy;
 
@@ -91,7 +91,7 @@
     // Thống kê công khai: trung bình, tổng lượt, phân bố sao
     private async Task LoadSummaryAsync()
     {
-        var response = await RatingService.GetStoryRatingSummaryAsync(SeriesId);
+        var response = await RatingService.GetSeriesRatingSummaryAsync(SeriesId);
         if (response.IsSuccess && response.Data is not null)
         {
             _summary = response.Data;
@@ -120,7 +120,7 @@
         _myScore = score;
         _ratingBusy = true;
 
-        var response = await RatingService.RateStoryAsync(SeriesId, score);
+        var response = await RatingService.RateSeriesAsync(SeriesId, score);
         _ratingBusy = false;
 
         if (response.IsSuccess)

@@ -11,15 +11,15 @@ namespace JoyleeBook.Community.Api.Services;
 public class RatingService(IRatingRepository ratingRepository) : IRatingService
 {
     // US-35: đánh giá truyện
-    public async Task<Result<RatingResponse>> RateStoryAsync(
-        RateStoryRequest request,
+    public async Task<Result<RatingResponse>> RateSeriesAsync(
+        RateSeriesRequest request,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        if (request.StoryId == Guid.Empty)
+        if (request.SeriesId == Guid.Empty)
         {
             return Result<RatingResponse>.Failure(
-                Error.Validation("Rating.InvalidStoryId", "Mã bộ truyện không hợp lệ."));
+                Error.Validation("Rating.InvalidSeriesId", "Mã bộ truyện không hợp lệ."));
         }
 
         // Chặn điểm ngoài 1-5 (phòng trường hợp bỏ qua validate ở DTO)
@@ -29,8 +29,8 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
                 Error.Validation("Rating.InvalidScore", "Điểm đánh giá phải nằm trong khoảng từ 1 đến 5 sao."));
         }
 
-        var existingRating = await ratingRepository.GetByUserAndStoryAsync(
-            request.StoryId, userId, cancellationToken);
+        var existingRating = await ratingRepository.GetByUserAndSeriesAsync(
+            request.SeriesId, userId, cancellationToken);
 
         var now = DateTime.UtcNow;
 
@@ -49,7 +49,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         var rating = new Rating
         {
             Id = Guid.NewGuid(),
-            StoryId = request.StoryId,
+            SeriesId = request.SeriesId,
             UserId = userId,
             Score = request.Score,
             CreatedAt = now,
@@ -64,15 +64,15 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
 
     // US-36: cập nhật điểm; chưa từng đánh giá => 404
     public async Task<Result<RatingResponse>> UpdateRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         UpdateRatingRequest request,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        if (storyId == Guid.Empty)
+        if (seriesId == Guid.Empty)
         {
             return Result<RatingResponse>.Failure(
-                Error.Validation("Rating.InvalidStoryId", "Mã bộ truyện không hợp lệ."));
+                Error.Validation("Rating.InvalidSeriesId", "Mã bộ truyện không hợp lệ."));
         }
 
         if (request.Score < 1 || request.Score > 5)
@@ -81,7 +81,7 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
                 Error.Validation("Rating.InvalidScore", "Điểm đánh giá phải nằm trong khoảng từ 1 đến 5 sao."));
         }
 
-        var rating = await ratingRepository.GetByUserAndStoryAsync(storyId, userId, cancellationToken);
+        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result<RatingResponse>.Failure(
@@ -99,11 +99,11 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
 
     // Lấy đánh giá của chính user hiện tại
     public async Task<Result<RatingResponse>> GetUserRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rating = await ratingRepository.GetByUserAndStoryAsync(storyId, userId, cancellationToken);
+        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result<RatingResponse>.Failure(
@@ -114,27 +114,27 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
     }
 
     // Thống kê công khai: trung bình, tổng lượt, phân bố sao
-    public async Task<Result<StoryRatingSummaryResponse>> GetStoryRatingSummaryAsync(
-        Guid storyId,
+    public async Task<Result<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(
+        Guid seriesId,
         CancellationToken cancellationToken = default)
     {
-        if (storyId == Guid.Empty)
+        if (seriesId == Guid.Empty)
         {
-            return Result<StoryRatingSummaryResponse>.Failure(
-                Error.Validation("Rating.InvalidStoryId", "Mã bộ truyện không hợp lệ."));
+            return Result<SeriesRatingSummaryResponse>.Failure(
+                Error.Validation("Rating.InvalidSeriesId", "Mã bộ truyện không hợp lệ."));
         }
 
-        var summary = await ratingRepository.GetSummaryByStoryAsync(storyId, cancellationToken);
-        return Result<StoryRatingSummaryResponse>.Success(summary);
+        var summary = await ratingRepository.GetSummaryBySeriesAsync(seriesId, cancellationToken);
+        return Result<SeriesRatingSummaryResponse>.Success(summary);
     }
 
     // Xóa đánh giá của chính mình
     public async Task<Result> DeleteRatingAsync(
-        Guid storyId,
+        Guid seriesId,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rating = await ratingRepository.GetByUserAndStoryAsync(storyId, userId, cancellationToken);
+        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result.Failure(
@@ -149,5 +149,5 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
 
     // Entity => DTO (không trả entity ra ngoài API)
     private static RatingResponse MapToResponse(Rating r) =>
-        new(r.Id, r.StoryId, r.UserId, r.Score, r.CreatedAt, r.UpdatedAt);
+        new(r.Id, r.SeriesId, r.UserId, r.Score, r.CreatedAt, r.UpdatedAt);
 }

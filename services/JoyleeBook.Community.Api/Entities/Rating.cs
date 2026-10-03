@@ -9,7 +9,7 @@ public class Rating
 
     [Required]
     // Id truyện bên Series service (chỉ lưu Id, không join khác database)
-    public Guid StoryId { get; set; }
+    public Guid SeriesId { get; set; }
 
     [Required]
     public Guid UserId { get; set; }

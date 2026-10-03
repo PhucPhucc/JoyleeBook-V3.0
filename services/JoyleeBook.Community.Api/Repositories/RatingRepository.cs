@@ -10,18 +10,18 @@ namespace JoyleeBook.Community.Api.Repositories;
 public class RatingRepository(CommunityDbContext context) : IRatingRepository
 {
     // Tìm đánh giá của 1 user cho 1 truyện (có tracking để còn sửa/xóa)
-    public async Task<Rating?> GetByUserAndStoryAsync(Guid storyId, Guid userId, CancellationToken cancellationToken = default)
+    public async Task<Rating?> GetByUserAndSeriesAsync(Guid seriesId, Guid userId, CancellationToken cancellationToken = default)
     {
         return await context.Ratings
-            .FirstOrDefaultAsync(r => r.StoryId == storyId && r.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(r => r.SeriesId == seriesId && r.UserId == userId, cancellationToken);
     }
 
     // Thống kê đánh giá của 1 truyện
-    public async Task<StoryRatingSummaryResponse> GetSummaryByStoryAsync(Guid storyId, CancellationToken cancellationToken = default)
+    public async Task<SeriesRatingSummaryResponse> GetSummaryBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         // GROUP BY Score ngay trong SQL => { số sao: số lượt }
         var counts = await context.Ratings
-            .Where(r => r.StoryId == storyId)
+            .Where(r => r.SeriesId == seriesId)
             .GroupBy(r => r.Score)
             .Select(g => new { Score = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Score, x => x.Count, cancellationToken);
@@ -36,7 +36,7 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
             ? Math.Round(distribution.Sum(d => d.Key * d.Value) / (double)total, 1)
             : 0.0;
 
-        return new StoryRatingSummaryResponse(storyId, average, total, distribution);
+        return new SeriesRatingSummaryResponse(seriesId, average, total, distribution);
     }
 
     // Add/Update/Delete chỉ đánh dấu thay đổi, SaveChangesAsync mới ghi xuống DB
