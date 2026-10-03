@@ -1,5 +1,24 @@
 # Kiểm chứng JoyleeBook
 
+## 2026-10-02 — Đăng nhập thành công nhưng Studio/Admin chuyển về login
+
+### Nguyên nhân và bản sửa
+
+- Token đăng nhập thực tế có chữ ký khớp khóa local của Authentication nhưng không khớp Gateway. Authentication kiểm tra trạng thái tài khoản/token trả 204 và API users trực tiếp trả 200; qua Gateway trả 401 với lỗi chữ ký. Đã đồng bộ riêng `Jwt:Key` trong file local ignored của Gateway với Authentication, giữ nguyên cấu hình khác.
+- Sau khi sửa khóa, route tác giả của Series trả 500: `AuthorizationPolicy named: 'series-authoring' was not found`. Đã đăng ký policy yêu cầu danh tính đã xác thực và role Author/Admin tại Series; không bổ sung xác thực JWT người dùng vào service.
+
+### Build và HTTP
+
+- Build riêng Series bằng `dotnet build ... --no-restore -m:1`, output QA tách biệt trong `/tmp`: thành công, 0 warnings/errors.
+- Gateway QA cổng 15081 dùng khóa đã sửa, trỏ Series QA cổng 15107; Authentication và SQL dùng các ứng dụng/dữ liệu hiện có. Series QA chạy Production để bỏ qua Development seed. Không áp dụng migration hoặc thay đổi dữ liệu nghiệp vụ.
+- Đăng nhập bằng admin cấu hình sẵn qua Gateway QA: 200. GET `/api/users`, `/api/series` và `/api/series/author/{id}` với token Admin: 200. Hai route bảo vệ trả 401 khi thiếu token; users trả 401 với token sai.
+- Kiểm tra riêng policy/ownership Series QA bằng contract identity header hiện có: không identity trả 401, Reader trả 403, Author đọc danh sách của mình trả 200, Author đọc danh sách người khác trả 403. Đây là kiểm thử authorization trong service, không chứng minh nguồn identity header đáng tin cậy; giới hạn ingress Series trong Architecture vẫn còn.
+
+### Giới hạn và áp dụng vào phiên đang chạy
+
+- Không build/chạy lại toàn bộ Compose; SQL container hiện có tiếp tục hoạt động. Chưa kiểm thử giao diện bằng browser hoặc luồng đăng nhập thật của tài khoản Author.
+- Đã dừng cả hai runtime QA. Gateway gốc cổng 5081 vẫn trả 401 vì giữ khóa cũ trong bộ nhớ. Cần khởi động lại Gateway và Series API từ terminal/IDE, sau đó đăng nhập lại để kiểm tra giao diện.
+
 ## 2026-09-30 — Notification schema và Docker migrations
 
 Phạm vi: project `services/JoyleeBook.Notifications.Api`, migration `20260930104741_InitialNotifications`, job `notification-migrations` và dependency của coordinator `sqlserver`. Kiểm chứng trên named volume Development đang có dữ liệu; không tạo volume mới hoặc xóa database. Chưa viết API nghiệp vụ Notification.
