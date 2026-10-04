@@ -1,0 +1,151 @@
+@page "/admin/reports"
+@layout AdminLayout
+@using JoyleeBook.Web.Models.Report
+@using JoyleeBook.Web.Models.Comment
+@implements IDisposable
+@inject IReportService ReportService
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+
+<PageTitle>Báo cáo vi phạm — JoyleeBook</PageTitle>
+
+@if (_ready && CanView)
+{
+    <MudText Typo="Typo.h4" Class="mb-4">Báo cáo vi phạm</MudText>
+    <MudTabs ActivePanelIndex="_tab" ActivePanelIndexChanged="ChangeTabAsync" Class="mb-4">
+        <MudTabPanel Text="Comment" />
+        <MudTabPanel Text="Series" />
+        <MudTabPanel Text="Chapter" />
+    </MudTabs>
+    <MudSelect T="string" Value="_status" ValueChanged="ChangeStatusAsync" Label="Trạng thái"
+               Variant="Variant.Outlined" Class="mb-4">
+        <MudSelectItem T="string" Value="@(string.Empty)">Tất cả</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Pending")">Chờ xử lý</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Resolved")">Đã xử lý</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Dismissed")">Bỏ qua</MudSelectItem>
+    </MudSelect>
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Đang tải báo cáo" />
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true" Title="Chưa thể tải báo cáo" Description="@_error" OnRetry="LoadAsync" />
+    }
+    else if (_total == 0)
+    {
+        <JoyleeFeedback Title="Chưa có báo cáo" Description="Không có báo cáo phù hợp với bộ lọc." />
+    }
+    else
+    {
+        <MudStack Spacing="3">
+            @foreach (var item in _rows)
+            {
+                <MudPaper Outlined="true" Class="pa-4 report-row" @key="item.Id">
+                    <MudText Typo="Typo.h6">@item.Title</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabel(item.Status) · @item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                    <MudText Typo="Typo.body1" Class="my-3 report-reason">@item.Reason</MudText>
+                    @if (item.Content is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-3 report-reason">@item.Content</MudText>
+                    }
+                    <MudText Typo="Typo.caption">Người báo cáo: @item.ReporterId</MudText>
+                    <MudText Typo="Typo.caption">Tác giả: @item.AuthorId</MudText>
+                    <MudText Typo="Typo.caption">Mã đối tượng: @item.TargetId</MudText>
+                    <MudButton Href="@item.Link" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.OpenInNew">Xem nội dung</MudButton>
+                </MudPaper>
+            }
+        </MudStack>
+        <MudText Typo="Typo.body2" Class="mt-4">@_total báo cáo · Trang @_page / @_totalPages</MudText>
+        <MudPagination Count="_totalPages" Selected="_page" SelectedChanged="ChangePageAsync" Class="my-4" />
+    }
+}
+
+@code {
+    private bool CanView => AuthenticationService.IsSignedIn && AuthenticationService.Role is UserRoles.Admin or UserRoles.Censor;
+    private bool _ready, _loading, _disposed;
+    private int _tab, _page = 1, _total, _totalPages;
+    private string _status = "Pending";
+    private string? _error;
+    private List<ReportRow> _rows = [];
+    private CancellationTokenSource? _loadCts;
+    private sealed record ReportRow(Guid Id, string Title, Guid TargetId, Guid ReporterId, Guid AuthorId,
+        string Reason, string Status, DateTime CreatedAt, string Link, string? Content = null);
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += SessionChanged;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        if (_disposed) return;
+        _ready = true;
+        if (!CanView) { Redirect(); return; }
+        await LoadAsync();
+    }
+
+    private async Task ChangeTabAsync(int tab) { _tab = tab; _page = 1; await LoadAsync(); }
+    private async Task ChangeStatusAsync(string status) { _status = status; _page = 1; await LoadAsync(); }
+    private async Task ChangePageAsync(int page) { _page = page; await LoadAsync(); }
+
+    private async Task LoadAsync()
+    {
+        if (_disposed || !CanView) return;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = _loadCts = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        _rows.Clear();
+        StateHasChanged();
+        try
+        {
+            if (_tab == 0)
+            {
+                var result = await ReportService.GetCommentsAsync(_status, _page, cts.Token);
+                if (cts.IsCancellationRequested || _disposed || !CanView) return;
+                if (result.Data is { } data && result.IsSuccess)
+                {
+                    _total = data.TotalCount; _totalPages = data.TotalPages;
+                    _rows = data.Items.Select(r => new ReportRow(r.Id, "Bình luận", r.CommentId, r.ReporterUserId,
+                        r.CommentAuthorId, r.Reason, r.Status, r.CreatedAt, $"/chapters/{r.ChapterId}", r.CommentContent)).ToList();
+                }
+                else _error = result.ErrorMessage;
+            }
+            else
+            {
+                var result = await ReportService.GetContentAsync(_tab == 1 ? ReportTargetType.Series : ReportTargetType.Chapter, _status, _page, cts.Token);
+                if (cts.IsCancellationRequested || _disposed || !CanView) return;
+                if (result.Data is { } data && result.IsSuccess)
+                {
+                    _total = data.TotalCount; _totalPages = data.TotalPages;
+                    _rows = data.Items.Select(r => new ReportRow(r.Id, r.TargetTitleSnapshot, r.TargetId, r.ReporterUserId,
+                        r.TargetAuthorIdSnapshot, r.Reason, r.Status, r.CreatedAt,
+                        r.TargetType == "Series" ? $"/series/{r.TargetId}" : $"/series/{r.StoryId}/chapters/{r.TargetId}")).ToList();
+                }
+                else _error = result.ErrorMessage;
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !cts.IsCancellationRequested) { _loading = false; StateHasChanged(); }
+        }
+    }
+
+    private void SessionChanged() => _ = InvokeAsync(() =>
+    {
+        _loadCts?.Cancel(); _rows.Clear();
+        if (_ready && !CanView) Redirect();
+        StateHasChanged();
+    });
+    private void Redirect() => Navigation.NavigateTo(AuthenticationService.IsSignedIn
+        ? "/series" : "/login?returnUrl=%2Fadmin%2Freports", replace: true);
+    private static string StatusLabel(string status) => status switch
+    { "Pending" => "Chờ xử lý", "Resolved" => "Đã xử lý", "Dismissed" => "Bỏ qua", _ => status };
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= SessionChanged;
+        _loadCts?.Cancel(); _loadCts?.Dispose();
+    }
+}
