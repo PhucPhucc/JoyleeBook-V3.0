@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,10 @@ using JoyleeBook.Community.Api.Services;
 using JoyleeBook.Community.Api.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
-if (builder.Environment.IsDevelopment()
-    && string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Database")))
+if (builder.Environment.IsDevelopment())
 {
     builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+    builder.Configuration.AddEnvironmentVariables();
 }
 
 var connectionString = builder.Configuration.GetConnectionString("Database");
@@ -24,7 +25,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddControllers();
-
+builder.Services.AddProblemDetails();
+builder.Services.AddOptions<GatewayTrustOptions>()
+    .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
+        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.")
+    .ValidateOnStart();
 // Xác thực bằng header X-User-* do Gateway gửi xuống (Gateway đã kiểm tra JWT trước đó)
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
@@ -53,31 +59,22 @@ builder.Services.AddSwaggerGen(options =>
         Description = "API phân hệ Community (Đánh giá - Rating & Bình luận - Comment)."
     });
 
-    options.AddSecurityDefinition("GatewayUserId", new OpenApiSecurityScheme
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Name = GatewayHeaderAuthenticationHandler.HeaderUserId,
-        Type = SecuritySchemeType.ApiKey,
-        In = ParameterLocation.Header,
-        Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực JWT."
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token được Gateway xác thực. Gọi Swagger qua Gateway."
     });
-
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "GatewayUserId"
-                }
-            },
-            Array.Empty<string>()
-        }
+        { new OpenApiSecurityScheme { Reference = new OpenApiReference
+            { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }, Array.Empty<string>() }
     });
 });
 
 var app = builder.Build();
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
