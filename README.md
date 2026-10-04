@@ -30,7 +30,7 @@ Mở `.env` và điền:
 - `SERVICES_DB_PASSWORD`: mật khẩu chung Development của sáu login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
 - Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa, chữ thường, số; chỉ dùng `A-Z a-z 0-9 _ ! @ # % -`.
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
-- `NOTIFICATION_GATEWAY_KEY`: khóa riêng ít nhất 32 UTF-8 byte, cùng giá trị cho Gateway và Notification; chỉ cần khi chạy HTTP runtime, database-only không cần. Có thể tạo bằng `openssl rand -hex 32` và lưu vào cấu hình ignored; không dùng JWT key làm khóa này.
+- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community và Notification; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Các service khác chưa kiểm tra khóa trust. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
 - `DEMO_SEED_PASSWORD`: 12–256 ký tự khi `DEMO_SEED_ENABLED=true`. Đặt `false` nếu không muốn thêm dữ liệu mẫu.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
 
@@ -43,9 +43,9 @@ Không commit, chia sẻ hoặc in nội dung `.env`/connection string. Không g
 docker compose up
 ```
 
-Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo database/login trước khi healthy; job Authentication chạy migrations và seed, tiếp đến Series. Chapters và Notification chạy migrations độc lập sau khi SQL healthy. Coordinator `sqlserver` chờ cả bốn job hoàn tất rồi sáu API, Gateway và FE được khởi động.
+Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo database/login trước khi healthy; job Authentication chạy migrations và seed, tiếp đến Series. Chapters, Notification và Community có migration jobs riêng. Coordinator `sqlserver` chờ cả năm job hoàn tất rồi sáu API, Gateway và FE được khởi động.
 
-`authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
+`authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
 
 - FE: http://localhost:5080 — trang trạng thái; truyện: http://localhost:5080/series.
 - Gateway: http://localhost:5081.
@@ -69,10 +69,10 @@ Chờ coordinator `sqlserver` thoát 0. Trong lần chạy riêng này chỉ SQL
 
 ```bash
 docker compose ps -a
-docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations sqlserver
+docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations sqlserver
 ```
 
-Lệnh tạo sáu database/login và áp dụng migrations đã commit. AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. LibraryDb và CommunityDb chưa có entity/migration nghiệp vụ nên chưa có bảng. Docker không tự tạo bảng chỉ vì có class entity.
+Lệnh tạo sáu database/login và áp dụng migrations đã commit. AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
 
 Nếu trước đó đã chạy toàn bộ stack, chuyển chế độ theo [bảo trì](#maintenance); chọn `sqlserver` không tự dừng container khác.
 
@@ -89,9 +89,9 @@ Bốn project có sẵn mẫu; sao chép nếu file local chưa tồn tại:
 [ -f services/JoyleeBook.Notifications.Api/appsettings.Local.json ] || cp services/JoyleeBook.Notifications.Api/appsettings.Local.example.json services/JoyleeBook.Notifications.Api/appsettings.Local.json
 ```
 
-Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `NOTIFICATION_GATEWAY_KEY` vào `GatewayTrust:Key` của Gateway và Notification. Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
+Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community và Notification (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
 
-Chapters, Library và Community chưa có file mẫu. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
+Chapters và Library chưa có file mẫu. Community có mẫu khóa trust/URL HTTP tại `services/JoyleeBook.Community.Api/appsettings.Local.example.json`; bổ sung connection string theo cấu hình dưới đây. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
 
 ```json
 {
@@ -110,7 +110,7 @@ Database/login tương ứng:
 - Community: `CommunityDb` / `joyleebook_community`.
 - Notification: `NotificationDb` / `joyleebook_notification`.
 
-Authentication, Chapters, Library và Community chỉ nạp file local trong Development khi chưa có connection string. Notification nạp local trong Development và ưu tiên biến môi trường. Gateway ưu tiên biến môi trường sau file local; Gateway/Series hiện vẫn nạp file local kể cả ngoài Development, và Series có thể ghi đè biến môi trường; xem [review](docs/Project-Review.md). Không sao chép file local sang môi trường triển khai.
+Authentication, Chapters và Library chỉ nạp file local trong Development khi chưa có connection string. Community và Notification nạp local trong Development và ưu tiên biến môi trường. Gateway ưu tiên biến môi trường sau file local; Gateway/Series hiện vẫn nạp file local kể cả ngoài Development, và Series có thể ghi đè biến môi trường; xem [review](docs/Project-Review.md). Không sao chép file local sang môi trường triển khai.
 
 FE không cần SQL/JWT secret: `Gateway:BaseUrl` là URL Blazor server gọi, `Gateway:PublicUrl` là URL trình duyệt gọi. Local dùng `http://localhost:5081`; Compose dùng `http://gateway:8080` cho BaseUrl và `http://localhost:5081` cho PublicUrl. `Frontend:Origin` của Gateway phải đúng `http://localhost:5080`.
 
@@ -177,7 +177,7 @@ Notification đã có migration `InitialNotifications`: bảng `Notifications` c
 <a id="new-service"></a>
 ## 5. Khi thêm service hoặc thêm schema cho service còn rỗng
 
-Hiện hệ thống giữ sáu API. Checklist này áp dụng khi triển khai schema cho Library/Community, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations.
+Hiện hệ thống giữ sáu API. Checklist này áp dụng khi triển khai schema cho Library, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations.
 
 1. **Project:** API .NET 8 thuộc `services`, thêm vào solution, cổng local riêng, health live/ready, Swagger Development, DTO/service/repository và DbContext riêng. Không tham chiếu project/database của API khác.
 2. **Schema:** thiết kế entity/Fluent API; tạo migration có tên rõ ràng, kiểm tra diff và snapshot rồi commit. Không thêm SQL tạo bảng nghiệp vụ vào script initialization dùng chung.

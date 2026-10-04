@@ -4,9 +4,9 @@ Project: `JoyleeBook.Notifications.Api`; database/login: `NotificationDb` / `joy
 
 ## Cấu hình Gateway trust
 
-Gateway và Notification phải có cùng `GatewayTrust:Key`, là khóa riêng ít nhất 32 UTF-8 byte, khác JWT signing key. Docker nhận khóa từ `NOTIFICATION_GATEWAY_KEY` trong `.env`; lệnh database-only không cần khóa này. Runtime thiếu khóa hoặc khóa quá ngắn sẽ không khởi động.
+Gateway, Community và Notification dùng chung `GatewayTrust:Key`, ít nhất 32 UTF-8 byte và khác JWT signing key. Docker nhận khóa từ `GATEWAY_TRUST_KEY` trong `.env`; lệnh database-only không cần khóa này. Runtime thiếu khóa hoặc khóa quá ngắn sẽ không khởi động.
 
-Local: chép `appsettings.Local.example.json` sang file ignored `appsettings.Local.json` nếu chưa tồn tại; thay password SQL và khóa. Thêm cùng khóa vào `GatewayTrust:Key` của Gateway local. Không ghi đè các giá trị local đã có hoặc lưu secret trong tracked configuration. Biến môi trường ưu tiên hơn file local; file local Notification chỉ được nạp trong Development.
+Local: chép `appsettings.Local.example.json` sang file ignored `appsettings.Local.json` nếu chưa tồn tại; thay password SQL và khóa. Đặt cùng khóa vào `GatewayTrust:Key` của Gateway và Community local. Không ghi đè các giá trị local đã có hoặc lưu secret trong tracked configuration. Biến môi trường ưu tiên hơn file local; file local Notification chỉ được nạp trong Development.
 
 Gateway xác thực JWT, kiểm tra tài khoản/token với Authentication, xóa các header `X-User-*` và `X-Gateway-Key` do client gửi, rồi chuyển tiếp claims và khóa nội bộ. Notification xác minh khóa bằng constant-time comparison trước khi tạo claims; service tiếp tục kiểm tra role/ownership. Request trực tiếp chỉ có `X-User-*` bị trả 401. Khóa không được trả về response hoặc ghi log.
 
