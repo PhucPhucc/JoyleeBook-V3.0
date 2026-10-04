@@ -1,0 +1,14 @@
+using JoyleeBook.Community.Api.Common;
+using JoyleeBook.Community.Api.DTOs.Requests;
+using JoyleeBook.Community.Api.DTOs.Responses;
+using JoyleeBook.Community.Api.Entities;
+
+namespace JoyleeBook.Community.Api.Services.Interfaces;
+
+public interface IContentReportService
+{
+    Task<Result<ContentReportResponse>> ReportAsync(ReportTargetType type, Guid targetId,
+        ReportContentRequest request, Guid reporterId, CancellationToken cancellationToken = default);
+    Task<Result<PagedResponse<ContentReportResponse>>> GetPageAsync(ReportTargetType? type,
+        ContentReportStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
+}

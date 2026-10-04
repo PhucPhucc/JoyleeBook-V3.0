@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.Community.Api.DTOs.Responses;
+using JoyleeBook.Community.Api.DTOs.Requests;
 using JoyleeBook.Community.Api.Entities;
 using JoyleeBook.Community.Api.Services.Interfaces;
 
@@ -8,8 +9,36 @@ namespace JoyleeBook.Community.Api.Controllers;
 
 // API cho kiểm duyệt viên: /api/reports (Gateway route reports => Community)
 [Route("api/reports")]
-public class ReportsController(ICommentReportService reportService) : BaseApiController
+public class ReportsController(ICommentReportService reportService, IContentReportService contentReports) : BaseApiController
 {
+    [HttpPost("series/{seriesId:guid}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ContentReportResponse), StatusCodes.Status201Created)]
+    public Task<ActionResult> ReportSeries(Guid seriesId, ReportContentRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(ReportTargetType.Series, seriesId, request, cancellationToken);
+
+    [HttpPost("chapters/{chapterId:guid}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ContentReportResponse), StatusCodes.Status201Created)]
+    public Task<ActionResult> ReportChapter(Guid chapterId, ReportContentRequest request, CancellationToken cancellationToken) =>
+        CreateAsync(ReportTargetType.Chapter, chapterId, request, cancellationToken);
+
+    [HttpGet("content")]
+    [Authorize(Roles = "Admin,Censor")]
+    [ProducesResponseType(typeof(PagedResponse<ContentReportResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult> GetContentReports([FromQuery] ReportTargetType? targetType,
+        [FromQuery] ContentReportStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        HandleResult(await contentReports.GetPageAsync(targetType, status, page, pageSize, cancellationToken));
+
+    private async Task<ActionResult> CreateAsync(ReportTargetType type, Guid id,
+        ReportContentRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
+        var result = await contentReports.ReportAsync(type, id, request, userId, cancellationToken);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : HandleResult(result);
+    }
+
     // Chỉ Admin/Censor: danh sách báo cáo bình luận, ?status=Pending để lọc
     [HttpGet("comments")]
     [Authorize(Roles = "Admin,Censor")]

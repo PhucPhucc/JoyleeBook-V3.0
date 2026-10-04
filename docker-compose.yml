@@ -116,6 +116,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Services__Series__BaseUrl: http://series:8080/
+      Services__Chapters__BaseUrl: http://chapters:8080/
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sqlserver:

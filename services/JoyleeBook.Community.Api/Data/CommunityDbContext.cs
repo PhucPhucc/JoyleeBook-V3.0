@@ -10,9 +10,23 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<CommentReport> CommentReports => Set<CommentReport>();
 
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ContentReport>(entity =>
+        {
+            entity.ToTable("ContentReports");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Reason).IsRequired().HasMaxLength(500);
+            // Không giới hạn theo UI: tiêu đề thuộc service sở hữu, snapshot giữ nguyên.
+            entity.Property(r => r.TargetTitleSnapshot).IsRequired();
+            entity.HasIndex(r => new { r.TargetType, r.TargetId, r.ReporterUserId }).IsUnique();
+            entity.HasIndex(r => new { r.TargetType, r.Status, r.CreatedAt, r.Id });
+            entity.HasIndex(r => new { r.Status, r.CreatedAt, r.Id });
+        });
 
         // Cấu hình bảng Ratings
         modelBuilder.Entity<Rating>(entity =>

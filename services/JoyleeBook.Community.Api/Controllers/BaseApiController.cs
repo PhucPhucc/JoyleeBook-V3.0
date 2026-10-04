@@ -51,6 +51,7 @@ public abstract class BaseApiController : ControllerBase
     {
         var (statusCode, title) = error.Type switch
         {
+            ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service Unavailable"),
             ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
             ErrorType.Validation => (StatusCodes.Status400BadRequest, "Validation Error"),
             ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),

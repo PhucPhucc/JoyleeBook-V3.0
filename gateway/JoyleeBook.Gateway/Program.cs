@@ -122,6 +122,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("moderation", policy => policy.RequireAuthenticatedUser().RequireRole("Admin", "Censor"));
     options.AddPolicy("authenticated", policy => policy.RequireAuthenticatedUser());
     options.AddPolicy(adminPolicy, policy => policy
         .RequireAuthenticatedUser()

@@ -99,6 +99,54 @@ namespace JoyleeBook.Community.Api.Data.Migrations
                     b.ToTable("CommentReports", (string)null);
                 });
 
+            modelBuilder.Entity("JoyleeBook.Community.Api.Entities.ContentReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ReporterUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TargetAuthorIdSnapshot")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TargetTitleSnapshot")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TargetType")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "CreatedAt", "Id");
+
+                    b.HasIndex("TargetType", "TargetId", "ReporterUserId")
+                        .IsUnique();
+
+                    b.HasIndex("TargetType", "Status", "CreatedAt", "Id");
+
+                    b.ToTable("ContentReports", (string)null);
+                });
+
             modelBuilder.Entity("JoyleeBook.Community.Api.Entities.Rating", b =>
                 {
                     b.Property<Guid>("Id")
