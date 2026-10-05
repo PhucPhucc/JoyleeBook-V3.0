@@ -1,5 +1,8 @@
+﻿using System.Security.Claims;
+using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace JoyleeBook.Chapters.Api.Controllers;
@@ -41,5 +44,27 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         var result = await chapterService.GetChapterDetailByIdAsync(chapterId, cancellationToken);
 
         return HandleResult(result);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ProducesResponseType(typeof(ChapterSummaryResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> Create([FromBody] CreateChapterRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.CreateAsync(request, currentUserId, cancellationToken);
+        return HandleCreatedResult(result, $"/api/chapters/{result.Value?.Id}");
+    }
+
+    private bool TryGetCurrentUserId(out Guid currentUserId)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(userId, out currentUserId);
     }
 }

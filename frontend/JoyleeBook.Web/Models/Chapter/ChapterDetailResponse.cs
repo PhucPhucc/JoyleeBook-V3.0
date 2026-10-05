@@ -3,11 +3,11 @@ namespace JoyleeBook.Web.Models.Chapter;
 public sealed record ChapterDetailResponse(
     Guid Id,
     Guid SeriesId,
-    string Title,
-    string Content,
+    Guid AuthorId,
     int SortOrder,
-    int TotalChapters,
+    string Title,
+    string? Content,
     DateTime CreatedAt,
     DateTime? PublishedAt,
-    DateTime UpdatedAt
-);
+    DateTime UpdatedAt,
+    int TotalChapters = 0);

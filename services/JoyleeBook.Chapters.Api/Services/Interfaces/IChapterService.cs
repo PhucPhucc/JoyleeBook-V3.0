@@ -1,4 +1,5 @@
 using JoyleeBook.Chapters.Api.Common;
+using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 
 namespace JoyleeBook.Chapters.Api.Services.Interfaces;
@@ -14,4 +15,7 @@ public interface IChapterService
         CancellationToken cancellationToken = default);
 
     Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, CancellationToken cancellationToken = default);
+
+    Task<Result<ChapterSummaryResponse>> CreateAsync(
+        CreateChapterRequest request, Guid authorId, CancellationToken cancellationToken = default);
 }

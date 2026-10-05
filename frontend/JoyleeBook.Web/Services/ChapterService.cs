@@ -23,6 +23,50 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         return await apiClient.GetAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
     }
 
+    public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetDraftsPageBySeriesAsync(
+        Guid seriesId,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var url = $"/api/chapters/drafts?seriesId={seriesId}&page={page}&pageSize={pageSize}";
+        return await apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
+    }
+
+    public async Task<ApiResponse<ChapterDetailResponse>> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.GetAsync<ChapterDetailResponse>($"/api/chapters/{id}", cancellationToken);
+    }
+
+    public async Task<ApiResponse<ChapterDetailResponse>> CreateAsync(
+        CreateChapterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request.PublishImmediately && !request.PublishedAt.HasValue)
+        {
+            request.PublishedAt = DateTime.UtcNow;
+        }
+
+        return await apiClient.PostAsync<ChapterDetailResponse>("/api/chapters", request, cancellationToken);
+    }
+
+    public async Task<ApiResponse<ChapterDetailResponse>> UpdateAsync(
+        Guid id,
+        UpdateChapterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutAsync<ChapterDetailResponse>($"/api/chapters/{id}", request, cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.DeleteAsync($"/api/chapters/{id}", cancellationToken);
+    }
+
     public async Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)

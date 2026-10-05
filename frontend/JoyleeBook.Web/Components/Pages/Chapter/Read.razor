@@ -6,6 +6,7 @@
 @inject ISeriesService SeriesService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Report
 @using JoyleeBook.Web.Models.Chapter
 @using JoyleeBook.Web.Models.Series
 @using JoyleeBook.Web.Interfaces
@@ -153,6 +154,8 @@
                     </span>
 
                     <JoyleeStatusBadge Tone="warning">Đã xuất bản</JoyleeStatusBadge>
+                    <ReportContentButton TargetType="ReportTargetType.Chapter" TargetId="_chapter.Id"
+                                         AuthorId="_chapter.AuthorId" TargetTitle="@_chapter.Title" @key="_chapter.Id" />
                 </div>
             </section>
 
@@ -191,6 +194,8 @@
                     </a>
                 }
             </nav>
+
+            <CommentSection SeriesId="EffectiveSeriesId" ChapterId="ChapterId" />
         }
     </main>
 </div>

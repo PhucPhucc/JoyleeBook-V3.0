@@ -1,0 +1,15 @@
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Models.Comment;
+using JoyleeBook.Web.Models.Report;
+
+namespace JoyleeBook.Web.Interfaces;
+
+public interface IReportService
+{
+    Task<ApiResponse<ContentReportResponse>> SubmitAsync(ReportTargetType type, Guid targetId, string reason,
+        CancellationToken cancellationToken = default);
+    Task<ApiResponse<PagedResponse<ContentReportResponse>>> GetContentAsync(ReportTargetType type,
+        string? status, int page, CancellationToken cancellationToken = default);
+    Task<ApiResponse<PagedResponse<CommentReportResponse>>> GetCommentsAsync(string? status, int page,
+        CancellationToken cancellationToken = default);
+}

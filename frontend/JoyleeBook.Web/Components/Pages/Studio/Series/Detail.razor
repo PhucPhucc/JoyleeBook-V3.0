@@ -66,6 +66,12 @@ else if (_series is not null)
                         Về danh sách
                     </JoyleeButton>
                     <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">Chỉnh sửa</JoyleeButton>
+                    <MudButton Variant="Variant.Filled" 
+                               Color="Color.Primary" 
+                               StartIcon="@Icons.Material.Filled.Add"
+                               Href="@($"/studio/series/{Id}/chapters/create")">
+                        Thêm chương mới
+                    </MudButton>
                 </div>
             </div>
         </section>
@@ -79,9 +85,9 @@ else if (_series is not null)
 
             <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
                 <h2 id="studio-next-actions-title">Không gian biên tập</h2>
-                <p>Các công cụ sáng tác sẽ xuất hiện tại đây khi Chapter API được tích hợp.</p>
+                <p>Các công cụ sáng tác đang được cập nhật.</p>
                 <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.EditNote">Quản lý chương · Sắp có</MudButton>
-                <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline">Viết chương mới · Sắp có</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">Viết chương mới</MudButton>
                 <div class="studio-locked-metrics">
                     <span>Chương<strong>—</strong></span>
                     <span>Lượt đọc<strong>—</strong></span>

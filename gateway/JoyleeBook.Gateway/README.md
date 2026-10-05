@@ -15,7 +15,7 @@ Phát triển: chuẩn bị SQL bằng `docker compose up -d --build sqlserver`,
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
-Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL.
+Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community và Notification; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key.
 
 Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
 
@@ -26,9 +26,9 @@ Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103
 - `/api/auth` → Authentication; sign-in/sign-up public, sign-out có Authorize tại API.
 - `/api/users` → Authentication, Gateway yêu cầu Admin.
 - `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
-- `/api/chapters`, `/api/library`, `/api/comments|reviews|reports`, `/api/notifications` → API tương ứng. Hiện bốn API chỉ có health; route chưa áp policy nghiệp vụ mặc định.
+- `/api/chapters`, `/api/library`, `/api/comments|reviews|ratings|reports`, `/api/notifications` → API tương ứng. Gửi content report yêu cầu đăng nhập; xem report yêu cầu Admin/Censor. Notification POST yêu cầu Admin, GET/PATCH yêu cầu đăng nhập và service kiểm tra người nhận.
 
-Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ các X-User-* do caller gửi và lấy lại danh tính từ claims.
+Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ X-User-* và X-Gateway-Key do caller gửi, lấy danh tính từ claims. Gateway chỉ gắn khóa trust chung cho cluster Community và Notification; các cluster khác không nhận khóa này.
 
 Series hiện tin trực tiếp header nếu bị gọi bỏ qua Gateway. Xác thực tại Gateway không khắc phục được đường vào trực tiếp này; xem [review](../../docs/Project-Review.md).
 
@@ -49,6 +49,6 @@ Swagger Development dùng `/docs/<service>/swagger/index.html`, với service au
 
 ## Cấu hình và giới hạn
 
-`Program.cs` hiện nạp appsettings.Local.json sau cấu hình mặc định, không giới hạn Development; file này có thể ghi đè biến môi trường. Không đóng gói hoặc triển khai file local. Đây là điểm cần sửa code riêng, không phải hành vi ưu tiên env đã được bảo đảm.
+`Program.cs` nạp appsettings.Local.json rồi nạp lại biến môi trường, nên biến môi trường được ưu tiên. File local hiện không giới hạn Development; không đóng gói hoặc triển khai file local.
 
 502 thường do API chưa sẵn sàng/destination sai; 503 từ health API thường do SQL; 401/403 cần kiểm tra token/role/ownership. Lệnh rebuild và chuyển chế độ nằm trong [bảo trì](../../README.md#maintenance). Hai luồng đang dùng Development; triển khai Production cần mạng riêng/TLS, secret và xử lý các vấn đề review trước.

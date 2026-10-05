@@ -2,7 +2,11 @@
 @implements IDisposable
 @inject ISeriesService SeriesService
 @inject IChapterService ChapterService
+@inject IRatingService RatingService
+@inject ICommentService CommentService
 @using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Models.Report
+@using JoyleeBook.Web.Models.Rating
 @using JoyleeBook.Web.Interfaces
 
 <PageTitle>@(_series is null ? "Chi tiết bộ truyện" : _series.Title) — JoyleeBook</PageTitle>
@@ -35,10 +39,28 @@ else if (_series is not null)
                     <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
                     <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")</JoyleeStatusBadge>
                 </div>
+
+                <div class="d-flex flex-column gap-1 my-3">
+                    <div class="d-flex align-center gap-2">
+                        <MudRating SelectedValue="@_ratingDisplayValue" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
+                        <span style="font-weight: 600; font-size: 0.95rem;">
+                            @(_ratingSummary?.AverageRating > 0 ? _ratingSummary.AverageRating.ToString("0.0") : "Chưa có đánh giá")
+                        </span>
+                        @if (_ratingSummary?.TotalRatings > 0)
+                        {
+                            <span class="text-caption" style="color: var(--jl-color-text-subtle, #757575);">(@_ratingSummary.TotalRatings lượt đánh giá)</span>
+                        }
+                    </div>
+                </div>
                 <dl class="dates">
                     <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                     <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 </dl>
+                @if (_series.IsPublish && !_series.IsDeleted)
+                {
+                    <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
+                                         AuthorId="_series.AuthorId" TargetTitle="@_series.Title" @key="_series.Id" />
+                }
                 <JoyleeButton Href="/series" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Về danh sách bộ truyện</JoyleeButton>
             </div>
         </section>
@@ -61,19 +83,30 @@ else if (_series is not null)
 
             @* Tab bar *@
             <div class="cl-tabs" role="tablist">
-                <button role="tab" aria-selected="true" class="cl-tab is-active"
-                        aria-controls="panel-chapters">
+                <button role="tab" aria-selected="@(!_showCommunity)" class="@($"cl-tab {(_showCommunity ? "" : "is-active")}")"
+                        aria-controls="panel-chapters"
+                        @onclick="() => _showCommunity = false">
                     <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" aria-hidden="true" />
                     Danh sách chương
                     <span class="cl-tab-count">@(_chaptersTotalCount > 0 ? _chaptersTotalCount.ToString() : "—")</span>
                 </button>
-                <button role="tab" aria-selected="false" class="cl-tab" disabled
-                        title="Sẽ mở sau khi Community service được tích hợp">
+                <button role="tab" aria-selected="@_showCommunity" class="@($"cl-tab {(_showCommunity ? "is-active" : "")}")"
+                        aria-controls="panel-community"
+                        @onclick="() => _showCommunity = true">
                     <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Small" aria-hidden="true" />
                     Thảo luận &amp; Đánh giá
-                    <span class="cl-tab-count">—</span>
+                    <span class="cl-tab-count">@(_commentCount > 0 ? _commentCount.ToString() : "—")</span>
                 </button>
             </div>
+
+            @if (_showCommunity)
+            {
+                <div id="panel-community" role="tabpanel">
+                    <SeriesCommunityPanel SeriesId="Id" OnRatingChanged="LoadRatingAsync" OnCommentCountChanged="count => _commentCount = count" />
+                </div>
+            }
+            else
+            {
 
             @* Toolbar: Search + Sort + Filter (Server-Side) *@
             <div class="cl-toolbar" role="search">
@@ -175,6 +208,7 @@ else if (_series is not null)
                     }
                 }
             </div>
+            }
 
         </section>
     </article>
@@ -226,6 +260,7 @@ else if (_series is not null)
                 if (_series is not null)
                 {
                     await LoadChapters();
+                    await LoadRatingAsync();
                 }
             }
         }
@@ -365,6 +400,34 @@ else if (_series is not null)
                 _chaptersLoadingMore = false;
                 StateHasChanged();
             }
+        }
+    }
+
+    private SeriesRatingSummaryResponse? _ratingSummary;
+    private bool _showCommunity;
+    private int _commentCount;
+    private int _ratingDisplayValue => _ratingSummary is not null && _ratingSummary.AverageRating > 0
+        ? (int)Math.Round(_ratingSummary.AverageRating)
+        : 0;
+
+    private async Task LoadRatingAsync()
+    {
+        try
+        {
+            var summaryRes = await RatingService.GetSeriesRatingSummaryAsync(Id);
+            if (summaryRes.IsSuccess && summaryRes.Data is not null)
+            {
+                _ratingSummary = summaryRes.Data;
+            }
+
+            var commentsRes = await CommentService.GetBySeriesAsync(Id, 1, 1);
+            if (commentsRes.IsSuccess && commentsRes.Data is not null)
+            {
+                _commentCount = commentsRes.Data.TotalCount;
+            }
+        }
+        catch (Exception)
+        {
         }
     }
 }

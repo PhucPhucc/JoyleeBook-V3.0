@@ -23,18 +23,6 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");
 }
 
-// Explicit deployment job mode, without starting an HTTP server.
-if (args.Contains("--seed-demo", StringComparer.Ordinal))
-{
-    if (!builder.Environment.IsDevelopment())
-        throw new InvalidOperationException("Demo seed jobs may only run in Development.");
-    await using var database = new SeriesDbContext(
-        new DbContextOptionsBuilder<SeriesDbContext>().UseSqlServer(connectionString).Options);
-    await DemoDataSeeder.SeedAsync(database, builder.Configuration);
-    Console.WriteLine("Series seed job completed.");
-    return;
-}
-
 // --- DI Registration ---
 builder.Services.AddControllers();
 
@@ -42,11 +30,12 @@ builder.Services.AddControllers();
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
         GatewayHeaderAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization(options => options.AddPolicy(
-    SeriesAuthorization.AuthoringPolicy,
-    policy => policy
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(SeriesAuthorization.AuthoringPolicy, policy => policy
         .RequireAuthenticatedUser()
-        .RequireRole(SeriesAuthorization.AdminRole, SeriesAuthorization.AuthorRole)));
+        .RequireRole(SeriesAuthorization.AdminRole, SeriesAuthorization.AuthorRole));
+});
 
 // EF Core - SQL Server
 builder.Services.AddDbContext<SeriesDbContext>(options =>
@@ -103,6 +92,11 @@ if (app.Environment.IsDevelopment())
     {
         var seeder = scope.ServiceProvider.GetRequiredService<SeriesDataSeeder>();
         await seeder.SeedAsync();
+    }
+
+    if (args.Contains("--seed-demo"))
+    {
+        return;
     }
 
     app.UseSwagger(options =>

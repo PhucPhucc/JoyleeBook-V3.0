@@ -1,0 +1,173 @@
+@implements IDisposable
+@inject IRatingService RatingService
+@inject IAuthenticationService AuthenticationService
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Rating
+
+<div class="community-panel">
+    <section class="rating-card" aria-labelledby="rating-title">
+        <h3 id="rating-title" class="panel-title">Đánh giá</h3>
+        <div class="rating-overview">
+            <div class="rating-score">
+                <strong>@(_summary?.TotalRatings > 0 ? _summary.AverageRating.ToString("0.0") : "—")</strong>
+                <MudRating SelectedValue="@RoundedAverage" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
+                <span>@(_summary?.TotalRatings ?? 0) lượt đánh giá</span>
+            </div>
+            <ul class="rating-bars">
+                @for (var star = 5; star >= 1; star--)
+                {
+                    var count = StarCount(star);
+                    <li>
+                        <span class="rating-bar-label">@star ★</span>
+                        <MudProgressLinear Value="@Percent(count)" Color="Color.Warning" Rounded="true" Size="Size.Small" Class="rating-bar" />
+                        <span class="rating-bar-count">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @if (AuthenticationService.IsSignedIn)
+        {
+            <div class="my-rating">
+                <span>Đánh giá của bạn:</span>
+                <MudRating SelectedValue="@_myScore"
+                           SelectedValueChanged="RateAsync"
+                           MaxValue="5"
+                           Size="Size.Medium"
+                           Color="Color.Warning"
+                           Disabled="_ratingBusy" />
+                @if (_myScore > 0)
+                {
+                    <MudButton Size="Size.Small"
+                               Variant="Variant.Text"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Outlined.Delete"
+                               Disabled="_ratingBusy"
+                               OnClick="DeleteRatingAsync">
+                        Xóa đánh giá
+                    </MudButton>
+                }
+            </div>
+            <p class="panel-hint">
+                @(_myScore > 0 ? $"Bạn đã chấm {_myScore} sao. Bấm số sao khác để cập nhật." : "Bấm vào số sao để đánh giá bộ truyện.")
+            </p>
+        }
+        else
+        {
+            <p class="panel-hint">Đăng nhập để đánh giá bộ truyện này.</p>
+        }
+    </section>
+
+    <CommentSection SeriesId="SeriesId" OnCountChanged="OnCommentCountChanged" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid SeriesId { get; set; }
+    // Báo trang cha tải lại điểm trung bình ở phần đầu trang
+    [Parameter] public EventCallback OnRatingChanged { get; set; }
+    // Báo trang cha cập nhật số bình luận trên tab
+    [Parameter] public EventCallback<int> OnCommentCountChanged { get; set; }
+
+    private SeriesRatingSummaryResponse? _summary;
+    private int _myScore;
+    private bool _ratingBusy;
+
+    private int RoundedAverage => _summary is null ? 0 : (int)Math.Round(_summary.AverageRating);
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override Task OnInitializedAsync() => LoadSummaryAsync();
+
+    // Sau render đầu mới đọc được phiên đăng nhập => tải đánh giá của mình
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        await LoadMyRatingAsync();
+        StateHasChanged();
+    }
+
+    // Thống kê công khai: trung bình, tổng lượt, phân bố sao
+    private async Task LoadSummaryAsync()
+    {
+        var response = await RatingService.GetSeriesRatingSummaryAsync(SeriesId);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _summary = response.Data;
+        }
+    }
+
+    // Đánh giá của chính mình (chưa đăng nhập hoặc chưa đánh giá => 0 sao)
+    private async Task LoadMyRatingAsync()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _myScore = 0;
+            return;
+        }
+
+        var response = await RatingService.GetMyRatingAsync(SeriesId);
+        _myScore = response.IsSuccess && response.Data is not null ? response.Data.Score : 0;
+    }
+
+    // US-35/US-36: lần đầu bấm sao => tạo đánh giá, bấm lại sao khác => cập nhật; lỗi thì trả về điểm cũ
+    private async Task RateAsync(int score)
+    {
+        if (score is < 1 or > 5 || _ratingBusy) return;
+
+        var previous = _myScore;
+        _myScore = score;
+        _ratingBusy = true;
+
+        var response = await RatingService.RateSeriesAsync(SeriesId, score);
+        _ratingBusy = false;
+
+        if (response.IsSuccess)
+        {
+            Snackbar.Add(previous > 0 ? "Đã cập nhật đánh giá của bạn." : "Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
+            await LoadSummaryAsync();
+            await OnRatingChanged.InvokeAsync();
+        }
+        else
+        {
+            _myScore = previous;
+            Snackbar.Add(response.ErrorMessage ?? "Không thể gửi đánh giá.", Severity.Warning);
+        }
+    }
+
+    // Xóa đánh giá của mình rồi tải lại thống kê
+    private async Task DeleteRatingAsync()
+    {
+        _ratingBusy = true;
+        var response = await RatingService.DeleteRatingAsync(SeriesId);
+        _ratingBusy = false;
+
+        if (response.IsSuccess)
+        {
+            _myScore = 0;
+            Snackbar.Add("Đã xóa đánh giá của bạn.", Severity.Success);
+            await LoadSummaryAsync();
+            await OnRatingChanged.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Không thể xóa đánh giá.", Severity.Warning);
+        }
+    }
+
+    private int StarCount(int star) =>
+        _summary?.Distribution.TryGetValue(star, out var count) == true ? count : 0;
+
+    // Độ dài thanh phân bố = số lượt mức sao / tổng lượt
+    private double Percent(int count) =>
+        _summary is null || _summary.TotalRatings == 0 ? 0 : count * 100.0 / _summary.TotalRatings;
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadMyRatingAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

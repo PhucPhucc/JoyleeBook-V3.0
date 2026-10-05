@@ -37,7 +37,11 @@ Authentication phát JWT, quản lý tài khoản và token bị thu hồi. Gate
 
 Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ của nó; đây là hành vi source đang có, chưa được thay đổi trong đợt dọn tài liệu/demo này.
 
-Policy `admin` áp dụng cho `/api/users`; `series-authoring` cho route author và POST/PUT/DELETE Series. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Bốn API scaffold hiện chỉ có health; không suy ra rằng các endpoint nghiệp vụ thêm sau sẽ tự được bảo vệ.
+Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
+
+Gateway, Community và Notification dùng chung `GatewayTrust:Key` để kiểm tra trust qua `X-Gateway-Key`. Compose lấy giá trị từ `GATEWAY_TRUST_KEY`; khóa này khác JWT signing key, không cần cho migration jobs. Gateway xóa khóa do caller gửi và chỉ gắn khóa thật cho hai cluster Community/Notification. Hai API kiểm tra khóa trước khi đọc X-User-Id/Role, không xác thực JWT người dùng lần nữa. Các service còn lại chưa được bổ sung kiểm tra trust trong đợt này.
+
+Community tiếp tục kiểm tra role/ownership. Route gửi content report yêu cầu đăng nhập; danh sách report yêu cầu Admin/Censor ở cả Gateway và Community. Swagger Community dùng Bearer qua Gateway. Khóa chung giúp đơn giản cấu hình; các bên giữ khóa thuộc cùng ranh giới tin cậy, khi thay khóa phải đồng bộ cả ba runtime.
 
 Series kiểm tra Author/Admin và ownership. API hiện dùng `GatewayHeaderAuthenticationHandler`, chỉ tin header mà không xác minh nguồn Gateway. Caller truy cập trực tiếp Series có thể giả mạo danh tính; không publish port API ở Compose giúp hạn chế truy cập từ host nhưng không chứng minh request trong mạng nội bộ đáng tin cậy. Cần sửa ranh giới này trước khi coi xác thực đầu cuối là hoàn chỉnh.
 
@@ -49,7 +53,10 @@ Một SQL Server engine chứa sáu database, với sáu login riêng:
 
 - AuthenticationDb: UserAccounts, RevokedAccessTokens và lịch sử migrations.
 - SeriesDb: Series và lịch sử migrations.
-- ChaptersDb, LibraryDb, CommunityDb, NotificationDb: hiện là database rỗng, chưa có schema nghiệp vụ.
+- ChaptersDb: Chapters và lịch sử migrations.
+- NotificationDb: Notifications và lịch sử migrations; `UserId` là ID tham chiếu, không có foreign key sang AuthenticationDb. API có danh sách phân trang, gửi và đánh dấu đã xem; chưa có seed hoặc kiểm tra người nhận tồn tại qua Authentication.
+- CommunityDb: Ratings, Comments, CommentReports, ContentReports và lịch sử migrations.
+- LibraryDb: chưa có schema nghiệp vụ.
 
 Dùng EF Core Code First: entity/configuration và migrations đã commit là nguồn sự thật; không EnsureCreated/EnsureDeleted. Script SQL dùng chung chỉ tạo database/login/user/quyền Development, không tạo bảng nghiệp vụ. Migrations nằm trong API sở hữu.
 
@@ -58,9 +65,9 @@ Hai luồng chuẩn:
 - `docker compose up`: toàn bộ hệ thống cho demo/test.
 - `docker compose up -d --build sqlserver`: SQL và migration/seed jobs; sau đó team chạy dotnet/IDE riêng.
 
-Chuỗi startup: sqlserver-db healthy → Authentication migrations/seed → Series migrations/seed → coordinator sqlserver thoát 0 → API → Gateway → FE. API chờ schema; Gateway/FE chỉ chờ dependency started, không chờ HTTP readiness. `sql-init` thuộc profile maintenance, dùng chạy lại initialization thủ công.
+Chuỗi startup: sqlserver-db healthy → Authentication migrations/seed → Series migrations/seed. Chapters migrations và Notification migrations chạy độc lập sau khi sqlserver-db healthy. Community migrations chạy sau SQL healthy; coordinator sqlserver chờ cả năm job thành công rồi thoát 0 → API → Gateway → FE. API chờ schema; Gateway/FE chỉ chờ dependency started, không chờ HTTP readiness. `sql-init` thuộc profile maintenance, dùng chạy lại initialization thủ công.
 
-Có chín container chạy lâu dài trong full stack và ba job chạy một lần. Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
+Có chín container chạy lâu dài trong full stack và sáu job chạy một lần (năm migration jobs và coordinator, không tính sql-init bảo trì). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
 Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Container ứng dụng nghe 8080; Compose không publish port API.
 
@@ -68,8 +75,14 @@ Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107
 
 ## 5. Hiện trạng và định hướng
 
-Authentication đã có đăng ký/đăng nhập/đăng xuất, quản trị tài khoản; Series có CRUD, public list/detail và Author Studio. Các chức năng chương, tủ sách, cộng đồng, thông báo còn là phạm vi mở rộng; bốn API này hiện chỉ có health.
+Authentication đã có đăng ký/đăng nhập/đăng xuất, quản trị tài khoản; Series có CRUD, public list/detail và Author Studio. Notification có ba thao tác theo [hướng dẫn API](../services/JoyleeBook.Notifications.Api/README.md); các luồng tự động gửi thông báo từ nghiệp vụ khác chưa tích hợp. Chức năng chương, tủ sách và cộng đồng tiếp tục phát triển trong các service sở hữu.
 
 Redis có interface/implementation trong Series nhưng chưa được đăng ký hoặc gọi trong runtime. [RabbitMQ](RabbitMQ.md) là đề xuất, chưa tích hợp. Không coi các hướng dẫn thiết kế này là chức năng đã triển khai.
 
 Cách chạy và thêm service nằm trong [README](../README.md#new-service); bằng chứng theo từng lần chạy trong [Verification](Verification.md).
+
+## 6. Report Series và Chapter
+
+Community sở hữu báo cáo; Series/Chapters vẫn sở hữu nội dung. Community gọi API public qua HTTP để xác minh đối tượng, không chuyển tiếp quyền người gửi. `ContentReports` lưu StoryId tham chiếu Series.Id và snapshot tiêu đề/tác giả; không có FK hay truy vấn xuyên database. Unique index chặn báo cáo trùng cả khi request đồng thời. Danh sách không phụ thuộc service đích đang online.
+
+Frontend gửi report tại trang Series/Chapter và xem ba tab ở `/admin/reports` qua Gateway. Đợt đầu chỉ gửi/xem, chưa có kết luận hoặc ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).
