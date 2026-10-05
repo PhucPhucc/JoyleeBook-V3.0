@@ -1,4 +1,4 @@
-﻿using JoyleeBook.Chapters.Api.Entities;
+using JoyleeBook.Chapters.Api.Entities;
 
 namespace JoyleeBook.Chapters.Api.Repositories.Interfaces;
 
@@ -14,7 +14,8 @@ public interface IChapterRepository
         CancellationToken cancellationToken = default);
 
     Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default);
+    Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default);
 
-    Task<Chapter?> GetChapterAsyncById(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<Chapter?> GetChapterAsyncById(Guid chapterId, bool publishedOnly = true, CancellationToken cancellationToken = default);
     Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

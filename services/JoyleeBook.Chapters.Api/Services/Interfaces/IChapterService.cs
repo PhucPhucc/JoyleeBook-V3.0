@@ -18,4 +18,7 @@ public interface IChapterService
 
     Task<Result<ChapterSummaryResponse>> CreateAsync(
         CreateChapterRequest request, Guid authorId, CancellationToken cancellationToken = default);
+
+    Task<Result<ChapterDetailResponse>> UpdateAsync(
+        Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
 }

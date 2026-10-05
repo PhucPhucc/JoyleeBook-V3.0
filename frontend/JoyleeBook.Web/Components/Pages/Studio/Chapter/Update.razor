@@ -1,0 +1,142 @@
+@page "/studio/series/{SeriesId:guid}/chapters/{ChapterId:guid}/update"
+@inject IChapterService ChapterService
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+@using JoyleeBook.Web.Models.Chapter
+
+<PageTitle>Cập Nhật Chương</PageTitle>
+
+<JoyleePageHeader Title="Cập Nhật Chương" Subtitle="Cập nhật nội dung chương truyện" />
+
+<MudPaper Class="pa-6" Elevation="1" Style="max-width: 800px;">
+    @if (!sessionReady)
+    {
+        <div class="d-flex justify-center my-4">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+        </div>
+    }
+    else
+    {
+        <EditForm Model="request" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                          CloseIconClicked="() => errorMessage = null">
+                    @errorMessage
+                </MudAlert>
+            }
+
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="request.Title"
+                                   Label="Tiêu đề chương *"
+                                   For="@(() => request.Title)"
+                                   Variant="Variant.Outlined"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Filled.Title" />
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudNumericField @bind-Value="request.SortOrder"
+                                     Label="Thứ tự chương (Sort Order)"
+                                     For="@(() => request.SortOrder)"
+                                     Variant="Variant.Outlined"
+                                     Min="1" />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudTextField @bind-Value="request.Content"
+                                   Label="Nội dung chương *"
+                                   For="@(() => request.Content)"
+                                   Variant="Variant.Outlined"
+                                   Lines="12"
+                                   Placeholder="Nhập nội dung chương truyện tại đây..." />
+                </MudItem>
+
+                <MudItem xs="12">
+                    <MudDivider Class="my-2" />
+                    <div class="d-flex gap-3 mt-4">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
+                                   Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                                   Disabled="@isSaving" Class="rounded-pill">
+                            @(isSaving ? "Đang lưu..." : "Lưu chương")
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Default"
+                                   StartIcon="@Icons.Material.Filled.Cancel"
+                                   OnClick="Cancel" Class="rounded-pill">
+                            Hủy
+                        </MudButton>
+                    </div>
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+    }
+</MudPaper>
+
+@code {
+    [Parameter]
+    public Guid SeriesId { get; set; }
+
+    [Parameter]
+    public Guid ChapterId { get; set; }
+
+    private UpdateChapterRequest request = new();
+    private bool isSaving = false;
+    private bool sessionReady;
+    private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is not Guid)
+        {
+            Navigation.NavigateTo($"/login?returnUrl=%2Fstudio%2Fseries%2F{SeriesId}%2Fchapters%2F{ChapterId}%2Fupdate", replace: true);
+            return;
+        }
+
+        await LoadChapterDataAsync();
+        sessionReady = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadChapterDataAsync()
+    {
+        var response = await ChapterService.GetByIdAsync(ChapterId);
+        if (response.IsSuccess && response.Value != null)
+        {
+            request.Title = response.Value.Title;
+            request.Content = response.Value.Content;
+            request.SortOrder = response.Value.SortOrder;
+            request.PublishedAt = response.Value.PublishedAt;
+        }
+        else
+        {
+            errorMessage = response.ErrorMessage ?? "Không thể tải dữ liệu chương. Chương có thể không tồn tại hoặc bạn không có quyền truy cập.";
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        var response = await ChapterService.UpdateAsync(ChapterId, request);
+
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+        }
+        else
+        {
+            errorMessage = response.ErrorMessage ?? "Cập nhật chương thất bại. Vui lòng thử lại.";
+        }
+
+        isSaving = false;
+    }
+
+    private void Cancel() => Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+}

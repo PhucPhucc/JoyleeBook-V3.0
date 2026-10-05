@@ -44,11 +44,6 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         CreateChapterRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (request.PublishImmediately && !request.PublishedAt.HasValue)
-        {
-            request.PublishedAt = DateTime.UtcNow;
-        }
-
         return await apiClient.PostAsync<ChapterDetailResponse>("/api/chapters", request, cancellationToken);
     }
 

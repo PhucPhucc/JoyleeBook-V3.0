@@ -59,6 +59,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
             Content = request.Content ?? string.Empty,
             SortOrder = request.SortOrder ?? 0,
             PublishedAt = request.PublishedAt,
+            Status = ChapterStatus.Pending,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -77,7 +78,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
         }
 
-        var chapter = await repository.GetChapterAsyncById(chapterId, cancellationToken);
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: true, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
@@ -88,6 +89,35 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
 
         var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
 
+        return Result<ChapterDetailResponse>.Success(response);
+    }
+
+    public async Task<Result<ChapterDetailResponse>> UpdateAsync(Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (chapter.AuthorId != currentUserId)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
+        }
+
+        chapter.Title = request.Title;
+        chapter.Content = request.Content;
+        chapter.SortOrder = request.SortOrder;
+        chapter.PublishedAt = request.PublishedAt;
+        chapter.Status = ChapterStatus.Pending;
+        chapter.UpdatedAt = DateTime.UtcNow;
+
+        await repository.UpdateAsync(chapter, cancellationToken);
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, cancellationToken);
+        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
         return Result<ChapterDetailResponse>.Success(response);
     }
 }

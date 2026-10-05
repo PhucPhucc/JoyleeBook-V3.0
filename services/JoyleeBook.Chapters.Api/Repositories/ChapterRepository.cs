@@ -1,4 +1,4 @@
-﻿using JoyleeBook.Chapters.Api.Data;
+using JoyleeBook.Chapters.Api.Data;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +19,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId
                      && c.DeletedAt == null
-                     && c.PublishedAt != null);
+                     && c.Status == ChapterStatus.Published);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -54,14 +54,22 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<Chapter?> GetChapterAsyncById(Guid chapterId, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default)
+    {
+        dbContext.Chapters.Update(chapter);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Chapter?> GetChapterAsyncById(Guid chapterId, bool publishedOnly = true, CancellationToken cancellationToken = default)
     {
         var query = dbContext.Chapters
         .AsNoTracking()
-        .Where(
-            c => c.Id == chapterId
-            && c.DeletedAt == null
-            && c.PublishedAt != null);
+        .Where(c => c.Id == chapterId && c.DeletedAt == null);
+
+        if (publishedOnly)
+        {
+            query = query.Where(c => c.Status == ChapterStatus.Published);
+        }
 
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
@@ -73,7 +81,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         .Where(
             c => c.SeriesId == seriesId
             && c.DeletedAt == null
-            && c.PublishedAt != null);
+            && c.Status == ChapterStatus.Published);
 
         return await query.CountAsync(cancellationToken);
     }

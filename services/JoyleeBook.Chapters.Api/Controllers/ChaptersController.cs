@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
@@ -60,6 +60,24 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
 
         var result = await chapterService.CreateAsync(request, currentUserId, cancellationToken);
         return HandleCreatedResult(result, $"/api/chapters/{result.Value?.Id}");
+    }
+
+    [HttpPut("{chapterId:guid}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ChapterDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChapterDetailResponse>> Update(
+        Guid chapterId, [FromBody] UpdateChapterRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.UpdateAsync(chapterId, request, currentUserId, cancellationToken);
+        return HandleResult(result);
     }
 
     private bool TryGetCurrentUserId(out Guid currentUserId)

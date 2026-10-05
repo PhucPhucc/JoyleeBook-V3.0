@@ -100,7 +100,8 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
                 CreatedAt = created,
                 UpdatedAt = created,
                 DeletedAt = null,
-                PublishedAt = published
+                PublishedAt = published,
+                Status = published.HasValue ? ChapterStatus.Published : ChapterStatus.Draft
             });
         }
 
