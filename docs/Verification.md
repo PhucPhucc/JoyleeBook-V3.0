@@ -86,3 +86,61 @@ Chạy Authentication, Notification và Gateway từ các assembly Debug trên c
 - Các tiến trình QA đã dừng. SQL ban đầu đang dừng, được khởi động để kiểm thử và dừng lại sau khi hoàn tất; named volume được giữ nguyên.
 - Chưa chạy toàn bộ stack Docker hoặc browser/UI; HTTP đã kiểm chứng bằng runtime dotnet với SQL container thật và các image Docker đã build thành công.
 - Phiên bản này chỉ lưu notification, chưa kiểm tra người nhận tồn tại và chưa tích hợp các kênh delivery.
+
+
+## 2026-10-04 — Report Series/Chapter trong Community
+
+Phạm vi: `ContentReports`, POST report Series/Chapter, danh sách Admin/Censor, Gateway ingress trust cho Community, Chapter detail bổ sung AuthorId, dialog gửi report và trang `/admin/reports`. Giao diện giữ report comment qua API hiện có.
+
+### Build và test
+
+- `dotnet build JoyleeBook.sln --no-restore -m:1`: thành công, 0 warnings/errors.
+- Trước khi gỡ test project, `tests/JoyleeBook.Community.Api.Tests` đã chạy 28/28 test thành công với `COMMUNITY_TEST_CONNECTION`; gồm validation, tự báo cáo, phân trang/overflow, lỗi HTTP target, caller cancellation, auth/role và SQL unique conflict. Project và reference trong solution đã được gỡ theo lựa chọn của người dùng; đây là kết quả lịch sử, bộ test này không còn trong checkout hiện tại.
+- `docker compose config --quiet`: thành công. Chưa build lại Docker images hoặc chạy full stack Compose.
+- `git -c core.whitespace=cr-at-eol diff --check`: qua; giữ line ending CRLF của solution.
+- EF `has-pending-model-changes --no-build` xác nhận model Community khớp snapshot.
+
+### Database và migrations
+
+- Khởi động SQL container Development đang dừng, giữ nguyên named volume. CommunityDb trước lần kiểm chứng chưa có bảng nghiệp vụ hoặc migration history.
+- Đã kiểm tra project/startup Community, target CommunityDb, login riêng `joyleebook_community` và migration diff trước khi áp dụng. Áp dụng đầy đủ chuỗi migrations bằng EF, không dùng EnsureCreated/EnsureDeleted.
+- `AddContentReports` chỉ thêm bảng ContentReports và các index, không FK xuyên service. Khi kiểm chứng, `RepairCommentSeriesReference` chạy kiểm tra có điều kiện; chuỗi cũ đã có AddSeriesIdToComments nên không thay đổi bảng Comments. Sau đó Up/Down được làm rỗng trong checkout; ID migration đã áp dụng vẫn được giữ. Chưa chạy lại migration trên database với bản Up/Down rỗng.
+- SQL test dùng hai DbContext ghi đồng thời cùng target/reporter: một insert thành công, một conflict được xử lý. DbContext mới đọc lại được snapshot; fixture được dọn theo đúng ReporterUserId do test tạo.
+- Đây là kiểm chứng khởi tạo CommunityDb trống trên volume đang có các database khác; chưa kiểm chứng nâng cấp trên CommunityDb chứa dữ liệu nghiệp vụ cũ.
+
+### HTTP thực tế qua Gateway
+
+- Chạy dotnet runtime tạm: Authentication 15101, Series 15107, Chapters 15103, Community 15105, Gateway 15081, frontend 15080. JWT và Gateway keys chỉ nằm trong biến môi trường của các process QA, không ghi đè `.env` hoặc local config.
+- Mật khẩu demo trong cấu hình không khớp account đã có. Không đổi tài khoản demo; tạo Admin/Reader/Author/Censor fixture riêng cho QA, đăng nhập qua Authentication thật và dùng JWT qua Gateway.
+- POST Series/Chapter report trả 201; hai POST cùng target/reporter đồng thời trả 201/409. ReporterUserId lấy từ JWT dù body gửi ID khác. Chapter detail trả đúng AuthorId, report lưu đúng StoryId.
+- Chặn tự báo cáo (400), Series/Chapter nháp và target không tồn tại (404); list thiếu JWT trả 401, Reader trả 403, Censor đọc được. Header X-User-Id/Role/X-Gateway-Key giả qua Gateway không nâng quyền; gọi trực tiếp Community giả danh Admin thiếu trust key trả 401.
+- Danh sách ContentReports phân trang với pageSize=1, totalCount đúng; offset overflow trả 400. Swagger qua Gateway có Bearer và endpoints report mới.
+- Tạo comment, report comment và đọc danh sách comment reports qua Gateway thành công, giữ contract HTTP 200 của các thao tác comment này.
+- Restart riêng Community rồi đọc lại report: dữ liệu còn và CreatedAt có hậu tố UTC Z. Xóa mềm Series fixture: snapshot vẫn hiện trong danh sách, report mới vào Series đó bị 404.
+- Dừng Series: gửi report trả 503, không tăng số bản ghi; danh sách report đã lưu vẫn đọc được.
+- Đã dọn đúng account/content/report fixtures của lần test và dừng các process QA. SQL container được đưa về trạng thái dừng như ban đầu; giữ volume và schema đã migrate.
+
+### Frontend và giới hạn
+
+- Frontend build thành công; HTTP GET `/admin/reports` trả 200 cho trang SSR. Điều này chưa chứng minh UI Interactive Server đã hoạt động trong browser.
+- Browser QA desktop/mobile, dialog, chuyển tab, focus/keyboard và giao diện Censor chưa chạy: công cụ trả `Browser is not available: iab`, inventory không có browser.
+- Chưa có xử lý Resolved/Dismissed, tự ẩn nội dung hoặc notification. Report comment vẫn dùng bảng/luồng riêng như trước.
+
+
+## 2026-10-04 — Một khóa trust chung cho Community và Notification
+
+Theo yêu cầu cấu hình, Gateway chỉ đọc `GatewayTrust:Key`; Compose lấy cùng `GATEWAY_TRUST_KEY` cho Gateway, Community và Notification. Gateway chỉ gắn X-Gateway-Key cho hai cluster này. Các service khác chưa được bổ sung kiểm tra trust.
+
+- Đồng bộ một khóa trust mới vào `.env` và ba file `appsettings.Local.json` ignored, giữ nguyên JWT/database settings và cấu hình khác. Khóa trust được tách khỏi JWT signing key; không ghi giá trị khóa vào tracked files hoặc log. Các file chứa khóa local có mode 0600.
+- Build toàn solution: thành công, 0 warnings/errors. `docker compose config --quiet` và kiểm tra diff: qua. Kiểm tra cấu hình Compose đã resolve xác nhận chỉ community, gateway, notification nhận GatewayTrust__Key, và giá trị khớp cấu hình local.
+- Smoke test dùng runtime Gateway 15281, Community 15205, Notification 15206 với khóa từ local settings thật. Hai API trả 401 khi thiếu/sai khóa; cùng khóa hợp lệ đi qua authentication tới validation request (400).
+- Qua Gateway, JWT Admin ký bằng khóa QA với claim format của Authentication đi qua được cả hai API dù caller gửi trust key giả; Gateway thay header. JWT Reader không nâng quyền bằng X-User-Role giả (Notification trả 403).
+- Một backend kiểm thử ở cluster Series xác nhận không nhận X-Gateway-Key hoặc danh tính giả từ caller.
+- Kiểm tra trạng thái token và backend Series trong smoke test là loopback stubs. Lần này không truy cập SQL, không thay schema/dữ liệu và không chạy lại full stack Docker hoặc browser. Các process QA đã dừng.
+
+## 2026-10-04 — Kiểm tra trước khi commit
+
+- Giữ việc xóa test project theo lựa chọn của người dùng, gỡ reference và solution folder `tests` không còn sử dụng khỏi `JoyleeBook.sln`.
+- Chạy lại `dotnet build JoyleeBook.sln --no-restore -m:1`: thành công, 0 warnings/errors. `docker compose config --quiet` và kiểm tra whitespace của diff đều qua.
+- `.env` và các file `appsettings.Local.json` chứa khóa thật vẫn ignored, không đưa vào commit.
+- Không chạy lại SQL/migrations, HTTP hoặc browser trong bước chuẩn bị commit; các kết quả phía trên thuộc lần kiểm chứng trước.

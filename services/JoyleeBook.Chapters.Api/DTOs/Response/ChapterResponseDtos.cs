@@ -17,7 +17,7 @@ public sealed record ChapterSummaryResponse(
 );
 
 public sealed record ChapterDetailResponse(
-    Guid Id, Guid SeriesId, string Title, string Content, int SortOrder, int TotalChapters,
+    Guid Id, Guid SeriesId, Guid AuthorId, string Title, string Content, int SortOrder, int TotalChapters,
     ChapterStatus Status,
     DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt
 );

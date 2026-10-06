@@ -49,8 +49,8 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
     throw new InvalidOperationException("Jwt:Key is not configured or contains less than 32 UTF-8 bytes.");
 }
 
-var notificationGatewayKey = builder.Configuration["GatewayTrust:Key"];
-if (string.IsNullOrWhiteSpace(notificationGatewayKey) || Encoding.UTF8.GetByteCount(notificationGatewayKey) < 32)
+var gatewayTrustKey = builder.Configuration["GatewayTrust:Key"];
+if (string.IsNullOrWhiteSpace(gatewayTrustKey) || Encoding.UTF8.GetByteCount(gatewayTrustKey) < 32)
 {
     throw new InvalidOperationException(
         "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.");
@@ -122,6 +122,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("moderation", policy => policy.RequireAuthenticatedUser().RequireRole("Admin", "Censor"));
     options.AddPolicy("authenticated", policy => policy.RequireAuthenticatedUser());
     options.AddPolicy(adminPolicy, policy => policy
         .RequireAuthenticatedUser()
@@ -135,7 +136,7 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddTransforms(builderContext =>
     {
-        var forwardsToNotifications = builderContext.Route.ClusterId == "notification";
+        var forwardsGatewayTrust = builderContext.Route.ClusterId is "community" or "notification";
         builderContext.AddRequestTransform(transformContext =>
         {
             // 1. Chống giả mạo: Xóa triệt để các header định danh do client gửi lên
@@ -143,9 +144,9 @@ builder.Services.AddReverseProxy()
             transformContext.ProxyRequest.Headers.Remove("X-User-Role");
             transformContext.ProxyRequest.Headers.Remove("X-User-Name");
             transformContext.ProxyRequest.Headers.Remove("X-Gateway-Key");
-            if (forwardsToNotifications)
+            if (forwardsGatewayTrust)
             {
-                transformContext.ProxyRequest.Headers.Add("X-Gateway-Key", notificationGatewayKey);
+                transformContext.ProxyRequest.Headers.Add("X-Gateway-Key", gatewayTrustKey);
             }
 
             // 2. Nếu người dùng đã xác thực JWT hợp lệ, trích xuất claims và forward xuống downstream

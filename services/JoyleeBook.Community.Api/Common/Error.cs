@@ -6,11 +6,15 @@ public enum ErrorType
     NotFound,
     Validation,
     Conflict,
-    Forbidden
+    Forbidden,
+    Unavailable
 }
 
 public sealed record Error(string Code, string Description, ErrorType Type)
 {
+    public static Error Unavailable(string code, string description) =>
+        new(code, description, ErrorType.Unavailable);
+
     public static Error Failure(string code, string description) =>
         new(code, description, ErrorType.Failure);
 

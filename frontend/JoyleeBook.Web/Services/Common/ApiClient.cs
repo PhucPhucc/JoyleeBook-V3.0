@@ -148,6 +148,9 @@ public sealed class ApiClient(
         {
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if ((int)response.StatusCode < 500 && document.RootElement.TryGetProperty("detail", out var detail)
+                && detail.ValueKind == JsonValueKind.String)
+                message = detail.GetString() ?? message;
             if (document.RootElement.TryGetProperty("message", out var messageElement))
             {
                 message = messageElement.GetString() ?? message;

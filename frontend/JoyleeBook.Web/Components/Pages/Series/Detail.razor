@@ -5,6 +5,7 @@
 @inject IRatingService RatingService
 @inject ICommentService CommentService
 @using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Models.Report
 @using JoyleeBook.Web.Models.Rating
 @using JoyleeBook.Web.Interfaces
 
@@ -55,6 +56,11 @@ else if (_series is not null)
                     <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                     <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 </dl>
+                @if (_series.IsPublish && !_series.IsDeleted)
+                {
+                    <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
+                                         AuthorId="_series.AuthorId" TargetTitle="@_series.Title" @key="_series.Id" />
+                }
                 <JoyleeButton Href="/series" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Về danh sách bộ truyện</JoyleeButton>
             </div>
         </section>
