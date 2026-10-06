@@ -481,7 +481,7 @@ Continuation instruction:
 
 ## 14. Áp dụng trên web MudBlazor
 
-Web dùng `Theme/JoyleeTheme.cs` làm nguồn palette/typography; `tokens.css` ánh xạ semantic CSS sang biến palette MudBlazor và khai báo token riêng. Tham khảo [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md) và hai trang Series đang triển khai.
+Web dùng `Theme/JoyleeTheme.cs` làm nguồn palette/typography; `tokens.css` ánh xạ semantic CSS sang biến palette MudBlazor và khai báo token riêng. Tham khảo [README frontend](README.md) và hai trang Series đang triển khai.
 
 - UI: Inter; Literata được khai báo cho nội dung reader tương lai. Breakpoint CSS sản phẩm 600/1024/1440, độc lập breakpoint có sẵn của MudBlazor.
 - Theme Sáng/Tối/Hệ thống đồng bộ `data-theme` tại html với MudThemeProvider; preference lưu local trên trình duyệt.

@@ -13,7 +13,7 @@
         <span>Đang mở không gian sáng tác…</span>
     </div>
 }
-else if (AuthenticationService.IsSignedIn)
+else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeries)
 {
     <MudLayout Class="studio-layout">
         <MudAppBar Elevation="0" Class="studio-appbar">
@@ -114,6 +114,12 @@ else if (AuthenticationService.IsSignedIn)
         if (!AuthenticationService.IsSignedIn || AuthenticationService.UserId is null)
         {
             NavigateToLogin();
+            return;
+        }
+
+        if (!AuthenticationService.CanManageSeries)
+        {
+            Navigation.NavigateTo("/series", replace: true);
             return;
         }
 

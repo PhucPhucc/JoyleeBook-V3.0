@@ -23,6 +23,5 @@
 ## Nguồn quyết định
 
 - `README.md`
-- `FRONTEND_GUIDE.md`
+- `../../docs/Architecture.md`
 - `Design-System.md`
-

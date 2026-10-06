@@ -72,4 +72,3 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return await query.CountAsync(cancellationToken);
     }
 }
-

@@ -158,7 +158,9 @@ else
 
         try
         {
-            var response = await SeriesService.GetMySeriesAsync(authorId, request.Token);
+            var response = AuthenticationService.Role == UserRoles.Admin
+                ? await SeriesService.GetAllManagedAsync(request.Token)
+                : await SeriesService.GetMySeriesAsync(authorId, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess)
@@ -169,7 +171,7 @@ else
             }
             else if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
-                NavigateToLogin();
+                await NavigateToLoginAsync();
             }
             else
             {
@@ -192,9 +194,13 @@ else
     private void SortChanged(string value) { _sort = value; _page = 1; }
     private void PageChanged(int value) => _page = value;
 
-    private void NavigateToLogin() => Navigation.NavigateTo(
-        "/login?returnUrl=%2Fstudio%2Fseries",
-        replace: true);
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo(
+            "/login?returnUrl=%2Fstudio%2Fseries",
+            replace: true);
+    }
 
     public void Dispose()
     {

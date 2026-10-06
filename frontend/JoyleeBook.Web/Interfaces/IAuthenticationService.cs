@@ -10,6 +10,9 @@ public interface IAuthenticationService
     bool IsSignedIn { get; }
     Guid? UserId { get; }
     string? Username { get; }
+    string? Role { get; }
+    bool CanManageSeries { get; }
+    bool CanManageUsers { get; }
 
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<SignInResponse>> SignUpAsync(
@@ -19,4 +22,5 @@ public interface IAuthenticationService
         SignInRequest request,
         CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default);
+    Task ClearSessionAsync(CancellationToken cancellationToken = default);
 }

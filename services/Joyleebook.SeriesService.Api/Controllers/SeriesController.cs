@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using JoyleeBook.SeriesService.Api.Authorization;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
@@ -22,20 +23,20 @@ public class SeriesController : BaseApiController
     [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult> GetAll(CancellationToken cancellationToken)
     {
-        var result = await _seriesService.GetAllAsync(cancellationToken);
+        var result = await _seriesService.GetAllAsync(IsAdmin(), cancellationToken);
         return HandleResult(result);
     }
 
     /// <summary>Lấy danh sách tất cả Series của một tác giả.</summary>
     [HttpGet("author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series")]
-    [Authorize]
+    [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
     [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult> GetByAuthorId(Guid authorId, CancellationToken cancellationToken)
     {
-        if (!CurrentUserMatches(authorId))
+        if (!CurrentUserMatches(authorId) && !IsAdmin())
         {
             return Forbid();
         }
@@ -50,21 +51,22 @@ public class SeriesController : BaseApiController
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _seriesService.GetByIdAsync(id, cancellationToken);
+        Guid? currentUserId = TryGetCurrentUserId(out var userId) ? userId : null;
+        var result = await _seriesService.GetVisibleByIdAsync(id, currentUserId, IsAdmin(), cancellationToken);
         return HandleResult(result);
     }
 
     /// <summary>Lấy chi tiết một Series của tác giả (kiểm tra quyền sở hữu).</summary>
     [HttpGet("{id:guid}/author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series/{id:guid}")]
-    [Authorize]
+    [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> GetMySeriesDetail(Guid id, Guid authorId, CancellationToken cancellationToken)
     {
-        if (!CurrentUserMatches(authorId))
+        if (!CurrentUserMatches(authorId) && !IsAdmin())
         {
             return Forbid();
         }
@@ -75,7 +77,7 @@ public class SeriesController : BaseApiController
 
     /// <summary>Tạo mới một Series (chỉ tác giả đã xác thực).</summary>
     [HttpPost]
-    [Authorize]
+    [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -93,7 +95,7 @@ public class SeriesController : BaseApiController
 
     /// <summary>Cập nhật thông tin Series theo Id (chỉ tác giả sở hữu).</summary>
     [HttpPut("{id:guid}")]
-    [Authorize]
+    [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -106,13 +108,13 @@ public class SeriesController : BaseApiController
             return Unauthorized();
         }
 
-        var result = await _seriesService.UpdateAsync(id, request, currentUserId, cancellationToken);
+        var result = await _seriesService.UpdateAsync(id, request, currentUserId, IsAdmin(), cancellationToken);
         return HandleResult(result);
     }
 
     /// <summary>Xóa mềm (soft delete) một Series theo Id (chỉ tác giả sở hữu).</summary>
     [HttpDelete("{id:guid}")]
-    [Authorize]
+    [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -124,7 +126,7 @@ public class SeriesController : BaseApiController
             return Unauthorized();
         }
 
-        var result = await _seriesService.DeleteAsync(id, currentUserId, cancellationToken);
+        var result = await _seriesService.DeleteAsync(id, currentUserId, IsAdmin(), cancellationToken);
         return HandleResult(result);
     }
 
@@ -138,4 +140,6 @@ public class SeriesController : BaseApiController
     {
         return TryGetCurrentUserId(out var currentUserId) && currentUserId == authorId;
     }
+
+    private bool IsAdmin() => User.IsInRole(SeriesAuthorization.AdminRole);
 }

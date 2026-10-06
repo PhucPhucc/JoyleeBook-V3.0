@@ -16,6 +16,26 @@ builder.Services.AddWebProjectServices(builder.Configuration);
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Host.Host == "127.0.0.1"
+            && context.Request.Host.Port == 5080)
+        {
+            var redirect = new UriBuilder(context.Request.Scheme, "localhost", 5080)
+            {
+                Path = $"{context.Request.PathBase}{context.Request.Path}",
+                Query = context.Request.QueryString.Value?.TrimStart('?') ?? string.Empty
+            };
+            context.Response.Redirect(redirect.Uri.ToString());
+            return;
+        }
+
+        await next();
+    });
+}
+
 // Cấu hình pipeline HTTP request.
 if (!app.Environment.IsDevelopment())
 {

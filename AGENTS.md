@@ -11,15 +11,15 @@
 - Use .NET 8 as pinned by `global.json`: Blazor Web App (Interactive Server) + JavaScript -> YARP -> APIs -> SQL Server.
 - `frontend/JoyleeBook.Web` contains Razor components under `Components` and assets under `wwwroot`. Blazor pages call C# services through `Services/Common/IApiClient`; browser health checks use `wwwroot/js/api-client.js`. All frontend API calls go through the gateway; the frontend never accesses a database directly.
 - Keep layout components in `Components/Layout`, reusable UI in `Components/Shared`, and page orchestration in `Components/Pages`. Use the shared MudBlazor theme and semantic `--jl-*` tokens; follow `frontend/JoyleeBook.Web/Design-System.md`. Do not duplicate providers or hardcode colors in pages. Prefer native MudBlazor components for controls, navigation, feedback, and containers; shared wrappers should only add reusable product defaults. Use custom Razor/CSS for product-specific composition and responsive layout that MudBlazor parameters do not cover.
-- `gateway/JoyleeBook.Gateway` owns routing and CORS only. It must not contain a `DbContext` or business logic.
-- Keep exactly six API services: Authentication, Story, Chapters, Library, Community, and Notification. The Story project is currently `services/JoyleeBook.StoryService.Api`. Applications must not reference one another's projects; communicate across service boundaries through HTTP.
+- `gateway/JoyleeBook.Gateway` owns routing, CORS, JWT validation and route authorization; it checks token/account status through the Authentication API over HTTP. It must not contain a `DbContext` or business logic. APIs remain responsible for business authorization and ownership.
+- Keep end-user JWT validation centralized at Gateway for business services; do not add duplicate JWT validation to each business API. Trusted Gateway-to-service identity propagation and API ownership checks are separate requirements. Authentication API's existing JWT handling is unchanged unless explicitly requested.
+- Keep exactly six current API services: Authentication, Series, Chapters, Library, Community, and Notification. The Series project is `services/Joyleebook.SeriesService.Api/JoyleeBook.SeriesService.Api.csproj`; preserve the exact directory casing. The new-service checklist documents future expansion, not authorization to add a seventh API.
+- Applications must not reference one another's projects; communicate across service boundaries through HTTP. Login/register, health and published Series reads may be public; protect authoring and account administration.
+- Do not treat caller-supplied X-User-* headers as proof of identity. Series currently trusts these headers without authenticating Gateway ingress; this is a known unresolved issue in `docs/Project-Review.md`.
 - Each API owns its own `DbContext`, database, SQL login, entities, and migrations. Never join tables, create foreign keys, or directly access another service's database. Use `StoryId` when referencing a story across service boundaries.
 - Put controllers in `Controllers`, business logic in `Services`, interfaces in `Services/Interfaces`, HTTP contracts in `DTOs`, entities in `Entities`, and the service's `DbContext` and EF configuration in `Data`.
 - Do not expose EF entities as HTTP request or response contracts. Controllers must use DTOs and delegate business rules to services.
-- Follow the existing C# style: nullable reference types, implicit usings, project-based namespaces, async I/O, and `CancellationToken` propagation.es`, and the service's `DbContext` and EF configuration in `Data`.
-- Do not expose EF entities as HTTP request or response contracts. Controllers must use DTOs and delegate business rules to services.
 - Follow the existing C# style: nullable reference types, implicit usings, project-based namespaces, async I/O, and `CancellationToken` propagation.
->>>>>>> origin/view-list-story
 
 ## Entity Framework Core and Code First
 
@@ -28,8 +28,8 @@
 - Create a migration only after reviewing the entity and model configuration. Use a descriptive migration name and inspect the generated migration and model snapshot before committing.
 - Applied migrations are immutable. Do not edit or remove a migration that may already have been applied; create a new corrective migration instead.
 - Never use `EnsureCreated` or `EnsureDeleted`. Update schemas with EF Core migrations.
-- Apply migrations explicitly with `dotnet ef database update` during local development. In staging and production, apply migrations through a controlled deployment job before the API receives traffic; do not let normal production startup mutate the schema automatically.
-- `sql-init` creates databases, logins, users, and development permissions only. Business tables are created and updated by the migrations of the owning service.
+- For the standard local workflow, `docker compose up -d --build sqlserver` builds and applies committed migration bundles. Use explicit `dotnet ef database update` with the owning project when debugging EF separately. Never generate new migrations merely to run a cloned project. In staging and production, apply migrations through a controlled deployment job before the API receives traffic; do not let normal production startup mutate the schema automatically.
+- The `sqlserver-db` startup runs the shared initialization script to create databases, logins, users, and development permissions before becoming healthy. The optional `sql-init` service (profile `maintenance`) reruns that script manually. Business tables are created and updated by the migrations of the owning service.
 - Always confirm the target project, startup project, connection string, database name, and migration diff before applying a migration. Never apply one service's migration to another service's database.
 - Do not print connection strings or secrets in commands, logs, migration files, or tracked configuration.
 
@@ -46,12 +46,12 @@ dotnet ef database update \
   --startup-project services/JoyleeBook.<Service>.Api
 ```
 
-Use `services/JoyleeBook.StoryService.Api` for the Story service instead of the generic path shown above.
+Use `services/Joyleebook.SeriesService.Api` for Series instead of the generic path shown above, and keep its existing `Migrations` output directory. Configure the target connection/environment before running EF commands; do not assume dotnet reads Docker's .env.
 
 ## Infrastructure contracts
 
 - `/health/live` must not depend on SQL Server. `/health/ready` and the service health API must return HTTP 503 when the database is unavailable, without exposing connection strings or internal exception details.
-- YARP preserves API paths and must match both route roots and child paths. Primary prefixes are `auth`, `story`, `chapters`, `library`, `comments`, and `notifications`; inspect gateway configuration for additional route groups.
+- YARP preserves API paths and must match both route roots and child paths. Current primary prefixes are `auth`, `series`, `chapters`, `library`, `comments`, and `notifications`; inspect gateway configuration for additional route groups. Legacy Story routes still exist but have no active backend; do not use them for new integrations.
 - Swagger and `/docs/<service>/swagger/...` routes are enabled only in Development. Remove `/docs/<service>` when proxying, keep the relative JSON path `./v1/swagger.json`, and keep the OpenAPI server URL `/`.
 - `Gateway:PublicUrl` must be reachable by the browser. `Frontend:Origin` must exactly match the frontend origin. Never expose a Docker-only DNS name as a browser JavaScript URL.
 
@@ -70,8 +70,10 @@ docker compose up -d --build
 
 ## Docker and data safety
 
-- The frontend uses `localhost:5080`, the gateway uses `localhost:5081`, and SQL Server uses `localhost:14333` from the host. Local APIs use ports 5101-5106 in service order. Containers listen on port 8080, and the root Compose file does not publish API ports.
-- All eight Dockerfiles use the solution root as their build context. Compose starts SQL Server healthy, then runs `sql-init`, then starts the APIs. `sql-init` exiting with code 0 is expected.
+- The frontend uses `localhost:5080`, the gateway uses `localhost:5081`, and SQL Server uses `localhost:14333` from the host. Local API ports are Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Containers listen on port 8080, and the root Compose file does not publish API ports.
+- All eight Dockerfiles use the solution root as their build context. `docker compose up` starts the demo stack. `docker compose up -d --build sqlserver` starts only database infrastructure: `sqlserver-db` becomes healthy, Authentication then Series run migrations and Development-only demo seeds, and the one-shot `sqlserver` coordinator exits 0. All APIs wait for the coordinator. Existing volume data and seeded edits must be preserved. `sql-init` is manual-only (profile `maintenance`); exiting with code 0 is expected.
+- Document only these two standard startup workflows; develop applications with dotnet/IDE. Plain `up` does not rebuild existing images, and selecting `sqlserver` does not stop other containers already running. Put rebuild/switching commands under maintenance.
+- Only Authentication and Series currently have migrations; the other four databases have no business tables yet. When adding schema/service integration, add the owning migration job to the coordinator dependency graph. Changes to bind-mounted init.sql require initialization again; see README's new-service checklist.
 - Docker reads `.env`. Locally running APIs use ignored `appsettings.Local.json` files or environment variables. Never print passwords, commit local configuration, store secrets in tracked appsettings files, bake secrets into images, or overwrite an existing `.env` file.
 - Preserve the SQL named volume and keep initialization scripts safe to rerun. Never run `docker compose down -v`, delete databases, or remove data unless the user explicitly requests it.
 - `MSSQL_SA_PASSWORD` is only for administration. The six service logins share `SERVICES_DB_PASSWORD` in Development but each login is restricted to its own database. `sql-init` may synchronize existing service login passwords but must not change the `sa` password of an existing volume.
