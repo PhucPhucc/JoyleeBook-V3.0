@@ -2,7 +2,10 @@
 @implements IDisposable
 @inject ISeriesService SeriesService
 @inject IChapterService ChapterService
+@inject ILibraryService LibraryService
+@inject IAuthenticationService AuthenticationService
 @using JoyleeBook.Web.Models.Chapter
+@using JoyleeBook.Web.Models.Library
 @using JoyleeBook.Web.Interfaces
 
 <PageTitle>@(_series is null ? "Chi tiết bộ truyện" : _series.Title) — JoyleeBook</PageTitle>
@@ -39,7 +42,76 @@ else if (_series is not null)
                     <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                     <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
                 </dl>
-                <JoyleeButton Href="/series" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">Về danh sách bộ truyện</JoyleeButton>
+
+                <div class="reading-actions" aria-label="Hành động đọc truyện">
+                    <JoyleeButton Href="@FirstChapterHref"
+                                  Disabled="@(FirstPublishedChapter is null)"
+                                  StartIcon="@Icons.Material.Outlined.MenuBook"
+                                  Class="start-reading-button">
+                        @(FirstPublishedChapter is null ? "Chưa có chương để đọc" : $"Đọc từ đầu (Chương {FirstPublishedChapter.SortOrder})")
+                    </JoyleeButton>
+
+                    @if (!_authInitialized || _progressLoading)
+                    {
+                        <div class="continue-reading-card is-loading" aria-label="Đang kiểm tra tiến độ đọc">
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-hidden="true" />
+                            <span><small>Đọc tiếp</small><strong>Đang kiểm tra tiến độ…</strong></span>
+                        </div>
+                    }
+                    else if (_readingProgress is not null)
+                    {
+                        <a class="continue-reading-card is-active"
+                           href="@ContinueReadingHref"
+                           aria-label="@ContinueReadingLabel">
+                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
+                            <span>
+                                <small>Đọc tiếp</small>
+                                <strong>@ContinueReadingLabel</strong>
+                            </span>
+                        </a>
+                    }
+                    else if (AuthenticationService.IsSignedIn)
+                    {
+                        <button type="button" class="continue-reading-card" disabled
+                                aria-label="Chưa có tiến độ đọc để tiếp tục">
+                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
+                            <span><small>Đọc tiếp</small><strong>Chưa có tiến độ đọc</strong></span>
+                        </button>
+                    }
+                    else
+                    {
+                        <a class="continue-reading-card is-active"
+                           href="@LoginHref"
+                           aria-label="Đăng nhập để tiếp tục đọc">
+                            <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
+                            <span><small>Đọc tiếp</small><strong>Đăng nhập để khôi phục tiến độ</strong></span>
+                        </a>
+                    }
+
+                    <JoyleeButton Variant="Variant.Outlined"
+                                  StartIcon="@Icons.Material.Outlined.BookmarkBorder"
+                                  Disabled="true"
+                                  Class="library-action-button">
+                        Thêm vào tủ sách
+                    </JoyleeButton>
+                </div>
+
+                <div class="secondary-actions" aria-label="Hành động khác">
+                    <MudIconButton Icon="@Icons.Material.Outlined.ChatBubbleOutline"
+                                   Variant="Variant.Outlined"
+                                   Disabled="true"
+                                   aria-label="Bình luận — sẽ được bổ sung sau" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Share"
+                                   Variant="Variant.Outlined"
+                                   Disabled="true"
+                                   aria-label="Chia sẻ — sẽ được bổ sung sau" />
+                    <JoyleeButton Href="/series"
+                                  Variant="Variant.Text"
+                                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                                  Class="back-to-series-button">
+                        Về danh sách
+                    </JoyleeButton>
+                </div>
             </div>
         </section>
         <section class="introduction" aria-labelledby="introduction-title">
@@ -144,7 +216,7 @@ else if (_series is not null)
                         {
                             <ChapterItem Chapter="ch"
                                          SeriesId="Id"
-                                         ReadStatus="unread"
+                                         ReadStatus="@GetReadStatus(ch)"
                                          IsNew="@IsNewChapter(ch)" />
                         }
                     </div>
@@ -188,8 +260,13 @@ else if (_series is not null)
     private bool _loading = true;
     private bool _notFound;
     private bool _disposed;
+    private bool _authInitialized;
+    private bool _progressLoading;
     private string? _error;
     private CancellationTokenSource? _load;
+    private CancellationTokenSource? _progressLoad;
+    private ReadingProgressResponse? _readingProgress;
+    private readonly HashSet<Guid> _completedChapterIds = [];
 
     private readonly List<BreadcrumbItem> _items =
     [
@@ -197,7 +274,31 @@ else if (_series is not null)
         new("Chi tiết", href: "#", true)
     ];
 
-    protected override Task OnParametersSetAsync() => LoadData();
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadData();
+        if (_authInitialized)
+        {
+            await LoadReadingProgressAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+        _authInitialized = true;
+        await LoadReadingProgressAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    }
 
     private async Task LoadData()
     {
@@ -231,7 +332,70 @@ else if (_series is not null)
         }
     }
 
-    public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        _authInitialized = true;
+        await LoadReadingProgressAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private async Task LoadReadingProgressAsync()
+    {
+        _progressLoad?.Cancel();
+        _progressLoad?.Dispose();
+        var request = _progressLoad = new CancellationTokenSource();
+        _readingProgress = null;
+        _completedChapterIds.Clear();
+
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _progressLoading = false;
+            return;
+        }
+
+        _progressLoading = true;
+        try
+        {
+            var progressTask = LibraryService.GetProgressAsync(Id, request.Token);
+            var completedTask = LibraryService.GetCompletedChaptersAsync(Id, request.Token);
+            await Task.WhenAll(progressTask, completedTask);
+
+            var response = await progressTask;
+            if (!request.IsCancellationRequested && !_disposed && response.IsSuccess)
+            {
+                _readingProgress = response.Data;
+            }
+
+            var completedResponse = await completedTask;
+            if (!request.IsCancellationRequested && !_disposed
+                && completedResponse.IsSuccess && completedResponse.Data is not null)
+            {
+                _completedChapterIds.UnionWith(
+                    completedResponse.Data.Select(chapter => chapter.ChapterId));
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _progressLoading = false;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+        _progressLoad?.Cancel();
+        _progressLoad?.Dispose();
+    }
 
     // ── Chapters ─────────────────────────────────────────────────────────────
 
@@ -244,6 +408,18 @@ else if (_series is not null)
     private string? _chaptersError;
     private int _chaptersTotalCount;
     private bool _hasMoreChapters => _chapters.Count < _chaptersTotalCount;
+    private ChapterSummaryResponse? _firstPublishedChapter;
+    private ChapterSummaryResponse? FirstPublishedChapter => _firstPublishedChapter;
+    private string? FirstChapterHref => FirstPublishedChapter is null
+        ? null
+        : $"/series/{Id}/chapters/{FirstPublishedChapter.Id}";
+    private string? ContinueReadingHref => _readingProgress is null
+        ? null
+        : $"/series/{Id}/chapters/{_readingProgress.ChapterId}";
+    private string ContinueReadingLabel => _readingProgress is null
+        ? "Chưa có tiến độ đọc"
+        : $"Chương {_readingProgress.ChapterSortOrder} · {Math.Round(_readingProgress.ScrollPercentage)}%";
+    private string LoginHref => $"/login?returnUrl={Uri.EscapeDataString($"/series/{Id}")}";
 
     // Filter / sort state
     private string? _searchQuery;
@@ -274,6 +450,16 @@ else if (_series is not null)
         ch.PublishedAt.HasValue &&
         (DateTime.UtcNow - ch.PublishedAt.Value).TotalHours <= 72;
 
+    private string GetReadStatus(ChapterSummaryResponse chapter)
+    {
+        if (_readingProgress?.ChapterId == chapter.Id && !_readingProgress.IsCompleted)
+        {
+            return "current";
+        }
+
+        return _completedChapterIds.Contains(chapter.Id) ? "read" : "unread";
+    }
+
     /// <summary>
     /// Tải trang đầu tiên của danh sách chương từ Server (kèm search & sort).
     /// </summary>
@@ -301,6 +487,12 @@ else if (_series is not null)
             {
                 _chapters.AddRange(response.Data.Items);
                 _chaptersTotalCount = response.Data.TotalCount;
+                if (_firstPublishedChapter is null && string.IsNullOrWhiteSpace(_searchQuery) && _sortOldest)
+                {
+                    _firstPublishedChapter = response.Data.Items
+                        .OrderBy(chapter => chapter.SortOrder)
+                        .FirstOrDefault();
+                }
             }
             else
             {
@@ -368,4 +560,3 @@ else if (_series is not null)
         }
     }
 }
-

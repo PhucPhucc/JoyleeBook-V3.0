@@ -1,0 +1,291 @@
+@page "/history"
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject ILibraryService LibraryService
+@inject ISeriesService SeriesService
+@inject IChapterService ChapterService
+@inject NavigationManager NavigationManager
+@using JoyleeBook.Web.Models.Library
+@using JoyleeBook.Web.Models.Series
+
+<PageTitle>Lịch sử đọc — JoyleeBook</PageTitle>
+
+<main class="history-page" aria-label="Lịch sử đọc">
+    <JoyleePageHeader Title="Lịch sử đọc"
+                      Subtitle="Những câu chuyện bạn đã ghé qua, sẵn sàng để tiếp tục." />
+
+    @if (!_ready || _loading)
+    {
+        <section class="history-list" aria-label="Đang tải lịch sử đọc" aria-busy="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <article class="history-card history-card--skeleton" aria-hidden="true">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="92px" Height="138px" />
+                    <div class="history-card__body">
+                        <MudSkeleton Width="96px" Height="18px" />
+                        <MudSkeleton Width="58%" Height="28px" />
+                        <MudSkeleton Width="42%" Height="18px" />
+                        <MudSkeleton Width="100%" Height="6px" />
+                        <MudSkeleton Width="150px" Height="40px" />
+                    </div>
+                </article>
+            }
+        </section>
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="Chưa thể tải lịch sử đọc"
+                        Description="Kết nối tới thư viện đang gián đoạn. Tiến độ của bạn vẫn được giữ nguyên."
+                        OnRetry="LoadHistoryAsync" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="Bạn chưa có lịch sử đọc"
+                        Description="Mở một chương bất kỳ để bắt đầu hành trình đọc của riêng bạn.">
+            <JoyleeButton Href="/series"
+                          StartIcon="@Icons.Material.Outlined.Explore">
+                Khám phá truyện
+            </JoyleeButton>
+        </JoyleeFeedback>
+    }
+    else
+    {
+        <section class="history-list" aria-label="Các truyện đã đọc">
+            @foreach (var item in _items)
+            {
+                <article class="history-card @(item.IsUnavailable ? "history-card--unavailable" : null)">
+                    @if (item.IsUnavailable)
+                    {
+                        <div class="history-card__cover history-card__cover--unavailable" aria-hidden="true">
+                            <JoyleeCover Title="Tác phẩm không còn khả dụng" />
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="history-card__cover"
+                           href="@($"/series/{item.Progress.SeriesId}")"
+                           tabindex="-1"
+                           aria-hidden="true">
+                        <JoyleeCover Source="@item.Series?.CoverImageUrl"
+                                     Title="@(item.Series?.Title ?? "Truyện đã đọc")" />
+                        </a>
+                    }
+
+                    <div class="history-card__body">
+                        <div class="history-card__eyebrow">
+                            <MudIcon Icon="@Icons.Material.Outlined.History" Size="Size.Small" aria-hidden="true" />
+                            <span>@FormatLastRead(item.Progress.LastReadAtUtc)</span>
+                            @if (item.IsUnavailable)
+                            {
+                                <JoyleeStatusBadge Tone="warning">Không còn khả dụng</JoyleeStatusBadge>
+                            }
+                        </div>
+
+                        <h2>
+                            @if (item.IsUnavailable)
+                            {
+                                <span>Tác phẩm không còn khả dụng</span>
+                            }
+                            else
+                            {
+                                <a href="@($"/series/{item.Progress.SeriesId}")">@item.Series!.Title</a>
+                            }
+                        </h2>
+
+                        @if (item.IsUnavailable)
+                        {
+                            <p class="history-card__chapter">
+                                Tác phẩm này có thể đã bị xóa hoặc ngừng xuất bản. Lịch sử đọc được giữ lại để bạn nhận biết hoạt động trước đây.
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="history-card__chapter">
+                                Chương @item.Progress.ChapterSortOrder@(string.IsNullOrWhiteSpace(item.ChapterTitle) ? " · Chương không còn khả dụng" : $": {item.ChapterTitle}")
+                            </p>
+                        }
+
+                        <div class="history-progress" aria-disabled="@item.IsUnavailable">
+                            <div class="history-progress__labels">
+                                <span>@(item.Progress.IsCompleted ? "Đã hoàn thành chương" : "Tiến độ chương")</span>
+                                <strong>@Math.Round(item.Progress.ScrollPercentage)%</strong>
+                            </div>
+                            <MudProgressLinear Value="@item.Progress.ScrollPercentage"
+                                               Color="Color.Primary"
+                                               Rounded="true"
+                                               aria-label="@($"Đã đọc {Math.Round(item.Progress.ScrollPercentage)} phần trăm chương")" />
+                        </div>
+
+                        <div class="history-card__actions">
+                            @if (!item.IsUnavailable)
+                            {
+                                <JoyleeButton Href="@(item.CanContinue ? $"/series/{item.Progress.SeriesId}/chapters/{item.Progress.ChapterId}" : $"/series/{item.Progress.SeriesId}")"
+                                              StartIcon="@(item.CanContinue ? Icons.Material.Filled.PlayArrow : Icons.Material.Outlined.Info)">
+                                    @(item.CanContinue ? "Đọc tiếp" : "Xem tác phẩm")
+                                </JoyleeButton>
+                                @if (item.CanContinue)
+                                {
+                                    <JoyleeButton Href="@($"/series/{item.Progress.SeriesId}")"
+                                                  Variant="Variant.Text"
+                                                  Color="Color.Inherit">
+                                        Xem tác phẩm
+                                    </JoyleeButton>
+                                }
+                            }
+                        </div>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private readonly List<HistoryItem> _items = [];
+    private bool _ready;
+    private bool _loading;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+        await LoadHistoryAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+        await LoadHistoryAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private async Task LoadHistoryAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _items.Clear();
+        _error = null;
+
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _loading = false;
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            var response = await LibraryService.GetHistoryAsync(request.Token);
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _error = response.ErrorMessage ?? "Không tải được lịch sử đọc.";
+                return;
+            }
+
+            foreach (var progress in response.Data.OrderByDescending(item => item.LastReadAtUtc))
+            {
+                var seriesTask = SeriesService.GetByIdAsync(progress.SeriesId, request.Token);
+                var chapterTask = ChapterService.GetChapterDetailByIdAsync(progress.ChapterId, request.Token);
+                await Task.WhenAll(seriesTask, chapterTask);
+
+                if (request.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                var seriesResponse = await seriesTask;
+                var chapterResponse = await chapterTask;
+                if (!seriesResponse.IsSuccess
+                    && seriesResponse.StatusCode != StatusCodes.Status404NotFound)
+                {
+                    _error = seriesResponse.ErrorMessage ?? "Không tải được thông tin tác phẩm trong lịch sử.";
+                    _items.Clear();
+                    return;
+                }
+
+                _items.Add(new HistoryItem(
+                    progress,
+                    seriesResponse.IsSuccess ? seriesResponse.Data : null,
+                    chapterResponse.IsSuccess ? chapterResponse.Data?.Title : null,
+                    IsUnavailable: seriesResponse.StatusCode == StatusCodes.Status404NotFound,
+                    CanContinue: seriesResponse.IsSuccess && chapterResponse.IsSuccess));
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!_disposed)
+            {
+                _error = "Không tải được lịch sử đọc.";
+            }
+        }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private static string FormatLastRead(DateTime timestamp)
+    {
+        var utc = timestamp.Kind == DateTimeKind.Utc
+            ? timestamp
+            : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
+        var elapsed = DateTime.UtcNow - utc;
+        if (elapsed.TotalMinutes < 1) return "Vừa đọc xong";
+        if (elapsed.TotalHours < 1) return $"Đọc {Math.Max(1, (int)elapsed.TotalMinutes)} phút trước";
+        if (elapsed.TotalDays < 1) return $"Đọc {(int)elapsed.TotalHours} giờ trước";
+        if (elapsed.TotalDays < 7) return $"Đọc {(int)elapsed.TotalDays} ngày trước";
+        return $"Đọc ngày {utc:dd/MM/yyyy}";
+    }
+
+    private void RedirectToSignIn() =>
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fhistory", replace: true);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+
+    private sealed record HistoryItem(
+        ReadingProgressResponse Progress,
+        SeriesResponse? Series,
+        string? ChapterTitle,
+        bool IsUnavailable,
+        bool CanContinue);
+}

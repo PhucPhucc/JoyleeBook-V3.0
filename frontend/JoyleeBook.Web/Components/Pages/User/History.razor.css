@@ -1,0 +1,31 @@
+.history-page { max-width: 980px; margin-inline: auto; }
+.history-list { display: grid; gap: var(--jl-space-4); }
+.history-card { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--jl-space-4); padding: var(--jl-space-4); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); box-shadow: var(--jl-shadow-sm); }
+.history-card__cover { display: block; align-self: start; border-radius: var(--jl-radius-md); overflow: hidden; }
+.history-card__body { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
+.history-card__eyebrow { display: flex; align-items: center; gap: var(--jl-space-1); color: var(--jl-color-text-secondary); font-size: .75rem; line-height: 1.4; }
+.history-card h2 { margin: var(--jl-space-2) 0 var(--jl-space-1); font-size: 1.125rem; line-height: 1.4; }
+.history-card h2 a { color: var(--jl-color-text-primary); text-decoration: none; }
+.history-card h2 a:hover { color: var(--jl-color-text-link); }
+.history-card__chapter { margin: 0; color: var(--jl-color-text-secondary); font-size: .875rem; line-height: 1.5; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.history-progress { width: 100%; margin-top: var(--jl-space-4); }
+.history-progress__labels { display: flex; justify-content: space-between; gap: var(--jl-space-3); margin-bottom: var(--jl-space-2); color: var(--jl-color-text-secondary); font-size: .75rem; }
+.history-progress__labels strong { color: var(--jl-color-text-brand); font-variant-numeric: tabular-nums; }
+.history-progress :deep(.mud-progress-linear) { height: 4px; }
+.history-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--jl-space-2); margin-top: var(--jl-space-4); }
+.history-card--skeleton { min-height: 170px; }
+.history-card--unavailable { background: var(--jl-color-bg-surface-subtle); box-shadow: none; }
+.history-card--unavailable .history-card__body { opacity: .88; }
+.history-card__cover--unavailable { filter: grayscale(1); opacity: .58; }
+.history-card--unavailable .history-progress { opacity: .5; }
+.history-card--unavailable h2 span { color: var(--jl-color-text-secondary); }
+
+@media (min-width: 600px) {
+    .history-card { grid-template-columns: 112px minmax(0, 1fr); gap: var(--jl-space-6); padding: var(--jl-space-5); }
+    .history-card h2 { font-size: 1.35rem; }
+}
+
+@media (max-width: 599px) {
+    .history-card__actions { width: 100%; }
+    .history-card__actions :deep(.jl-button:first-child) { flex: 1; }
+}

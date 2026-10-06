@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IReadingBookService, ReadingBookService>();
         services.AddScoped<ISeriesService, SeriesService>();
         services.AddScoped<IChapterService, ChapterService>();
+        services.AddScoped<ILibraryService, LibraryService>();
         services.AddScoped<CategoryService>();
         services.AddScoped<UserService>();
 
