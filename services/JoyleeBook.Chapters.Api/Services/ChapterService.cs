@@ -120,4 +120,23 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
         return Result<ChapterDetailResponse>.Success(response);
     }
+
+    public async Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (chapter.AuthorId != currentUserId)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
+        }
+
+        chapter.DeletedAt = DateTime.UtcNow;
+        await repository.UpdateAsync(chapter, cancellationToken);
+
+        return Result.Success();
+    }
 }

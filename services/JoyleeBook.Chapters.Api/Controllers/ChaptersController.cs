@@ -80,6 +80,23 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpDelete("{chapterId:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Delete(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.DeleteAsync(chapterId, currentUserId, cancellationToken);
+        return HandleResult(result);
+    }
+
     private bool TryGetCurrentUserId(out Guid currentUserId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

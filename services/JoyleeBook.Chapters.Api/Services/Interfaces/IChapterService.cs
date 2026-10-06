@@ -21,4 +21,6 @@ public interface IChapterService
 
     Task<Result<ChapterDetailResponse>> UpdateAsync(
         Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
+
+    Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
 }
