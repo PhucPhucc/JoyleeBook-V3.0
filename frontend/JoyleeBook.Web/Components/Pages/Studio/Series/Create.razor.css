@@ -1,0 +1,28 @@
+﻿/* Sử dụng semantic tokens từ tokens.css */
+.jl-surface {
+    background-color: var(--jl-color-bg-surface);
+    border-color: var(--jl-color-border-default);
+}
+
+.jl-text-primary {
+    color: var(--jl-color-text-primary);
+}
+
+.jl-text-muted {
+    color: var(--jl-color-text-muted);
+}
+
+.jl-cover-upload-container {
+    width: 100%;
+}
+
+.jl-cover-preview {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.jl-cover-preview .mud-file-upload-files {
+    display: none;
+}

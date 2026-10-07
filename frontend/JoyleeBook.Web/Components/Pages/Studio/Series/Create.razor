@@ -8,11 +8,11 @@
 
 <PageTitle>Thêm Series mới</PageTitle>
 
-<JoyleePageHeader Title="Thêm Series Mới" Subtitle="Tạo một bộ truyện mới trong hệ thống" />
+<JoyleePageHeader Title="Thêm Series Mới" Subtitle="Tạo một bộ truyện mới trong hệ thống"/>
 
-<MudPaper Class="pa-6" Elevation="1" Style="max-width: 700px;">
+<MudPaper Class="pa-6 jl-surface" Elevation="0" Outlined="true">
     <EditForm Model="request" OnValidSubmit="HandleSubmit">
-        <DataAnnotationsValidator />
+        <DataAnnotationsValidator/>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -21,87 +21,93 @@
                 @errorMessage
             </MudAlert>
         }
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="4">
+                <div class="jl-cover-upload-container d-flex flex-column gap-3">
+                    <MudText Typo="Typo.subtitle2" Class="jl-text-primary">Ảnh bìa bộ truyện *</MudText>
 
-        <MudGrid>
-            <MudItem xs="12">
-                <MudTextField @bind-Value="request.Title" Label="Tiêu đề bộ truyện *" For="@(() => request.Title)"
-                              Variant="Variant.Outlined" Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Title" />
-            </MudItem>
+                    <!-- Vùng xem trước, dùng label để click vào là mở chọn file -->
+                    <label for="coverInput" class="jl-cover-preview position-relative mb-2" style="cursor: pointer; background-color: var(--jl-color-bg-surface-subtle); border: 1px dashed var(--jl-color-border-strong); border-radius: 8px; display: block; overflow: hidden;">
+                        @if (!string.IsNullOrEmpty(previewImageUrl ?? request.CoverImageUrl))
+                        {
+                            <MudImage Src="@(previewImageUrl ?? request.CoverImageUrl)"
+                                      Alt="Cover"
+                                      ObjectFit="ObjectFit.Cover"
+                                      Style="width:100%; height:100%; aspect-ratio:2/3; display: block;"
+                                      Class="rounded-lg"/>
 
-            <MudItem xs="12">
-                <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
-                              Variant="Variant.Outlined" Lines="4" Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Description" />
-            </MudItem>
+                            <div class="position-absolute top-0 right-0 pa-2">
+                                <MudIconButton HtmlTag="div" Icon="@Icons.Material.Filled.Edit" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small" Style="pointer-events: none;"/>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column align-center justify-center h-100 w-100 text-center pa-4" style="aspect-ratio:2/3;">
+                                <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Large" Color="Color.Default" Class="mb-2"/>
+                                <MudText Typo="Typo.body2">Click để tải ảnh lên</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">Tỉ lệ 2:3<br/>Tối đa 5MB</MudText>
+                            </div>
+                        }
+                    </label>
 
-            @* <MudItem xs="12">
-                <MudTextField @bind-Value="request.CoverImageUrl"
-                              Label="URL Ảnh bìa *"
-                              For="@(() => request.CoverImageUrl)"
-                              Variant="Variant.Outlined"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Image"
-                              Placeholder="https://..." />
-            </MudItem> *@
-            <MudItem xs="12">
-                <MudText Typo="Typo.subtitle2" Class="mb-1">Ảnh bìa bộ truyện *</MudText>
 
-                <div class="d-flex align-center gap-4">
-                    <MudFileUpload T="IBrowserFile" FilesChanged="HandleFileSelected" Accept=".jpg, .jpeg, .png, .webp"
-                                   Disabled="isSaving">
-                        <ActivatorContent>
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                                       StartIcon="@Icons.Material.Filled.PhotoLibrary" Disabled="isSaving">
-                                @(selectedCoverFile is null ? "Chọn ảnh bìa từ máy" : "Đổi ảnh khác")
-                            </MudButton>
-                        </ActivatorContent>
-                    </MudFileUpload>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        Chấp nhận JPG, PNG, WEBP (Tối đa 5MB)
-                    </MudText>
+                    <!-- Input file ẩn gốc của Blazor -->
+                    <InputFile id="coverInput" OnChange="@(e => HandleFileSelected(e.File))" accept=".jpg,.jpeg,.png,.webp" style="display: none;" disabled="@isSaving"/>
+
+                    <!-- Ô chứa URL ẩn để DataAnnotationsValidator nhận diện -->
+                    <MudTextField @bind-Value="request.CoverImageUrl" For="@(() => request.CoverImageUrl)" Class="d-none"/>
                 </div>
-                <!-- Hiển thị ảnh xem trước ngay lập tức -->
-                @if (!string.IsNullOrEmpty(previewImageUrl))
-                {
-                    <div class="mt-3 d-flex flex-column align-start">
-                        <MudImage Src="@previewImageUrl" Alt="Ảnh bìa xem trước" Width="160" Height="220"
-                                  ObjectFit="ObjectFit.Cover" Elevation="3"
-                                  Class="rounded-lg border-2 border-solid mud-border-primary" />
-                        <MudText Typo="Typo.caption" Color="Color.Info" Class="mt-1">
-                            (Ảnh xem trước tạm thời - Sẽ được lưu khi bấm Lưu lại)
-                        </MudText>
-                    </div>
-                }
-                <!-- Field ẩn để DataAnnotationsValidator kiểm tra bắt buộc phải có ảnh -->
-                <MudTextField @bind-Value="request.CoverImageUrl" For="@(() => request.CoverImageUrl)" Class="d-none" />
             </MudItem>
+            <MudItem xs="12" md="8">
+                <MudGrid Spacing="3" Class="mt-1">
+                    <MudItem xs="12">
+                        <!-- Dùng Label, bỏ Placeholder -->
+                        <MudTextField @bind-Value="request.Title" Label="Tiêu đề bộ truyện *" For="@(() => request.Title)"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" Imediate="true"/>
+                    </MudItem>
 
-            <MudItem xs="12" sm="6">
-                <MudSelect @bind-Value="request.Status" Label="Trạng thái *" Variant="Variant.Outlined"
-                           AnchorOrigin="Origin.BottomCenter">
-                    <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
-                    <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
-                </MudSelect>
+                    <MudItem xs="12">
+                        <!-- Tăng số Lines để có không gian gõ text -->
+                        <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
+                                      Variant="Variant.Outlined" Lines="6" Margin="Margin.Dense"/>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect @bind-Value="request.Status" Label="Trạng thái *" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
+                            <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6" Class="d-flex align-center">
+                        <MudSwitch @bind-Value="request.IsPublish" Label="Xuất bản công khai" Color="Color.Primary"/>
+                    </MudItem>
+                </MudGrid>
+
             </MudItem>
-
-            <MudItem xs="12" sm="6" Class="d-flex align-center">
-                <MudSwitch @bind-Value="request.IsPublish" Label="Xuất bản ngay" Color="Color.Primary" />
-            </MudItem>
-
-            <MudItem xs="12">
-                <MudDivider Class="my-2" />
-                <div class="d-flex gap-3 mt-4">
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                               StartIcon="@Icons.Material.Filled.Save" Disabled="@(isSaving || !sessionReady)"
-                               Class="rounded-pill">
-                        @(isSaving ? saveStatusText : "Lưu lại")
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Default" StartIcon="@Icons.Material.Filled.Cancel"
-                               OnClick="Cancel" Class="rounded-pill">
+            <MudItem xs="12" Class="d-flex flex-column justify-end mt-4">
+                <MudDivider Class="mb-4"/>
+                <div class="d-flex flex-row justify-end gap-3">
+                    <!-- Nút Hủy là Secondary/Ghost (Màu Default) -->
+                    <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel" Disabled="isSaving">
                         Hủy
                     </MudButton>
+
+                    <!-- Nút Lưu là Primary (Màu Brand) -->
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="@(isSaving || !sessionReady || !IsFormValid)">
+                        @if (isSaving)
+                        {
+                            <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true"/>
+                            <span>@saveStatusText</span>
+                        }
+                        else
+                        {
+                            <span>Tạo mới</span>
+                        }
+                    </MudButton>
                 </div>
+
             </MudItem>
         </MudGrid>
     </EditForm>
@@ -116,6 +122,10 @@
     private string saveStatusText = "Đang lưu...";
     private bool sessionReady;
     private string? errorMessage;
+
+    private bool IsFormValid =>
+        !string.IsNullOrWhiteSpace(request.Title) &&
+        (selectedCoverFile is not null || !string.IsNullOrWhiteSpace(request.CoverImageUrl));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -154,7 +164,7 @@
         selectedCoverFile = file;
 
         // Đọc stream thành Base64 để hiển thị preview ngay lập tức
-        using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+        await using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
         previewImageUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
