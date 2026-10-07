@@ -899,6 +899,22 @@ h1[tabindex="-1"]:focus {
     min-height: 56px;
 }
 
+.reader-scroll-progress {
+    position: sticky;
+    top: 56px;
+    z-index: 99;
+    height: 4px;
+    overflow: hidden;
+    background: var(--jl-color-bg-surface-subtle);
+}
+.reader-scroll-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 0 var(--jl-radius-full) var(--jl-radius-full) 0;
+    background: var(--jl-color-bg-brand);
+    transition: width 140ms ease-out;
+}
+
 .reader-toolbar-left {
     display: flex;
     align-items: center;

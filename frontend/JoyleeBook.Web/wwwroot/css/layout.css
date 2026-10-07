@@ -5,7 +5,7 @@
 .jl-header-inner { min-height: 80px; display: flex; align-items: center; gap: var(--jl-space-8); flex-wrap: wrap; padding-block: 12px; }
 .jl-wordmark { display: inline-flex; align-items: center; gap: 10px; color: var(--jl-color-text-primary); font-weight: 700; font-size: 1.25rem; letter-spacing: -.05em; text-decoration: none; }
 .jl-wordmark-dot { color: var(--jl-color-bg-brand); }
-.jl-nav { flex: 1; display: flex; }
+.jl-nav { flex: 1; display: flex; align-items: center; gap: var(--jl-space-6); }
 .jl-nav a { color: var(--jl-color-text-secondary); font-size: .875rem; font-weight: 600; padding: 12px 0; text-decoration: none; }
 .jl-nav a.active { color: var(--jl-color-text-link); border-bottom: 2px solid var(--jl-color-bg-brand); }
 .jl-theme-picker { display: flex; gap: 8px; align-items: center; font-size: .75rem; }
