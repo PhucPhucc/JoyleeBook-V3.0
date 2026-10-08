@@ -1,4 +1,5 @@
-using Joyleebook.SeriesService.Api.Entities;
+﻿using Joyleebook.SeriesService.Api.Entities;
+using JoyleeBook.SeriesService.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.SeriesService.Api.Data;
@@ -47,6 +48,22 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
                 UpdatedAt = DateTime.UtcNow.AddDays(-10)
             }
         };
+
+        if (!await database.Genres.AnyAsync(cancellationToken))
+        {
+            var sampleGenres = new List<Genre>
+            {
+                new() { Id = Guid.NewGuid(), Name = "Hành Động", Description = "Kịch tính, gay cấn, chiến đấu", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new() { Id = Guid.NewGuid(), Name = "Phiêu Lưu", Description = "Khám phá những vùng đất mới lạ", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new() { Id = Guid.NewGuid(), Name = "Lãng Mạn", Description = "Tình cảm lãng mạn, ngọt ngào", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new() { Id = Guid.NewGuid(), Name = "Hài Hước", Description = "Vui vẻ, hóm hỉnh, giải trí", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new() { Id = Guid.NewGuid(), Name = "Kỳ Ảo", Description = "Phép thuật, thế giới giả tưởng", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            };
+
+            await database.Genres.AddRangeAsync(sampleGenres, cancellationToken);
+            await database.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", sampleGenres.Count);
+        }
 
         await database.Series.AddRangeAsync(sampleSeries, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);

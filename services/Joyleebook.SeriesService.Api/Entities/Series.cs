@@ -1,4 +1,5 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
+using JoyleeBook.SeriesService.Api.Entities;
 
 namespace Joyleebook.SeriesService.Api.Entities;
 
@@ -23,6 +24,9 @@ public class Series
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    // Navigation property
+    public ICollection<SeriesGenre> SeriesGenres { get; set; } = new List<SeriesGenre>();
 }
 
 public enum StatusEnum
