@@ -1,4 +1,4 @@
-﻿using System.Xml.Linq;
+using System.Xml.Linq;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +31,7 @@ public class SeriesDbContext : DbContext
             entity.Property(e => e.IsDeleted).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
+            entity.Ignore(e => e.Genres);
         });
 
         // Cấu hình Genre

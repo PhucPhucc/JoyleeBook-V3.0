@@ -18,4 +18,5 @@ public class UpdateSeriesRequest
     public int Status { get; set; }
 
     public bool IsPublish { get; set; }
+    public List<Guid> GenreIds { get; set; } = new();
 }

@@ -1,0 +1,364 @@
+@page "/admin/genres"
+@layout AdminLayout
+@using JoyleeBook.Web.Components.Shared
+@using JoyleeBook.Web.Interfaces
+@using JoyleeBook.Web.Models.Authentication
+@using JoyleeBook.Web.Models.Genre
+@implements IDisposable
+@inject IGenreService GenreService
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Quản lý thể loại — JoyleeBook Admin</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">Joyleebook Admin</p>
+        <h1>Quản lý thể loại</h1>
+        <p>Quản lý danh mục thể loại truyện trên toàn hệ thống để tác giả và độc giả dễ dàng phân loại, tìm kiếm.</p>
+    </div>
+    <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Filled.Add">
+        Thêm thể loại
+    </JoyleeButton>
+</header>
+
+@if (_loading)
+{
+    <section class="genre-stats" aria-label="Đang tải tổng quan thể loại">
+        @for (var index = 0; index < 3; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+        }
+    </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" Class="rounded-lg" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="Chưa thể tải danh sách thể loại"
+                    Description="@_error"
+                    OnRetry="LoadGenresAsync" />
+}
+else
+{
+    <section class="genre-stats" aria-label="Tổng quan thể loại">
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Primary" />
+            <span>Tổng thể loại</span>
+            <strong>@_genres.Count</strong>
+        </MudPaper>
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Info" />
+            <span>Có mô tả</span>
+            <strong>@_genres.Count(g => !string.IsNullOrWhiteSpace(g.Description))</strong>
+        </MudPaper>
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.NewReleases" Color="Color.Success" />
+            <span>Mới cập nhật</span>
+            <strong>@(LatestUpdatedGenreName)</strong>
+        </MudPaper>
+    </section>
+
+    <section class="genre-list-panel" aria-labelledby="genre-list-title">
+        <div class="genre-list-heading">
+            <div>
+                <h2 id="genre-list-title">Danh sách thể loại</h2>
+                <p>@FilteredGenres.Count thể loại phù hợp</p>
+            </div>
+            <JoyleeButton Variant="Variant.Text"
+                          Color="Color.Default"
+                          OnClick="ReloadAsync"
+                          StartIcon="@Icons.Material.Filled.Refresh">
+                Tải lại
+            </JoyleeButton>
+        </div>
+
+        <div class="genre-toolbar">
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Label="Tìm theo tên hoặc mô tả thể loại"
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          Clearable="true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+        </div>
+
+        <MudTable Items="FilteredGenres"
+                  Elevation="0"
+                  Hover="true"
+                  Breakpoint="Breakpoint.Sm"
+                  Class="genre-table">
+            <HeaderContent>
+                <MudTh>Tên thể loại</MudTh>
+                <MudTh>Mô tả</MudTh>
+                <MudTh>Ngày tạo</MudTh>
+                <MudTh>Cập nhật lần cuối</MudTh>
+                <MudTh Class="genre-actions">Thao tác</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Tên thể loại">
+                    <span class="genre-name-badge">
+                        <MudIcon Icon="@Icons.Material.Outlined.Label" Size="Size.Small" Color="Color.Primary" />
+                        @context.Name
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="Mô tả">
+                    @if (!string.IsNullOrWhiteSpace(context.Description))
+                    {
+                        <span>@context.Description</span>
+                    }
+                    else
+                    {
+                        <span class="text-secondary fst-italic">Chưa có mô tả</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Ngày tạo">
+                    @context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                </MudTd>
+                <MudTd DataLabel="Cập nhật lần cuối">
+                    @context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                </MudTd>
+                <MudTd DataLabel="Thao tác" Class="genre-actions">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   aria-label="Chỉnh sửa thể loại"
+                                   Disabled="IsBusy(context.Id)"
+                                   OnClick="@(() => OpenEditDialogAsync(context))" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   aria-label="Xóa thể loại"
+                                   Disabled="IsBusy(context.Id)"
+                                   OnClick="@(() => ConfirmDeleteAsync(context))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <div class="pa-4 text-center">
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        @(string.IsNullOrWhiteSpace(_query) ? "Chưa có thể loại nào được tạo." : "Không tìm thấy thể loại phù hợp với từ khóa.")
+                    </MudText>
+                </div>
+            </NoRecordsContent>
+        </MudTable>
+    </section>
+}
+
+@code {
+    private readonly List<GenreResponse> _genres = [];
+    private string _query = string.Empty;
+    private bool _loading = true;
+    private string? _error;
+    private Guid? _busyGenreId;
+    private bool _disposed;
+    private CancellationTokenSource? _load;
+
+    private List<GenreResponse> FilteredGenres => _genres
+        .Where(g => string.IsNullOrWhiteSpace(_query)
+            || g.Name.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrEmpty(g.Description) && g.Description.Contains(_query, StringComparison.OrdinalIgnoreCase)))
+        .OrderBy(g => g.Name)
+        .ToList();
+
+    private string LatestUpdatedGenreName
+    {
+        get
+        {
+            var latest = _genres.OrderByDescending(g => g.UpdatedAt).FirstOrDefault();
+            return latest?.Name ?? "—";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (_disposed) return;
+
+        if (!AuthenticationService.IsSignedIn || AuthenticationService.UserId is null)
+        {
+            await NavigateToLoginAsync();
+            return;
+        }
+
+        if (!AuthenticationService.CanManageUsers)
+        {
+            Navigation.NavigateTo("/series", replace: true);
+            return;
+        }
+
+        await LoadGenresAsync();
+    }
+
+    private async Task LoadGenresAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await GenreService.GetAllAsync(request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _genres.Clear();
+                _genres.AddRange(response.Data ?? []);
+            }
+            else if (response.StatusCode == 401)
+            {
+                await NavigateToLoginAsync();
+            }
+            else if (response.StatusCode == 403)
+            {
+                Navigation.NavigateTo("/series", replace: true);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? "Không thể tải danh sách thể loại. Vui lòng thử lại.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => LoadGenresAsync();
+
+    private async Task OpenCreateDialogAsync()
+    {
+        var result = await ShowEditorAsync("Thêm thể loại mới", null);
+        if (result is null) return;
+
+        _genres.Add(result);
+        Snackbar.Add($"Đã tạo thể loại \"{result.Name}\".", Severity.Success);
+    }
+
+    private async Task OpenEditDialogAsync(GenreResponse genre)
+    {
+        var result = await ShowEditorAsync("Cập nhật thể loại", genre);
+        if (result is null) return;
+
+        ReplaceGenre(result);
+        Snackbar.Add($"Đã cập nhật thể loại \"{result.Name}\".", Severity.Success);
+    }
+
+    private async Task<GenreResponse?> ShowEditorAsync(string title, GenreResponse? genre)
+    {
+        var parameters = new DialogParameters();
+        if (genre is not null)
+        {
+            parameters.Add(nameof(GenreEditorDialog.Genre), genre);
+        }
+
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<GenreEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is null || result.Canceled ? null : result.Data as GenreResponse;
+    }
+
+    private async Task ConfirmDeleteAsync(GenreResponse genre)
+    {
+        var confirmed = await ConfirmAsync(
+            "Xóa thể loại",
+            $"Bạn có chắc chắn muốn xóa thể loại \"{genre.Name}\"? Thể loại này sẽ không còn hiển thị để gán cho các truyện mới.",
+            "Xóa thể loại",
+            Color.Error,
+            Icons.Material.Outlined.DeleteForever);
+
+        if (!confirmed) return;
+
+        _busyGenreId = genre.Id;
+        try
+        {
+            var response = await GenreService.DeleteAsync(genre.Id);
+            if (response.IsSuccess)
+            {
+                _genres.RemoveAll(g => g.Id == genre.Id);
+                Snackbar.Add($"Đã xóa thể loại \"{genre.Name}\".", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? "Chưa thể xóa thể loại.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _busyGenreId = null;
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(
+        string title,
+        string content,
+        string submitText,
+        Color submitColor,
+        string icon)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = content,
+            [nameof(JoyleeDialog.SubmitText)] = submitText,
+            [nameof(JoyleeDialog.SubmitColor)] = submitColor,
+            [nameof(JoyleeDialog.Icon)] = icon,
+            [nameof(JoyleeDialog.IconColor)] = submitColor
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is not null && !result.Canceled;
+    }
+
+    private void ReplaceGenre(GenreResponse updated)
+    {
+        var index = _genres.FindIndex(g => g.Id == updated.Id);
+        if (index >= 0) _genres[index] = updated;
+    }
+
+    private bool IsBusy(Guid id) => _busyGenreId == id;
+
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fgenres", replace: true);
+    }
+
+    private void HandleSessionChanged()
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(async () =>
+        {
+            if (!AuthenticationService.IsSignedIn || !AuthenticationService.CanManageUsers)
+            {
+                await NavigateToLoginAsync();
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

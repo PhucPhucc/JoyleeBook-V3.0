@@ -1,9 +1,12 @@
 @page "/studio/series/{Id:guid}/edit"
 @inject ISeriesService SeriesService
+@inject IGenreService GenreService
 @inject IAuthenticationService AuthenticationService
 @inject IMediaService MediaService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@using JoyleeBook.Web.Interfaces
+@using JoyleeBook.Web.Models.Genre
 @using JoyleeBook.Web.Models.Series
 
 <PageTitle>Chỉnh sửa Series</PageTitle>
@@ -81,7 +84,48 @@ else
 
                         <MudItem xs="12">
                             <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
-                                          Variant="Variant.Outlined" Lines="6" Margin="Margin.Dense"/>
+                                          Variant="Variant.Outlined" Lines="5" Margin="Margin.Dense"/>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <MudSelect T="Guid"
+                                       Label="Thể loại truyện"
+                                       MultiSelection="true"
+                                       @bind-SelectedValues="selectedGenreIds"
+                                       MultiSelectionTextFunc="GetMultiSelectionText"
+                                       AnchorOrigin="Origin.BottomCenter"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Clearable="true"
+                                       Adornment="Adornment.Start"
+                                       AdornmentIcon="@Icons.Material.Outlined.Category"
+                                       HelperText="Chọn một hoặc nhiều thể loại phù hợp với bộ truyện">
+                                @foreach (var genre in availableGenres)
+                                {
+                                    <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+
+                            @if (selectedGenreIds.Count > 0)
+                            {
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    @foreach (var genreId in selectedGenreIds)
+                                    {
+                                        var genre = availableGenres.FirstOrDefault(g => g.Id == genreId);
+                                        if (genre is not null)
+                                        {
+                                            <MudChip T="string"
+                                                     Color="Color.Primary"
+                                                     Variant="Variant.Filled"
+                                                     Size="Size.Small"
+                                                     Icon="@Icons.Material.Outlined.Label"
+                                                     OnClose="@(() => RemoveGenre(genre.Id))">
+                                                @genre.Name
+                                            </MudChip>
+                                        }
+                                    }
+                                </div>
+                            }
                         </MudItem>
 
                         <MudItem xs="12" sm="6">
@@ -127,6 +171,8 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private UpdateSeriesRequest request = new();
+    private List<GenreResponse> availableGenres = [];
+    private IReadOnlyCollection<Guid> selectedGenreIds = [];
     private IBrowserFile? selectedCoverFile;
     private string? previewImageUrl;
 
@@ -157,9 +203,20 @@ else
             return;
         }
 
-        var response = AuthenticationService.Role == UserRoles.Admin
-            ? await SeriesService.GetManagedByIdAsync(Id)
-            : await SeriesService.GetMySeriesDetailAsync(Id, authorId);
+        var genreTask = GenreService.GetAllAsync();
+        var seriesTask = AuthenticationService.Role == UserRoles.Admin
+            ? SeriesService.GetManagedByIdAsync(Id)
+            : SeriesService.GetMySeriesDetailAsync(Id, authorId);
+
+        await Task.WhenAll(genreTask, seriesTask);
+
+        var genreResponse = await genreTask;
+        if (genreResponse.IsSuccess && genreResponse.Data is not null)
+        {
+            availableGenres = genreResponse.Data;
+        }
+
+        var response = await seriesTask;
 
         if (response.StatusCode == StatusCodes.Status401Unauthorized)
         {
@@ -170,13 +227,15 @@ else
         }
         else if (response.IsSuccess && response.Data is not null)
         {
+            selectedGenreIds = response.Data.Genres?.Select(g => g.Id).ToList() ?? [];
             request = new UpdateSeriesRequest
             {
                 Title = response.Data.Title,
                 Description = response.Data.Description,
                 CoverImageUrl = response.Data.CoverImageUrl,
                 Status = response.Data.Status,
-                IsPublish = response.Data.IsPublish
+                IsPublish = response.Data.IsPublish,
+                GenreIds = selectedGenreIds.ToList()
             };
         }
         else
@@ -239,6 +298,7 @@ else
             saveStatusText = "Đang lưu thay đổi bộ truyện...";
             StateHasChanged();
 
+            request.GenreIds = selectedGenreIds.ToList();
             var response = await SeriesService.UpdateAsync(Id, request);
             if (response.IsSuccess)
             {
@@ -263,4 +323,19 @@ else
 
     private void Cancel() => Navigation.NavigateTo("/studio/series");
     private void GoBack() => Navigation.NavigateTo("/studio/series");
+
+    private string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
+    {
+        var names = availableGenres
+            .Where(g => selectedGenreIds.Contains(g.Id))
+            .Select(g => g.Name)
+            .ToList();
+
+        return names.Count > 0 ? string.Join(", ", names) : string.Empty;
+    }
+
+    private void RemoveGenre(Guid genreId)
+    {
+        selectedGenreIds = selectedGenreIds.Where(id => id != genreId).ToList();
+    }
 }

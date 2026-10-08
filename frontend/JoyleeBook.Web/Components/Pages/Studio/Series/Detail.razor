@@ -52,6 +52,19 @@ else if (_series is not null)
                              Variant="Variant.Text">
                         @(_series.IsPublish ? "Đã xuất bản" : "Bản nháp")
                     </MudChip>
+                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    {
+                        @foreach (var genre in _series.Genres)
+                        {
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
+                        }
+                    }
                 </div>
 
                 <dl class="studio-dates">

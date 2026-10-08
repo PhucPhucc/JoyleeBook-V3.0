@@ -16,4 +16,6 @@ public class SeriesResponse
     public DateTime UpdatedAt { get; set; }
 
     public string StatusLabel => Status switch { 0 => "Hoàn thành", 1 => "Đang tiến hành", _ => "Chưa xác định" };
+
+    public List<JoyleeBook.Web.Models.Genre.GenreResponse> Genres { get; set; } = new();
 }

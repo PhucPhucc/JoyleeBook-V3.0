@@ -38,6 +38,19 @@ else if (_series is not null)
                 <div class="jl-badges">
                     <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
                     <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")</JoyleeStatusBadge>
+                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    {
+                        @foreach (var genre in _series.Genres)
+                        {
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
+                        }
+                    }
                 </div>
 
                 <div class="d-flex flex-column gap-1 my-3">

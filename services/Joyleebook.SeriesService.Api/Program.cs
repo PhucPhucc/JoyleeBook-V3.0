@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
@@ -73,6 +73,13 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực."
     });
+    options.AddSecurityDefinition("GatewayUserRole", new OpenApiSecurityScheme
+    {
+        Name = GatewayHeaderAuthenticationHandler.HeaderUserRole,
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Description = "Role của User (Admin, Author) được Gateway chuyển tiếp sau khi xác thực."
+    });
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -82,6 +89,17 @@ builder.Services.AddSwaggerGen(options =>
                 {
                     Type = ReferenceType.SecurityScheme,
                     Id = "GatewayUserId"
+                }
+            },
+            Array.Empty<string>()
+        },
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "GatewayUserRole"
                 }
             },
             Array.Empty<string>()

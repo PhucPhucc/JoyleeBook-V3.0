@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using JoyleeBook.SeriesService.Api.Entities;
 
 namespace Joyleebook.SeriesService.Api.Entities;
@@ -27,6 +27,10 @@ public class Series
 
     // Navigation property
     public ICollection<SeriesGenre> SeriesGenres { get; set; } = new List<SeriesGenre>();
+
+    public IEnumerable<Genre> Genres => SeriesGenres
+        .Where(sg => sg.Genre != null && !sg.Genre.IsDeleted)
+        .Select(sg => sg.Genre);
 }
 
 public enum StatusEnum

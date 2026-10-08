@@ -21,4 +21,5 @@ public class CreateSeriesRequest
     public int Status { get; set; } = 1; // 0=Completed, 1=Ongoing
 
     public bool IsPublish { get; set; } = false;
+    public List<Guid> GenreIds { get; set; } = new();
 }

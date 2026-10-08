@@ -1,4 +1,4 @@
-﻿using JoyleeBook.SeriesService.Api.Data;
+using JoyleeBook.SeriesService.Api.Data;
 using JoyleeBook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +27,16 @@ public class GenreRepository : IGenreRepository
     {
         return await _dbContext.Genres
             .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetExistingIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
+    {
+        var distinctIds = ids.Distinct().ToList();
+        return await _dbContext.Genres
+            .AsNoTracking()
+            .Where(g => !g.IsDeleted && distinctIds.Contains(g.Id))
+            .Select(g => g.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<bool> ExistsByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken)

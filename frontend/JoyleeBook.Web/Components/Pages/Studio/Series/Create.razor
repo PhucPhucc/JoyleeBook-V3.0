@@ -1,9 +1,12 @@
-﻿@page "/studio/series/create"
+@page "/studio/series/create"
 @inject ISeriesService SeriesService
+@inject IGenreService GenreService
 @inject IAuthenticationService AuthenticationService
 @inject IMediaService MediaService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@using JoyleeBook.Web.Interfaces
+@using JoyleeBook.Web.Models.Genre
 @using JoyleeBook.Web.Models.Series
 
 <PageTitle>Thêm Series mới</PageTitle>
@@ -63,13 +66,54 @@
                     <MudItem xs="12">
                         <!-- Dùng Label, bỏ Placeholder -->
                         <MudTextField @bind-Value="request.Title" Label="Tiêu đề bộ truyện *" For="@(() => request.Title)"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Imediate="true"/>
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"/>
                     </MudItem>
 
                     <MudItem xs="12">
                         <!-- Tăng số Lines để có không gian gõ text -->
                         <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
-                                      Variant="Variant.Outlined" Lines="6" Margin="Margin.Dense"/>
+                                      Variant="Variant.Outlined" Lines="5" Margin="Margin.Dense"/>
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        <MudSelect T="Guid"
+                                   Label="Thể loại truyện"
+                                   MultiSelection="true"
+                                   @bind-SelectedValues="selectedGenreIds"
+                                   MultiSelectionTextFunc="GetMultiSelectionText"
+                                   AnchorOrigin="Origin.BottomCenter"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Clearable="true"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Outlined.Category"
+                                   HelperText="Chọn một hoặc nhiều thể loại phù hợp với bộ truyện">
+                            @foreach (var genre in availableGenres)
+                            {
+                                <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+
+                        @if (selectedGenreIds.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @foreach (var genreId in selectedGenreIds)
+                                {
+                                    var genre = availableGenres.FirstOrDefault(g => g.Id == genreId);
+                                    if (genre is not null)
+                                    {
+                                        <MudChip T="string"
+                                                 Color="Color.Primary"
+                                                 Variant="Variant.Filled"
+                                                 Size="Size.Small"
+                                                 Icon="@Icons.Material.Outlined.Label"
+                                                 OnClose="@(() => RemoveGenre(genre.Id))">
+                                            @genre.Name
+                                        </MudChip>
+                                    }
+                                }
+                            </div>
+                        }
                     </MudItem>
 
                     <MudItem xs="12" sm="6">
@@ -115,6 +159,8 @@
 
 @code {
     private CreateSeriesRequest request = new();
+    private List<GenreResponse> availableGenres = [];
+    private IReadOnlyCollection<Guid> selectedGenreIds = [];
     private IBrowserFile? selectedCoverFile;
     private string? previewImageUrl;
 
@@ -144,6 +190,13 @@
         }
 
         request.AuthorId = authorId;
+
+        var genreResponse = await GenreService.GetAllAsync();
+        if (genreResponse.IsSuccess && genreResponse.Data is not null)
+        {
+            availableGenres = genreResponse.Data;
+        }
+
         sessionReady = true;
         await InvokeAsync(StateHasChanged);
     }
@@ -210,6 +263,7 @@
             saveStatusText = "Đang lưu thông tin bộ truyện...";
             StateHasChanged();
 
+            request.GenreIds = selectedGenreIds.ToList();
             var response = await SeriesService.CreateAsync(request);
             if (response.IsSuccess)
             {
@@ -233,4 +287,19 @@
     }
 
     private void Cancel() => Navigation.NavigateTo("/studio/series");
+
+    private string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
+    {
+        var names = availableGenres
+            .Where(g => selectedGenreIds.Contains(g.Id))
+            .Select(g => g.Name)
+            .ToList();
+
+        return names.Count > 0 ? string.Join(", ", names) : string.Empty;
+    }
+
+    private void RemoveGenre(Guid genreId)
+    {
+        selectedGenreIds = selectedGenreIds.Where(id => id != genreId).ToList();
+    }
 }

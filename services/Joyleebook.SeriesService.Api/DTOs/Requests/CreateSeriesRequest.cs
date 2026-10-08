@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Joyleebook.SeriesService.Api.Entities;
 
 namespace JoyleeBook.SeriesService.Api.DTOs.Requests;
@@ -13,4 +13,5 @@ public sealed record CreateSeriesRequest(
     [RegularExpression(@"^https:\/\/res\.cloudinary\.com\/.*", ErrorMessage = "Ảnh bìa phải được lưu trữ trên Cloudinary (HTTPS).")]
     string CoverImageUrl,
     StatusEnum Status,
-    bool IsPublish);
+    bool IsPublish,
+    List<Guid>? GenreIds = null);

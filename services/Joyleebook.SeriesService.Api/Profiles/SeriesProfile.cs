@@ -10,7 +10,9 @@ public class SeriesProfile : Profile
     public SeriesProfile()
     {
         // Entity -> Response DTO
-        CreateMap<Series, SeriesResponse>();
+        CreateMap<Series, SeriesResponse>()
+            .ForCtorParam(nameof(SeriesResponse.Genres), opt => opt.MapFrom(src => src.Genres))
+            .ForMember(dest => dest.Genres, opt => opt.MapFrom(src => src.Genres));
 
         // CreateSeriesRequest -> Entity (Mapper ngược khi tạo mới)
         CreateMap<CreateSeriesRequest, Series>()
@@ -20,13 +22,15 @@ public class SeriesProfile : Profile
             .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
             .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(_ => false))
             .ForMember(dest => dest.CreatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
-            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow));
+            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
+            .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore());
 
         // UpdateSeriesRequest -> Entity (Mapper ngược khi cập nhật)
         CreateMap<UpdateSeriesRequest, Series>()
             .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
             .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
-            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow));
+            .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
+            .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore());
     }
 }

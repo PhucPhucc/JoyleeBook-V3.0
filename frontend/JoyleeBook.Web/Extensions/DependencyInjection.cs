@@ -1,4 +1,4 @@
-﻿using JoyleeBook.Web.Interfaces;
+using JoyleeBook.Web.Interfaces;
 using JoyleeBook.Web.Services;
 using JoyleeBook.Web.Services.Authentication;
 using JoyleeBook.Web.Services.Common;
@@ -30,7 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IRatingService, RatingService>();
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IReportService, ReportService>();
-        services.AddScoped<CategoryService>();
+        services.AddScoped<IGenreService, GenreService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IMediaService, MediaService>();
 

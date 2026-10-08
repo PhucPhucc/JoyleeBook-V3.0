@@ -58,11 +58,12 @@ else if (CanAccess)
                                 Icon="@Icons.Material.Outlined.ManageAccounts">
                         Người dùng
                     </MudNavLink>
+                    <MudNavLink Href="/admin/genres"
+                                Match="NavLinkMatch.Prefix"
+                                Icon="@Icons.Material.Outlined.Category">
+                        Thể loại
+                    </MudNavLink>
                 }
-                <div class="admin-nav-disabled" aria-disabled="true">
-                    <MudIcon Icon="@Icons.Material.Outlined.Category" />
-                    <span>Thể loại</span><small>Sắp có</small>
-                </div>
                 <div class="admin-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
                     <span>Thống kê hệ thống</span><small>Sắp có</small>

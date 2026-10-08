@@ -52,8 +52,16 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
 var gatewayTrustKey = builder.Configuration["GatewayTrust:Key"];
 if (string.IsNullOrWhiteSpace(gatewayTrustKey) || Encoding.UTF8.GetByteCount(gatewayTrustKey) < 32)
 {
-    throw new InvalidOperationException(
-        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.");
+    if (builder.Environment.IsDevelopment())
+    {
+        gatewayTrustKey = "joyleebook-development-gateway-trust-key-32bytes!";
+        builder.Configuration["GatewayTrust:Key"] = gatewayTrustKey;
+    }
+    else
+    {
+        throw new InvalidOperationException(
+            "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.");
+    }
 }
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "JoyleeBook.Authentication";
