@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using System.Globalization;
+
 namespace JoyleeBook.Web.Models.Series;
 
 public class SeriesResponse
@@ -15,7 +17,12 @@ public class SeriesResponse
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
-    public string StatusLabel => Status switch { 0 => "Hoàn thành", 1 => "Đang tiến hành", _ => "Chưa xác định" };
+    public string StatusLabel => Status switch
+    {
+        0 => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Completed"),
+        1 => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Ongoing"),
+        _ => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Unknown")
+    };
 
     public List<JoyleeBook.Web.Models.Genre.GenreResponse> Genres { get; set; } = new();
 }

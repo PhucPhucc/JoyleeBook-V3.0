@@ -4,10 +4,10 @@ namespace JoyleeBook.Web.Models.Genre;
 
 public class CreateGenreRequest
 {
-    [Required(ErrorMessage = "Tên thể loại là bắt buộc.")]
-    [StringLength(100, MinimumLength = 1, ErrorMessage = "Tên thể loại phải từ 1 đến 100 ký tự.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreNameRequired))]
+    [StringLength(100, MinimumLength = 1, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreNameLength))]
     public string Name { get; set; } = string.Empty;
 
-    [StringLength(500, ErrorMessage = "Mô tả không được vượt quá 500 ký tự.")]
+    [StringLength(500, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreDescriptionLength))]
     public string? Description { get; set; }
 }

@@ -10,7 +10,7 @@
 {
     <div class="admin-boot" role="status" aria-live="polite">
         <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-        <span>Đang mở khu vực quản trị…</span>
+        <span>@T["Admin.Loading"]</span>
     </div>
 }
 else if (CanAccess)
@@ -21,18 +21,19 @@ else if (CanAccess)
                            Edge="Edge.Start"
                            Color="Color.Inherit"
                            OnClick="ToggleDrawer"
-                           aria-label="Mở điều hướng quản trị" />
-            <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/users" : "/admin/reports")" aria-label="Joyleebook Admin">
+                           aria-label="@T["Admin.OpenNavigation"]" />
+            <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/users" : "/admin/reports")" aria-label="@T["Brand.AdminLabel"]">
                 <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
                 <span>Joyleebook</span>
-                <small>Admin</small>
+                <small>@T["Brand.Admin"]</small>
             </a>
             <MudSpacer />
-            <a class="admin-public-link" href="/series">Trang đọc</a>
+            <a class="admin-public-link" href="/series">@T["Navigation.Reader"]</a>
             <ThemePicker />
-            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="Tài khoản quản trị">
+            <LanguagePicker />
+            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="@T["Admin.Account"]">
                 <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
-                <MudMenuItem OnClick="SignOutAsync">Đăng xuất</MudMenuItem>
+                <MudMenuItem OnClick="SignOutAsync">@T["Auth.SignOut"]</MudMenuItem>
             </MudMenu>
         </MudAppBar>
 
@@ -45,39 +46,39 @@ else if (CanAccess)
                 <MudAvatar Color="Color.Primary" Size="Size.Medium">@UserInitial</MudAvatar>
                 <div>
                     <strong>@AuthenticationService.Username</strong>
-                    <span>@(AuthenticationService.CanManageUsers ? "Quản trị viên hệ thống" : "Kiểm duyệt viên")</span>
+                    <span>@(AuthenticationService.CanManageUsers ? T["Role.Admin"] : T["Role.Censor"])</span>
                 </div>
             </div>
 
-            <nav class="admin-navigation" aria-label="Điều hướng quản trị">
-                <p>Quản lý nền tảng</p>
+            <nav class="admin-navigation" aria-label="@T["Admin.Navigation"]">
+                <p>@T["Admin.PlatformManagement"]</p>
                 @if (AuthenticationService.CanManageUsers)
                 {
                     <MudNavLink Href="/admin/users"
                                 Match="NavLinkMatch.Prefix"
                                 Icon="@Icons.Material.Outlined.ManageAccounts">
-                        Người dùng
+                        @T["Admin.Users"]
                     </MudNavLink>
                     <MudNavLink Href="/admin/genres"
                                 Match="NavLinkMatch.Prefix"
                                 Icon="@Icons.Material.Outlined.Category">
-                        Thể loại
+                        @T["Admin.Genres"]
                     </MudNavLink>
                 }
                 <div class="admin-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
-                    <span>Thống kê hệ thống</span><small>Sắp có</small>
+                    <span>@T["Admin.SystemStatistics"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
 
-                <p>Kiểm duyệt</p>
+                <p>@T["Admin.Moderation"]</p>
                 <MudNavLink Href="/admin/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
-                    Báo cáo vi phạm
+                    @T["Admin.ViolationReports"]
                 </MudNavLink>
             </nav>
 
             <div class="admin-security-note">
                 <MudIcon Icon="@Icons.Material.Outlined.Security" Color="Color.Primary" />
-                <div><strong>Khu vực được bảo vệ</strong><span>Quyền truy cập được kiểm tra theo từng chức năng</span></div>
+                <div><strong>@T["Admin.ProtectedArea"]</strong><span>@T["Admin.AccessChecked"]</span></div>
             </div>
         </MudDrawer>
 
@@ -140,7 +141,7 @@ else if (CanAccess)
             return;
         }
 
-        Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại.", Severity.Error);
+        Snackbar.Add(T["Auth.SignOut.ErrorShort"], Severity.Error);
     }
 
     private void HandleSessionChanged()

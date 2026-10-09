@@ -1,5 +1,7 @@
 using JoyleeBook.Web.Services;
 using MudBlazor.Services;
+using Microsoft.AspNetCore.Localization;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +12,18 @@ builder.Services.AddRazorComponents()
 // Thêm MudBlazor Services
 builder.Services.AddMudServices();
 builder.Services.AddScoped<ThemeState>();
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var supportedCultures = new[] { new CultureInfo("vi"), new CultureInfo("en") };
+    options.DefaultRequestCulture = new RequestCulture("vi");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+    options.RequestCultureProviders =
+    [
+        new CookieRequestCultureProvider(),
+        new AcceptLanguageHeaderRequestCultureProvider()
+    ];
+});
 
 // Đăng ký toàn bộ Services (HttpClient, Custom Services) từ file DependencyInjection.cs
 builder.Services.AddWebProjectServices(builder.Configuration);
@@ -44,10 +58,22 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStaticFiles();
+app.UseRequestLocalization();
 app.UseAntiforgery(); // Bắt buộc cho Blazor trong .NET 8
 
 // Giữ lại endpoint health check cho Docker Compose
 app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
+app.MapGet("/set-culture", (string? culture, string? returnUrl, HttpResponse response) =>
+{
+    var selectedCulture = culture is "vi" or "en" ? culture : "vi";
+    response.Cookies.Append(
+        CookieRequestCultureProvider.DefaultCookieName,
+        CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(selectedCulture)),
+        new CookieOptions { IsEssential = true, SameSite = SameSiteMode.Lax, Path = "/" });
+    return Results.LocalRedirect(returnUrl is { Length: > 0 } && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+        ? returnUrl
+        : "/series");
+});
 
 // Map các components của Blazor với App làm Root Component
 app.MapRazorComponents<JoyleeBook.Web.App>()

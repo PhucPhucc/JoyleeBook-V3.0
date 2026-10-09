@@ -4,7 +4,7 @@
            FullWidth="FullWidth" aria-busy="@(Loading ? "true" : "false")">
     @if (Loading)
     {
-        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" aria-label="Đang xử lý" />
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" aria-label="@T["Common.Processing"]" />
     }
     @ChildContent
 </MudButton>

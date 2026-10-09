@@ -11,8 +11,8 @@
 
 @code {
     private string ThemeLabel => ThemeState.IsDark
-        ? "Chuyển sang giao diện sáng"
-        : "Chuyển sang giao diện tối";
+        ? T["Theme.SwitchToLight"]
+        : T["Theme.SwitchToDark"];
 
     protected override void OnInitialized() => ThemeState.Changed += OnChanged;
 

@@ -10,7 +10,7 @@
 {
     <div class="studio-boot" role="status" aria-live="polite">
         <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-        <span>Đang mở không gian sáng tác…</span>
+        <span>@T["Studio.Loading"]</span>
     </div>
 }
 else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeries)
@@ -21,18 +21,19 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeri
                            Edge="Edge.Start"
                            Color="Color.Inherit"
                            OnClick="ToggleDrawer"
-                           aria-label="Mở điều hướng Studio" />
-            <a class="studio-wordmark" href="/studio/series" aria-label="Joyleebook Author Studio">
+                           aria-label="@T["Studio.OpenNavigation"]" />
+            <a class="studio-wordmark" href="/studio/series" aria-label="@T["Brand.AuthorStudioLabel"]">
                 <MudIcon Icon="@Icons.Material.Outlined.AutoStories" />
                 <span>Joyleebook</span>
-                <small>Author Studio</small>
+                <small>@T["Brand.AuthorStudio"]</small>
             </a>
             <MudSpacer />
-            <a class="studio-public-link" href="/series">Trang đọc</a>
+            <a class="studio-public-link" href="/series">@T["Navigation.Reader"]</a>
             <ThemePicker />
-            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="Tài khoản Studio">
+            <LanguagePicker />
+            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="@T["Studio.Account"]">
                 <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
-                <MudMenuItem OnClick="SignOutAsync">Đăng xuất</MudMenuItem>
+                <MudMenuItem OnClick="SignOutAsync">@T["Auth.SignOut"]</MudMenuItem>
             </MudMenu>
         </MudAppBar>
 
@@ -47,44 +48,44 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeri
                 </MudAvatar>
                 <div>
                     <strong>@AuthenticationService.Username</strong>
-                    <span>Tác giả Joyleebook</span>
+                    <span>@T["Studio.Author"]</span>
                 </div>
             </div>
 
-            <nav class="studio-navigation" aria-label="Điều hướng Author Studio">
-                <p>Viết và sáng tác</p>
+            <nav class="studio-navigation" aria-label="@T["Studio.Navigation"]">
+                <p>@T["Studio.Write"]</p>
                 <div class="studio-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard" />
-                    <span>Tổng quan</span><small>Sắp có</small>
+                    <span>@T["Common.Overview"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
                 <MudNavLink Href="/studio/series"
                             Match="NavLinkMatch.Prefix"
                             Icon="@Icons.Material.Outlined.MenuBook">
-                    Tác phẩm của tôi
+                    @T["Studio.MySeries"]
                 </MudNavLink>
                 <div class="studio-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.EditNote" />
-                    <span>Biên tập chương</span><small>Sắp có</small>
+                    <span>@T["Studio.ChapterEditor"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
 
-                <p>Phát hành và cộng đồng</p>
+                <p>@T["Studio.PublishAndCommunity"]</p>
                 <div class="studio-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.QueryStats" />
-                    <span>Phân tích số liệu</span><small>Sắp có</small>
+                    <span>@T["Studio.Analytics"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
                 <div class="studio-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.Groups" />
-                    <span>Cộng đồng</span><small>Sắp có</small>
+                    <span>@T["Navigation.Community"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
                 <div class="studio-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.Paid" />
-                    <span>Doanh thu</span><small>Sắp có</small>
+                    <span>@T["Studio.Revenue"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
             </nav>
 
             <div class="studio-rights-note">
                 <MudIcon Icon="@Icons.Material.Outlined.VerifiedUser" Color="Color.Primary" />
-                <div><strong>Bảo hộ tác quyền</strong><span>Joyleebook Digital DMCA</span></div>
+                <div><strong>@T["Studio.Copyright"]</strong><span>@T["Brand.Dmca"]</span></div>
             </div>
         </MudDrawer>
 
@@ -138,7 +139,7 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeri
             return;
         }
 
-        Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại.", Severity.Error);
+        Snackbar.Add(T["Auth.SignOut.ErrorShort"], Severity.Error);
     }
 
     private void HandleSessionChanged()

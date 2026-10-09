@@ -15,7 +15,7 @@ Phát triển: chuẩn bị SQL bằng `docker compose up -d --build sqlserver`,
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
-Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community và Notification; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key.
+Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community, Notification và Media; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key.
 
 Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
 

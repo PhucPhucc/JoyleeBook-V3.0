@@ -7,34 +7,34 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
-<PageTitle>Báo cáo vi phạm — JoyleeBook</PageTitle>
+<PageTitle>@T["Admin.Report.PageTitle"]</PageTitle>
 
 @if (_ready && CanView)
 {
-    <MudText Typo="Typo.h4" Class="mb-4">Báo cáo vi phạm</MudText>
+    <MudText Typo="Typo.h4" Class="mb-4">@T["Admin.Report.Heading"]</MudText>
     <MudTabs ActivePanelIndex="_tab" ActivePanelIndexChanged="ChangeTabAsync" Class="mb-4">
-        <MudTabPanel Text="Comment" />
-        <MudTabPanel Text="Series" />
-        <MudTabPanel Text="Chapter" />
+        <MudTabPanel Text="@T["Admin.Report.Comment"]" />
+        <MudTabPanel Text="@T["Admin.Report.Series"]" />
+        <MudTabPanel Text="@T["Admin.Report.Chapter"]" />
     </MudTabs>
-    <MudSelect T="string" Value="_status" ValueChanged="ChangeStatusAsync" Label="Trạng thái"
+    <MudSelect T="string" Value="_status" ValueChanged="ChangeStatusAsync" Label="@T["Field.Status"]"
                Variant="Variant.Outlined" Class="mb-4">
-        <MudSelectItem T="string" Value="@(string.Empty)">Tất cả</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Pending")">Chờ xử lý</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Resolved")">Đã xử lý</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Dismissed")">Bỏ qua</MudSelectItem>
+        <MudSelectItem T="string" Value="@(string.Empty)">@T["Admin.Report.All"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Pending")">@T["Admin.Report.Pending"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Resolved")">@T["Admin.Report.Resolved"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Dismissed")">@T["Admin.Report.Dismissed"]</MudSelectItem>
     </MudSelect>
     @if (_loading)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Đang tải báo cáo" />
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@T["Admin.Report.Loading"]" />
     }
     else if (_error is not null)
     {
-        <JoyleeFeedback Error="true" Title="Chưa thể tải báo cáo" Description="@_error" OnRetry="LoadAsync" />
+        <JoyleeFeedback Error="true" Title="@T["Admin.Report.LoadError"]" Description="@_error" OnRetry="LoadAsync" />
     }
     else if (_total == 0)
     {
-        <JoyleeFeedback Title="Chưa có báo cáo" Description="Không có báo cáo phù hợp với bộ lọc." />
+        <JoyleeFeedback Title="@T["Admin.Report.EmptyTitle"]" Description="@T["Admin.Report.EmptyDescription"]" />
     }
     else
     {
@@ -43,20 +43,20 @@
             {
                 <MudPaper Outlined="true" Class="pa-4 report-row" @key="item.Id">
                     <MudText Typo="Typo.h6">@item.Title</MudText>
-                    <MudText Typo="Typo.body2">@StatusLabel(item.Status) · @item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                    <MudText Typo="Typo.body2">@StatusLabel(item.Status) · @item.CreatedAt.ToLocalTime().ToString("g")</MudText>
                     <MudText Typo="Typo.body1" Class="my-3 report-reason">@item.Reason</MudText>
                     @if (item.Content is not null)
                     {
                         <MudText Typo="Typo.body2" Class="mb-3 report-reason">@item.Content</MudText>
                     }
-                    <MudText Typo="Typo.caption">Người báo cáo: @item.ReporterId</MudText>
-                    <MudText Typo="Typo.caption">Tác giả: @item.AuthorId</MudText>
-                    <MudText Typo="Typo.caption">Mã đối tượng: @item.TargetId</MudText>
-                    <MudButton Href="@item.Link" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.OpenInNew">Xem nội dung</MudButton>
+                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.Reporter", item.ReporterId)</MudText>
+                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.Author", item.AuthorId)</MudText>
+                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.TargetId", item.TargetId)</MudText>
+                    <MudButton Href="@item.Link" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.OpenInNew">@T["Admin.Report.ViewContent"]</MudButton>
                 </MudPaper>
             }
         </MudStack>
-        <MudText Typo="Typo.body2" Class="mt-4">@_total báo cáo · Trang @_page / @_totalPages</MudText>
+        <MudText Typo="Typo.body2" Class="mt-4">@T.Format("Admin.Report.PageSummary", _total, _page, _totalPages)</MudText>
         <MudPagination Count="_totalPages" Selected="_page" SelectedChanged="ChangePageAsync" Class="my-4" />
     }
 }
@@ -106,7 +106,7 @@
                 if (result.Data is { } data && result.IsSuccess)
                 {
                     _total = data.TotalCount; _totalPages = data.TotalPages;
-                    _rows = data.Items.Select(r => new ReportRow(r.Id, "Bình luận", r.CommentId, r.ReporterUserId,
+                    _rows = data.Items.Select(r => new ReportRow(r.Id, T["Admin.Report.Comment"], r.CommentId, r.ReporterUserId,
                         r.CommentAuthorId, r.Reason, r.Status, r.CreatedAt, $"/chapters/{r.ChapterId}", r.CommentContent)).ToList();
                 }
                 else _error = result.ErrorMessage;
@@ -140,8 +140,8 @@
     });
     private void Redirect() => Navigation.NavigateTo(AuthenticationService.IsSignedIn
         ? "/series" : "/login?returnUrl=%2Fadmin%2Freports", replace: true);
-    private static string StatusLabel(string status) => status switch
-    { "Pending" => "Chờ xử lý", "Resolved" => "Đã xử lý", "Dismissed" => "Bỏ qua", _ => status };
+    private string StatusLabel(string status) => status switch
+    { "Pending" => T["Admin.Report.Pending"], "Resolved" => T["Admin.Report.Resolved"], "Dismissed" => T["Admin.Report.Dismissed"], _ => status };
     public void Dispose()
     {
         _disposed = true;

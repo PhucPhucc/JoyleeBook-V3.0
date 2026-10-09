@@ -2,6 +2,10 @@
 using JoyleeBook.MediaService.Api.Interfaces;
 using JoyleeBook.MediaService.Api.Services;
 
+using JoyleeBook.MediaService.Api.Authentication;
+using Microsoft.AspNetCore.Authentication;
+using System.Text;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Load cấu hình local
@@ -10,6 +14,15 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddOptions<GatewayTrustOptions>()
+    .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
+        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.")
+    .ValidateOnStart();
+builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
+        GatewayHeaderAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization();
 
 // Đăng ký Cloudinary Service
 builder.Services.Configure<CloudinaryOptions>(builder.Configuration.GetSection(CloudinaryOptions.SectionName));
@@ -26,6 +39,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health/live");
 

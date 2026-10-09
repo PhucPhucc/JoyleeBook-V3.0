@@ -19,39 +19,39 @@
                          Color="@(Series.IsPublish ? Color.Default : Color.Warning)"
                          Variant="Variant.Text"
                          Size="Size.Small">
-                    @(Series.IsPublish ? "Đã xuất bản" : "Bản nháp")
+                    @(Series.IsPublish ? T["Series.Published"] : T["Series.Draft"])
                 </MudChip>
             </div>
-            <span class="author-updated">Cập nhật @Series.UpdatedAt.ToString("dd/MM/yyyy")</span>
+            <span class="author-updated">@T.Format("Series.Updated", Series.UpdatedAt.ToString("d"))</span>
         </div>
 
         <h2><a href="@($"/studio/series/{Series.Id}")">@Series.Title</a></h2>
         <p class="author-description">
-            @(string.IsNullOrWhiteSpace(Series.Description) ? "Tác phẩm này chưa có phần giới thiệu." : Series.Description)
+            @(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)
         </p>
 
-        <div class="author-metrics" aria-label="Số liệu tác phẩm đang chờ API">
+        <div class="author-metrics" aria-label="@T["Studio.MetricsAwaitingApi"]">
             @foreach (var label in LockedMetrics)
             {
-                <div title="Chưa có API cung cấp số liệu này">
+                <div title="@T["Studio.MetricUnavailable"]">
                     <span>@label</span>
                     <strong>—</strong>
                 </div>
             }
-            <small>Sắp có</small>
+            <small>@T["Common.ComingSoon"]</small>
         </div>
 
         <div class="author-card-footer">
-            <span>Tạo ngày @Series.CreatedAt.ToString("dd/MM/yyyy")</span>
+            <span>@T.Format("Series.Created", Series.CreatedAt.ToString("d"))</span>
             <div class="author-actions">
                 <JoyleeButton Href="@($"/studio/series/{Series.Id}")"
                               Variant="Variant.Outlined"
                               Size="Size.Small"
                               StartIcon="@Icons.Material.Outlined.Visibility">
-                    Xem chi tiết
+                    @T["Common.ViewDetails"]
                 </JoyleeButton>
-                <MudTooltip Text="Sắp có khi Chapter API được tích hợp">
-                    <span><MudButton Disabled="true" Size="Size.Small" StartIcon="@Icons.Material.Outlined.EditNote">Quản lý chương</MudButton></span>
+                <MudTooltip Text="@T["Studio.ChapterManagementComingSoon"]">
+                    <span><MudButton Disabled="true" Size="Size.Small" StartIcon="@Icons.Material.Outlined.EditNote">@T["Studio.ManageChapters"]</MudButton></span>
                 </MudTooltip>
             </div>
         </div>
@@ -60,7 +60,7 @@
 </MudPaper>
 
 @code {
-    private static readonly string[] LockedMetrics = ["Chương", "Từ", "Lượt đọc", "Doanh thu"];
+    private IReadOnlyList<string> LockedMetrics => [T["Metric.Chapters"], T["Metric.Words"], T["Metric.Reads"], T["Studio.Revenue"]];
 
     [Parameter, EditorRequired]
     public SeriesResponse Series { get; set; } = default!;

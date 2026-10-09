@@ -6,6 +6,7 @@ using JoyleeBook.MediaService.Api.Interfaces;
 namespace JoyleeBook.MediaService.Api.Controllers;
 
 [Route("api/media")]
+[Microsoft.AspNetCore.Authorization.Authorize]
 public class MediaController : BaseApiController
 {
     private readonly ICloudinaryService _cloudinaryService;
@@ -20,15 +21,14 @@ public class MediaController : BaseApiController
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(UploadMediaResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult> UploadAvatar(
         [FromForm] UploadAvatarRequest request,
-        [FromHeader(Name = "X-User-Id")] string? headerUserId,
         CancellationToken cancellationToken)
     {
-        // Ưu tiên lấy userId từ form, nếu không có thì lấy từ header Gateway X-User-Id
-        var effectiveUserId = request.UserId ?? (Guid.TryParse(headerUserId, out var parsed) ? parsed : (Guid?)null);
-
-        if (effectiveUserId is null || effectiveUserId == Guid.Empty)
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var effectiveUserId) || effectiveUserId == Guid.Empty)
         {
             return HandleResult(Result<UploadMediaResponse>.Failure(
                 ResultError.Validation("Media.MissingUserId", "Cần cung cấp UserId hợp lệ để lưu ảnh đại diện.")));
@@ -38,7 +38,7 @@ public class MediaController : BaseApiController
         var result = await _cloudinaryService.UploadMediaAsync(
             request.File,
             folder: "joyleebook/avatars",
-            publicId: effectiveUserId.Value.ToString(), // Tên file trên Cloudinary là ID của user
+            publicId: effectiveUserId.ToString(), // Tên file trên Cloudinary là ID của user
             maxFileSizeInBytes: maxAvatarSize,
             cancellationToken: cancellationToken);
 
@@ -47,23 +47,25 @@ public class MediaController : BaseApiController
 
     /// <summary>Upload ảnh bìa truyện (Series Cover: tối đa 5MB)</summary>
     [HttpPost("upload-cover")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Author")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(UploadMediaResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult> UploadCover(
         [FromForm] UploadCoverRequest request,
         CancellationToken cancellationToken)
     {
-        // Nếu client chưa truyền seriesId, tự động tạo mới 1 Guid định danh
-        var effectiveSeriesId = (request.SeriesId.HasValue && request.SeriesId.Value != Guid.Empty)
-            ? request.SeriesId.Value
-            : Guid.NewGuid();
+        // Media không nhận SeriesId nên không thể ghi đè asset của một Series khác.
+        // Khi frontend gửi URL trả về để cập nhật Series, SeriesService tự kiểm tra quyền sở hữu Series đó.
+        var publicId = Guid.NewGuid();
 
         const long maxCoverSize = 5 * 1024 * 1024; // 5MB
         var result = await _cloudinaryService.UploadMediaAsync(
             request.File,
             folder: "joyleebook/series-covers",
-            publicId: effectiveSeriesId.ToString(), // Tên file trên Cloudinary là ID của series
+            publicId: publicId.ToString(),
             maxFileSizeInBytes: maxCoverSize,
             cancellationToken: cancellationToken);
 

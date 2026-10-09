@@ -5,6 +5,8 @@ using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using JoyleeBook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
@@ -56,7 +58,16 @@ public class GenreService : IGenreService
         var genre = _mapper.Map<Genre>(request);
         genre.Name = trimmedName;
 
-        await _genreRepository.CreateAsync(genre, cancellationToken);
+        try
+        {
+            await _genreRepository.CreateAsync(genre, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
+        {
+            _logger.LogWarning("Tên thể loại đã tồn tại khi tạo đồng thời: {Name}", trimmedName);
+            return Result<GenreResponse>.Failure(GenreNameExists(trimmedName));
+        }
+
         _logger.LogInformation("Tạo Thể loại thành công: {GenreId} - {Name}", genre.Id, genre.Name);
 
         return Result<GenreResponse>.Success(_mapper.Map<GenreResponse>(genre));
@@ -82,7 +93,16 @@ public class GenreService : IGenreService
         _mapper.Map(request, genre);
         genre.Name = trimmedName;
 
-        await _genreRepository.UpdateAsync(genre, cancellationToken);
+        try
+        {
+            await _genreRepository.UpdateAsync(genre, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsUniqueConstraintViolation(exception))
+        {
+            _logger.LogWarning("Tên thể loại đã tồn tại khi cập nhật đồng thời: {Name}", trimmedName);
+            return Result<GenreResponse>.Failure(GenreNameExists(trimmedName));
+        }
+
         _logger.LogInformation("Cập nhật Thể loại thành công: {GenreId} - {Name}", id, genre.Name);
 
         return Result<GenreResponse>.Success(_mapper.Map<GenreResponse>(genre));
@@ -102,4 +122,10 @@ public class GenreService : IGenreService
 
         return Result.Success();
     }
+
+    private static Error GenreNameExists(string name) =>
+        Error.Conflict("GENRE_NAME_EXISTS", $"Thể loại có tên '{name}' đã tồn tại.");
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: 2601 or 2627 };
 }

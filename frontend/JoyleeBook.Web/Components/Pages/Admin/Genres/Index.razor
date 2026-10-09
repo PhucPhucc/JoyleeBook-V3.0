@@ -11,22 +11,22 @@
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
-<PageTitle>Quản lý thể loại — JoyleeBook Admin</PageTitle>
+<PageTitle>@T["Admin.Genre.PageTitle"]</PageTitle>
 
 <header class="admin-page-header">
     <div>
-        <p class="jl-eyebrow">Joyleebook Admin</p>
-        <h1>Quản lý thể loại</h1>
-        <p>Quản lý danh mục thể loại truyện trên toàn hệ thống để tác giả và độc giả dễ dàng phân loại, tìm kiếm.</p>
+        <p class="jl-eyebrow">@T["Admin.Genre.Eyebrow"]</p>
+        <h1>@T["Admin.Genre.Heading"]</h1>
+        <p>@T["Admin.Genre.PageDescription"]</p>
     </div>
     <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Filled.Add">
-        Thêm thể loại
+        @T["Admin.Genre.Create"]
     </JoyleeButton>
 </header>
 
 @if (_loading)
 {
-    <section class="genre-stats" aria-label="Đang tải tổng quan thể loại">
+    <section class="genre-stats" aria-label="@T["Admin.Genre.LoadingOverview"]">
         @for (var index = 0; index < 3; index++)
         {
             <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
@@ -37,26 +37,26 @@
 else if (_error is not null)
 {
     <JoyleeFeedback Error="true"
-                    Title="Chưa thể tải danh sách thể loại"
+                    Title="@T["Admin.Genre.LoadErrorTitle"]"
                     Description="@_error"
                     OnRetry="LoadGenresAsync" />
 }
 else
 {
-    <section class="genre-stats" aria-label="Tổng quan thể loại">
+    <section class="genre-stats" aria-label="@T["Admin.Genre.Overview"]">
         <MudPaper Class="genre-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Primary" />
-            <span>Tổng thể loại</span>
+            <span>@T["Admin.Genre.Total"]</span>
             <strong>@_genres.Count</strong>
         </MudPaper>
         <MudPaper Class="genre-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Info" />
-            <span>Có mô tả</span>
+            <span>@T["Admin.Genre.WithDescription"]</span>
             <strong>@_genres.Count(g => !string.IsNullOrWhiteSpace(g.Description))</strong>
         </MudPaper>
         <MudPaper Class="genre-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.NewReleases" Color="Color.Success" />
-            <span>Mới cập nhật</span>
+            <span>@T["Admin.Genre.LatestUpdated"]</span>
             <strong>@(LatestUpdatedGenreName)</strong>
         </MudPaper>
     </section>
@@ -64,21 +64,21 @@ else
     <section class="genre-list-panel" aria-labelledby="genre-list-title">
         <div class="genre-list-heading">
             <div>
-                <h2 id="genre-list-title">Danh sách thể loại</h2>
-                <p>@FilteredGenres.Count thể loại phù hợp</p>
+                <h2 id="genre-list-title">@T["Admin.Genre.List"]</h2>
+                <p>@T.Format("Admin.Genre.MatchCount", FilteredGenres.Count)</p>
             </div>
             <JoyleeButton Variant="Variant.Text"
                           Color="Color.Default"
                           OnClick="ReloadAsync"
                           StartIcon="@Icons.Material.Filled.Refresh">
-                Tải lại
+                @T["Common.Refresh"]
             </JoyleeButton>
         </div>
 
         <div class="genre-toolbar">
             <MudTextField T="string"
                           @bind-Value="_query"
-                          Label="Tìm theo tên hoặc mô tả thể loại"
+                          Label="@T["Admin.Genre.Search"]"
                           Variant="Variant.Outlined"
                           Immediate="true"
                           Clearable="true"
@@ -92,46 +92,46 @@ else
                   Breakpoint="Breakpoint.Sm"
                   Class="genre-table">
             <HeaderContent>
-                <MudTh>Tên thể loại</MudTh>
-                <MudTh>Mô tả</MudTh>
-                <MudTh>Ngày tạo</MudTh>
-                <MudTh>Cập nhật lần cuối</MudTh>
-                <MudTh Class="genre-actions">Thao tác</MudTh>
+                <MudTh>@T["Admin.Genre.Name"]</MudTh>
+                <MudTh>@T["Admin.Genre.Description"]</MudTh>
+                <MudTh>@T["Admin.Genre.CreatedAt"]</MudTh>
+                <MudTh>@T["Admin.Genre.UpdatedAt"]</MudTh>
+                <MudTh Class="genre-actions">@T["Admin.Genre.Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd DataLabel="Tên thể loại">
+                <MudTd DataLabel="@T["Admin.Genre.Name"]">
                     <span class="genre-name-badge">
                         <MudIcon Icon="@Icons.Material.Outlined.Label" Size="Size.Small" Color="Color.Primary" />
                         @context.Name
                     </span>
                 </MudTd>
-                <MudTd DataLabel="Mô tả">
+                <MudTd DataLabel="@T["Admin.Genre.Description"]">
                     @if (!string.IsNullOrWhiteSpace(context.Description))
                     {
                         <span>@context.Description</span>
                     }
                     else
                     {
-                        <span class="text-secondary fst-italic">Chưa có mô tả</span>
+                        <span class="text-secondary fst-italic">@T["Admin.Genre.NoDescription"]</span>
                     }
                 </MudTd>
-                <MudTd DataLabel="Ngày tạo">
-                    @context.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                <MudTd DataLabel="@T["Admin.Genre.CreatedAt"]">
+                    @context.CreatedAt.ToLocalTime().ToString("g")
                 </MudTd>
-                <MudTd DataLabel="Cập nhật lần cuối">
-                    @context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                <MudTd DataLabel="@T["Admin.Genre.UpdatedAt"]">
+                    @context.UpdatedAt.ToLocalTime().ToString("g")
                 </MudTd>
-                <MudTd DataLabel="Thao tác" Class="genre-actions">
+                <MudTd DataLabel="@T["Admin.Genre.Actions"]" Class="genre-actions">
                     <MudIconButton Icon="@Icons.Material.Outlined.Edit"
                                    Size="Size.Small"
                                    Color="Color.Primary"
-                                   aria-label="Chỉnh sửa thể loại"
+                                   aria-label="@T["Admin.Genre.EditAria"]"
                                    Disabled="IsBusy(context.Id)"
                                    OnClick="@(() => OpenEditDialogAsync(context))" />
                     <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                    Size="Size.Small"
                                    Color="Color.Error"
-                                   aria-label="Xóa thể loại"
+                                   aria-label="@T["Admin.Genre.DeleteAria"]"
                                    Disabled="IsBusy(context.Id)"
                                    OnClick="@(() => ConfirmDeleteAsync(context))" />
                 </MudTd>
@@ -139,7 +139,7 @@ else
             <NoRecordsContent>
                 <div class="pa-4 text-center">
                     <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        @(string.IsNullOrWhiteSpace(_query) ? "Chưa có thể loại nào được tạo." : "Không tìm thấy thể loại phù hợp với từ khóa.")
+                        @(string.IsNullOrWhiteSpace(_query) ? T["Admin.Genre.Empty"] : T["Admin.Genre.NoSearchResult"])
                     </MudText>
                 </div>
             </NoRecordsContent>
@@ -228,7 +228,7 @@ else
             }
             else
             {
-                _error = response.ErrorMessage ?? "Không thể tải danh sách thể loại. Vui lòng thử lại.";
+                _error = response.ErrorMessage ?? T["Admin.Genre.LoadError"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -246,20 +246,20 @@ else
 
     private async Task OpenCreateDialogAsync()
     {
-        var result = await ShowEditorAsync("Thêm thể loại mới", null);
+        var result = await ShowEditorAsync(T["Admin.Genre.CreateTitle"], null);
         if (result is null) return;
 
         _genres.Add(result);
-        Snackbar.Add($"Đã tạo thể loại \"{result.Name}\".", Severity.Success);
+        Snackbar.Add(T.Format("Admin.Genre.Created", result.Name), Severity.Success);
     }
 
     private async Task OpenEditDialogAsync(GenreResponse genre)
     {
-        var result = await ShowEditorAsync("Cập nhật thể loại", genre);
+        var result = await ShowEditorAsync(T["Admin.Genre.EditTitle"], genre);
         if (result is null) return;
 
         ReplaceGenre(result);
-        Snackbar.Add($"Đã cập nhật thể loại \"{result.Name}\".", Severity.Success);
+        Snackbar.Add(T.Format("Admin.Genre.Updated", result.Name), Severity.Success);
     }
 
     private async Task<GenreResponse?> ShowEditorAsync(string title, GenreResponse? genre)
@@ -279,9 +279,9 @@ else
     private async Task ConfirmDeleteAsync(GenreResponse genre)
     {
         var confirmed = await ConfirmAsync(
-            "Xóa thể loại",
-            $"Bạn có chắc chắn muốn xóa thể loại \"{genre.Name}\"? Thể loại này sẽ không còn hiển thị để gán cho các truyện mới.",
-            "Xóa thể loại",
+            T["Admin.Genre.DeleteTitle"],
+            T.Format("Admin.Genre.DeleteDescription", genre.Name),
+            T["Admin.Genre.DeleteSubmit"],
             Color.Error,
             Icons.Material.Outlined.DeleteForever);
 
@@ -294,11 +294,11 @@ else
             if (response.IsSuccess)
             {
                 _genres.RemoveAll(g => g.Id == genre.Id);
-                Snackbar.Add($"Đã xóa thể loại \"{genre.Name}\".", Severity.Success);
+                Snackbar.Add(T.Format("Admin.Genre.Deleted", genre.Name), Severity.Success);
             }
             else
             {
-                Snackbar.Add(response.ErrorMessage ?? "Chưa thể xóa thể loại.", Severity.Error);
+                Snackbar.Add(response.ErrorMessage ?? T["Admin.Genre.DeleteError"], Severity.Error);
             }
         }
         finally

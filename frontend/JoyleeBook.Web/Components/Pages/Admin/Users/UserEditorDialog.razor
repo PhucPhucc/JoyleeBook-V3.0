@@ -7,9 +7,9 @@
             <div class="user-editor-intro">
                 <MudIcon Icon="@(IsEdit ? Icons.Material.Outlined.Edit : Icons.Material.Outlined.PersonAdd)" Color="Color.Primary" />
                 <div>
-                    <MudText Typo="Typo.h6">@(IsEdit ? "Cập nhật người dùng" : "Tạo tài khoản mới")</MudText>
+                    <MudText Typo="Typo.h6">@(IsEdit ? T["Admin.User.EditDialog"] : T["Admin.User.EditorCreateTitle"])</MudText>
                     <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        @(IsEdit ? "Chỉnh sửa tên đăng nhập, vai trò hoặc đặt mật khẩu mới." : "Tạo tài khoản và cấp vai trò phù hợp trên nền tảng.")
+                        @(IsEdit ? T["Admin.User.EditorEditDescription"] : T["Admin.User.EditorCreateDescription"])
                     </MudText>
                 </div>
             </div>
@@ -22,7 +22,7 @@
             <MudTextField T="string"
                           @bind-Value="_model.Username"
                           For="@(() => _model.Username)"
-                          Label="Tên đăng nhập"
+                          Label="@T["Admin.User.Username"]"
                           Variant="Variant.Outlined"
                           Disabled="_saving"
                           Immediate="true"
@@ -32,7 +32,7 @@
             <MudSelect T="string"
                        @bind-Value="_model.Role"
                        For="@(() => _model.Role)"
-                       Label="Vai trò"
+                       Label="@T["Admin.User.Role"]"
                        Variant="Variant.Outlined"
                        Disabled="_saving"
                        Class="mt-4">
@@ -45,7 +45,7 @@
             <MudTextField T="string"
                           @bind-Value="_model.Password"
                           For="@(() => _model.Password)"
-                          Label="@(IsEdit ? "Mật khẩu mới (không bắt buộc)" : "Mật khẩu")"
+                          Label="@(IsEdit ? T["Admin.User.NewPassword"] : T["Field.Password"] )"
                           InputType="InputType.Password"
                           Variant="Variant.Outlined"
                           Disabled="_saving"
@@ -56,7 +56,7 @@
             <MudTextField T="string"
                           @bind-Value="_model.ConfirmPassword"
                           For="@(() => _model.ConfirmPassword)"
-                          Label="Xác nhận mật khẩu"
+                          Label="@T["Field.ConfirmPassword"]"
                           InputType="InputType.Password"
                           Variant="Variant.Outlined"
                           Disabled="_saving"
@@ -66,12 +66,12 @@
         </DialogContent>
         <DialogActions>
             <JoyleeButton Variant="Variant.Text" Color="Color.Default" Disabled="_saving" OnClick="Cancel">
-                Hủy
+                @T["Common.Cancel"]
             </JoyleeButton>
             <JoyleeButton ButtonType="ButtonType.Submit"
                           Loading="_saving"
                           StartIcon="@Icons.Material.Filled.Save">
-                @(IsEdit ? "Lưu thay đổi" : "Tạo tài khoản")
+                @(IsEdit ? T["Admin.Genre.SaveChanges"] : T["Admin.User.Create"])
             </JoyleeButton>
         </DialogActions>
     </MudDialog>
@@ -121,7 +121,7 @@
                 return;
             }
 
-            _error = response.ErrorMessage ?? "Chưa thể lưu tài khoản. Vui lòng thử lại.";
+            _error = response.ErrorMessage ?? T["Admin.User.SaveError"];
         }
         finally
         {
@@ -131,11 +131,11 @@
 
     private void Cancel(MouseEventArgs _) => MudDialog.Cancel();
 
-    private static string RoleLabel(string role) => role switch
+    private string RoleLabel(string role) => role switch
     {
-        UserRoles.Admin => "Quản trị viên",
-        UserRoles.Censor => "Kiểm duyệt viên",
-        UserRoles.Author => "Tác giả",
-        _ => "Độc giả"
+        UserRoles.Admin => T["Role.Admin"],
+        UserRoles.Censor => T["Role.Censor"],
+        UserRoles.Author => T["Role.Author"],
+        _ => T["Role.Reader"]
     };
 }

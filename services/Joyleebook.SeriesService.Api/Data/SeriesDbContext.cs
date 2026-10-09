@@ -39,9 +39,11 @@ public class SeriesDbContext : DbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
-            entity.HasIndex(e => e.Name).IsUnique();
+            entity.HasIndex(e => e.Name)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
 
-            entity.Property(e => e.Description).HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.IsDeleted).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();

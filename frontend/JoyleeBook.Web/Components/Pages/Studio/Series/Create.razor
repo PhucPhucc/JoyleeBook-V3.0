@@ -9,9 +9,9 @@
 @using JoyleeBook.Web.Models.Genre
 @using JoyleeBook.Web.Models.Series
 
-<PageTitle>Thêm Series mới</PageTitle>
+<PageTitle>@T["Studio.SeriesForm.CreateTitle"]</PageTitle>
 
-<JoyleePageHeader Title="Thêm Series Mới" Subtitle="Tạo một bộ truyện mới trong hệ thống"/>
+<JoyleePageHeader Title="@T["Studio.SeriesForm.CreateHeading"]" Subtitle="@T["Studio.SeriesForm.CreateSubtitle"]"/>
 
 <MudPaper Class="pa-6 jl-surface" Elevation="0" Outlined="true">
     <EditForm Model="request" OnValidSubmit="HandleSubmit">
@@ -27,14 +27,14 @@
         <MudGrid Spacing="4">
             <MudItem xs="12" md="4">
                 <div class="jl-cover-upload-container d-flex flex-column gap-3">
-                    <MudText Typo="Typo.subtitle2" Class="jl-text-primary">Ảnh bìa bộ truyện *</MudText>
+                    <MudText Typo="Typo.subtitle2" Class="jl-text-primary">@T["Studio.SeriesForm.Cover"]</MudText>
 
                     <!-- Vùng xem trước, dùng label để click vào là mở chọn file -->
                     <label for="coverInput" class="jl-cover-preview position-relative mb-2" style="cursor: pointer; background-color: var(--jl-color-bg-surface-subtle); border: 1px dashed var(--jl-color-border-strong); border-radius: 8px; display: block; overflow: hidden;">
                         @if (!string.IsNullOrEmpty(previewImageUrl ?? request.CoverImageUrl))
                         {
                             <MudImage Src="@(previewImageUrl ?? request.CoverImageUrl)"
-                                      Alt="Cover"
+                                      Alt="@T.Format("Cover.Alt", request.Title)"
                                       ObjectFit="ObjectFit.Cover"
                                       Style="width:100%; height:100%; aspect-ratio:2/3; display: block;"
                                       Class="rounded-lg"/>
@@ -47,8 +47,8 @@
                         {
                             <div class="d-flex flex-column align-center justify-center h-100 w-100 text-center pa-4" style="aspect-ratio:2/3;">
                                 <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Large" Color="Color.Default" Class="mb-2"/>
-                                <MudText Typo="Typo.body2">Click để tải ảnh lên</MudText>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">Tỉ lệ 2:3<br/>Tối đa 5MB</MudText>
+                                <MudText Typo="Typo.body2">@T["Studio.SeriesForm.UploadCover"]</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">@T["Studio.SeriesForm.CoverRatio"]<br/>@T["Studio.SeriesForm.CoverMaxSize"]</MudText>
                             </div>
                         }
                     </label>
@@ -65,19 +65,19 @@
                 <MudGrid Spacing="3" Class="mt-1">
                     <MudItem xs="12">
                         <!-- Dùng Label, bỏ Placeholder -->
-                        <MudTextField @bind-Value="request.Title" Label="Tiêu đề bộ truyện *" For="@(() => request.Title)"
+                        <MudTextField @bind-Value="request.Title" Label="@T["Studio.SeriesForm.Title"]" For="@(() => request.Title)"
                                       Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"/>
                     </MudItem>
 
                     <MudItem xs="12">
                         <!-- Tăng số Lines để có không gian gõ text -->
-                        <MudTextField @bind-Value="request.Description" Label="Mô tả" For="@(() => request.Description)"
+                        <MudTextField @bind-Value="request.Description" Label="@T["Studio.SeriesForm.Description"]" For="@(() => request.Description)"
                                       Variant="Variant.Outlined" Lines="5" Margin="Margin.Dense"/>
                     </MudItem>
 
                     <MudItem xs="12">
                         <MudSelect T="Guid"
-                                   Label="Thể loại truyện"
+                                   Label="@T["Studio.SeriesForm.Genres"]"
                                    MultiSelection="true"
                                    @bind-SelectedValues="selectedGenreIds"
                                    MultiSelectionTextFunc="GetMultiSelectionText"
@@ -87,7 +87,7 @@
                                    Clearable="true"
                                    Adornment="Adornment.Start"
                                    AdornmentIcon="@Icons.Material.Outlined.Category"
-                                   HelperText="Chọn một hoặc nhiều thể loại phù hợp với bộ truyện">
+                                   HelperText="@T["Studio.SeriesForm.GenresHelp"]">
                             @foreach (var genre in availableGenres)
                             {
                                 <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
@@ -117,14 +117,14 @@
                     </MudItem>
 
                     <MudItem xs="12" sm="6">
-                        <MudSelect @bind-Value="request.Status" Label="Trạng thái *" Variant="Variant.Outlined" Margin="Margin.Dense">
-                            <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
-                            <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
+                        <MudSelect @bind-Value="request.Status" Label="@T["Studio.SeriesForm.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            <MudSelectItem Value="0">@T["Studio.SeriesForm.Completed"]</MudSelectItem>
+                            <MudSelectItem Value="1">@T["Studio.SeriesForm.Ongoing"]</MudSelectItem>
                         </MudSelect>
                     </MudItem>
 
                     <MudItem xs="12" sm="6" Class="d-flex align-center">
-                        <MudSwitch @bind-Value="request.IsPublish" Label="Xuất bản công khai" Color="Color.Primary"/>
+                        <MudSwitch @bind-Value="request.IsPublish" Label="@T["Studio.SeriesForm.Publish"]" Color="Color.Primary"/>
                     </MudItem>
                 </MudGrid>
 
@@ -134,7 +134,7 @@
                 <div class="d-flex flex-row justify-end gap-3">
                     <!-- Nút Hủy là Secondary/Ghost (Màu Default) -->
                     <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel" Disabled="isSaving">
-                        Hủy
+                        @T["Common.Cancel"]
                     </MudButton>
 
                     <!-- Nút Lưu là Primary (Màu Brand) -->
@@ -147,7 +147,7 @@
                         }
                         else
                         {
-                            <span>Tạo mới</span>
+                            <span>@T["Studio.SeriesForm.Create"]</span>
                         }
                     </MudButton>
                 </div>
@@ -165,7 +165,7 @@
     private string? previewImageUrl;
 
     private bool isSaving = false;
-    private string saveStatusText = "Đang lưu...";
+    private string saveStatusText = string.Empty;
     private bool sessionReady;
     private string? errorMessage;
 
@@ -176,6 +176,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        saveStatusText = T["Studio.SeriesForm.Saving"];
         await AuthenticationService.InitializeAsync();
         if (AuthenticationService.UserId is not Guid authorId)
         {
@@ -208,7 +209,7 @@
 
         if (file.Size > 5 * 1024 * 1024)
         {
-            errorMessage = "Kích thước ảnh tối đa cho phép là 5MB.";
+            errorMessage = T["Studio.SeriesForm.CoverTooLarge"];
             Snackbar.Add(errorMessage, Severity.Error);
             return;
         }
@@ -231,7 +232,7 @@
     {
         if (selectedCoverFile is null && string.IsNullOrWhiteSpace(request.CoverImageUrl))
         {
-            errorMessage = "Vui lòng chọn ảnh bìa cho bộ truyện.";
+            errorMessage = T["Studio.SeriesForm.CoverRequired"];
             return;
         }
 
@@ -243,13 +244,13 @@
             // Bước 1: Upload ảnh bìa lên Cloudinary qua Media API
             if (selectedCoverFile is not null)
             {
-                saveStatusText = "Đang tải ảnh bìa lên đám mây...";
+                saveStatusText = T["Studio.SeriesForm.UploadingCover"];
                 StateHasChanged();
 
                 var uploadResponse = await MediaService.UploadCoverAsync(selectedCoverFile);
                 if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
                 {
-                    errorMessage = uploadResponse.ErrorMessage ?? "Không thể tải ảnh bìa lên đám mây.";
+                    errorMessage = uploadResponse.ErrorMessage ?? T["Studio.SeriesForm.UploadCoverError"];
                     Snackbar.Add(errorMessage, Severity.Error);
                     isSaving = false;
                     return;
@@ -260,25 +261,25 @@
             }
 
             // Bước 2: Tạo bộ truyện trong SeriesService
-            saveStatusText = "Đang lưu thông tin bộ truyện...";
+            saveStatusText = T["Studio.SeriesForm.SavingCreate"];
             StateHasChanged();
 
             request.GenreIds = selectedGenreIds.ToList();
             var response = await SeriesService.CreateAsync(request);
             if (response.IsSuccess)
             {
-                Snackbar.Add("Tạo bộ truyện thành công!", Severity.Success);
+                Snackbar.Add(T["Studio.SeriesForm.Created"], Severity.Success);
                 Navigation.NavigateTo("/studio/series");
             }
             else
             {
-                errorMessage = response.ErrorMessage ?? "Tạo Series thất bại. Vui lòng thử lại.";
+                errorMessage = response.ErrorMessage ?? T["Studio.SeriesForm.CreateError"];
                 Snackbar.Add(errorMessage, Severity.Error);
             }
         }
         catch (Exception ex)
         {
-            errorMessage = "Đã xảy ra lỗi: " + ex.Message;
+            errorMessage = T.Format("Studio.SeriesForm.UnexpectedError", ex.Message);
         }
         finally
         {

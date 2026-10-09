@@ -12,9 +12,9 @@
                          Color="Color.Primary"
                          Size="Size.Large" />
                 <div>
-                    <MudText Typo="Typo.h6">@(IsEdit ? "Cập nhật thể loại" : "Thêm thể loại mới")</MudText>
+                    <MudText Typo="Typo.h6">@(IsEdit ? T["Admin.Genre.EditTitle"] : T["Admin.Genre.CreateTitle"])</MudText>
                     <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        @(IsEdit ? "Chỉnh sửa tên và mô tả của thể loại truyện." : "Tạo thể loại truyện mới cho các tác giả phân loại tác phẩm.")
+                        @(IsEdit ? T["Admin.Genre.DialogEditDescription"] : T["Admin.Genre.DialogCreateDescription"])
                     </MudText>
                 </div>
             </div>
@@ -27,8 +27,8 @@
             <MudTextField T="string"
                           @bind-Value="_model.Name"
                           For="@(() => _model.Name)"
-                          Label="Tên thể loại"
-                          Placeholder="Ví dụ: Tiên hiệp, Khoa huyễn, Lãng mạn..."
+                          Label="@T["Admin.Genre.Name"]"
+                          Placeholder="@T["Admin.Genre.NamePlaceholder"]"
                           Variant="Variant.Outlined"
                           Disabled="_saving"
                           Immediate="true"
@@ -38,8 +38,8 @@
             <MudTextField T="string"
                           @bind-Value="_model.Description"
                           For="@(() => _model.Description)"
-                          Label="Mô tả thể loại (không bắt buộc)"
-                          Placeholder="Mô tả ngắn gọn về đặc điểm của thể loại này..."
+                          Label="@T["Admin.Genre.DescriptionOptional"]"
+                          Placeholder="@T["Admin.Genre.DescriptionPlaceholder"]"
                           Variant="Variant.Outlined"
                           Lines="3"
                           Disabled="_saving"
@@ -49,12 +49,12 @@
         </DialogContent>
         <DialogActions>
             <JoyleeButton Variant="Variant.Text" Color="Color.Default" Disabled="_saving" OnClick="Cancel">
-                Hủy
+                @T["Common.Cancel"]
             </JoyleeButton>
             <JoyleeButton ButtonType="ButtonType.Submit"
                           Loading="_saving"
                           StartIcon="@Icons.Material.Filled.Save">
-                @(IsEdit ? "Lưu thay đổi" : "Tạo thể loại")
+                @(IsEdit ? T["Admin.Genre.SaveChanges"] : T["Admin.Genre.Create"])
             </JoyleeButton>
         </DialogActions>
     </MudDialog>
@@ -101,7 +101,7 @@
                 }
                 else
                 {
-                    _error = response.ErrorMessage ?? "Chưa thể cập nhật thể loại.";
+                    _error = response.ErrorMessage ?? T["Admin.Genre.UpdateError"];
                 }
             }
             else
@@ -119,7 +119,7 @@
                 }
                 else
                 {
-                    _error = response.ErrorMessage ?? "Chưa thể tạo thể loại.";
+                    _error = response.ErrorMessage ?? T["Admin.Genre.CreateError"];
                 }
             }
         }
@@ -133,11 +133,11 @@
 
     private sealed class GenreViewModel
     {
-        [Required(ErrorMessage = "Tên thể loại là bắt buộc.")]
-        [StringLength(100, MinimumLength = 1, ErrorMessage = "Tên thể loại phải từ 1 đến 100 ký tự.")]
+        [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreNameRequired))]
+        [StringLength(100, MinimumLength = 1, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreNameLength))]
         public string Name { get; set; } = string.Empty;
 
-        [StringLength(500, ErrorMessage = "Mô tả không được vượt quá 500 ký tự.")]
+        [StringLength(500, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.GenreDescriptionLength))]
         public string? Description { get; set; }
     }
 }

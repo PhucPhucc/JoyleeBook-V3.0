@@ -11,10 +11,12 @@ namespace JoyleeBook.MediaService.Api.Services;
 public sealed class CloudinaryService : ICloudinaryService
 {
     private readonly Cloudinary _cloudinary;
+    private readonly ILogger<CloudinaryService> _logger;
     private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
-    public CloudinaryService(IOptions<CloudinaryOptions> options)
+    public CloudinaryService(IOptions<CloudinaryOptions> options, ILogger<CloudinaryService> logger)
     {
+        _logger = logger;
         var config = options.Value;
         var account = new Account(config.CloudName, config.ApiKey, config.ApiSecret);
         _cloudinary = new Cloudinary(account);
@@ -36,7 +38,9 @@ public sealed class CloudinaryService : ICloudinaryService
         }
         catch (Exception ex)
         {
-            return Result<bool>.Failure(ResultError.Failure("Media.DeleteException", ex.Message));
+            _logger.LogError(ex, "Không thể xóa asset Cloudinary {PublicId}.", publicId);
+            return Result<bool>.Failure(ResultError.Failure(
+                "Media.DeleteException", "Không thể xóa ảnh vào lúc này. Vui lòng thử lại."));
         }
     }
 
@@ -76,23 +80,26 @@ public sealed class CloudinaryService : ICloudinaryService
             {
                 File = new FileDescription(file.FileName, stream),
                 Folder = folder,
-                PublicId = publicId,  // Chuẩn hóa tên file theo ID (userId hoặc seriesId)
+                PublicId = publicId,  // ID asset do MediaService kiểm soát
                 Overwrite = true,     // Tự động ghi đè ảnh cũ nếu đã tồn tại
                 Transformation = new Transformation().Quality("auto").FetchFormat("auto")
             };
             var uploadResult = await _cloudinary.UploadAsync(uploadParams, cancellationToken);
             if (uploadResult.Error is not null)
             {
+                _logger.LogWarning("Cloudinary từ chối upload asset {PublicId}: {CloudinaryError}",
+                    publicId, uploadResult.Error.Message);
                 return Result<UploadMediaResponse>.Failure(
-                    ResultError.Failure("Media.CloudinaryError", uploadResult.Error.Message));
+                    ResultError.Failure("Media.CloudinaryError", "Không thể tải ảnh lên. Vui lòng thử lại."));
             }
             return Result<UploadMediaResponse>.Success(
                 new UploadMediaResponse(uploadResult.SecureUrl.ToString(), uploadResult.PublicId));
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Không thể upload asset Cloudinary {PublicId}.", publicId);
             return Result<UploadMediaResponse>.Failure(
-                ResultError.Failure("Media.UploadException", $"Lỗi trong quá trình upload: {ex.Message}"));
+                ResultError.Failure("Media.UploadException", "Không thể tải ảnh lên. Vui lòng thử lại."));
         }
     }
 }

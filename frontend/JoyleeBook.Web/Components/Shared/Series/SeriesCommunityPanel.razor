@@ -6,12 +6,12 @@
 
 <div class="community-panel">
     <section class="rating-card" aria-labelledby="rating-title">
-        <h3 id="rating-title" class="panel-title">Đánh giá</h3>
+        <h3 id="rating-title" class="panel-title">@T["Rating.Title"]</h3>
         <div class="rating-overview">
             <div class="rating-score">
                 <strong>@(_summary?.TotalRatings > 0 ? _summary.AverageRating.ToString("0.0") : "—")</strong>
                 <MudRating SelectedValue="@RoundedAverage" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
-                <span>@(_summary?.TotalRatings ?? 0) lượt đánh giá</span>
+                <span>@T.Format("Rating.Count", _summary?.TotalRatings ?? 0)</span>
             </div>
             <ul class="rating-bars">
                 @for (var star = 5; star >= 1; star--)
@@ -29,7 +29,7 @@
         @if (AuthenticationService.IsSignedIn)
         {
             <div class="my-rating">
-                <span>Đánh giá của bạn:</span>
+                <span>@T["Rating.YourRating"]</span>
                 <MudRating SelectedValue="@_myScore"
                            SelectedValueChanged="RateAsync"
                            MaxValue="5"
@@ -44,17 +44,17 @@
                                StartIcon="@Icons.Material.Outlined.Delete"
                                Disabled="_ratingBusy"
                                OnClick="DeleteRatingAsync">
-                        Xóa đánh giá
+                        @T["Rating.Delete"]
                     </MudButton>
                 }
             </div>
             <p class="panel-hint">
-                @(_myScore > 0 ? $"Bạn đã chấm {_myScore} sao. Bấm số sao khác để cập nhật." : "Bấm vào số sao để đánh giá bộ truyện.")
+                @(_myScore > 0 ? T.Format("Rating.YourScore", _myScore) : T["Rating.SelectScore"])
             </p>
         }
         else
         {
-            <p class="panel-hint">Đăng nhập để đánh giá bộ truyện này.</p>
+            <p class="panel-hint">@T["Rating.SignInRequired"]</p>
         }
     </section>
 
@@ -125,14 +125,14 @@
 
         if (response.IsSuccess)
         {
-            Snackbar.Add(previous > 0 ? "Đã cập nhật đánh giá của bạn." : "Cảm ơn bạn đã đánh giá bộ truyện!", Severity.Success);
+            Snackbar.Add(previous > 0 ? T["Rating.Updated"] : T["Rating.ThankYou"], Severity.Success);
             await LoadSummaryAsync();
             await OnRatingChanged.InvokeAsync();
         }
         else
         {
             _myScore = previous;
-            Snackbar.Add(response.ErrorMessage ?? "Không thể gửi đánh giá.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Rating.SubmitError"], Severity.Warning);
         }
     }
 
@@ -146,13 +146,13 @@
         if (response.IsSuccess)
         {
             _myScore = 0;
-            Snackbar.Add("Đã xóa đánh giá của bạn.", Severity.Success);
+            Snackbar.Add(T["Rating.Deleted"], Severity.Success);
             await LoadSummaryAsync();
             await OnRatingChanged.InvokeAsync();
         }
         else
         {
-            Snackbar.Add(response.ErrorMessage ?? "Không thể xóa đánh giá.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Rating.DeleteError"], Severity.Warning);
         }
     }
 

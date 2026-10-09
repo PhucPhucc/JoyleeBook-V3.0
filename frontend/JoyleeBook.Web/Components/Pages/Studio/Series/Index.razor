@@ -4,25 +4,25 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
-<PageTitle>Tác phẩm của tôi — Joyleebook Studio</PageTitle>
+<PageTitle>@T["Studio.SeriesIndex.Title"]</PageTitle>
 
 <header class="studio-page-header">
     <div>
-        <p class="jl-eyebrow">Joyleebook Author Studio</p>
-        <h1>Tác phẩm của tôi</h1>
-        <p>Quản lý bản thảo, trạng thái xuất bản và hành trình của từng câu chuyện.</p>
+        <p class="jl-eyebrow">@T["Studio.SeriesIndex.Eyebrow"]</p>
+        <h1>@T["Studio.SeriesIndex.Heading"]</h1>
+        <p>@T["Studio.SeriesIndex.Description"]</p>
     </div>
     <div class="studio-header-actions">
-        <MudTooltip Text="Tính năng nhập bản thảo sẽ được bổ sung sau">
-            <span><JoyleeButton Disabled="true" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.UploadFile">Nhập bản thảo</JoyleeButton></span>
+        <MudTooltip Text="@T["Studio.SeriesIndex.ImportComingSoon"]">
+            <span><JoyleeButton Disabled="true" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.UploadFile">@T["Studio.SeriesIndex.Import"]</JoyleeButton></span>
         </MudTooltip>
-        <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">Tạo tác phẩm</JoyleeButton>
+        <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">@T["Studio.SeriesIndex.Create"]</JoyleeButton>
     </div>
 </header>
 
 @if (_loading)
 {
-    <section class="studio-loading" aria-label="Đang tải tác phẩm">
+    <section class="studio-loading" aria-label="@T["Studio.SeriesIndex.Loading"]">
         @for (var index = 0; index < 3; index++)
         {
             <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="150px" Class="rounded-lg" />
@@ -31,42 +31,42 @@
 }
 else if (_error is not null)
 {
-    <JoyleeFeedback Error="true" Title="Chưa thể tải tác phẩm" Description="@_error" OnRetry="LoadData" />
+    <JoyleeFeedback Error="true" Title="@T["Studio.SeriesIndex.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
 }
 else
 {
-    <section class="studio-stats" aria-label="Tổng quan tác phẩm">
+    <section class="studio-stats" aria-label="@T["Studio.SeriesIndex.Overview"]">
         <MudPaper Class="studio-stat is-live" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Color="Color.Primary" />
-            <span>Tổng số tác phẩm</span>
+            <span>@T["Studio.SeriesIndex.Total"]</span>
             <strong>@_series.Count</strong>
-            <small>@OngoingCount đang viết · @DraftCount bản nháp</small>
+            <small>@T.Format("Studio.SeriesIndex.Summary", OngoingCount, DraftCount)</small>
         </MudPaper>
         @foreach (var stat in LockedStats)
         {
-            <MudPaper Class="studio-stat is-locked" Elevation="0" title="Chưa có API cung cấp số liệu này">
+            <MudPaper Class="studio-stat is-locked" Elevation="0" title="@T["Studio.MetricUnavailable"]">
                 <MudIcon Icon="@stat.Icon" />
                 <span>@stat.Label</span>
                 <strong>—</strong>
-                <small>Sắp có</small>
+                <small>@T["Common.ComingSoon"]</small>
             </MudPaper>
         }
     </section>
 
     <section class="studio-list-panel" aria-labelledby="series-list-title">
-        <h2 id="series-list-title" class="visually-hidden">Danh sách tác phẩm</h2>
+        <h2 id="series-list-title" class="visually-hidden">@T["Studio.SeriesIndex.List"]</h2>
         <MudTabs ActivePanelIndex="_filterIndex" ActivePanelIndexChanged="FilterChanged" Elevation="0" Rounded="true" Class="studio-tabs">
-            <MudTabPanel Text="@($"Tất cả ({_series.Count})")" />
-            <MudTabPanel Text="@($"Đang viết ({OngoingCount})")" />
-            <MudTabPanel Text="@($"Hoàn thành ({CompletedCount})")" />
-            <MudTabPanel Text="@($"Bản nháp ({DraftCount})")" />
+            <MudTabPanel Text="@T.Format("Studio.SeriesIndex.All", _series.Count)" />
+            <MudTabPanel Text="@T.Format("Studio.SeriesIndex.Ongoing", OngoingCount)" />
+            <MudTabPanel Text="@T.Format("Studio.SeriesIndex.Completed", CompletedCount)" />
+            <MudTabPanel Text="@T.Format("Studio.SeriesIndex.Drafts", DraftCount)" />
         </MudTabs>
 
         <div class="studio-toolbar">
             <MudTextField T="string"
                           Value="_query"
                           ValueChanged="SearchChanged"
-                          Label="Tìm theo tên truyện"
+                          Label="@T["Studio.SeriesIndex.Search"]"
                           Variant="Variant.Outlined"
                           Immediate="true"
                           Clearable="true"
@@ -75,18 +75,18 @@ else
             <MudSelect T="string"
                        Value="_sort"
                        ValueChanged="SortChanged"
-                       Label="Sắp xếp"
+                       Label="@T["Studio.SeriesIndex.Sort"]"
                        Variant="Variant.Outlined">
-                <MudSelectItem Value="@("updated-desc")">Cập nhật gần nhất</MudSelectItem>
-                <MudSelectItem Value="@("updated-asc")">Cũ nhất</MudSelectItem>
-                <MudSelectItem Value="@("title")">Tên A–Z</MudSelectItem>
+                <MudSelectItem Value="@("updated-desc")">@T["Studio.SeriesIndex.SortNewest"]</MudSelectItem>
+                <MudSelectItem Value="@("updated-asc")">@T["Studio.SeriesIndex.SortOldest"]</MudSelectItem>
+                <MudSelectItem Value="@("title")">@T["Studio.SeriesIndex.SortTitle"]</MudSelectItem>
             </MudSelect>
         </div>
 
         @if (Filtered.Count == 0)
         {
-            <JoyleeFeedback Title="Chưa có tác phẩm phù hợp"
-                            Description="Thử đổi từ khóa hoặc bộ lọc trạng thái." />
+            <JoyleeFeedback Title="@T["Studio.SeriesIndex.EmptyTitle"]"
+                            Description="@T["Studio.SeriesIndex.EmptyDescription"]" />
         }
         else
         {
@@ -99,8 +99,8 @@ else
 
             @if (PageCount > 1)
             {
-                <nav class="studio-pagination" aria-label="Phân trang tác phẩm">
-                    <span>Trang @_page / @PageCount · @Filtered.Count tác phẩm</span>
+                <nav class="studio-pagination" aria-label="@T["Studio.SeriesIndex.Pagination"]">
+                    <span>@T.Format("Studio.SeriesIndex.PageSummary", _page, PageCount, Filtered.Count)</span>
                     <MudPagination Count="PageCount" Selected="_page" SelectedChanged="PageChanged" Color="Color.Primary" />
                 </nav>
             }
@@ -109,11 +109,11 @@ else
 }
 
 @code {
-    private static readonly StudioStat[] LockedStats =
+    private IReadOnlyList<StudioStat> LockedStats =>
     [
-        new("Khối lượng nội dung", Icons.Material.Outlined.Article),
-        new("Đánh giá trung bình", Icons.Material.Outlined.StarOutline),
-        new("Bản quyền & doanh thu", Icons.Material.Outlined.Paid)
+        new(T["Studio.SeriesIndex.ContentVolume"], Icons.Material.Outlined.Article),
+        new(T["Studio.SeriesIndex.AverageRating"], Icons.Material.Outlined.StarOutline),
+        new(T["Studio.SeriesIndex.CopyrightRevenue"], Icons.Material.Outlined.Paid)
     ];
 
     private readonly List<SeriesResponse> _series = [];
@@ -175,7 +175,7 @@ else
             }
             else
             {
-                _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }

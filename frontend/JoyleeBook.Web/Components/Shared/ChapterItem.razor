@@ -3,7 +3,7 @@
 
 <a href="@($"/series/{SeriesId}/chapters/{Chapter.Id}")"
    class="chapter-row @RowClass"
-   aria-label="@($"Chương {Chapter.SortOrder}: {Chapter.Title}")">
+   aria-label="@T.Format("Chapter.Label", Chapter.SortOrder, Chapter.Title)">
 
     <span class="ch-num" aria-hidden="true">#@Chapter.SortOrder.ToString("D2")</span>
 
@@ -12,15 +12,15 @@
             <span class="ch-title">@Chapter.Title</span>
             @if (IsNew)
             {
-                <span class="ch-new-dot" title="Chương mới" aria-label="Chương mới"></span>
+                <span class="ch-new-dot" title="@T["Chapter.New"]" aria-label="@T["Chapter.New"]"></span>
             }
             @if (ReadStatus == "current")
             {
-                <JoyleeStatusBadge Tone="brand">Đang đọc dở</JoyleeStatusBadge>
+                <JoyleeStatusBadge Tone="brand">@T["Chapter.Reading"]</JoyleeStatusBadge>
             }
             else if (ReadStatus == "read")
             {
-                <JoyleeStatusBadge Tone="neutral">Đã đọc</JoyleeStatusBadge>
+                <JoyleeStatusBadge Tone="neutral">@T["Chapter.Read"]</JoyleeStatusBadge>
             }
         </div>
         @if (!string.IsNullOrWhiteSpace(Subtitle))
@@ -68,13 +68,13 @@
             if (Chapter.PublishedAt is null) return "—";
             var diff = DateTime.UtcNow - Chapter.PublishedAt.Value;
             var minutes = diff.TotalMinutes;
-            if (minutes < 60)   return "Vừa xong";
-            if (minutes < 1440) return $"{(int)diff.TotalHours} giờ trước";
-            if (diff.TotalDays < 2)  return "Hôm qua";
-            if (diff.TotalDays < 7)  return $"{(int)diff.TotalDays} ngày trước";
-            if (diff.TotalDays < 30) return $"{(int)(diff.TotalDays / 7)} tuần trước";
-            if (diff.TotalDays < 365) return $"{(int)(diff.TotalDays / 30)} tháng trước";
-            return $"{(int)(diff.TotalDays / 365)} năm trước";
+            if (minutes < 60) return T["Time.JustNow"];
+            if (minutes < 1440) return T.Format("Time.HoursAgo", (int)diff.TotalHours);
+            if (diff.TotalDays < 2) return T["Time.Yesterday"];
+            if (diff.TotalDays < 7) return T.Format("Time.DaysAgo", (int)diff.TotalDays);
+            if (diff.TotalDays < 30) return T.Format("Time.WeeksAgo", (int)(diff.TotalDays / 7));
+            if (diff.TotalDays < 365) return T.Format("Time.MonthsAgo", (int)(diff.TotalDays / 30));
+            return T.Format("Time.YearsAgo", (int)(diff.TotalDays / 365));
         }
     }
 }

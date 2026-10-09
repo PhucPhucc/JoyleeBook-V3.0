@@ -2,6 +2,7 @@ using JoyleeBook.Web.Interfaces;
 using JoyleeBook.Web.Services;
 using JoyleeBook.Web.Services.Authentication;
 using JoyleeBook.Web.Services.Common;
+using JoyleeBook.Web.Localization;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
         services.AddScoped(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();

@@ -4,14 +4,14 @@ namespace JoyleeBook.Web.Models.Chapter;
 
 public class CreateChapterRequest
 {
-    [Required(ErrorMessage = "Vui lòng chọn bộ truyện.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterSeriesRequired))]
     public Guid SeriesId { get; set; }
 
-    [Required(ErrorMessage = "Tiêu đề chương không được để trống.")]
-    [StringLength(255, MinimumLength = 1, ErrorMessage = "Tiêu đề phải từ 1 đến 255 ký tự.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterTitleRequired))]
+    [StringLength(255, MinimumLength = 1, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterTitleLength))]
     public string Title { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Nội dung chương không được để trống.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterContentRequired))]
     public string Content { get; set; } = string.Empty;
 
     public int? SortOrder { get; set; }

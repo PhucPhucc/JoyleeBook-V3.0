@@ -3,21 +3,21 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager NavigationManager
 
-<PageTitle>Đăng ký - JoyleeBook</PageTitle>
+<PageTitle>@T["Auth.Register.Title"]</PageTitle>
 
 <section class="auth-page" aria-labelledby="register-title">
     <div class="auth-story" aria-hidden="true">
         <div class="auth-story__ornament">J</div>
         <blockquote>
-            “Mỗi tài khoản là một dấu trang, để câu chuyện luôn chờ bạn ở đúng nơi.”
+            @T["Auth.Register.Quote"]
         </blockquote>
-        <p class="auth-story__caption">Tạo thư viện riêng, lưu hành trình đọc và trở lại bất cứ lúc nào.</p>
+        <p class="auth-story__caption">@T["Auth.Register.Caption"]</p>
     </div>
 
     <div class="auth-panel">
         <div class="auth-panel__heading">
-            <h1 id="register-title">Tạo tài khoản JoyleeBook</h1>
-            <p>Chọn tên đăng nhập và mật khẩu để bắt đầu xây dựng thư viện đọc của bạn.</p>
+            <h1 id="register-title">@T["Auth.Register.Heading"]</h1>
+            <p>@T["Auth.Register.Description"]</p>
         </div>
 
         <EditForm Model="@_request" OnValidSubmit="SignUpAsync" class="auth-form" FormName="sign-up">
@@ -32,7 +32,7 @@
             }
 
             <div class="form-field">
-                <label for="register-username">Tên đăng nhập</label>
+                <label for="register-username">@T["Field.Username"]</label>
                 <InputText id="register-username"
                            class="text-input"
                            @bind-Value="_request.Username"
@@ -40,12 +40,12 @@
                            maxlength="64"
                            aria-describedby="username-help username-error"
                            autofocus />
-                <span id="username-help" class="form-help">3–64 ký tự; dùng chữ cái, số, dấu chấm, gạch dưới hoặc gạch ngang.</span>
+                <span id="username-help" class="form-help">@T["Auth.Register.UsernameHelp"]</span>
                 <ValidationMessage id="username-error" For="@(() => _request.Username)" />
             </div>
 
             <div class="form-field">
-                <label for="register-password">Mật khẩu</label>
+                <label for="register-password">@T["Field.Password"]</label>
                 <InputText id="register-password"
                            class="text-input"
                            type="password"
@@ -53,12 +53,12 @@
                            autocomplete="new-password"
                            maxlength="128"
                            aria-describedby="password-help password-error" />
-                <span id="password-help" class="form-help">Tối thiểu 8 ký tự, gồm ít nhất một chữ cái và một chữ số.</span>
+                <span id="password-help" class="form-help">@T["Auth.Register.PasswordHelp"]</span>
                 <ValidationMessage id="password-error" For="@(() => _request.Password)" />
             </div>
 
             <div class="form-field">
-                <label for="confirm-password">Nhập lại mật khẩu</label>
+                <label for="confirm-password">@T["Field.ConfirmPassword"]</label>
                 <InputText id="confirm-password"
                            class="text-input"
                            type="password"
@@ -76,13 +76,13 @@
                           FullWidth="true"
                           Loading="@_submitting"
                           Disabled="@_submitting">
-                @(_submitting ? "Đang tạo tài khoản…" : "Tạo tài khoản")
+                @(_submitting ? T["Auth.Registering"] : T["Auth.CreateAccount"])
             </JoyleeButton>
         </EditForm>
 
         <p class="auth-note">
-            Đã có tài khoản? <a class="text-link" href="/login">Đăng nhập</a>.
-            Sau khi đăng ký, bạn sẽ được đăng nhập trên phiên trình duyệt này.
+            @T["Auth.Register.HasAccount"] <a class="text-link" href="/login">@T["Auth.SignIn"]</a>.
+            @T["Auth.Register.SessionOnly"]
         </p>
     </div>
 </section>
@@ -130,9 +130,9 @@
             _request.ConfirmPassword = string.Empty;
             _errorMessage = response.StatusCode switch
             {
-                StatusCodes.Status400BadRequest => "Thông tin đăng ký chưa hợp lệ. Vui lòng kiểm tra lại.",
-                StatusCodes.Status409Conflict => "Tên đăng nhập này đã được sử dụng. Hãy chọn tên khác.",
-                _ => response.ErrorMessage ?? "Chưa thể tạo tài khoản. Vui lòng thử lại."
+                StatusCodes.Status400BadRequest => T["Auth.Register.Invalid"],
+                StatusCodes.Status409Conflict => T["Auth.Register.UsernameTaken"],
+                _ => response.ErrorMessage ?? T["Auth.Register.Error"]
             };
         }
         finally
