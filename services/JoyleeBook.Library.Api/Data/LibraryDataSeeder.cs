@@ -1,0 +1,120 @@
+using JoyleeBook.Library.Api.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
+
+namespace JoyleeBook.Library.Api.Data;
+
+public sealed class LibraryDataSeeder(
+    LibraryDbContext database,
+    IChapterCatalogClient chapterCatalogClient,
+    ILogger<LibraryDataSeeder> logger)
+{
+    public static readonly Guid SampleReaderId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    public static readonly Guid CompletedReaderId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    public static readonly Guid CompletedSeriesId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+
+    public async Task SeedAsync(CancellationToken cancellationToken = default)
+    {
+        await SeedSeriesProgressAsync(
+            SampleReaderId,
+            SampleSeriesId,
+            completedChapterCount: 2,
+            currentChapterIndex: 2,
+            currentScrollPercentage: 42f,
+            cancellationToken);
+
+        await SeedSeriesProgressAsync(
+            CompletedReaderId,
+            CompletedSeriesId,
+            completedChapterCount: 5,
+            currentChapterIndex: 4,
+            currentScrollPercentage: 100f,
+            cancellationToken);
+    }
+
+    private async Task SeedSeriesProgressAsync(
+        Guid userId,
+        Guid seriesId,
+        int completedChapterCount,
+        int currentChapterIndex,
+        float currentScrollPercentage,
+        CancellationToken cancellationToken)
+    {
+        var chapters = await LoadChaptersWithRetryAsync(seriesId, cancellationToken);
+        if (chapters.Count <= currentChapterIndex)
+        {
+            logger.LogWarning(
+                "Bỏ qua Library seed cho series {SeriesId} vì không có đủ published chapter.",
+                seriesId);
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (!await database.Libraries.AnyAsync(
+                progress => progress.UserId == userId && progress.SeriesId == seriesId,
+                cancellationToken))
+        {
+            var currentChapter = chapters[currentChapterIndex];
+            await database.Libraries.AddAsync(new Entities.Library
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SeriesId = seriesId,
+                ChapterId = currentChapter.Id,
+                ChapterSortOrder = currentChapter.SortOrder,
+                ScrollPercentage = currentScrollPercentage,
+                IsCompleted = currentScrollPercentage >= 100f,
+                LastReadAt = now.AddMinutes(-15)
+            }, cancellationToken);
+        }
+
+        foreach (var chapter in chapters.Take(completedChapterCount))
+        {
+            if (await database.CompletedChapters.AnyAsync(
+                    completed => completed.UserId == userId && completed.ChapterId == chapter.Id,
+                    cancellationToken))
+            {
+                continue;
+            }
+
+            await database.CompletedChapters.AddAsync(new Entities.CompletedChapter
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SeriesId = seriesId,
+                ChapterId = chapter.Id,
+                ChapterSortOrder = chapter.SortOrder,
+                CompletedAt = now.AddDays(-(completedChapterCount - chapter.SortOrder + 1))
+            }, cancellationToken);
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Đã đồng bộ Library seed cho reader {UserId}, series {SeriesId}.", userId, seriesId);
+    }
+
+    private async Task<IReadOnlyList<PublishedChapter>> LoadChaptersWithRetryAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken)
+    {
+        const int maximumAttempts = 10;
+        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+        {
+            var result = await chapterCatalogClient.GetPublishedChaptersBySeriesAsync(
+                seriesId,
+                pageSize: 20,
+                cancellationToken);
+
+            if (result.IsSuccess)
+            {
+                return result.Value!;
+            }
+
+            if (attempt < maximumAttempts)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            }
+        }
+
+        return Array.Empty<PublishedChapter>();
+    }
+}
