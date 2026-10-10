@@ -106,12 +106,12 @@
     private async Task LoadChapterDataAsync()
     {
         var response = await ChapterService.GetByIdAsync(ChapterId);
-        if (response.IsSuccess && response.Value != null)
+        if (response.IsSuccess && response.Data != null)
         {
-            request.Title = response.Value.Title;
-            request.Content = response.Value.Content;
-            request.SortOrder = response.Value.SortOrder;
-            request.PublishedAt = response.Value.PublishedAt;
+            request.Title = response.Data.Title;
+            request.Content = response.Data.Content;
+            request.SortOrder = response.Data.SortOrder;
+            request.PublishedAt = response.Data.PublishedAt;
         }
         else
         {
@@ -128,7 +128,7 @@
 
         if (response.IsSuccess)
         {
-            Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+            Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
         }
         else
         {
@@ -138,5 +138,5 @@
         isSaving = false;
     }
 
-    private void Cancel() => Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+    private void Cancel() => Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
 }

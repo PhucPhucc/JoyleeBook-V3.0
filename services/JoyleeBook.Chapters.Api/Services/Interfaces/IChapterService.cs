@@ -6,15 +6,16 @@ namespace JoyleeBook.Chapters.Api.Services.Interfaces;
 
 public interface IChapterService
 {
-    Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
+    Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
+        Guid? currentUserId = null,
         string? search = null,
         bool sortDescending = false,
         int page = 1,
         int pageSize = 20,
         CancellationToken cancellationToken = default);
 
-    Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, Guid? currentUserId = null, CancellationToken cancellationToken = default);
 
     Task<Result<ChapterSummaryResponse>> CreateAsync(
         CreateChapterRequest request, Guid authorId, CancellationToken cancellationToken = default);
@@ -23,4 +24,9 @@ public interface IChapterService
         Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
 
     Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
+
+    Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result> ApproveAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<Result> RejectAsync(Guid chapterId, CancellationToken cancellationToken = default);
 }

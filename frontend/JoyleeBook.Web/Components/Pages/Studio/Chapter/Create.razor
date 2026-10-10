@@ -100,7 +100,7 @@
 
         if (response.IsSuccess)
         {
-            Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+            Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
         }
         else
         {
@@ -110,5 +110,5 @@
         isSaving = false;
     }
 
-    private void Cancel() => Navigation.NavigateTo($"/studio/series/detail/{SeriesId}");
+    private void Cancel() => Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
 }

@@ -5,8 +5,9 @@ namespace JoyleeBook.Chapters.Api.Repositories.Interfaces;
 public interface IChapterRepository
 {
     Task<(IReadOnlyList<Chapter> Items, int TotalCount)>
-    GetPublishedPageBySeriesAsync(
+    GetPageBySeriesAsync(
         Guid seriesId,
+        Guid? currentUserId = null,
         string? search = null,
         bool sortDescending = false,
         int skip = 0,
@@ -17,5 +18,5 @@ public interface IChapterRepository
     Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default);
 
     Task<Chapter?> GetChapterAsyncById(Guid chapterId, bool publishedOnly = true, CancellationToken cancellationToken = default);
-    Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default);
+    Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, Guid? currentUserId = null, CancellationToken cancellationToken = default);
 }

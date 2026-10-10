@@ -6,6 +6,7 @@ public sealed record ChapterSummaryResponse(
     Guid AuthorId,
     int SortOrder,
     string Title,
+    ChapterStatus Status,
     DateTime CreatedAt,
     DateTime? PublishedAt,
     DateTime UpdatedAt);

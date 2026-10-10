@@ -50,9 +50,11 @@
                               StartIcon="@Icons.Material.Outlined.Visibility">
                     Xem chi tiết
                 </JoyleeButton>
-                <MudTooltip Text="Sắp có khi Chapter API được tích hợp">
-                    <span><MudButton Disabled="true" Size="Size.Small" StartIcon="@Icons.Material.Outlined.EditNote">Quản lý chương</MudButton></span>
-                </MudTooltip>
+                <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
+                              Size="Size.Small"
+                              StartIcon="@Icons.Material.Outlined.EditNote">
+                    Quản lý chương
+                </JoyleeButton>
             </div>
         </div>
     </div>

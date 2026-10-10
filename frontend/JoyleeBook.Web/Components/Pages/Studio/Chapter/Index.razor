@@ -1,0 +1,163 @@
+@page "/studio/series/{SeriesId:guid}/chapters"
+@inject IChapterService ChapterService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using JoyleeBook.Web.Models.Chapter
+
+<PageTitle>Quản lý chương — Joyleebook Studio</PageTitle>
+
+<JoyleePageHeader Title="Quản lý Chương" Subtitle="Danh sách các chương của tác phẩm" />
+
+<MudPaper Class="pa-4" Elevation="1">
+    <div class="d-flex justify-space-between mb-4">
+        <MudTextField T="string" ValueChanged="@(s => OnSearch(s))" Placeholder="Tìm kiếm chương..." Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Style="max-width: 300px;"></MudTextField>
+        <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">Thêm chương mới</JoyleeButton>
+    </div>
+
+    <MudTable ServerData="ServerReload" @ref="_table" Hover="true" Breakpoint="Breakpoint.Sm" Loading="@_loading" LoadingProgressColor="Color.Primary">
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortLabel="sort_order" T="ChapterSummaryResponse">Thứ tự</MudTableSortLabel></MudTh>
+            <MudTh>Tiêu đề</MudTh>
+            <MudTh>Trạng thái</MudTh>
+            <MudTh>Cập nhật lần cuối</MudTh>
+            <MudTh Style="text-align: right">Thao tác</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Thứ tự">@context.SortOrder</MudTd>
+            <MudTd DataLabel="Tiêu đề">@context.Title</MudTd>
+            <MudTd DataLabel="Trạng thái">
+                @if (context.Status == ChapterStatus.Draft)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Default">Bản nháp</MudChip>
+                }
+                else if (context.Status == ChapterStatus.Pending)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chờ duyệt</MudChip>
+                }
+                else if (context.Status == ChapterStatus.Published)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã xuất bản</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Cập nhật lần cuối">@context.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</MudTd>
+            <MudTd DataLabel="Thao tác" Style="text-align: right">
+                @if (context.Status == ChapterStatus.Draft)
+                {
+                    <MudTooltip Text="Xuất bản (Gửi duyệt)">
+                        <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small" OnClick="@(() => PublishChapter(context))" />
+                    </MudTooltip>
+                }
+                else
+                {
+                    <MudTooltip Text="Hủy xuất bản (Đưa về nháp)">
+                        <MudIconButton Icon="@Icons.Material.Filled.Unpublished" Color="Color.Warning" Size="Size.Small" OnClick="@(() => UnpublishChapter(context))" />
+                    </MudTooltip>
+                }
+
+                <MudTooltip Text="Chỉnh sửa">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small" Href="@($"/studio/series/{SeriesId}/chapters/{context.Id}/update")" />
+                </MudTooltip>
+                <MudTooltip Text="Xóa">
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => DeleteChapter(context))" />
+                </MudTooltip>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>Không tìm thấy chương nào.</MudText>
+        </NoRecordsContent>
+        <LoadingContent>
+            <MudText>Đang tải dữ liệu...</MudText>
+        </LoadingContent>
+        <PagerContent>
+            <MudTablePager HideRowsPerPage="true" />
+        </PagerContent>
+    </MudTable>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public Guid SeriesId { get; set; }
+
+    private MudTable<ChapterSummaryResponse> _table = null!;
+    private string _searchString = string.Empty;
+    private bool _loading = false;
+
+    private async Task<TableData<ChapterSummaryResponse>> ServerReload(TableState state, CancellationToken token)
+    {
+        _loading = true;
+        StateHasChanged();
+        try
+        {
+            bool sortDescending = state.SortDirection == SortDirection.Descending;
+            var response = await ChapterService.GetAuthorPageBySeriesAsync(SeriesId, _searchString, sortDescending, state.Page + 1, state.PageSize, token);
+
+            if (response.IsSuccess && response.Data != null)
+            {
+                return new TableData<ChapterSummaryResponse>() { TotalItems = response.Data.TotalCount, Items = response.Data.Items };
+            }
+            return new TableData<ChapterSummaryResponse>() { TotalItems = 0, Items = Array.Empty<ChapterSummaryResponse>() };
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnSearch(string text)
+    {
+        _searchString = text;
+        _table.ReloadServerData();
+    }
+
+    private async Task PublishChapter(ChapterSummaryResponse chapter)
+    {
+        var response = await ChapterService.PublishAsync(chapter.Id);
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Đã gửi yêu cầu xuất bản chương.", Severity.Success);
+            await _table.ReloadServerData();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Đã xảy ra lỗi khi xuất bản.", Severity.Error);
+        }
+    }
+
+    private async Task UnpublishChapter(ChapterSummaryResponse chapter)
+    {
+        var response = await ChapterService.UnpublishAsync(chapter.Id);
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Đã hủy xuất bản chương thành công.", Severity.Success);
+            await _table.ReloadServerData();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Đã xảy ra lỗi khi hủy xuất bản.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteChapter(ChapterSummaryResponse chapter)
+    {
+        bool? result = await DialogService.ShowMessageBoxAsync(
+            "Xóa chương",
+            $"Bạn có chắc chắn muốn xóa chương '{chapter.Title}' không? Hành động này không thể hoàn tác.",
+            yesText: "Xóa", cancelText: "Hủy");
+
+        if (result == true)
+        {
+            var response = await ChapterService.DeleteAsync(chapter.Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Xóa chương thành công.", Severity.Success);
+                await _table.ReloadServerData();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? "Xóa chương thất bại.", Severity.Error);
+            }
+        }
+    }
+}

@@ -7,8 +7,9 @@ namespace JoyleeBook.Chapters.Api.Repositories;
 
 public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRepository
 {
-    public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetPublishedPageBySeriesAsync(
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetPageBySeriesAsync(
         Guid seriesId,
+        Guid? currentUserId = null,
         string? search = null,
         bool sortDescending = false,
         int skip = 0,
@@ -19,7 +20,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId
                      && c.DeletedAt == null
-                     && c.Status == ChapterStatus.Published);
+                     && (c.Status == ChapterStatus.Published || (currentUserId.HasValue && c.AuthorId == currentUserId.Value)));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -74,14 +75,14 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    public async Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, Guid? currentUserId = null, CancellationToken cancellationToken = default)
     {
         var query = dbContext.Chapters
         .AsNoTracking()
         .Where(
             c => c.SeriesId == seriesId
             && c.DeletedAt == null
-            && c.Status == ChapterStatus.Published);
+            && (c.Status == ChapterStatus.Published || (currentUserId.HasValue && c.AuthorId == currentUserId.Value)));
 
         return await query.CountAsync(cancellationToken);
     }
