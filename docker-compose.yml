@@ -36,6 +36,8 @@ services:
         condition: service_completed_successfully
       community-migrations:
         condition: service_completed_successfully
+      library-migrations:
+        condition: service_completed_successfully
     restart: "no"
   sql-init:
     profiles: ["maintenance"]
@@ -106,9 +108,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      Chapters__BaseUrl: http://chapters:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      chapters:
+        condition: service_started
   community:
     build:
       context: .
@@ -187,6 +192,17 @@ services:
       target: migrations
     environment:
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
+    restart: "no"
+  library-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Library.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
       sqlserver-db:
         condition: service_healthy

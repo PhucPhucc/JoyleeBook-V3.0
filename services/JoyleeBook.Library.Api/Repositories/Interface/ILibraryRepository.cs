@@ -1,0 +1,27 @@
+namespace JoyleeBook.Library.Api.Repositories.Interface;
+
+public interface ILibraryRepository
+{
+    /// <summary>
+    /// Lấy tiến độ đọc của một người dùng theo bộ truyện (Series).
+    /// </summary>
+    Task<Entities.Library?> GetByUserAndSeriesAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy toàn bộ danh sách tiến độ đọc / lịch sử đọc của người dùng.
+    /// </summary>
+    Task<IReadOnlyList<Entities.Library>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Entities.CompletedChapter>> GetCompletedChaptersAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Thêm mới nếu chưa có hoặc cập nhật tiến độ nếu đã tồn tại bản ghi của (UserId, SeriesId).
+    /// </summary>
+    Task<Entities.Library> UpsertAsync(
+        Entities.Library library,
+        bool recordCompletion,
+        CancellationToken cancellationToken = default);
+}
