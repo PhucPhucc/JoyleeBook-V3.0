@@ -32,6 +32,7 @@ Mở `.env` và điền:
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
 - `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification và Media; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Series hiện chưa kiểm tra khóa trust. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
 - `DEMO_SEED_PASSWORD`: 12–256 ký tự khi `DEMO_SEED_ENABLED=true`. Đặt `false` nếu không muốn thêm dữ liệu mẫu.
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Bỏ trống thì stack vẫn chạy nhưng upload trả HTTP 503. Khi chạy Media bằng dotnet, điền section `Cloudinary` trong `appsettings.Local.json`.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
 
 Không commit, chia sẻ hoặc in nội dung `.env`/connection string. Không ghi đè file local đã có.
@@ -129,7 +130,7 @@ dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Gateway 5081, FE 5080. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, Gateway 5081, FE 5080. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
 
 Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn sáu dòng health đều Healthy thì chạy đủ sáu API. Frontend nghiệp vụ dùng Gateway.
 

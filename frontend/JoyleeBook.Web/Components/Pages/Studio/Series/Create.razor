@@ -74,6 +74,20 @@
                     </MudItem>
 
                     <MudItem xs="12">
+                        @if (genresLoadFailed)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                                <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+                                    <span>@T["Studio.SeriesForm.GenresLoadError"]</span>
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Warning"
+                                               StartIcon="@Icons.Material.Filled.Refresh"
+                                               Disabled="genresLoading"
+                                               OnClick="RetryLoadGenresAsync">
+                                        @T["Common.Retry"]
+                                    </MudButton>
+                                </div>
+                            </MudAlert>
+                        }
                         <MudSelect T="Guid"
                                    Label="@T["Studio.SeriesForm.Genres"]"
                                    MultiSelection="true"
@@ -159,6 +173,8 @@
     private CreateSeriesRequest request = new();
     private List<GenreResponse> availableGenres = [];
     private IReadOnlyCollection<Guid> selectedGenreIds = [];
+    private bool genresLoadFailed;
+    private bool genresLoading;
     private IBrowserFile? selectedCoverFile;
     private string? previewImageUrl;
 
@@ -190,11 +206,7 @@
 
         request.AuthorId = authorId;
 
-        var genreResponse = await GenreService.GetAllAsync();
-        if (genreResponse.IsSuccess && genreResponse.Data is not null)
-        {
-            availableGenres = genreResponse.Data;
-        }
+        await LoadGenresAsync();
 
         sessionReady = true;
         await InvokeAsync(StateHasChanged);
@@ -291,6 +303,44 @@
     }
 
     private void Cancel() => Navigation.NavigateTo("/studio/series");
+
+    private async Task<bool> LoadGenresAsync()
+    {
+        genresLoading = true;
+        try
+        {
+            var genreResponse = await GenreService.GetAllAsync();
+            genresLoadFailed = !genreResponse.IsSuccess || genreResponse.Data is null;
+            if (!genresLoadFailed)
+            {
+                availableGenres = genreResponse.Data!;
+            }
+        }
+        catch (Exception)
+        {
+            genresLoadFailed = true;
+        }
+        finally
+        {
+            genresLoading = false;
+        }
+
+        return !genresLoadFailed;
+    }
+
+    private async Task RetryLoadGenresAsync()
+    {
+        if (genresLoading) return;
+        var selectedGenres = availableGenres.Where(g => selectedGenreIds.Contains(g.Id)).ToList();
+        if (await LoadGenresAsync())
+        {
+            // Giữ thể loại đang chọn hiển thị được dù danh sách mới không còn chứa chúng.
+            availableGenres = MergeGenres(availableGenres, selectedGenres);
+        }
+    }
+
+    private static List<GenreResponse> MergeGenres(IEnumerable<GenreResponse> genres, IEnumerable<GenreResponse> extra) =>
+        genres.Concat(extra).DistinctBy(g => g.Id).ToList();
 
     private string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
     {

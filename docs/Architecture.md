@@ -69,7 +69,7 @@ Chuỗi startup: sqlserver-db healthy → Authentication migrations/seed → Ser
 
 Có chín container chạy lâu dài trong full stack và sáu job chạy một lần (năm migration jobs và coordinator, không tính sql-init bảo trì). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
-Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106. Container ứng dụng nghe 8080; Compose không publish port API.
+Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108. Container ứng dụng nghe 8080; Compose không publish port API.
 
 `/health/live` độc lập SQL; readiness và health API trả 503 khi database không truy cập được, không lộ chi tiết lỗi. Kiểm tra kết nối thành công không xác nhận đủ bảng.
 

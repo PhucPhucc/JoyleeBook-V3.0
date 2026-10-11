@@ -8,15 +8,15 @@ public sealed class LibraryDataSeeder(
     IChapterCatalogClient chapterCatalogClient,
     ILogger<LibraryDataSeeder> logger)
 {
-    public static readonly Guid SampleReaderId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    public static readonly Guid CompletedReaderId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    // Khớp với demo.reader trong Authentication DemoDataSeeder để tài khoản demo thấy lịch sử đọc.
+    public static readonly Guid DemoReaderId = Guid.Parse("d0000000-0000-4000-8000-000000000001");
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid CompletedSeriesId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await SeedSeriesProgressAsync(
-            SampleReaderId,
+            DemoReaderId,
             SampleSeriesId,
             completedChapterCount: 2,
             currentChapterIndex: 2,
@@ -24,7 +24,7 @@ public sealed class LibraryDataSeeder(
             cancellationToken);
 
         await SeedSeriesProgressAsync(
-            CompletedReaderId,
+            DemoReaderId,
             CompletedSeriesId,
             completedChapterCount: 5,
             currentChapterIndex: 4,

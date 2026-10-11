@@ -278,6 +278,8 @@ else
 
     private async Task ConfirmDeleteAsync(GenreResponse genre)
     {
+        if (_busyGenreId is not null) return;
+
         var confirmed = await ConfirmAsync(
             T["Admin.Genre.DeleteTitle"],
             T.Format("Admin.Genre.DeleteDescription", genre.Name),
@@ -285,9 +287,11 @@ else
             Color.Error,
             Icons.Material.Outlined.DeleteForever);
 
-        if (!confirmed) return;
+        if (!confirmed || _busyGenreId is not null) return;
 
         _busyGenreId = genre.Id;
+        // Render ngay để khóa nút trước khi chờ API, tránh gửi DELETE lần hai.
+        StateHasChanged();
         try
         {
             var response = await GenreService.DeleteAsync(genre.Id);

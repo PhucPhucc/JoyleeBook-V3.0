@@ -70,10 +70,15 @@ app.MapGet("/set-culture", (string? culture, string? returnUrl, HttpResponse res
         CookieRequestCultureProvider.DefaultCookieName,
         CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(selectedCulture)),
         new CookieOptions { IsEssential = true, SameSite = SameSiteMode.Lax, Path = "/" });
-    return Results.LocalRedirect(returnUrl is { Length: > 0 } && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//", StringComparison.Ordinal)
-        ? returnUrl
-        : "/series");
+    return Results.LocalRedirect(IsLocalReturnUrl(returnUrl) ? returnUrl! : "/series");
 });
+
+// Cùng điều kiện với LocalRedirect: chặn "//", "/\" và ký tự điều khiển để không ném lỗi 500.
+static bool IsLocalReturnUrl(string? url) =>
+    url is { Length: > 0 }
+    && url[0] == '/'
+    && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))
+    && !url.Any(char.IsControl);
 
 // Map các components của Blazor với App làm Root Component
 app.MapRazorComponents<JoyleeBook.Web.App>()
