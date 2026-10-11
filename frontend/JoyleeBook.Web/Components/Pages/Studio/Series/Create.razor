@@ -29,33 +29,31 @@
                 <div class="jl-cover-upload-container d-flex flex-column gap-3">
                     <MudText Typo="Typo.subtitle2" Class="jl-text-primary">@T["Studio.SeriesForm.Cover"]</MudText>
 
+                    <!-- Input file ẩn bằng CSS nhưng vẫn nhận focus để chọn ảnh bằng bàn phím -->
+                    <InputFile id="coverInput" class="jl-cover-input" OnChange="@(e => HandleFileSelected(e.File))" accept=".jpg,.jpeg,.png,.webp" disabled="@isSaving"/>
+
                     <!-- Vùng xem trước, dùng label để click vào là mở chọn file -->
-                    <label for="coverInput" class="jl-cover-preview position-relative mb-2" style="cursor: pointer; background-color: var(--jl-color-bg-surface-subtle); border: 1px dashed var(--jl-color-border-strong); border-radius: 8px; display: block; overflow: hidden;">
+                    <label for="coverInput" class="jl-cover-preview position-relative mb-2">
                         @if (!string.IsNullOrEmpty(previewImageUrl ?? request.CoverImageUrl))
                         {
                             <MudImage Src="@(previewImageUrl ?? request.CoverImageUrl)"
                                       Alt="@T.Format("Cover.Alt", request.Title)"
                                       ObjectFit="ObjectFit.Cover"
-                                      Style="width:100%; height:100%; aspect-ratio:2/3; display: block;"
-                                      Class="rounded-lg"/>
+                                      Class="jl-cover-image rounded-lg"/>
 
                             <div class="position-absolute top-0 right-0 pa-2">
-                                <MudIconButton HtmlTag="div" Icon="@Icons.Material.Filled.Edit" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small" Style="pointer-events: none;"/>
+                                <MudIconButton HtmlTag="div" Icon="@Icons.Material.Filled.Edit" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small" Class="jl-cover-edit-badge" aria-hidden="true"/>
                             </div>
                         }
                         else
                         {
-                            <div class="d-flex flex-column align-center justify-center h-100 w-100 text-center pa-4" style="aspect-ratio:2/3;">
+                            <div class="d-flex flex-column align-center justify-center h-100 w-100 text-center pa-4 jl-cover-empty">
                                 <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Large" Color="Color.Default" Class="mb-2"/>
                                 <MudText Typo="Typo.body2">@T["Studio.SeriesForm.UploadCover"]</MudText>
                                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">@T["Studio.SeriesForm.CoverRatio"]<br/>@T["Studio.SeriesForm.CoverMaxSize"]</MudText>
                             </div>
                         }
                     </label>
-
-
-                    <!-- Input file ẩn gốc của Blazor -->
-                    <InputFile id="coverInput" OnChange="@(e => HandleFileSelected(e.File))" accept=".jpg,.jpeg,.png,.webp" style="display: none;" disabled="@isSaving"/>
 
                     <!-- Ô chứa URL ẩn để DataAnnotationsValidator nhận diện -->
                     <MudTextField @bind-Value="request.CoverImageUrl" For="@(() => request.CoverImageUrl)" Class="d-none"/>
@@ -230,6 +228,8 @@
     // 2. Khi bấm "Lưu lại": Mới gọi MediaService tải lên Cloudinary rồi gọi SeriesService
     private async Task HandleSubmit()
     {
+        if (isSaving) return;
+
         if (selectedCoverFile is null && string.IsNullOrWhiteSpace(request.CoverImageUrl))
         {
             errorMessage = T["Studio.SeriesForm.CoverRequired"];
@@ -258,6 +258,8 @@
 
                 // Gán URL thật từ Cloudinary vào request
                 request.CoverImageUrl = uploadResponse.Data.Url;
+                // Đã có URL thật: lần thử lại sau lỗi lưu không upload thêm asset mới.
+                selectedCoverFile = null;
             }
 
             // Bước 2: Tạo bộ truyện trong SeriesService
@@ -277,9 +279,10 @@
                 Snackbar.Add(errorMessage, Severity.Error);
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            errorMessage = T.Format("Studio.SeriesForm.UnexpectedError", ex.Message);
+            errorMessage = T["Studio.SeriesForm.UnexpectedError"];
+            Snackbar.Add(errorMessage, Severity.Error);
         }
         finally
         {

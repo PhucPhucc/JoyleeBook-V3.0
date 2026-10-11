@@ -1,0 +1,22 @@
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Models.Library;
+
+namespace JoyleeBook.Web.Interfaces;
+
+public interface ILibraryService
+{
+    Task<ApiResponse<ReadingProgressResponse>> GetProgressAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<ReadingProgressResponse>> UpsertProgressAsync(
+        UpsertReadingProgressRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<IReadOnlyList<ReadingProgressResponse>>> GetHistoryAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<IReadOnlyList<CompletedChapterResponse>>> GetCompletedChaptersAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+}

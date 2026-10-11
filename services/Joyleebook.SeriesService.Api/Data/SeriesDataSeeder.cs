@@ -18,20 +18,35 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        if (!await database.Genres.AnyAsync(cancellationToken))
+        var sampleGenres = new List<Genre>
         {
-            var sampleGenres = new List<Genre>
-            {
-                new() { Id = GenreActionId, Name = "Hành Động", Description = "Kịch tính, gay cấn, chiến đấu", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-                new() { Id = GenreAdventureId, Name = "Phiêu Lưu", Description = "Khám phá những vùng đất mới lạ", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-                new() { Id = GenreRomanceId, Name = "Lãng Mạn", Description = "Tình cảm lãng mạn, ngọt ngào", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-                new() { Id = GenreComedyId, Name = "Hài Hước", Description = "Vui vẻ, hóm hỉnh, giải trí", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-                new() { Id = GenreFantasyId, Name = "Kỳ Ảo", Description = "Phép thuật, thế giới giả tưởng", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
-            };
+            new() { Id = GenreActionId, Name = "Hành Động", Description = "Kịch tính, gay cấn, chiến đấu", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new() { Id = GenreAdventureId, Name = "Phiêu Lưu", Description = "Khám phá những vùng đất mới lạ", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new() { Id = GenreRomanceId, Name = "Lãng Mạn", Description = "Tình cảm lãng mạn, ngọt ngào", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new() { Id = GenreComedyId, Name = "Hài Hước", Description = "Vui vẻ, hóm hỉnh, giải trí", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+            new() { Id = GenreFantasyId, Name = "Kỳ Ảo", Description = "Phép thuật, thế giới giả tưởng", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+        };
 
-            await database.Genres.AddRangeAsync(sampleGenres, cancellationToken);
+        // Chỉ thêm thể loại mẫu còn thiếu theo Id; bỏ qua tên đã được admin dùng để không vi phạm unique index.
+        var sampleGenreIds = sampleGenres.Select(genre => genre.Id).ToList();
+        var existingGenreIds = await database.Genres
+            .Where(genre => sampleGenreIds.Contains(genre.Id))
+            .Select(genre => genre.Id)
+            .ToListAsync(cancellationToken);
+        var activeGenreNames = await database.Genres
+            .Where(genre => !genre.IsDeleted)
+            .Select(genre => genre.Name)
+            .ToListAsync(cancellationToken);
+        var missingGenres = sampleGenres
+            .Where(genre => !existingGenreIds.Contains(genre.Id)
+                && !activeGenreNames.Contains(genre.Name, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        if (missingGenres.Count > 0)
+        {
+            await database.Genres.AddRangeAsync(missingGenres, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", sampleGenres.Count);
+            logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", missingGenres.Count);
         }
 
         if (await database.Series.AnyAsync(cancellationToken))
@@ -80,6 +95,18 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
                 }
             }
         };
+
+        // Chỉ liên kết với thể loại mẫu thực sự tồn tại để tránh lỗi FK khi admin đã đổi dữ liệu thể loại.
+        var availableGenreIds = await database.Genres
+            .Where(genre => sampleGenreIds.Contains(genre.Id) && !genre.IsDeleted)
+            .Select(genre => genre.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var series in sampleSeries)
+        {
+            series.SeriesGenres = series.SeriesGenres
+                .Where(link => availableGenreIds.Contains(link.GenreId))
+                .ToList();
+        }
 
         await database.Series.AddRangeAsync(sampleSeries, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);

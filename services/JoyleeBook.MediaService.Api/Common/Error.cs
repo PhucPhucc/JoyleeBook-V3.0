@@ -6,7 +6,8 @@ public enum ErrorType
     Validation = 1,
     NotFound = 2,
     Conflict = 3,
-    Forbidden = 4
+    Forbidden = 4,
+    Unavailable = 5
 }
 
 public sealed record ResultError(string Code, string Description, ErrorType Type)
@@ -21,4 +22,7 @@ public sealed record ResultError(string Code, string Description, ErrorType Type
 
     public static ResultError Failure(string code, string description) =>
         new(code, description, ErrorType.Failure);
+
+    public static ResultError Unavailable(string code, string description) =>
+        new(code, description, ErrorType.Unavailable);
 }

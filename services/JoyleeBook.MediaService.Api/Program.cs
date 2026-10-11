@@ -33,6 +33,13 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+var cloudinaryOptions = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CloudinaryOptions>>().Value;
+if (!cloudinaryOptions.IsConfigured)
+{
+    app.Logger.LogWarning(
+        "Cloudinary chưa được cấu hình (Cloudinary:CloudName, Cloudinary:ApiKey, Cloudinary:ApiSecret). Upload ảnh sẽ trả về 503.");
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

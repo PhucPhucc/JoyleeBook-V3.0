@@ -13,13 +13,13 @@
             {
                 @foreach (var genre in Series.Genres.Take(2))
                 {
-                    <span class="jl-badge" style="background: var(--jl-color-bg-surface-subtle); border: 1px solid var(--jl-color-border-subtle); font-size: 0.6875rem; padding: 2px 6px; border-radius: 4px; color: var(--jl-color-text-secondary);">
+                    <span class="jl-badge genre-badge">
                         @genre.Name
                     </span>
                 }
                 @if (Series.Genres.Count > 2)
                 {
-                    <span class="jl-badge" style="font-size: 0.6875rem; color: var(--jl-color-text-subtle);">
+                    <span class="jl-badge genre-more">
                         +@(Series.Genres.Count - 2)
                     </span>
                 }

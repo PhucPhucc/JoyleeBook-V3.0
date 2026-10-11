@@ -22,6 +22,7 @@ public abstract class BaseApiController : ControllerBase
         {
             ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
             ErrorType.Validation => (StatusCodes.Status400BadRequest, "Validation Error"),
+            ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service Unavailable"),
             _ => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 

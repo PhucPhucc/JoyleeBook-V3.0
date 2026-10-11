@@ -292,7 +292,7 @@ else
         if (!await ConfirmAsync(
                 user.IsActive ? T["Admin.User.LockTitle"] : T["Admin.User.UnlockTitle"],
                 T.Format("Admin.User.StatusConfirm", action, user.Username, impact),
-                user.IsActive ? T["Admin.User.LockTitle"] : T["Admin.User.Unlock"],
+                user.IsActive ? T["Admin.User.LockTitle"] : T["Admin.User.UnlockTitle"],
                 user.IsActive ? Color.Warning : Color.Success,
                 user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen))
         {

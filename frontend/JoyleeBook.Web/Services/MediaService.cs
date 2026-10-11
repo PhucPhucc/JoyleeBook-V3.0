@@ -26,7 +26,7 @@ public class MediaService : IMediaService
         // 1. Đọc stream từ IBrowserFile của Blazor (cho phép tối đa 5MB)
         var fileStream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
         var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+        streamContent.Headers.ContentType = CreateContentType(file.ContentType);
 
         // Key "File" khớp chính xác với property File trong UploadCoverRequest của backend
         formData.Add(streamContent, "File", file.Name);
@@ -48,7 +48,7 @@ public class MediaService : IMediaService
         // Đọc stream (cho phép tối đa 2MB)
         var fileStream = file.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
         var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+        streamContent.Headers.ContentType = CreateContentType(file.ContentType);
 
         formData.Add(streamContent, "File", file.Name);
 
@@ -57,4 +57,10 @@ public class MediaService : IMediaService
             formData,
             cancellationToken);
     }
+
+    // Trình duyệt có thể gửi ContentType rỗng (vd. chọn "All files"); Media API kiểm tra theo phần mở rộng.
+    private static MediaTypeHeaderValue CreateContentType(string? contentType) =>
+        MediaTypeHeaderValue.TryParse(contentType, out var parsed)
+            ? parsed
+            : new MediaTypeHeaderValue("application/octet-stream");
 }

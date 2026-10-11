@@ -10,7 +10,7 @@ namespace JoyleeBook.MediaService.Api.Services;
 
 public sealed class CloudinaryService : ICloudinaryService
 {
-    private readonly Cloudinary _cloudinary;
+    private readonly Cloudinary? _cloudinary;
     private readonly ILogger<CloudinaryService> _logger;
     private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
@@ -18,16 +18,30 @@ public sealed class CloudinaryService : ICloudinaryService
     {
         _logger = logger;
         var config = options.Value;
+        if (!config.IsConfigured)
+        {
+            // Không ném lỗi ở constructor: thiếu cấu hình chỉ làm upload/xóa trả về 503 rõ ràng.
+            return;
+        }
+
         var account = new Account(config.CloudName, config.ApiKey, config.ApiSecret);
         _cloudinary = new Cloudinary(account);
         _cloudinary.Api.Secure = true;
     }
+
+    private static readonly ResultError NotConfiguredError = ResultError.Unavailable(
+        "Media.NotConfigured", "Dịch vụ lưu trữ ảnh chưa được cấu hình. Vui lòng liên hệ quản trị viên.");
 
     public async Task<Result<bool>> DeleteMediaAsync(string publicId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(publicId))
         {
             return Result<bool>.Failure(ResultError.Validation("Media.InvalidId", "PublicId không được để trống."));
+        }
+
+        if (_cloudinary is null)
+        {
+            return Result<bool>.Failure(NotConfiguredError);
         }
 
         try
@@ -73,6 +87,11 @@ public sealed class CloudinaryService : ICloudinaryService
             return Result<UploadMediaResponse>.Failure(
                 ResultError.Validation("Media.InvalidId", "ID định danh ảnh không hợp lệ."));
         }
+        if (_cloudinary is null)
+        {
+            return Result<UploadMediaResponse>.Failure(NotConfiguredError);
+        }
+
         try
         {
             await using var stream = file.OpenReadStream();
