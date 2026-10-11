@@ -86,4 +86,59 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
         return await query.CountAsync(cancellationToken);
     }
+
+    public async Task<bool> ExistsSortOrderAsync(Guid seriesId, int sortOrder, Guid? excludeChapterId = null, CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.DeletedAt == null && c.SortOrder == sortOrder);
+
+        if (excludeChapterId.HasValue)
+        {
+            query = query.Where(c => c.Id != excludeChapterId.Value);
+        }
+
+        return await query.AnyAsync(cancellationToken);
+    }
+
+    public async Task<int> GetNextSortOrderAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        var maxSortOrder = await dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.DeletedAt == null)
+            .Select(c => (int?)c.SortOrder)
+            .MaxAsync(cancellationToken);
+
+        return (maxSortOrder ?? 0) + 1;
+    }
+
+    public async Task<IReadOnlyList<Chapter>> GetChaptersByIdsAsync(IEnumerable<Guid> chapterIds, CancellationToken cancellationToken = default)
+    {
+        var idList = chapterIds.ToList();
+        return await dbContext.Chapters
+            .Where(c => idList.Contains(c.Id) && c.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default)
+    {
+        var ids = reorderedItems.Select(x => x.ChapterId).ToList();
+        var chapters = await dbContext.Chapters
+            .Where(c => ids.Contains(c.Id) && c.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+
+        var lookup = reorderedItems.ToDictionary(x => x.ChapterId, x => x.SortOrder);
+        var now = DateTime.UtcNow;
+
+        foreach (var ch in chapters)
+        {
+            if (lookup.TryGetValue(ch.Id, out var newSortOrder) && ch.SortOrder != newSortOrder)
+            {
+                ch.SortOrder = newSortOrder;
+                ch.UpdatedAt = now;
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

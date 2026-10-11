@@ -70,4 +70,12 @@ public interface IChapterService
     Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Thay đổi thứ tự sắp xếp các chương của bộ truyện.
+    /// PUT /api/chapters/reorder
+    /// </summary>
+    Task<ApiResponse<bool>> ReorderAsync(
+        ReorderChaptersRequest request,
+        CancellationToken cancellationToken = default);
 }

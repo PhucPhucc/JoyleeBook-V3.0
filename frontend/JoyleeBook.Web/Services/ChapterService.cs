@@ -88,4 +88,11 @@ public class ChapterService(IApiClient apiClient) : IChapterService
     {
         return await apiClient.GetAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}", cancellationToken);
     }
+
+    public async Task<ApiResponse<bool>> ReorderAsync(
+        ReorderChaptersRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutAsync<bool>("/api/chapters/reorder", request, cancellationToken);
+    }
 }

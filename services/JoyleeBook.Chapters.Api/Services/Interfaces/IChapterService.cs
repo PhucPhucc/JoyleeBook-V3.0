@@ -29,4 +29,5 @@ public interface IChapterService
     Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
     Task<Result> ApproveAsync(Guid chapterId, CancellationToken cancellationToken = default);
     Task<Result> RejectAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<Result> ReorderAsync(ReorderChaptersRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
 }

@@ -83,6 +83,28 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpPut("reorder")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Reorder(
+        [FromBody] ReorderChaptersRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.ReorderAsync(request, currentUserId, cancellationToken);
+        if (result.IsSuccess)
+        {
+            return Ok(new { success = true });
+        }
+        return HandleResult(result);
+    }
+
     [HttpDelete("{chapterId:guid}")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

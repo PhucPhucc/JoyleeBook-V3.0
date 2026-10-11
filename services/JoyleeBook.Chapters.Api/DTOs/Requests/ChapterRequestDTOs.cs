@@ -27,3 +27,13 @@ public sealed record UpdateChapterRequest(
 
     DateTime? PublishedAt
 );
+
+public sealed record ReorderChapterItem(
+    Guid ChapterId,
+    int SortOrder
+);
+
+public sealed record ReorderChaptersRequest(
+    Guid SeriesId,
+    List<ReorderChapterItem> Chapters
+);

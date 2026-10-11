@@ -35,6 +35,7 @@
                                  Label="Thứ tự chương (Sort Order)"
                                  For="@(() => request.SortOrder)"
                                  Variant="Variant.Outlined"
+                                 HelperText="Tự động điền theo số chương hiện có (có thể tùy chỉnh)"
                                  Min="1" />
             </MudItem>
 
@@ -87,6 +88,25 @@
         }
 
         request.SeriesId = SeriesId;
+
+        try
+        {
+            var chaptersResult = await ChapterService.GetAuthorPageBySeriesAsync(SeriesId, pageSize: 1, sortDescending: true);
+            if (chaptersResult.IsSuccess && chaptersResult.Data != null)
+            {
+                var latestSortOrder = chaptersResult.Data.Items.FirstOrDefault()?.SortOrder ?? 0;
+                request.SortOrder = Math.Max(latestSortOrder, chaptersResult.Data.TotalCount) + 1;
+            }
+            else
+            {
+                request.SortOrder = 1;
+            }
+        }
+        catch
+        {
+            request.SortOrder = 1;
+        }
+
         sessionReady = true;
         await InvokeAsync(StateHasChanged);
     }
