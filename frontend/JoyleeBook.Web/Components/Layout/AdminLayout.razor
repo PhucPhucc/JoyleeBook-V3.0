@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
-@inject ISnackbar Snackbar
+@inject IAuthorApplicationService AuthorApplicationService
 
 <AppProviders />
 
@@ -31,10 +31,7 @@ else if (CanAccess)
             <a class="admin-public-link" href="/series">@T["Navigation.Reader"]</a>
             <ThemePicker />
             <LanguagePicker />
-            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="@T["Admin.Account"]">
-                <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
-                <MudMenuItem OnClick="SignOutAsync">@T["Auth.SignOut"]</MudMenuItem>
-            </MudMenu>
+            <AccountMenu />
         </MudAppBar>
 
         <MudDrawer @bind-Open="_drawerOpen"
@@ -74,6 +71,15 @@ else if (CanAccess)
                 <MudNavLink Href="/admin/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
                     @T["Admin.ViolationReports"]
                 </MudNavLink>
+                <MudNavLink Href="/admin/author-applications" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.HistoryEdu">
+                    <span class="admin-nav-label">
+                        @T["Admin.AuthorApplications"]
+                        @if (_pendingApplications > 0)
+                        {
+                            <span class="admin-nav-count" aria-label="@T.Format("Admin.AuthorApplication.PendingCount", _pendingApplications)">@_pendingApplications</span>
+                        }
+                    </span>
+                </MudNavLink>
             </nav>
 
             <div class="admin-security-note">
@@ -91,18 +97,27 @@ else if (CanAccess)
 }
 
 @code {
+    // Kiểm duyệt viên chỉ được vào các trang kiểm duyệt.
+    private static readonly string[] CensorPaths = ["admin/reports", "admin/author-applications"];
+
     private bool CanAccess => AuthenticationService.IsSignedIn &&
         (AuthenticationService.CanManageUsers || (AuthenticationService.Role == UserRoles.Censor &&
-        string.Equals(Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/'),
-            "admin/reports", StringComparison.OrdinalIgnoreCase)));
+        CensorPaths.Contains(
+            Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/'),
+            StringComparer.OrdinalIgnoreCase)));
     private bool _ready;
+    private int _pendingApplications;
     private bool _drawerOpen = true;
 
     private string UserInitial => string.IsNullOrWhiteSpace(AuthenticationService.Username)
         ? "A"
         : AuthenticationService.Username[..1].ToUpperInvariant();
 
-    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+    protected override void OnInitialized()
+    {
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+        AuthorApplicationService.Changed += HandleApplicationsChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -123,7 +138,20 @@ else if (CanAccess)
 
         _ready = true;
         StateHasChanged();
+        await LoadPendingApplicationsAsync();
     }
+
+    private async Task LoadPendingApplicationsAsync()
+    {
+        var response = await AuthorApplicationService.GetPendingCountAsync();
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _pendingApplications = response.Data.Count;
+            StateHasChanged();
+        }
+    }
+
+    private void HandleApplicationsChanged() => _ = InvokeAsync(LoadPendingApplicationsAsync);
 
     protected override void OnParametersSet()
     {
@@ -131,18 +159,6 @@ else if (CanAccess)
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
-
-    private async Task SignOutAsync()
-    {
-        var response = await AuthenticationService.SignOutAsync();
-        if (response.IsSuccess)
-        {
-            Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers");
-            return;
-        }
-
-        Snackbar.Add(T["Auth.SignOut.ErrorShort"], Severity.Error);
-    }
 
     private void HandleSessionChanged()
     {
@@ -161,5 +177,9 @@ else if (CanAccess)
         Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}", replace: true);
     }
 
-    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+    public void Dispose()
+    {
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        AuthorApplicationService.Changed -= HandleApplicationsChanged;
+    }
 }

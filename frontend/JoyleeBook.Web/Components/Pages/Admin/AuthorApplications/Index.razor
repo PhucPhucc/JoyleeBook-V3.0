@@ -1,0 +1,321 @@
+@page "/admin/author-applications"
+@implements IDisposable
+@inject IAuthorApplicationService AuthorApplicationService
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.AuthorApplication
+
+<PageTitle>@T["Admin.AuthorApplication.PageTitle"]</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">@T["Admin.Moderation"]</p>
+        <h1>@T["Admin.AuthorApplication.Heading"]</h1>
+        <p>@T["Admin.AuthorApplication.Description"]</p>
+    </div>
+</header>
+
+<section class="application-panel" aria-labelledby="application-list-title">
+    <div class="application-heading">
+        <div>
+            <h2 id="application-list-title">@T["Admin.AuthorApplication.List"]</h2>
+            @if (!_loading && _error is null)
+            {
+                <p>@T.Format("Admin.AuthorApplication.Count", _items.Count)</p>
+            }
+        </div>
+        <div class="application-toolbar">
+            <MudSelect T="string"
+                       Value="_status"
+                       ValueChanged="ChangeStatusAsync"
+                       Label="@T["Admin.User.Status"]"
+                       Variant="Variant.Outlined"
+                       Dense="true">
+                @foreach (var status in AuthorApplicationStatuses.All)
+                {
+                    <MudSelectItem T="string" Value="@status">@StatusLabel(status)</MudSelectItem>
+                }
+                <MudSelectItem T="string" Value="@AllStatuses">@T["Admin.User.AllStatuses"]</MudSelectItem>
+            </MudSelect>
+            <JoyleeButton Variant="Variant.Text"
+                          Color="Color.Default"
+                          Disabled="_loading"
+                          OnClick="ReloadAsync"
+                          StartIcon="@Icons.Material.Filled.Refresh">
+                @T["Common.Refresh"]
+            </JoyleeButton>
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div aria-busy="true" aria-label="@T["Common.Loading"]">
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="56px" Class="rounded-lg mb-2" />
+            }
+        </div>
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Admin.AuthorApplication.LoadError"]"
+                        Description="@_error"
+                        OnRetry="LoadAsync" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="@(_status == AuthorApplicationStatuses.Pending ? T["Admin.AuthorApplication.EmptyPendingTitle"] : T["Admin.AuthorApplication.EmptyTitle"])"
+                        Description="@T["Admin.AuthorApplication.EmptyDescription"]" />
+    }
+    else
+    {
+        <MudTable T="AuthorApplicationResponse"
+                  Items="_items"
+                  Hover="true"
+                  Dense="true"
+                  Breakpoint="Breakpoint.Sm"
+                  RowsPerPage="10"
+                  Class="application-table">
+            <HeaderContent>
+                <MudTh>@T["Admin.User.User"]</MudTh>
+                <MudTh>@T["AuthorApplication.Message"]</MudTh>
+                <MudTh>@T["Admin.AuthorApplication.SubmittedAt"]</MudTh>
+                <MudTh>@T["Admin.User.Status"]</MudTh>
+                <MudTh Class="text-right">@T["Admin.User.Actions"]</MudTh>
+            </HeaderContent>
+            <RowTemplate Context="item">
+                <MudTd DataLabel="@T["Admin.User.User"]">
+                    <div class="application-identity">
+                        <JoyleeAvatar Name="@ApplicantName(item)" Size="32" />
+                        <div>
+                            <strong>@ApplicantName(item)</strong>
+                            <small>@@@item.Username</small>
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="@T["AuthorApplication.Message"]">
+                    @if (string.IsNullOrWhiteSpace(item.Message))
+                    {
+                        <span class="application-muted">@T["Admin.AuthorApplication.NoMessage"]</span>
+                    }
+                    else
+                    {
+                        <span class="application-message">@item.Message</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.AuthorApplication.SubmittedAt"]">
+                    @ToBrowserTime(item.SubmittedAtUtc).ToString("g")
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.User.Status"]">
+                    <div class="application-status">
+                        <JoyleeStatusBadge Tone="@StatusTone(item.Status)" Icon="@StatusIcon(item.Status)">
+                            @StatusLabel(item.Status)
+                        </JoyleeStatusBadge>
+                        @if (item.ReviewedAtUtc is { } reviewedAt)
+                        {
+                            <small>@ToBrowserTime(reviewedAt).ToString("g")</small>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(item.ReviewNote))
+                        {
+                            <small class="application-message">@item.ReviewNote</small>
+                        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="application-actions">
+                    @if (item.Status == AuthorApplicationStatuses.Pending)
+                    {
+                        <JoyleeIconButton Label="@T.Format("Admin.AuthorApplication.ApproveFor", ApplicantName(item))"
+                                          Icon="@Icons.Material.Outlined.HowToReg"
+                                          Color="Color.Success"
+                                          Disabled="@(_busyId == item.Id)"
+                                          OnClick="@(_ => ReviewAsync(item, approve: true))" />
+                        <JoyleeIconButton Label="@T.Format("Admin.AuthorApplication.RejectFor", ApplicantName(item))"
+                                          Icon="@Icons.Material.Outlined.PersonOff"
+                                          Color="Color.Error"
+                                          Disabled="@(_busyId == item.Id)"
+                                          OnClick="@(_ => ReviewAsync(item, approve: false))" />
+                    }
+                </MudTd>
+            </RowTemplate>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
+    }
+</section>
+
+@code {
+    private const string AllStatuses = "all";
+
+    private readonly List<AuthorApplicationResponse> _items = [];
+    private CancellationTokenSource? _load;
+    private string _status = AuthorApplicationStatuses.Pending;
+    private bool _loading = true;
+    private bool _disposed;
+    private string? _error;
+    private Guid? _busyId;
+    private int _utcOffsetMinutes;
+
+    private bool CanReview => AuthenticationService.Role is UserRoles.Admin or UserRoles.Censor;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (!CanReview) return;
+
+        try
+        {
+            _utcOffsetMinutes = await JS.InvokeAsync<int>("joyleeTime.utcOffsetMinutes");
+        }
+        catch (JSException)
+        {
+            _utcOffsetMinutes = 0;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await AuthorApplicationService.GetAllAsync(
+                _status == AllStatuses ? null : _status,
+                request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _items.Clear();
+                _items.AddRange(response.Data ?? []);
+            }
+            else if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await AuthenticationService.ClearSessionAsync();
+                Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fauthor-applications", replace: true);
+            }
+            else if (response.StatusCode == StatusCodes.Status403Forbidden)
+            {
+                Navigation.NavigateTo("/series", replace: true);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task ChangeStatusAsync(string status)
+    {
+        _status = status;
+        await LoadAsync();
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => LoadAsync();
+
+    private async Task ReviewAsync(AuthorApplicationResponse item, bool approve)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(ReviewDialog.Approve)] = approve,
+            [nameof(ReviewDialog.ApplicantName)] = ApplicantName(item)
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var title = approve ? T["Admin.AuthorApplication.ApproveTitle"] : T["Admin.AuthorApplication.RejectTitle"];
+        var dialog = await DialogService.ShowAsync<ReviewDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || result.Data is not string note)
+        {
+            return;
+        }
+
+        _busyId = item.Id;
+        try
+        {
+            var request = new ReviewAuthorApplicationRequest(string.IsNullOrWhiteSpace(note) ? null : note);
+            var response = approve
+                ? await AuthorApplicationService.ApproveAsync(item.Id, request)
+                : await AuthorApplicationService.RejectAsync(item.Id, request);
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                Snackbar.Add(
+                    approve
+                        ? T.Format("Admin.AuthorApplication.Approved", ApplicantName(item))
+                        : T.Format("Admin.AuthorApplication.Rejected", ApplicantName(item)),
+                    Severity.Success);
+                await LoadAsync();
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status409Conflict)
+            {
+                // Đơn đã được người khác xử lý, hoặc tài khoản không còn là độc giả đang hoạt động.
+                Snackbar.Add(T["Admin.AuthorApplication.Conflict"], Severity.Warning);
+                await LoadAsync();
+                return;
+            }
+
+            Snackbar.Add(response.ErrorMessage ?? T["Admin.AuthorApplication.ReviewError"], Severity.Error);
+        }
+        finally
+        {
+            _busyId = null;
+        }
+    }
+
+    private DateTime ToBrowserTime(DateTimeOffset utc) => utc.UtcDateTime.AddMinutes(_utcOffsetMinutes);
+
+    private static string ApplicantName(AuthorApplicationResponse item) =>
+        string.IsNullOrWhiteSpace(item.DisplayName) ? item.Username : item.DisplayName;
+
+    private string StatusLabel(string status) => status switch
+    {
+        AuthorApplicationStatuses.Pending => T["AuthorApplication.Status.Pending"],
+        AuthorApplicationStatuses.Approved => T["AuthorApplication.Status.Approved"],
+        _ => T["AuthorApplication.Status.Rejected"]
+    };
+
+    private static string StatusTone(string status) => status switch
+    {
+        AuthorApplicationStatuses.Pending => "warning",
+        AuthorApplicationStatuses.Approved => "success",
+        _ => "danger"
+    };
+
+    private static string StatusIcon(string status) => status switch
+    {
+        AuthorApplicationStatuses.Pending => Icons.Material.Outlined.HourglassTop,
+        AuthorApplicationStatuses.Approved => Icons.Material.Outlined.CheckCircle,
+        _ => Icons.Material.Outlined.Cancel
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

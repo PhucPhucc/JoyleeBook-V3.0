@@ -279,12 +279,13 @@ Breakpoint CSS sản phẩm 600/1024/1440 độc lập với breakpoint có sẵ
 | 5.2 Icon Button / Toggle | `Shared/JoyleeIconButton` | Partial | Toggle state (bookmark, follow) |
 | 5.3 Text Field / Search | `Shared/JoyleeSearchField` | Partial | Loading state, phím tắt `/` |
 | 5.4 Chip / Badge | `Shared/JoyleeStatusBadge` | Partial | Filter Chip dùng chung |
-| 5.5 Avatar | `MudAvatar` trong Admin/Studio | Partial | Chuẩn hoá size + fallback initials |
+| 5.5 Avatar | `Shared/JoyleeAvatar` (Profile, duyệt đơn tác giả); `MudAvatar` trong Admin/Studio | Partial | Thay `MudAvatar` còn lại trong Admin/Studio/Comment bằng `JoyleeAvatar` |
 | 5.6 Story Card | `Shared/Series/SeriesCard`, `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List/Compact, rating, bookmark |
 | 5.7 Chapter Row | `Shared/ChapterItem` | Partial | Author mode (drag handle, publish status) |
 | 5.8 Reader Toolbar | `Pages/Chapter/Read` | Partial | Settings bottom sheet, auto-hide mobile |
 | 5.9 Navigation | `Layout/Header`, `NavMenu`, `AdminLayout`, `AuthorStudioLayout` | Partial | Bottom navigation mobile |
 | 5.10 Feedback | `Shared/JoyleeFeedback`, `JoyleeDialog` | Partial | Toast pattern, report flow |
+| Stat Card (mở rộng) | `Shared/JoyleeStatCard` (Profile, Thống kê đọc) | Implemented | Thay tile `user-stat` ở Admin Users |
 
 `Shared/ReadingBookCard` không theo contract (Elevation 3, style inline, bìa không 2:3). Không dùng cho màn hình mới; sẽ thay bằng variant của `SeriesCard`.
 

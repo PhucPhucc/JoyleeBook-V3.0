@@ -1,0 +1,72 @@
+@inject IProfileService ProfileService
+@using JoyleeBook.Web.Models.AuthorApplication
+
+<MudDialog>
+    <DialogContent>
+        <p class="author-dialog__intro">@T["AuthorApplication.DialogDescription"]</p>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4">@_error</MudAlert>
+        }
+
+        <MudTextField T="string"
+                      @bind-Value="_message"
+                      Label="@T["AuthorApplication.Message"]"
+                      HelperText="@T["AuthorApplication.MessageHelp"]"
+                      Variant="Variant.Outlined"
+                      Lines="4"
+                      MaxLength="500"
+                      Counter="500"
+                      Immediate="true"
+                      Disabled="_saving" />
+    </DialogContent>
+    <DialogActions>
+        <JoyleeButton Variant="Variant.Text" Color="Color.Default" Disabled="_saving" OnClick="Cancel">
+            @T["Common.Cancel"]
+        </JoyleeButton>
+        <JoyleeButton Loading="_saving" StartIcon="@Icons.Material.Outlined.Send" OnClick="SubmitAsync">
+            @T["AuthorApplication.Submit"]
+        </JoyleeButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private string? _message;
+    private string? _error;
+    private bool _saving;
+
+    private async Task SubmitAsync(MouseEventArgs _)
+    {
+        if (_saving) return;
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var response = await ProfileService.SubmitAuthorApplicationAsync(
+                new SubmitAuthorApplicationRequest(string.IsNullOrWhiteSpace(_message) ? null : _message.Trim()));
+            if (response.IsSuccess && response.Data is not null)
+            {
+                MudDialog.Close(DialogResult.Ok(response.Data));
+                return;
+            }
+
+            _error = response.StatusCode switch
+            {
+                StatusCodes.Status409Conflict => T["AuthorApplication.AlreadyPending"],
+                StatusCodes.Status403Forbidden => T["AuthorApplication.NotEligible"],
+                StatusCodes.Status401Unauthorized => T["Profile.SessionExpired"],
+                _ => response.ErrorMessage ?? T["AuthorApplication.SubmitError"]
+            };
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Cancel(MouseEventArgs _) => MudDialog.Cancel();
+}
