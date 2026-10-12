@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.Entities;
+using JoyleeBook.Authentication.Api.Hubs;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 
@@ -10,10 +11,21 @@ namespace JoyleeBook.Authentication.Api.Services;
 public sealed class UserManagementService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
+    IAccountSessionNotifier sessionNotifier,
     TimeProvider timeProvider) : IUserManagementService
 {
     public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken cancellationToken) =>
         (await userAccounts.GetAllAsync(cancellationToken)).Select(ToResponse).ToList();
+
+    public IQueryable<UserQueryItem> Query() =>
+        userAccounts.Query().Select(account => new UserQueryItem
+        {
+            Id = account.Id,
+            Username = account.Username,
+            Role = account.Role,
+            IsActive = account.IsActive,
+            CreatedAtUtc = account.CreatedAtUtc
+        });
 
     public async Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -85,6 +97,7 @@ public sealed class UserManagementService(
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
         }
 
+        var roleChanged = account.Role != role;
         account.Username = username;
         account.NormalizedUsername = normalizedUsername;
         account.Role = role;
@@ -93,9 +106,18 @@ public sealed class UserManagementService(
             account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
         }
 
-        return await userAccounts.UpdateAsync(account, cancellationToken)
-            ? UserManagementResult<UserResponse>.Success(ToResponse(account))
-            : UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
+        if (!await userAccounts.UpdateAsync(account, cancellationToken))
+        {
+            return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
+        }
+
+        // Tokens carry the old role and are now rejected by token validation, so end live sessions too.
+        if (roleChanged)
+        {
+            await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.RoleChanged);
+        }
+
+        return UserManagementResult<UserResponse>.Success(ToResponse(account));
     }
 
     public async Task<UserManagementResult<UserResponse>> SetStatusAsync(
@@ -115,8 +137,14 @@ public sealed class UserManagementService(
             return UserManagementResult<UserResponse>.Failure(UserManagementError.NotFound);
         }
 
+        var banned = account.IsActive && !request.IsActive;
         account.IsActive = request.IsActive;
         await userAccounts.UpdateAsync(account, cancellationToken);
+        if (banned)
+        {
+            await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Banned);
+        }
+
         return UserManagementResult<UserResponse>.Success(ToResponse(account));
     }
 
@@ -137,6 +165,7 @@ public sealed class UserManagementService(
         }
 
         await userAccounts.DeleteAsync(account, cancellationToken);
+        await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Deleted);
         return UserManagementError.None;
     }
 

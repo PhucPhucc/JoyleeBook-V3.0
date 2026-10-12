@@ -6,6 +6,8 @@ public interface IUserAccountRepository
 {
     Task<IReadOnlyList<UserAccount>> GetAllAsync(CancellationToken cancellationToken);
 
+    IQueryable<UserAccount> Query();
+
     Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<UserAccount?> FindByNormalizedUsernameAsync(

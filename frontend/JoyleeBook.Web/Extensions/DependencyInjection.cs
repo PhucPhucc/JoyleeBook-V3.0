@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IApiClient, ApiClient>();
         services.AddScoped<IAuthSessionStore, BrowserAuthSessionStore>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
 
         services.AddScoped<ISeriesService, SeriesService>();
         services.AddScoped<IChapterService, ChapterService>();

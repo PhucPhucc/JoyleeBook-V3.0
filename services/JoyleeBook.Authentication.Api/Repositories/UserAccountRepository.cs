@@ -14,6 +14,8 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
             .OrderBy(account => account.Username)
             .ToListAsync(cancellationToken);
 
+    public IQueryable<UserAccount> Query() => database.UserAccounts.AsNoTracking();
+
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
 

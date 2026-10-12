@@ -34,7 +34,7 @@ else if (_error is not null)
     <JoyleeFeedback Error="true"
                     Title="@T["Admin.User.LoadError"]"
                     Description="@_error"
-                    OnRetry="LoadUsersAsync" />
+                    OnRetry="LoadOverviewAsync" />
 }
 else
 {
@@ -42,22 +42,22 @@ else
         <MudPaper Class="user-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.Groups" Color="Color.Primary" />
             <span>@T["Admin.User.Total"]</span>
-            <strong>@_users.Count</strong>
+            <strong>@_stats.Total</strong>
         </MudPaper>
         <MudPaper Class="user-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.VerifiedUser" Color="Color.Success" />
             <span>@T["Admin.User.Active"]</span>
-            <strong>@_users.Count(user => user.IsActive)</strong>
+            <strong>@_stats.Active</strong>
         </MudPaper>
         <MudPaper Class="user-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.Block" Color="Color.Error" />
             <span>@T["Admin.User.Banned"]</span>
-            <strong>@_users.Count(user => !user.IsActive)</strong>
+            <strong>@_stats.Banned</strong>
         </MudPaper>
         <MudPaper Class="user-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" Color="Color.Warning" />
             <span>@T["Role.Admin"]</span>
-            <strong>@_users.Count(user => user.Role == UserRoles.Admin)</strong>
+            <strong>@_stats.Admins</strong>
         </MudPaper>
     </section>
 
@@ -65,7 +65,7 @@ else
         <div class="user-list-heading">
             <div>
                 <h2 id="user-list-title">@T["Admin.User.List"]</h2>
-                <p>@T.Format("Admin.User.MatchCount", FilteredUsers.Count)</p>
+                <p>@T.Format("Admin.User.MatchCount", _matchCount)</p>
             </div>
             <JoyleeButton Variant="Variant.Text"
                           Color="Color.Default"
@@ -80,99 +80,103 @@ else
                           @bind-Value="_query"
                           Label="@T["Admin.User.Search"]"
                           Variant="Variant.Outlined"
-                          Immediate="true"
+                          DebounceInterval="350"
+                          OnDebounceIntervalElapsed="OnSearchChangedAsync"
                           Clearable="true"
+                          OnClearButtonClick="OnSearchClearedAsync"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search" />
-            <MudSelect T="string" @bind-Value="_roleFilter" Label="@T["Admin.User.Role"]" Variant="Variant.Outlined">
+            <MudSelect T="string" Value="_roleFilter" ValueChanged="OnRoleFilterChangedAsync" Label="@T["Admin.User.Role"]" Variant="Variant.Outlined">
                 <MudSelectItem T="string" Value="@("all")">@T["Admin.User.AllRoles"]</MudSelectItem>
                 @foreach (var role in UserRoles.All)
                 {
                     <MudSelectItem T="string" Value="@role">@RoleLabel(role)</MudSelectItem>
                 }
             </MudSelect>
-            <MudSelect T="string" @bind-Value="_statusFilter" Label="@T["Admin.User.Status"]" Variant="Variant.Outlined">
+            <MudSelect T="string" Value="_statusFilter" ValueChanged="OnStatusFilterChangedAsync" Label="@T["Admin.User.Status"]" Variant="Variant.Outlined">
                 <MudSelectItem T="string" Value="@("all")">@T["Admin.User.AllStatuses"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@("active")">@T["Admin.User.Active"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@("banned")">@T["Admin.User.Banned"]</MudSelectItem>
             </MudSelect>
         </div>
 
-        @if (FilteredUsers.Count == 0)
-        {
-            <JoyleeFeedback Title="@T["Admin.User.EmptyTitle"]"
-                            Description="@T["Admin.User.EmptyDescription"]" />
-        }
-        else
-        {
-            <MudTable T="UserResponse"
-                      Items="FilteredUsers"
-                      Hover="true"
-                      Dense="true"
-                      Breakpoint="Breakpoint.Sm"
-                      RowsPerPage="10"
-                      Class="user-table">
-                <HeaderContent>
-                    <MudTh>@T["Admin.User.User"]</MudTh>
-                    <MudTh>@T["Admin.User.Role"]</MudTh>
-                    <MudTh>@T["Admin.User.Status"]</MudTh>
-                    <MudTh>@T["Admin.User.CreatedAt"]</MudTh>
-                    <MudTh Class="text-right">@T["Admin.User.Actions"]</MudTh>
-                </HeaderContent>
-                <RowTemplate Context="user">
-                    <MudTd DataLabel="@T["Admin.User.User"]">
-                        <div class="user-identity">
-                            <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(user.Username)</MudAvatar>
-                            <div>
-                                <strong>@user.Username</strong>
-                                @if (user.Id == AuthenticationService.UserId)
-                                {
-                                    <small>@T["Admin.User.YourAccount"]</small>
-                                }
-                            </div>
+        @* Filtering, sorting, paging and counting run on the Authentication API through OData query options. *@
+        <MudTable @ref="_table"
+                  T="UserResponse"
+                  ServerData="LoadPageAsync"
+                  Hover="true"
+                  Dense="true"
+                  Breakpoint="Breakpoint.Sm"
+                  RowsPerPage="10"
+                  Class="user-table">
+            <HeaderContent>
+                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Username">@T["Admin.User.User"]</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Role">@T["Admin.User.Role"]</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="IsActive">@T["Admin.User.Status"]</MudTableSortLabel></MudTh>
+                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="CreatedAtUtc" InitialDirection="SortDirection.Descending">@T["Admin.User.CreatedAt"]</MudTableSortLabel></MudTh>
+                <MudTh Class="text-right">@T["Admin.User.Actions"]</MudTh>
+            </HeaderContent>
+            <RowTemplate Context="user">
+                <MudTd DataLabel="@T["Admin.User.User"]">
+                    <div class="user-identity">
+                        <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(user.Username)</MudAvatar>
+                        <div>
+                            <strong>@user.Username</strong>
+                            @if (user.Id == AuthenticationService.UserId)
+                            {
+                                <small>@T["Admin.User.YourAccount"]</small>
+                            }
                         </div>
-                    </MudTd>
-                    <MudTd DataLabel="@T["Admin.User.Role"]">
-                        <MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(user.Role)" Size="Size.Small">
-                            @RoleLabel(user.Role)
-                        </MudChip>
-                    </MudTd>
-                    <MudTd DataLabel="@T["Admin.User.Status"]">
-                        <JoyleeStatusBadge Tone="@(user.IsActive ? "success" : "danger")">
-                            @(user.IsActive ? T["Admin.User.Active"] : T["Admin.User.Banned"])
-                        </JoyleeStatusBadge>
-                    </MudTd>
-                    <MudTd DataLabel="@T["Admin.User.CreatedAt"]">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
-                    <MudTd DataLabel="@T["Admin.User.Actions"]" Class="user-actions">
-                        <JoyleeIconButton Label="@T.Format("Admin.User.View", user.Username)"
-                                          Icon="@Icons.Material.Outlined.Visibility"
-                                          OnClick="@(_ => Navigation.NavigateTo($"/admin/users/{user.Id}"))" />
-                        <JoyleeIconButton Label="@T.Format("Admin.User.Edit", user.Username)"
-                                          Icon="@Icons.Material.Outlined.Edit"
-                                          Disabled="@IsBusy(user.Id)"
-                                          OnClick="@(_ => OpenEditDialogAsync(user))" />
-                        <JoyleeIconButton Label="@(user.IsActive ? T.Format("Admin.User.Lock", user.Username) : T.Format("Admin.User.Unlock", user.Username))"
-                                          Icon="@(user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen)"
-                                          Color="@(user.IsActive ? Color.Warning : Color.Success)"
-                                          Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
-                                          OnClick="@(_ => ConfirmStatusChangeAsync(user))" />
-                        <JoyleeIconButton Label="@T.Format("Admin.User.Delete", user.Username)"
-                                          Icon="@Icons.Material.Outlined.Delete"
-                                          Color="Color.Error"
-                                          Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
-                                          OnClick="@(_ => ConfirmDeleteAsync(user))" />
-                    </MudTd>
-                </RowTemplate>
-                <PagerContent>
-                    <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
-                </PagerContent>
-            </MudTable>
-        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.User.Role"]">
+                    <MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(user.Role)" Size="Size.Small">
+                        @RoleLabel(user.Role)
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.User.Status"]">
+                    <JoyleeStatusBadge Tone="@(user.IsActive ? "success" : "danger")">
+                        @(user.IsActive ? T["Admin.User.Active"] : T["Admin.User.Banned"])
+                    </JoyleeStatusBadge>
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.User.CreatedAt"]">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
+                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="user-actions">
+                    <JoyleeIconButton Label="@T.Format("Admin.User.View", user.Username)"
+                                      Icon="@Icons.Material.Outlined.Visibility"
+                                      OnClick="@(_ => Navigation.NavigateTo($"/admin/users/{user.Id}"))" />
+                    <JoyleeIconButton Label="@T.Format("Admin.User.Edit", user.Username)"
+                                      Icon="@Icons.Material.Outlined.Edit"
+                                      Disabled="@IsBusy(user.Id)"
+                                      OnClick="@(_ => OpenEditDialogAsync(user))" />
+                    <JoyleeIconButton Label="@(user.IsActive ? T.Format("Admin.User.Lock", user.Username) : T.Format("Admin.User.Unlock", user.Username))"
+                                      Icon="@(user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen)"
+                                      Color="@(user.IsActive ? Color.Warning : Color.Success)"
+                                      Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
+                                      OnClick="@(_ => ConfirmStatusChangeAsync(user))" />
+                    <JoyleeIconButton Label="@T.Format("Admin.User.Delete", user.Username)"
+                                      Icon="@Icons.Material.Outlined.Delete"
+                                      Color="Color.Error"
+                                      Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
+                                      OnClick="@(_ => ConfirmDeleteAsync(user))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <JoyleeFeedback Title="@T["Admin.User.EmptyTitle"]"
+                                Description="@T["Admin.User.EmptyDescription"]" />
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
     </section>
 }
 
 @code {
-    private readonly List<UserResponse> _users = [];
+    private sealed record UserStats(long Total, long Active, long Banned, long Admins);
+
+    private MudTable<UserResponse>? _table;
+    private TableData<UserResponse> _lastPage = new() { Items = [], TotalItems = 0 };
+    private UserStats _stats = new(0, 0, 0, 0);
     private CancellationTokenSource? _load;
     private bool _loading = true;
     private bool _disposed;
@@ -180,20 +184,8 @@ else
     private string? _query;
     private string _roleFilter = "all";
     private string _statusFilter = "all";
+    private long _matchCount;
     private Guid? _busyUserId;
-
-    private List<UserResponse> FilteredUsers => _users
-        .Where(user => string.IsNullOrWhiteSpace(_query)
-            || user.Username.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase))
-        .Where(user => _roleFilter == "all" || user.Role == _roleFilter)
-        .Where(user => _statusFilter switch
-        {
-            "active" => user.IsActive,
-            "banned" => !user.IsActive,
-            _ => true
-        })
-        .OrderByDescending(user => user.CreatedAtUtc)
-        .ToList();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -202,40 +194,50 @@ else
         await AuthenticationService.InitializeAsync();
         if (AuthenticationService.CanManageUsers)
         {
-            await LoadUsersAsync();
+            await LoadOverviewAsync();
         }
     }
 
-    private async Task LoadUsersAsync()
+    // The overview cards use $top=0&$count=true so only the counts travel over the wire.
+    private async Task LoadOverviewAsync()
     {
         _load?.Cancel();
         _load?.Dispose();
         var request = _load = new CancellationTokenSource();
-        _loading = true;
+        // Keep the table mounted during a refresh; only a retry after an error shows the skeleton again.
+        if (_error is not null) _loading = true;
         _error = null;
         await InvokeAsync(StateHasChanged);
 
         try
         {
-            var response = await UserService.GetAllAsync(request.Token);
+            var responses = await Task.WhenAll(
+                CountAsync(new UserQuery { Top = 0 }, request.Token),
+                CountAsync(new UserQuery { Top = 0, IsActive = true }, request.Token),
+                CountAsync(new UserQuery { Top = 0, IsActive = false }, request.Token),
+                CountAsync(new UserQuery { Top = 0, Role = UserRoles.Admin }, request.Token));
             if (_disposed || request.IsCancellationRequested) return;
 
-            if (response.IsSuccess)
+            var failed = responses.FirstOrDefault(response => !response.IsSuccess);
+            if (failed is null)
             {
-                _users.Clear();
-                _users.AddRange(response.Data ?? []);
+                _stats = new UserStats(
+                    responses[0].Data?.Count ?? 0,
+                    responses[1].Data?.Count ?? 0,
+                    responses[2].Data?.Count ?? 0,
+                    responses[3].Data?.Count ?? 0);
             }
-            else if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            else if (failed.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await NavigateToLoginAsync();
             }
-            else if (response.StatusCode == StatusCodes.Status403Forbidden)
+            else if (failed.StatusCode == StatusCodes.Status403Forbidden)
             {
                 Navigation.NavigateTo("/series", replace: true);
             }
             else
             {
-                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+                _error = failed.ErrorMessage ?? T["Common.TryAgainLater"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -249,15 +251,97 @@ else
         }
     }
 
-    private Task ReloadAsync(MouseEventArgs _) => LoadUsersAsync();
+    private Task<ApiResponse<ODataPage<UserResponse>>> CountAsync(UserQuery query, CancellationToken cancellationToken) =>
+        UserService.QueryAsync(query, cancellationToken);
+
+    private async Task<TableData<UserResponse>> LoadPageAsync(TableState state, CancellationToken cancellationToken)
+    {
+        var sorted = !string.IsNullOrEmpty(state.SortLabel) && state.SortDirection != SortDirection.None;
+        var query = new UserQuery
+        {
+            Search = _query,
+            Role = _roleFilter == "all" ? null : _roleFilter,
+            IsActive = _statusFilter switch
+            {
+                "active" => true,
+                "banned" => false,
+                _ => null
+            },
+            OrderBy = sorted ? state.SortLabel : "CreatedAtUtc",
+            Descending = !sorted || state.SortDirection == SortDirection.Descending,
+            Skip = state.Page * state.PageSize,
+            Top = state.PageSize
+        };
+
+        try
+        {
+            var response = await UserService.QueryAsync(query, cancellationToken);
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _matchCount = response.Data.Count ?? response.Data.Value.Count;
+                _lastPage = new TableData<UserResponse>
+                {
+                    Items = response.Data.Value,
+                    TotalItems = (int)_matchCount
+                };
+                StateHasChanged();
+                return _lastPage;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await NavigateToLoginAsync();
+            }
+            else if (response.StatusCode < StatusCodes.Status500InternalServerError)
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer page request replaced this one; MudTable ignores the stale result.
+        }
+
+        return _lastPage;
+    }
+
+    private Task ReloadTableAsync() => _table?.ReloadServerData() ?? Task.CompletedTask;
+
+    private async Task RefreshAsync()
+    {
+        await LoadOverviewAsync();
+        await ReloadTableAsync();
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => RefreshAsync();
+
+    private Task OnSearchChangedAsync(string? _) => ReloadTableAsync();
+
+    private Task OnSearchClearedAsync(MouseEventArgs _)
+    {
+        _query = null;
+        return ReloadTableAsync();
+    }
+
+    private Task OnRoleFilterChangedAsync(string value)
+    {
+        _roleFilter = value;
+        return ReloadTableAsync();
+    }
+
+    private Task OnStatusFilterChangedAsync(string value)
+    {
+        _statusFilter = value;
+        return ReloadTableAsync();
+    }
 
     private async Task OpenCreateDialogAsync(MouseEventArgs _)
     {
         var result = await ShowEditorAsync(T["Admin.User.CreateDialog"], null);
         if (result is null) return;
 
-        _users.Add(result);
         Snackbar.Add(T.Format("Admin.User.Created", result.Username), Severity.Success);
+        await RefreshAsync();
     }
 
     private async Task OpenEditDialogAsync(UserResponse user)
@@ -265,8 +349,8 @@ else
         var result = await ShowEditorAsync(T["Admin.User.EditDialog"], user);
         if (result is null) return;
 
-        ReplaceUser(result);
         Snackbar.Add(T.Format("Admin.User.Updated", result.Username), Severity.Success);
+        await RefreshAsync();
     }
 
     private async Task<UserResponse?> ShowEditorAsync(string title, UserResponse? user)
@@ -305,8 +389,8 @@ else
             var response = await UserService.SetStatusAsync(user.Id, !user.IsActive);
             if (response.IsSuccess && response.Data is not null)
             {
-                ReplaceUser(response.Data);
                 Snackbar.Add(T.Format("Admin.User.StatusChanged", action, user.Username), Severity.Success);
+                await RefreshAsync();
             }
             else
             {
@@ -337,8 +421,8 @@ else
             var response = await UserService.DeleteAsync(user.Id);
             if (response.IsSuccess)
             {
-                _users.RemoveAll(item => item.Id == user.Id);
                 Snackbar.Add(T.Format("Admin.User.Deleted", user.Username), Severity.Success);
+                await RefreshAsync();
             }
             else
             {
@@ -370,12 +454,6 @@ else
         var dialog = await DialogService.ShowAsync<JoyleeDialog>(title, parameters, options);
         var result = await dialog.Result;
         return result is not null && !result.Canceled;
-    }
-
-    private void ReplaceUser(UserResponse updated)
-    {
-        var index = _users.FindIndex(user => user.Id == updated.Id);
-        if (index >= 0) _users[index] = updated;
     }
 
     private bool IsBusy(Guid id) => _busyUserId == id;
