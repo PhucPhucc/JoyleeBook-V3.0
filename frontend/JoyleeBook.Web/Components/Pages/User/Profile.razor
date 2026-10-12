@@ -1,0 +1,353 @@
+@page "/profile"
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IProfileService ProfileService
+@inject ILibraryService LibraryService
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Library
+@using JoyleeBook.Web.Models.Profile
+
+<PageTitle>@T["Profile.PageTitle"]</PageTitle>
+
+<main class="profile-page" aria-label="@T["Profile.Heading"]">
+    <JoyleePageHeader Title="@T["Profile.Heading"]" Subtitle="@T["Profile.Subtitle"]">
+        <HeaderActions>
+            @if (_profile is not null)
+            {
+                <JoyleeButton Href="/profile/edit"
+                              Variant="Variant.Outlined"
+                              StartIcon="@Icons.Material.Outlined.Edit">
+                    @T["Profile.Edit"]
+                </JoyleeButton>
+            }
+        </HeaderActions>
+    </JoyleePageHeader>
+
+    @if (!_ready || _loading)
+    {
+        <section class="profile-card" aria-label="@T["Profile.Loading"]" aria-busy="true">
+            <MudSkeleton SkeletonType="SkeletonType.Circle" Width="96px" Height="96px" />
+            <div class="profile-card__body">
+                <MudSkeleton Width="40%" Height="32px" />
+                <MudSkeleton Width="24%" Height="20px" />
+                <MudSkeleton Width="80%" Height="20px" />
+            </div>
+        </section>
+        <section class="profile-stats" aria-hidden="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+            }
+        </section>
+    }
+    else if (_error is not null || _profile is null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Profile.LoadErrorTitle"]"
+                        Description="@(_error ?? T["Common.TryAgainLater"])"
+                        OnRetry="LoadAsync" />
+    }
+    else
+    {
+        <section class="profile-card" aria-labelledby="profile-name">
+            <JoyleeAvatar Source="@_profile.AvatarUrl" Name="@DisplayName" Size="96" />
+            <div class="profile-card__body">
+                <div class="profile-card__title">
+                    <h2 id="profile-name">@DisplayName</h2>
+                    <JoyleeStatusBadge Tone="@RoleTone(_profile.Role)">@RoleLabel(_profile.Role)</JoyleeStatusBadge>
+                </div>
+                <p class="profile-card__username">@@@_profile.Username</p>
+                @if (string.IsNullOrWhiteSpace(_profile.Bio))
+                {
+                    <p class="profile-card__bio profile-card__bio--empty">@T["Profile.NoBio"]</p>
+                }
+                else
+                {
+                    <p class="profile-card__bio">@_profile.Bio</p>
+                }
+                <dl class="profile-meta">
+                    <div>
+                        <dt><MudIcon Icon="@Icons.Material.Outlined.Email" Size="Size.Small" aria-hidden="true" />@T["Profile.Email"]</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(_profile.Email) ? T["Profile.NotProvided"] : _profile.Email)</dd>
+                    </div>
+                    <div>
+                        <dt><MudIcon Icon="@Icons.Material.Outlined.CalendarMonth" Size="Size.Small" aria-hidden="true" />@T["Profile.JoinedAt"]</dt>
+                        <dd>@ToBrowserTime(_profile.CreatedAtUtc).ToString("d")</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="profile-section" aria-labelledby="profile-stats-title">
+            <div class="profile-section__heading">
+                <h2 id="profile-stats-title">@T["Profile.ReadingOverview"]</h2>
+                <JoyleeButton Href="/profile/stats"
+                              Variant="Variant.Text"
+                              EndIcon="@Icons.Material.Filled.ChevronRight">
+                    @T["Profile.ViewStatistics"]
+                </JoyleeButton>
+            </div>
+            @if (_statsError is not null)
+            {
+                <JoyleeFeedback Error="true"
+                                Title="@T["Statistics.LoadErrorTitle"]"
+                                Description="@_statsError"
+                                OnRetry="LoadStatisticsAsync" />
+            }
+            else if (_statistics is null)
+            {
+                <div class="profile-stats" aria-busy="true">
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="profile-stats">
+                    <JoyleeStatCard Icon="@Icons.Material.Outlined.LibraryBooks"
+                                    Label="@T["Statistics.SeriesStarted"]"
+                                    Value="@_statistics.SeriesStarted.ToString("N0")" />
+                    <JoyleeStatCard Icon="@Icons.Material.Outlined.TaskAlt"
+                                    IconColor="Color.Success"
+                                    Label="@T["Statistics.ChaptersCompleted"]"
+                                    Value="@_statistics.ChaptersCompleted.ToString("N0")" />
+                    <JoyleeStatCard Icon="@Icons.Material.Outlined.LocalFireDepartment"
+                                    IconColor="Color.Warning"
+                                    Label="@T["Statistics.CurrentStreak"]"
+                                    Value="@T.Format("Statistics.DaysValue", _statistics.CurrentStreakDays)" />
+                </div>
+            }
+        </section>
+
+        @if (ShowAuthorSection)
+        {
+            <section class="profile-section profile-author" aria-labelledby="profile-author-title">
+                <div class="profile-author__icon" aria-hidden="true">
+                    <MudIcon Icon="@Icons.Material.Outlined.HistoryEdu" />
+                </div>
+                <div class="profile-author__body">
+                    <div class="profile-author__title">
+                        <h2 id="profile-author-title">@T["AuthorTerms.Heading"]</h2>
+                        @if (_profile.Role == UserRoles.Author)
+                        {
+                            <JoyleeStatusBadge Tone="success" Icon="@Icons.Material.Outlined.CheckCircle">@T["Role.Author"]</JoyleeStatusBadge>
+                        }
+                    </div>
+
+                    @if (_profile.Role == UserRoles.Author)
+                    {
+                        <p>@T["AuthorTerms.AlreadyAuthor"]</p>
+                        @if (_profile.AuthorTermsAcceptedAtUtc is { } acceptedAt)
+                        {
+                            <p class="profile-author__meta">@T.Format("AuthorTerms.AcceptedAt", ToBrowserTime(acceptedAt).ToString("g"))</p>
+                        }
+                        <div class="profile-author__actions">
+                            <JoyleeButton Href="/studio/series" StartIcon="@Icons.Material.Outlined.EditNote">
+                                @T["AuthorTerms.OpenStudio"]
+                            </JoyleeButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <p>@T["AuthorTerms.ProfileDescription"]</p>
+                        <div class="profile-author__actions">
+                            <JoyleeButton OnClick="OpenAuthorTermsAsync"
+                                          StartIcon="@Icons.Material.Outlined.HistoryEdu">
+                                @T["AuthorTerms.Apply"]
+                            </JoyleeButton>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    }
+</main>
+
+@code {
+    private ProfileResponse? _profile;
+    private ReadingStatisticsResponse? _statistics;
+    private bool _ready;
+    private bool _loading;
+    private bool _disposed;
+    private string? _error;
+    private string? _statsError;
+    private int _utcOffsetMinutes;
+    private CancellationTokenSource? _load;
+
+    private string DisplayName => string.IsNullOrWhiteSpace(_profile?.DisplayName)
+        ? _profile?.Username ?? string.Empty
+        : _profile.DisplayName;
+
+    // Admin và Kiểm duyệt viên không cần đăng ký làm tác giả.
+    private bool ShowAuthorSection => _profile?.Role is UserRoles.Reader or UserRoles.Author;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        await LoadAsync();
+    });
+
+    private async Task LoadAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
+            var profileResponse = await ProfileService.GetAsync(request.Token);
+            if (request.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            if (!profileResponse.IsSuccess || profileResponse.Data is null)
+            {
+                _error = profileResponse.ErrorMessage ?? T["Profile.LoadError"];
+                return;
+            }
+
+            _profile = profileResponse.Data;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+
+        await LoadStatisticsAsync();
+    }
+
+    private async Task LoadStatisticsAsync()
+    {
+        _statsError = null;
+        _statistics = null;
+        StateHasChanged();
+
+        var response = await LibraryService.GetStatisticsAsync(30, _utcOffsetMinutes);
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _statistics = response.Data;
+        }
+        else
+        {
+            _statsError = response.ErrorMessage ?? T["Statistics.LoadError"];
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task<int> GetUtcOffsetMinutesAsync()
+    {
+        try
+        {
+            return await JS.InvokeAsync<int>("joyleeTime.utcOffsetMinutes");
+        }
+        catch (JSException)
+        {
+            return 0;
+        }
+    }
+
+    // Blazor Server chạy trên máy chủ nên dùng múi giờ trình duyệt thay cho ToLocalTime().
+    private DateTime ToBrowserTime(DateTimeOffset utc) => utc.UtcDateTime.AddMinutes(_utcOffsetMinutes);
+
+    private async Task OpenAuthorTermsAsync()
+    {
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<AuthorTermsDialog>(T["AuthorTerms.DialogTitle"], options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        // Phiên mới mang role Author phát SessionChanged nên trang tự tải lại hồ sơ.
+        Snackbar.Add(T["AuthorTerms.Success"], Severity.Success);
+    }
+
+    private async Task HandleExpiredSessionAsync()
+    {
+        // Token cũ bị Gateway từ chối khi vai trò thay đổi (ví dụ đơn tác giả vừa được duyệt).
+        await AuthenticationService.ClearSessionAsync();
+        Snackbar.Add(T["Profile.SessionExpired"], Severity.Info);
+        RedirectToSignIn();
+    }
+
+    private void RedirectToSignIn() =>
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fprofile", replace: true);
+
+    private string RoleLabel(string role) => role switch
+    {
+        UserRoles.Admin => T["Role.Admin"],
+        UserRoles.Censor => T["Role.Censor"],
+        UserRoles.Author => T["Role.Author"],
+        _ => T["Role.Reader"]
+    };
+
+    private static string RoleTone(string role) => role switch
+    {
+        UserRoles.Admin => "danger",
+        UserRoles.Censor => "warning",
+        UserRoles.Author => "brand",
+        _ => "neutral"
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

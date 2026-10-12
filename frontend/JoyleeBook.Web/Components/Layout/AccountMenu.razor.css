@@ -1,0 +1,4 @@
+.account-menu__summary { display: flex; min-width: 220px; max-width: 280px; align-items: center; gap: var(--jl-space-3); padding: var(--jl-space-3) var(--jl-space-4); }
+.account-menu__summary > div { display: flex; min-width: 0; flex-direction: column; }
+.account-menu__summary strong { overflow: hidden; color: var(--jl-color-text-primary); font-size: var(--jl-type-body-sm-size); text-overflow: ellipsis; white-space: nowrap; }
+.account-menu__summary span { color: var(--jl-color-text-secondary); font-size: var(--jl-type-caption-size); }

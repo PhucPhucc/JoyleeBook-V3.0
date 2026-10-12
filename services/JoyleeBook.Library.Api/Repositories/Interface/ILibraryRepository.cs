@@ -18,6 +18,13 @@ public interface ILibraryRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lấy toàn bộ chapter đã hoàn thành của người dùng trên mọi series (dùng cho thống kê).
+    /// </summary>
+    Task<IReadOnlyList<Entities.CompletedChapter>> GetAllCompletedChaptersAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Thêm mới nếu chưa có hoặc cập nhật tiến độ nếu đã tồn tại bản ghi của (UserId, SeriesId).
     /// </summary>
     Task<Entities.Library> UpsertAsync(

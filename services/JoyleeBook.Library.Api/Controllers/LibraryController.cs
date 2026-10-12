@@ -86,6 +86,28 @@ public class LibraryController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Thống kê hoạt động đọc của người dùng hiện tại.</summary>
+    /// <param name="days">Số ngày gần nhất cho biểu đồ hoạt động (7–365).</param>
+    /// <param name="utcOffsetMinutes">Số phút lệch so với UTC của người dùng (Việt Nam = 420).</param>
+    [HttpGet("stats")]
+    [Authorize]
+    [ProducesResponseType(typeof(ReadingStatisticsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> GetStatistics(
+        [FromQuery] int days = 30,
+        [FromQuery] int utcOffsetMinutes = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _libraryService.GetStatisticsAsync(userId, days, utcOffsetMinutes, cancellationToken);
+        return HandleResult(result);
+    }
+
     private bool TryGetCurrentUserId(out Guid currentUserId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
