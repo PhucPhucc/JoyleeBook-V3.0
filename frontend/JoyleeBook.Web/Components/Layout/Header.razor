@@ -1,7 +1,5 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject NavigationManager NavigationManager
-@inject ISnackbar Snackbar
 
 <header class="jl-site-header">
     <div class="jl-container jl-header-inner">
@@ -43,17 +41,6 @@
                         @T["Navigation.Reports"]
                     </JoyleeButton>
                 }
-                <span class="account-name" title="@T["Header.SignedInAccount"]">
-                    <span class="account-name__dot" aria-hidden="true"></span>
-                    @AuthenticationService.Username
-                </span>
-                <JoyleeButton Variant="Variant.Text"
-                              Color="Color.Inherit"
-                              Class="button-link"
-                              Disabled="@_signingOut"
-                              OnClick="SignOutAsync">
-                    @(_signingOut ? T["Auth.SigningOut"] : T["Auth.SignOut"])
-                </JoyleeButton>
             }
             else
             {
@@ -63,12 +50,15 @@
         </div>
         <ThemePicker />
         <LanguagePicker />
+        @if (_ready)
+        {
+            <AccountMenu />
+        }
     </div>
 </header>
 
 @code {
     private bool _ready;
-    private bool _signingOut;
 
     protected override void OnInitialized()
     {
@@ -85,32 +75,6 @@
         await AuthenticationService.InitializeAsync();
         _ready = true;
         StateHasChanged();
-    }
-
-    private async Task SignOutAsync()
-    {
-        if (_signingOut)
-        {
-            return;
-        }
-
-        _signingOut = true;
-        try
-        {
-            var response = await AuthenticationService.SignOutAsync();
-            if (response.IsSuccess)
-            {
-                Snackbar.Add(T["Auth.SignOut.Success"], Severity.Success);
-                NavigationManager.NavigateTo("/login");
-                return;
-            }
-
-            Snackbar.Add(T["Auth.SignOut.Error"], Severity.Error);
-        }
-        finally
-        {
-            _signingOut = false;
-        }
     }
 
     private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);

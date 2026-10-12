@@ -18,7 +18,7 @@ FE nằm trong `frontend/JoyleeBook.Web`. Layout ở `Components/Layout`, UI dù
 
 Gateway quản lý routing, CORS, JWT/policy và kiểm tra token/tài khoản với Authentication qua HTTP; không có DbContext hoặc nghiệp vụ truyện. Gateway xóa X-User-Id/Role/Name từ caller rồi tạo lại từ claims đã xác thực.
 
-- `/api/auth`, `/api/users` → Authentication.
+- `/api/auth`, `/api/users` → Authentication. `/api/auth/me/**` dùng policy `authenticated` để Gateway kiểm tra token/tài khoản/role trước khi tới hồ sơ cá nhân.
 - `/api/series` → Series.
 - `/api/chapters` → Chapters.
 - `/api/library` → Library.
@@ -37,7 +37,7 @@ Authentication phát JWT, quản lý tài khoản và token bị thu hồi. Gate
 
 Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ của nó; đây là hành vi source đang có, chưa được thay đổi trong đợt dọn tài liệu/demo này.
 
-Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
+Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `moderation` (Admin/Censor) áp dụng cho PUT `/api/chapters/{id}/approve` và `/reject`, Chapters API cũng kiểm tra role này; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
 
 Gateway, Community và Notification dùng chung `GatewayTrust:Key` để kiểm tra trust qua `X-Gateway-Key`. Compose lấy giá trị từ `GATEWAY_TRUST_KEY`; khóa này khác JWT signing key, không cần cho migration jobs. Gateway xóa khóa do caller gửi và chỉ gắn khóa thật cho hai cluster Community/Notification. Hai API kiểm tra khóa trước khi đọc X-User-Id/Role, không xác thực JWT người dùng lần nữa. Các service còn lại chưa được bổ sung kiểm tra trust trong đợt này.
 
@@ -51,7 +51,7 @@ Author Studio gọi `GET /api/series/author/{authorId}` và `GET /api/series/{id
 
 Một SQL Server engine chứa sáu database, với sáu login riêng:
 
-- AuthenticationDb: UserAccounts, RevokedAccessTokens và lịch sử migrations.
+- AuthenticationDb: UserAccounts (kèm hồ sơ DisplayName, Bio, AvatarUrl, Email và bằng chứng đồng ý điều khoản tác giả `AuthorTermsVersion`, `AuthorTermsAcceptedAtUtc`), RevokedAccessTokens và lịch sử migrations. Bảng AuthorApplications của luồng duyệt đơn cũ đã bị drop bởi migration `ReplaceAuthorApplicationsWithTermsAcceptance`.
 - SeriesDb: Series và lịch sử migrations.
 - ChaptersDb: Chapters và lịch sử migrations.
 - NotificationDb: Notifications và lịch sử migrations; `UserId` là ID tham chiếu, không có foreign key sang AuthenticationDb. API có danh sách phân trang, gửi và đánh dấu đã xem; chưa có seed hoặc kiểm tra người nhận tồn tại qua Authentication.
@@ -75,7 +75,7 @@ Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107
 
 ## 5. Hiện trạng và định hướng
 
-Authentication đã có đăng ký/đăng nhập/đăng xuất, quản trị tài khoản; Series có CRUD, public list/detail và Author Studio. Notification có ba thao tác theo [hướng dẫn API](../services/JoyleeBook.Notifications.Api/README.md); các luồng tự động gửi thông báo từ nghiệp vụ khác chưa tích hợp. Chức năng chương, tủ sách và cộng đồng tiếp tục phát triển trong các service sở hữu.
+Authentication đã có đăng ký/đăng nhập/đăng xuất, quản trị tài khoản, hồ sơ cá nhân (`GET/PUT /api/auth/me`, `PUT /api/auth/me/password`) và đăng ký tác giả tự động `POST /api/auth/me/become-author`: Reader gửi `acceptTerms=true` cùng đúng phiên bản điều khoản hiện hành, API đổi Role sang Author, lưu phiên bản/thời điểm đồng ý, thu hồi token cũ và trả token mới mang role Author (không cần Admin/Censor duyệt). Khi Role đổi bằng cách khác, Gateway từ chối token cũ nên người dùng phải đăng nhập lại; đổi mật khẩu chỉ thu hồi token hiện tại. Library có thống kê đọc `GET /api/library/stats?days=&utcOffsetMinutes=` tính từ tiến độ và chương đã hoàn thành. Ảnh đại diện tải lên qua Media, Authentication chỉ lưu URL; Series có CRUD, public list/detail và Author Studio. Notification có ba thao tác theo [hướng dẫn API](../services/JoyleeBook.Notifications.Api/README.md); các luồng tự động gửi thông báo từ nghiệp vụ khác chưa tích hợp. Chức năng chương, tủ sách và cộng đồng tiếp tục phát triển trong các service sở hữu.
 
 Redis có interface/implementation trong Series nhưng chưa được đăng ký hoặc gọi trong runtime. [RabbitMQ](RabbitMQ.md) là đề xuất, chưa tích hợp. Không coi các hướng dẫn thiết kế này là chức năng đã triển khai.
 

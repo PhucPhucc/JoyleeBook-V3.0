@@ -11,13 +11,6 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AddColumn<string>(
-                name: "Email",
-                table: "UserAccounts",
-                type: "nvarchar(256)",
-                maxLength: 256,
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
                 name: "GoogleSubject",
                 table: "UserAccounts",
                 type: "nvarchar(255)",
@@ -37,10 +30,6 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
         {
             migrationBuilder.DropIndex(
                 name: "IX_UserAccounts_GoogleSubject",
-                table: "UserAccounts");
-
-            migrationBuilder.DropColumn(
-                name: "Email",
                 table: "UserAccounts");
 
             migrationBuilder.DropColumn(

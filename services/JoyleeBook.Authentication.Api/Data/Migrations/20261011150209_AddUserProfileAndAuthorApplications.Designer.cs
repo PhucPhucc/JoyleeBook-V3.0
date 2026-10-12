@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace JoyleeBook.Authentication.Api.Data.Migrations
 {
     [DbContext(typeof(AuthenticationDbContext))]
-    [Migration("20261012011442_AddGoogleSignIn")]
-    partial class AddGoogleSignIn
+    [Migration("20261011150209_AddUserProfileAndAuthorApplications")]
+    partial class AddUserProfileAndAuthorApplications
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,55 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.AuthorApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("SubmittedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserAccountId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AuthorApplications_UserAccountId_Pending")
+                        .HasFilter("[Status] = N'Pending'");
+
+                    b.HasIndex("Status", "SubmittedAtUtc");
+
+                    b.HasIndex("UserAccountId", "SubmittedAtUtc");
+
+                    b.ToTable("AuthorApplications", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AuthorApplications_Status", "[Status] IN (N'Pending', N'Approved', N'Rejected')");
+                        });
+                });
 
             modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.RevokedAccessToken", b =>
                 {
@@ -63,16 +112,24 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AvatarUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("GoogleSubject")
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -92,16 +149,15 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("GoogleSubject")
-                        .IsUnique()
-                        .HasFilter("[GoogleSubject] IS NOT NULL");
 
                     b.HasIndex("NormalizedUsername")
                         .IsUnique();
@@ -110,6 +166,17 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_UserAccounts_Role", "[Role] IN (N'Admin', N'Censor', N'Author', N'Reader')");
                         });
+                });
+
+            modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.AuthorApplication", b =>
+                {
+                    b.HasOne("JoyleeBook.Authentication.Api.Entities.UserAccount", "UserAccount")
+                        .WithMany()
+                        .HasForeignKey("UserAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserAccount");
                 });
 
             modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.RevokedAccessToken", b =>

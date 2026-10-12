@@ -13,4 +13,10 @@ public sealed class UserAccount
     public string Role { get; set; } = UserRoles.Reader;
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public string? DisplayName { get; set; }
+    public string? Bio { get; set; }
+    public string? AvatarUrl { get; set; }
+    public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public string? AuthorTermsVersion { get; set; }
+    public DateTimeOffset? AuthorTermsAcceptedAtUtc { get; set; }
 }

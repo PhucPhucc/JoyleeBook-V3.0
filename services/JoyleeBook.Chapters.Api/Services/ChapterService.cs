@@ -10,8 +10,9 @@ namespace JoyleeBook.Chapters.Api.Services;
 
 public sealed class ChapterService(IChapterRepository repository, IMapper mapper) : IChapterService
 {
-    public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
+    public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
+        Guid? currentUserId = null,
         string? search = null,
         bool sortDescending = false,
         int page = 1,
@@ -25,8 +26,8 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         }
 
         var skip = (page - 1) * pageSize;
-        var (items, totalCount) = await repository.GetPublishedPageBySeriesAsync(
-            seriesId, search, sortDescending, skip, pageSize, cancellationToken);
+        var (items, totalCount) = await repository.GetPageBySeriesAsync(
+            seriesId, currentUserId, search, sortDescending, skip, pageSize, cancellationToken);
 
         var responses = mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
 
@@ -50,6 +51,22 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 Error.Validation("CHAPTERS_TITLE_REQUIRED", "Title không hợp lệ."));
         }
 
+        int sortOrder;
+        if (request.SortOrder.HasValue && request.SortOrder.Value > 0)
+        {
+            sortOrder = request.SortOrder.Value;
+            var exists = await repository.ExistsSortOrderAsync(request.SeriesId, sortOrder, null, cancellationToken);
+            if (exists)
+            {
+                return Result<ChapterSummaryResponse>.Failure(
+                    Error.Validation("CHAPTERS_SORT_ORDER_DUPLICATED", $"Thứ tự chương ({sortOrder}) đã tồn tại trong bộ truyện này."));
+            }
+        }
+        else
+        {
+            sortOrder = await repository.GetNextSortOrderAsync(request.SeriesId, cancellationToken);
+        }
+
         var chapter = new Chapter
         {
             Id = Guid.NewGuid(),
@@ -57,8 +74,9 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
             AuthorId = authorId,
             Title = request.Title,
             Content = request.Content ?? string.Empty,
-            SortOrder = request.SortOrder ?? 0,
+            SortOrder = sortOrder,
             PublishedAt = request.PublishedAt,
+            Status = ChapterStatus.Draft,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -69,7 +87,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         return Result<ChapterSummaryResponse>.Success(response);
     }
 
-    public async Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    public async Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, Guid? currentUserId = null, CancellationToken cancellationToken = default)
     {
         if (chapterId == Guid.Empty)
         {
@@ -77,17 +95,210 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
         }
 
-        var chapter = await repository.GetChapterAsyncById(chapterId, cancellationToken);
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
                 Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         }
 
-        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, cancellationToken);
+        if (chapter.Status != ChapterStatus.Published && (!currentUserId.HasValue || chapter.AuthorId != currentUserId.Value))
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
 
         var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
 
         return Result<ChapterDetailResponse>.Success(response);
+    }
+
+    public async Task<Result<ChapterDetailResponse>> UpdateAsync(Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (chapter.AuthorId != currentUserId)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
+        }
+
+        if (request.SortOrder <= 0)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_SORT_ORDER_INVALID", "Thứ tự chương phải lớn hơn 0."));
+        }
+
+        if (chapter.SortOrder != request.SortOrder)
+        {
+            var exists = await repository.ExistsSortOrderAsync(chapter.SeriesId, request.SortOrder, chapterId, cancellationToken);
+            if (exists)
+            {
+                return Result<ChapterDetailResponse>.Failure(
+                    Error.Validation("CHAPTERS_SORT_ORDER_DUPLICATED", $"Thứ tự chương ({request.SortOrder}) đã tồn tại trong bộ truyện này."));
+            }
+        }
+
+        chapter.Title = request.Title;
+        chapter.Content = request.Content;
+        chapter.SortOrder = request.SortOrder;
+        chapter.PublishedAt = request.PublishedAt;
+        chapter.Status = ChapterStatus.Draft;
+        chapter.UpdatedAt = DateTime.UtcNow;
+
+        await repository.UpdateAsync(chapter, cancellationToken);
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
+        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        return Result<ChapterDetailResponse>.Success(response);
+    }
+
+    public async Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (chapter.AuthorId != currentUserId)
+        {
+            return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
+        }
+
+        chapter.DeletedAt = DateTime.UtcNow;
+        await repository.UpdateAsync(chapter, cancellationToken);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+
+        if (chapter.Status == ChapterStatus.Draft)
+        {
+            chapter.Status = ChapterStatus.Pending;
+            chapter.UpdatedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(chapter, cancellationToken);
+        }
+        return Result.Success();
+    }
+
+    public async Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+
+        if (chapter.Status == ChapterStatus.Pending || chapter.Status == ChapterStatus.Published)
+        {
+            chapter.Status = ChapterStatus.Draft;
+            chapter.UpdatedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(chapter, cancellationToken);
+        }
+        return Result.Success();
+    }
+
+    public async Task<Result> ApproveAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+
+        if (chapter.Status == ChapterStatus.Pending)
+        {
+            chapter.Status = ChapterStatus.Published;
+            chapter.UpdatedAt = DateTime.UtcNow;
+            if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(chapter, cancellationToken);
+        }
+        return Result.Success();
+    }
+
+    public async Task<Result> RejectAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+
+        if (chapter.Status == ChapterStatus.Pending)
+        {
+            chapter.Status = ChapterStatus.Draft;
+            chapter.UpdatedAt = DateTime.UtcNow;
+            await repository.UpdateAsync(chapter, cancellationToken);
+        }
+        return Result.Success();
+    }
+
+    public async Task<Result> ReorderAsync(ReorderChaptersRequest request, Guid currentUserId, CancellationToken cancellationToken = default)
+    {
+        if (request.SeriesId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_SERIES_ID_REQUIRED", "SeriesId không hợp lệ."));
+        }
+
+        if (request.Chapters is null || request.Chapters.Count == 0)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_REORDER_EMPTY", "Danh sách sắp xếp không được để trống."));
+        }
+
+        var chapterIds = request.Chapters.Select(c => c.ChapterId).ToList();
+        if (chapterIds.Distinct().Count() != chapterIds.Count)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_REORDER_DUPLICATE_ID", "Danh sách chứa ID chương trùng lặp."));
+        }
+
+        var sortOrders = request.Chapters.Select(c => c.SortOrder).ToList();
+        if (sortOrders.Distinct().Count() != sortOrders.Count)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_SORT_ORDER_DUPLICATED", "Thứ tự các chương không được trùng nhau."));
+        }
+
+        if (sortOrders.Any(o => o <= 0))
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_SORT_ORDER_INVALID", "Thứ tự chương phải lớn hơn 0."));
+        }
+
+        var existingChapters = await repository.GetChaptersByIdsAsync(chapterIds, cancellationToken);
+        if (existingChapters.Count != chapterIds.Count)
+        {
+            return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Một số chương không tồn tại."));
+        }
+
+        if (existingChapters.Any(c => c.SeriesId != request.SeriesId))
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_SERIES_MISMATCH", "Một số chương không thuộc bộ truyện này."));
+        }
+
+        if (existingChapters.Any(c => c.AuthorId != currentUserId))
+        {
+            return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa các chương này."));
+        }
+
+        // Các chương không có trong request giữ nguyên thứ tự; thứ tự cuối cùng của cả series không được trùng.
+        var requested = request.Chapters.ToDictionary(c => c.ChapterId, c => c.SortOrder);
+        var seriesOrders = await repository.GetSortOrdersBySeriesAsync(request.SeriesId, cancellationToken);
+        var finalOrders = seriesOrders
+            .Select(c => requested.TryGetValue(c.ChapterId, out var sortOrder) ? sortOrder : c.SortOrder)
+            .ToList();
+        if (finalOrders.Distinct().Count() != finalOrders.Count)
+        {
+            return Result.Failure(Error.Validation(
+                "CHAPTERS_SORT_ORDER_DUPLICATED",
+                "Thứ tự mới trùng với chương khác trong bộ truyện. Hãy gửi đầy đủ các chương cần đổi thứ tự."));
+        }
+
+        var reorderedItems = request.Chapters.Select(c => (c.ChapterId, c.SortOrder)).ToList();
+        await repository.UpdateSortOrdersAsync(reorderedItems, cancellationToken);
+
+        return Result.Success();
     }
 }

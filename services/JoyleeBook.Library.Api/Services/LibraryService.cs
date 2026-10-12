@@ -8,6 +8,11 @@ namespace JoyleeBook.Library.Api.Services;
 
 public sealed class LibraryService : ILibraryService
 {
+    private const int MinStatisticsDays = 7;
+    private const int MaxStatisticsDays = 365;
+    private const int MaxUtcOffsetMinutes = 14 * 60;
+    private const int TopSeriesCount = 5;
+
     private readonly ILibraryRepository _repository;
     private readonly IChapterCatalogClient _chapterCatalogClient;
 
@@ -69,6 +74,104 @@ public sealed class LibraryService : ILibraryService
             .ToList();
 
         return Result<IReadOnlyList<CompletedChapterResponse>>.Success(responses);
+    }
+
+    public async Task<Result<ReadingStatisticsResponse>> GetStatisticsAsync(
+        Guid userId,
+        int days,
+        int utcOffsetMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Result<ReadingStatisticsResponse>.Failure(
+                Error.Validation("ReadingStatistics.InvalidRequest", "Yêu cầu không hợp lệ."));
+        }
+
+        if (days is < MinStatisticsDays or > MaxStatisticsDays
+            || utcOffsetMinutes is < -MaxUtcOffsetMinutes or > MaxUtcOffsetMinutes)
+        {
+            return Result<ReadingStatisticsResponse>.Failure(
+                Error.Validation(
+                    "ReadingStatistics.InvalidInput",
+                    $"Số ngày thống kê phải từ {MinStatisticsDays} đến {MaxStatisticsDays} và múi giờ phải hợp lệ."));
+        }
+
+        var progress = await _repository.GetByUserIdAsync(userId, cancellationToken);
+        var completed = await _repository.GetAllCompletedChaptersAsync(userId, cancellationToken);
+
+        var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
+        DateOnly ToLocalDate(DateTime utc) => DateOnly.FromDateTime(AsUtc(utc).Add(offset));
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.Add(offset));
+        var periodStart = today.AddDays(-(days - 1));
+
+        var completedPerDay = completed
+            .GroupBy(c => ToLocalDate(c.CompletedAt))
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        var dailyActivity = Enumerable.Range(0, days)
+            .Select(index => periodStart.AddDays(index))
+            .Select(date => new DailyReadingActivityResponse(date, completedPerDay.GetValueOrDefault(date)))
+            .ToList();
+
+        var topSeries = completed
+            .GroupBy(c => c.SeriesId)
+            .Select(group => new SeriesReadingSummaryResponse(
+                group.Key,
+                group.Count(),
+                AsUtc(group.Max(c => c.CompletedAt))))
+            .OrderByDescending(series => series.ChaptersCompleted)
+            .ThenByDescending(series => series.LastCompletedAtUtc)
+            .Take(TopSeriesCount)
+            .ToList();
+
+        var (currentStreak, longestStreak) = CalculateStreaks(completedPerDay.Keys, today);
+
+        var response = new ReadingStatisticsResponse(
+            SeriesStarted: progress.Count,
+            ChaptersCompleted: completed.Count,
+            PeriodDays: days,
+            ChaptersCompletedInPeriod: dailyActivity.Sum(day => day.ChaptersCompleted),
+            ActiveDaysInPeriod: dailyActivity.Count(day => day.ChaptersCompleted > 0),
+            CurrentStreakDays: currentStreak,
+            LongestStreakDays: longestStreak,
+            LastReadAtUtc: progress.Count == 0 ? null : AsUtc(progress.Max(p => p.LastReadAt)),
+            DailyActivity: dailyActivity,
+            TopSeries: topSeries);
+
+        return Result<ReadingStatisticsResponse>.Success(response);
+    }
+
+    /// <summary>
+    /// Chuỗi hiện tại vẫn được giữ nếu hôm nay chưa đọc nhưng hôm qua có đọc.
+    /// </summary>
+    private static (int Current, int Longest) CalculateStreaks(IEnumerable<DateOnly> activeDates, DateOnly today)
+    {
+        var dates = activeDates.Order().ToList();
+        if (dates.Count == 0)
+        {
+            return (0, 0);
+        }
+
+        var longest = 1;
+        var run = 1;
+        for (var index = 1; index < dates.Count; index++)
+        {
+            run = dates[index] == dates[index - 1].AddDays(1) ? run + 1 : 1;
+            longest = Math.Max(longest, run);
+        }
+
+        var activeSet = dates.ToHashSet();
+        var cursor = activeSet.Contains(today) ? today : today.AddDays(-1);
+        var current = 0;
+        while (activeSet.Contains(cursor))
+        {
+            current++;
+            cursor = cursor.AddDays(-1);
+        }
+
+        return (current, longest);
     }
 
     public async Task<Result<ReadingProgressResponse>> UpsertProgressAsync(Guid userId, UpsertReadingProgressRequest request, CancellationToken cancellationToken = default)
@@ -138,6 +241,10 @@ public sealed class LibraryService : ILibraryService
 
         return utc > now.AddMinutes(5) ? now : utc;
     }
+
+    // SQL Server trả DateTime với Kind = Unspecified; dữ liệu được lưu theo UTC.
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
     private static ReadingProgressResponse MapToResponse(Entities.Library entity) =>
         new(

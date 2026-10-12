@@ -42,6 +42,17 @@ public sealed class LibraryRepository : ILibraryRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Entities.CompletedChapter>> GetAllCompletedChaptersAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.CompletedChapters
+            .AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderBy(c => c.CompletedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Entities.Library> UpsertAsync(
         Entities.Library library,
         bool recordCompletion,

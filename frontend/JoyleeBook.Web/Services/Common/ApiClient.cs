@@ -59,10 +59,10 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
-        {
-            return HandleConnectionError<T>();
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<bool>> PostNoContentAsync(
@@ -96,9 +96,30 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
+    }
+
+    public async Task<ApiResponse<bool>> PutNoContentAsync(
+        string url,
+        object payload,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            request.Content = JsonContent.Create(payload);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
+                : await ReadErrorAsync<bool>(response, cancellationToken);
+        }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            return HandleConnectionError<T>();
+            return HandleConnectionError<bool>();
         }
     }
 
@@ -135,6 +156,7 @@ public sealed class ApiClient(
             return await ReadErrorAsync<T>(response, cancellationToken);
         }
 
+        // Endpoint không trả nội dung phải gọi qua các method *NoContentAsync.
         var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
         return data is null
             ? ApiResponse<T>.Fail(text["Api.InvalidResponse"], (int)response.StatusCode)
