@@ -45,11 +45,23 @@ public sealed class AuthenticationController(
     [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<SignInResponse>> SignInWithGoogle(
         GoogleSignInRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await authenticationService.SignInWithGoogleAsync(request, cancellationToken);
+        SignInResponse? response;
+        try
+        {
+            response = await authenticationService.SignInWithGoogleAsync(request, cancellationToken);
+        }
+        catch (GoogleSignInUnavailableException)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "Google sign-in is temporarily unavailable.");
+        }
+
         return response is null
             ? Unauthorized(new { message = "Google sign-in failed." })
             : Ok(response);

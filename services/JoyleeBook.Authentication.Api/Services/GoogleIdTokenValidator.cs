@@ -16,7 +16,7 @@ public sealed class GoogleIdTokenValidator(
         if (string.IsNullOrWhiteSpace(google.ClientId))
         {
             logger.LogWarning("Google sign-in was requested but GoogleAuthentication:ClientId is not configured.");
-            return null;
+            throw new GoogleSignInUnavailableException("Google sign-in is not configured.");
         }
 
         GoogleJsonWebSignature.Payload payload;
@@ -30,6 +30,13 @@ public sealed class GoogleIdTokenValidator(
         {
             logger.LogInformation("Rejected Google ID token: {Reason}", exception.Message);
             return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException
+                                          || !cancellationToken.IsCancellationRequested)
+        {
+            // Thường do không tải được chứng chỉ của Google; không để lộ thành lỗi 500.
+            logger.LogWarning(exception, "Could not validate the Google ID token.");
+            throw new GoogleSignInUnavailableException("Google sign-in is temporarily unavailable.", exception);
         }
 
         cancellationToken.ThrowIfCancellationRequested();

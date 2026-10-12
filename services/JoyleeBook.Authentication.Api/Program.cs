@@ -37,7 +37,7 @@ builder.Services.AddControllers()
         .Filter()
         .OrderBy()
         .Count()
-        .SetMaxTop(100)
+        .SetMaxTop(UserEdmModel.MaxPageSize)
         .AddRouteComponents(UserEdmModel.RoutePrefix, UserEdmModel.Build()));
 builder.Services.AddSignalR();
 builder.Services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlServer(connectionString));

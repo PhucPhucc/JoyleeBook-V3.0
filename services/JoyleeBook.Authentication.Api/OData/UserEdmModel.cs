@@ -8,6 +8,7 @@ public static class UserEdmModel
 {
     public const string RoutePrefix = "api/users/odata";
     public const string UsersEntitySet = "Users";
+    public const int MaxPageSize = 100;
 
     public static IEdmModel Build()
     {

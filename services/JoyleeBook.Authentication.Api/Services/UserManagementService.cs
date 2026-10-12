@@ -27,6 +27,12 @@ public sealed class UserManagementService(
             CreatedAtUtc = account.CreatedAtUtc
         });
 
+    public async Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken)
+    {
+        var stats = await userAccounts.GetStatsAsync(cancellationToken);
+        return new UserStatsResponse(stats.Total, stats.Active, stats.Banned, stats.Admins);
+    }
+
     public async Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var account = await userAccounts.FindByIdAsync(id, cancellationToken);

@@ -7,8 +7,8 @@ namespace JoyleeBook.Web.Services;
 
 public sealed class UserService(IApiClient apiClient) : IUserService
 {
-    public Task<ApiResponse<List<UserResponse>>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<List<UserResponse>>("/api/users", cancellationToken);
+    public Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<UserStatsResponse>("/api/users/stats", cancellationToken);
 
     private static readonly HashSet<string> SortableFields = ["Username", "Role", "IsActive", "CreatedAtUtc"];
 

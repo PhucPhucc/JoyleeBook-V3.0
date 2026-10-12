@@ -172,11 +172,10 @@ else
 }
 
 @code {
-    private sealed record UserStats(long Total, long Active, long Banned, long Admins);
-
     private MudTable<UserResponse>? _table;
-    private TableData<UserResponse> _lastPage = new() { Items = [], TotalItems = 0 };
-    private UserStats _stats = new(0, 0, 0, 0);
+    private static readonly TableData<UserResponse> EmptyPage = new() { Items = [], TotalItems = 0 };
+    private TableData<UserResponse> _lastPage = EmptyPage;
+    private UserStatsResponse _stats = new(0, 0, 0, 0);
     private CancellationTokenSource? _load;
     private bool _loading = true;
     private bool _disposed;
@@ -198,7 +197,6 @@ else
         }
     }
 
-    // The overview cards use $top=0&$count=true so only the counts travel over the wire.
     private async Task LoadOverviewAsync()
     {
         _load?.Cancel();
@@ -211,33 +209,24 @@ else
 
         try
         {
-            var responses = await Task.WhenAll(
-                CountAsync(new UserQuery { Top = 0 }, request.Token),
-                CountAsync(new UserQuery { Top = 0, IsActive = true }, request.Token),
-                CountAsync(new UserQuery { Top = 0, IsActive = false }, request.Token),
-                CountAsync(new UserQuery { Top = 0, Role = UserRoles.Admin }, request.Token));
+            var response = await UserService.GetStatsAsync(request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
-            var failed = responses.FirstOrDefault(response => !response.IsSuccess);
-            if (failed is null)
+            if (response.IsSuccess && response.Data is not null)
             {
-                _stats = new UserStats(
-                    responses[0].Data?.Count ?? 0,
-                    responses[1].Data?.Count ?? 0,
-                    responses[2].Data?.Count ?? 0,
-                    responses[3].Data?.Count ?? 0);
+                _stats = response.Data;
             }
-            else if (failed.StatusCode == StatusCodes.Status401Unauthorized)
+            else if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await NavigateToLoginAsync();
             }
-            else if (failed.StatusCode == StatusCodes.Status403Forbidden)
+            else if (response.StatusCode == StatusCodes.Status403Forbidden)
             {
                 Navigation.NavigateTo("/series", replace: true);
             }
             else
             {
-                _error = failed.ErrorMessage ?? T["Common.TryAgainLater"];
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -250,9 +239,6 @@ else
             }
         }
     }
-
-    private Task<ApiResponse<ODataPage<UserResponse>>> CountAsync(UserQuery query, CancellationToken cancellationToken) =>
-        UserService.QueryAsync(query, cancellationToken);
 
     private async Task<TableData<UserResponse>> LoadPageAsync(TableState state, CancellationToken cancellationToken)
     {
@@ -292,10 +278,15 @@ else
             {
                 await NavigateToLoginAsync();
             }
-            else if (response.StatusCode < StatusCodes.Status500InternalServerError)
+            else
             {
                 Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
             }
+
+            // Không giữ hàng của bộ lọc trước, tránh Admin thao tác nhầm người dưới bộ lọc mới.
+            _matchCount = 0;
+            _lastPage = EmptyPage;
+            StateHasChanged();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

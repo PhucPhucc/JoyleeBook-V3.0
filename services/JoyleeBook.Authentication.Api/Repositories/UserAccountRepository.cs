@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
+using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -15,6 +16,18 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
             .ToListAsync(cancellationToken);
 
     public IQueryable<UserAccount> Query() => database.UserAccounts.AsNoTracking();
+
+    // Một truy vấn đếm cả bốn chỉ số cho thẻ tổng quan của trang quản trị.
+    public async Task<UserAccountStats> GetStatsAsync(CancellationToken cancellationToken) =>
+        await database.UserAccounts
+            .GroupBy(_ => 1)
+            .Select(accounts => new UserAccountStats(
+                accounts.Count(),
+                accounts.Count(account => account.IsActive),
+                accounts.Count(account => !account.IsActive),
+                accounts.Count(account => account.Role == UserRoles.Admin)))
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? new UserAccountStats(0, 0, 0, 0);
 
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);

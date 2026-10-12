@@ -16,8 +16,8 @@ public sealed class UsersODataController(IUserManagementService userManagement) 
     // Example: GET /api/users/odata/Users?$filter=Role eq 'Author'&$orderby=CreatedAtUtc desc&$top=10&$count=true
     [HttpGet(UserEdmModel.UsersEntitySet)]
     [EnableQuery(
-        MaxTop = 100,
-        PageSize = 100,
+        MaxTop = UserEdmModel.MaxPageSize,
+        PageSize = UserEdmModel.MaxPageSize,
         AllowedQueryOptions = AllowedQueryOptions.Filter
             | AllowedQueryOptions.OrderBy
             | AllowedQueryOptions.Top

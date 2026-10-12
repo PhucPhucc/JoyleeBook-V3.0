@@ -2,11 +2,14 @@ using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Repositories.Interfaces;
 
+public sealed record UserAccountStats(int Total, int Active, int Banned, int Admins);
+
 public interface IUserAccountRepository
 {
     Task<IReadOnlyList<UserAccount>> GetAllAsync(CancellationToken cancellationToken);
 
     IQueryable<UserAccount> Query();
+    Task<UserAccountStats> GetStatsAsync(CancellationToken cancellationToken);
 
     Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 
