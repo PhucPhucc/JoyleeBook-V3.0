@@ -9,6 +9,16 @@ public enum ChangePasswordError
     InvalidCurrentPassword
 }
 
+public enum BecomeAuthorError
+{
+    None,
+    NotFound,
+    NotEligible,
+    OutdatedTerms
+}
+
+public sealed record BecomeAuthorResult(SignInResponse? Token, BecomeAuthorError Error);
+
 public interface IProfileService
 {
     Task<ProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken);
@@ -20,5 +30,15 @@ public interface IProfileService
         string currentJwtId,
         DateTimeOffset currentTokenExpiresAtUtc,
         ChangePasswordRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Nâng Reader thành Author khi chấp nhận điều khoản hiện hành, thu hồi token cũ và cấp token mới mang role Author.
+    /// </summary>
+    Task<BecomeAuthorResult> BecomeAuthorAsync(
+        Guid userId,
+        string currentJwtId,
+        DateTimeOffset currentTokenExpiresAtUtc,
+        BecomeAuthorRequest request,
         CancellationToken cancellationToken);
 }

@@ -16,4 +16,6 @@ public sealed class UserAccount
     public string? AvatarUrl { get; set; }
     public string? Email { get; set; }
     public DateTimeOffset? UpdatedAtUtc { get; set; }
+    public string? AuthorTermsVersion { get; set; }
+    public DateTimeOffset? AuthorTermsAcceptedAtUtc { get; set; }
 }

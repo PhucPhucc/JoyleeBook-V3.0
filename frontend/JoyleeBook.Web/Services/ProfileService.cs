@@ -1,5 +1,5 @@
 using JoyleeBook.Web.Interfaces;
-using JoyleeBook.Web.Models.AuthorApplication;
+using JoyleeBook.Web.Models.Authentication;
 using JoyleeBook.Web.Models.Common;
 using JoyleeBook.Web.Models.Profile;
 using JoyleeBook.Web.Services.Common;
@@ -21,12 +21,8 @@ public sealed class ProfileService(IApiClient apiClient) : IProfileService
         CancellationToken cancellationToken = default) =>
         apiClient.PutNoContentAsync("/api/auth/me/password", request, cancellationToken);
 
-    public Task<ApiResponse<AuthorApplicationResponse>> GetAuthorApplicationAsync(
+    public Task<ApiResponse<SignInResponse>> BecomeAuthorAsync(
+        BecomeAuthorRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<AuthorApplicationResponse>("/api/auth/me/author-application", cancellationToken);
-
-    public Task<ApiResponse<AuthorApplicationResponse>> SubmitAuthorApplicationAsync(
-        SubmitAuthorApplicationRequest request,
-        CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<AuthorApplicationResponse>("/api/auth/me/author-application", request, cancellationToken);
+        apiClient.PostAsync<SignInResponse>("/api/auth/me/become-author", request, cancellationToken);
 }

@@ -19,8 +19,7 @@
 .profile-author__icon { display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: var(--jl-radius-md); background: var(--jl-color-bg-brand-subtle); color: var(--jl-color-icon-brand); }
 .profile-author__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--jl-space-3); }
 .profile-author__body p { max-width: 65ch; margin: var(--jl-space-2) 0 0; color: var(--jl-color-text-secondary); }
-.profile-author__note { margin: var(--jl-space-3) 0 0; padding: var(--jl-space-3) var(--jl-space-4); border-left: 3px solid var(--jl-color-border-strong); border-radius: var(--jl-radius-sm); background: var(--jl-color-bg-surface-subtle); white-space: pre-line; overflow-wrap: anywhere; }
-.profile-author__note span { display: block; margin-bottom: var(--jl-space-1); color: var(--jl-color-text-secondary); font-size: var(--jl-type-caption-size); }
+.profile-author__body .profile-author__meta { color: var(--jl-color-text-muted); font-size: var(--jl-type-caption-size); }
 .profile-author__actions { display: flex; flex-wrap: wrap; gap: var(--jl-space-2); margin-top: var(--jl-space-4); }
 
 @media (max-width: 959px) {

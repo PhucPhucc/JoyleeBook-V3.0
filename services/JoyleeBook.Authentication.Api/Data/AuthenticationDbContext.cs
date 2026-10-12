@@ -7,7 +7,6 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
-    public DbSet<AuthorApplication> AuthorApplications => Set<AuthorApplication>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,28 +23,8 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
         user.Property(account => account.Bio).HasMaxLength(500);
         user.Property(account => account.AvatarUrl).HasMaxLength(500);
         user.Property(account => account.Email).HasMaxLength(256);
+        user.Property(account => account.AuthorTermsVersion).HasMaxLength(32);
         user.HasIndex(account => account.NormalizedUsername).IsUnique();
-
-        var application = modelBuilder.Entity<AuthorApplication>();
-        application.ToTable("AuthorApplications", table => table.HasCheckConstraint(
-            "CK_AuthorApplications_Status",
-            $"[Status] IN (N'{AuthorApplicationStatuses.Pending}', N'{AuthorApplicationStatuses.Approved}', N'{AuthorApplicationStatuses.Rejected}')"));
-        application.HasKey(item => item.Id);
-        application.Property(item => item.Message).HasMaxLength(500);
-        // Concurrency token: a review only succeeds while the row still has the status that was read.
-        application.Property(item => item.Status).HasMaxLength(32).IsRequired().IsConcurrencyToken();
-        application.Property(item => item.ReviewNote).HasMaxLength(500);
-        application.HasIndex(item => new { item.Status, item.SubmittedAtUtc });
-        // Each account may only have one application waiting for review.
-        application.HasIndex(item => item.UserAccountId)
-            .IsUnique()
-            .HasFilter($"[Status] = N'{AuthorApplicationStatuses.Pending}'")
-            .HasDatabaseName("IX_AuthorApplications_UserAccountId_Pending");
-        application.HasIndex(item => new { item.UserAccountId, item.SubmittedAtUtc });
-        application.HasOne(item => item.UserAccount)
-            .WithMany()
-            .HasForeignKey(item => item.UserAccountId)
-            .OnDelete(DeleteBehavior.Cascade);
 
         var revokedToken = modelBuilder.Entity<RevokedAccessToken>();
         revokedToken.ToTable("RevokedAccessTokens");

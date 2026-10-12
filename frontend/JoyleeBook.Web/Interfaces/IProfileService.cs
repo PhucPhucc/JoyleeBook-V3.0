@@ -1,4 +1,4 @@
-using JoyleeBook.Web.Models.AuthorApplication;
+using JoyleeBook.Web.Models.Authentication;
 using JoyleeBook.Web.Models.Common;
 using JoyleeBook.Web.Models.Profile;
 
@@ -16,9 +16,7 @@ public interface IProfileService
         ChangePasswordRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<ApiResponse<AuthorApplicationResponse>> GetAuthorApplicationAsync(CancellationToken cancellationToken = default);
-
-    Task<ApiResponse<AuthorApplicationResponse>> SubmitAuthorApplicationAsync(
-        SubmitAuthorApplicationRequest request,
+    Task<ApiResponse<SignInResponse>> BecomeAuthorAsync(
+        BecomeAuthorRequest request,
         CancellationToken cancellationToken = default);
 }

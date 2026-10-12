@@ -10,9 +10,7 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/auth/me")]
-public sealed class ProfileController(
-    IProfileService profileService,
-    IAuthorApplicationService authorApplicationService) : ControllerBase
+public sealed class ProfileController(IProfileService profileService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<ProfileResponse>(StatusCodes.Status200OK)]
@@ -75,44 +73,38 @@ public sealed class ProfileController(
         };
     }
 
-    [HttpGet("author-application")]
-    [ProducesResponseType<AuthorApplicationResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<AuthorApplicationResponse>> GetAuthorApplication(CancellationToken cancellationToken)
-    {
-        if (!TryGetCurrentUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
-        var response = await authorApplicationService.GetMineAsync(userId, cancellationToken);
-        return response is null
-            ? NotFound(new { message = "No author application has been submitted." })
-            : Ok(response);
-    }
-
-    [HttpPost("author-application")]
-    [ProducesResponseType<AuthorApplicationResponse>(StatusCodes.Status201Created)]
+    [HttpPost("become-author")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AuthorApplicationResponse>> SubmitAuthorApplication(
-        SubmitAuthorApplicationRequest request,
+    public async Task<ActionResult<SignInResponse>> BecomeAuthor(
+        BecomeAuthorRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetCurrentUserId(out var userId))
+        var jwtId = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+        var expiresAtValue = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+        if (!TryGetCurrentUserId(out var userId)
+            || string.IsNullOrWhiteSpace(jwtId)
+            || !long.TryParse(expiresAtValue, out var expiresAtUnixSeconds))
         {
             return Unauthorized();
         }
 
-        var result = await authorApplicationService.SubmitAsync(userId, request, cancellationToken);
+        var result = await profileService.BecomeAuthorAsync(
+            userId,
+            jwtId,
+            DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
+            request,
+            cancellationToken);
         return result.Error switch
         {
-            AuthorApplicationError.None => CreatedAtAction(nameof(GetAuthorApplication), null, result.Value),
-            AuthorApplicationError.NotEligible => StatusCode(
+            BecomeAuthorError.None => Ok(result.Token),
+            BecomeAuthorError.NotEligible => StatusCode(
                 StatusCodes.Status403Forbidden,
-                new { message = "Only active readers can apply to become an author." }),
-            AuthorApplicationError.AlreadyPending => Conflict(new { message = "An author application is already waiting for review." }),
+                new { message = "Only active readers can become authors." }),
+            BecomeAuthorError.OutdatedTerms => Conflict(new { message = "The author terms have changed. Reload and review the latest version." }),
             _ => Unauthorized()
         };
     }

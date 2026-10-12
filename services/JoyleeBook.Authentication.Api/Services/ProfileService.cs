@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using JoyleeBook.Authentication.Api.Authorization;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -10,6 +11,7 @@ public sealed class ProfileService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
     ITokenRevocationService tokenRevocationService,
+    IJwtTokenService jwtTokenService,
     TimeProvider timeProvider) : IProfileService
 {
     public async Task<ProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
@@ -69,6 +71,42 @@ public sealed class ProfileService(
         return ChangePasswordError.None;
     }
 
+    public async Task<BecomeAuthorResult> BecomeAuthorAsync(
+        Guid userId,
+        string currentJwtId,
+        DateTimeOffset currentTokenExpiresAtUtc,
+        BecomeAuthorRequest request,
+        CancellationToken cancellationToken)
+    {
+        var account = await userAccounts.FindByIdAsync(userId, cancellationToken);
+        if (account is null)
+        {
+            return new BecomeAuthorResult(null, BecomeAuthorError.NotFound);
+        }
+
+        if (!account.IsActive || account.Role != UserRoles.Reader)
+        {
+            return new BecomeAuthorResult(null, BecomeAuthorError.NotEligible);
+        }
+
+        // Chỉ chấp nhận phiên bản điều khoản mà người dùng thực sự đã đọc.
+        if (!string.Equals(request.TermsVersion.Trim(), AuthorTerms.CurrentVersion, StringComparison.Ordinal))
+        {
+            return new BecomeAuthorResult(null, BecomeAuthorError.OutdatedTerms);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        account.Role = UserRoles.Author;
+        account.AuthorTermsVersion = AuthorTerms.CurrentVersion;
+        account.AuthorTermsAcceptedAtUtc = now;
+        account.UpdatedAtUtc = now;
+        await userAccounts.UpdateAsync(account, cancellationToken);
+
+        // Token cũ mang role Reader sẽ bị Gateway từ chối; thu hồi và cấp token mới ngay.
+        await tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
+        return new BecomeAuthorResult(jwtTokenService.CreateAccessToken(account), BecomeAuthorError.None);
+    }
+
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -81,5 +119,6 @@ public sealed class ProfileService(
         account.AvatarUrl,
         account.Email,
         account.CreatedAtUtc,
-        account.UpdatedAtUtc);
+        account.UpdatedAtUtc,
+        account.AuthorTermsAcceptedAtUtc);
 }

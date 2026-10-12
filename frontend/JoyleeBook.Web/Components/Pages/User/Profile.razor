@@ -7,7 +7,6 @@
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
-@using JoyleeBook.Web.Models.AuthorApplication
 @using JoyleeBook.Web.Models.Library
 @using JoyleeBook.Web.Models.Profile
 
@@ -133,51 +132,33 @@
                 </div>
                 <div class="profile-author__body">
                     <div class="profile-author__title">
-                        <h2 id="profile-author-title">@T["AuthorApplication.Heading"]</h2>
-                        @if (_application is not null)
+                        <h2 id="profile-author-title">@T["AuthorTerms.Heading"]</h2>
+                        @if (_profile.Role == UserRoles.Author)
                         {
-                            <JoyleeStatusBadge Tone="@StatusTone(_application.Status)" Icon="@StatusIcon(_application.Status)">
-                                @StatusLabel(_application.Status)
-                            </JoyleeStatusBadge>
+                            <JoyleeStatusBadge Tone="success" Icon="@Icons.Material.Outlined.CheckCircle">@T["Role.Author"]</JoyleeStatusBadge>
                         }
                     </div>
 
                     @if (_profile.Role == UserRoles.Author)
                     {
-                        <p>@T["AuthorApplication.AlreadyAuthor"]</p>
+                        <p>@T["AuthorTerms.AlreadyAuthor"]</p>
+                        @if (_profile.AuthorTermsAcceptedAtUtc is { } acceptedAt)
+                        {
+                            <p class="profile-author__meta">@T.Format("AuthorTerms.AcceptedAt", ToBrowserTime(acceptedAt).ToString("g"))</p>
+                        }
                         <div class="profile-author__actions">
                             <JoyleeButton Href="/studio/series" StartIcon="@Icons.Material.Outlined.EditNote">
-                                @T["AuthorApplication.OpenStudio"]
+                                @T["AuthorTerms.OpenStudio"]
                             </JoyleeButton>
                         </div>
                     }
-                    else if (_application?.Status == AuthorApplicationStatuses.Pending)
-                    {
-                        <p>@T.Format("AuthorApplication.PendingDescription", ToBrowserTime(_application.SubmittedAtUtc).ToString("g"))</p>
-                    }
                     else
                     {
-                        @if (_application?.Status == AuthorApplicationStatuses.Rejected)
-                        {
-                            <p>@T.Format("AuthorApplication.RejectedDescription", (_application.ReviewedAtUtc is { } reviewedAt ? ToBrowserTime(reviewedAt).ToString("g") : null) ?? string.Empty)</p>
-                            @if (!string.IsNullOrWhiteSpace(_application.ReviewNote))
-                            {
-                                <blockquote class="profile-author__note">
-                                    <span>@T["AuthorApplication.ReviewNote"]</span>
-                                    @_application.ReviewNote
-                                </blockquote>
-                            }
-                        }
-                        else
-                        {
-                            <p>@T["AuthorApplication.Description"]</p>
-                        }
+                        <p>@T["AuthorTerms.ProfileDescription"]</p>
                         <div class="profile-author__actions">
-                            <JoyleeButton OnClick="OpenApplicationDialogAsync"
-                                          StartIcon="@Icons.Material.Outlined.Send">
-                                @(_application?.Status == AuthorApplicationStatuses.Rejected
-                                    ? T["AuthorApplication.ApplyAgain"]
-                                    : T["AuthorApplication.Apply"])
+                            <JoyleeButton OnClick="OpenAuthorTermsAsync"
+                                          StartIcon="@Icons.Material.Outlined.HistoryEdu">
+                                @T["AuthorTerms.Apply"]
                             </JoyleeButton>
                         </div>
                     }
@@ -189,7 +170,6 @@
 
 @code {
     private ProfileResponse? _profile;
-    private AuthorApplicationResponse? _application;
     private ReadingStatisticsResponse? _statistics;
     private bool _ready;
     private bool _loading;
@@ -250,15 +230,12 @@
         try
         {
             _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
-            var profileTask = ProfileService.GetAsync(request.Token);
-            var applicationTask = ProfileService.GetAuthorApplicationAsync(request.Token);
-            await Task.WhenAll(profileTask, applicationTask);
+            var profileResponse = await ProfileService.GetAsync(request.Token);
             if (request.IsCancellationRequested || _disposed)
             {
                 return;
             }
 
-            var profileResponse = await profileTask;
             if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await HandleExpiredSessionAsync();
@@ -272,8 +249,6 @@
             }
 
             _profile = profileResponse.Data;
-            var applicationResponse = await applicationTask;
-            _application = applicationResponse.IsSuccess ? applicationResponse.Data : null;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
         finally
@@ -327,19 +302,18 @@
     // Blazor Server chạy trên máy chủ nên dùng múi giờ trình duyệt thay cho ToLocalTime().
     private DateTime ToBrowserTime(DateTimeOffset utc) => utc.UtcDateTime.AddMinutes(_utcOffsetMinutes);
 
-    private async Task OpenApplicationDialogAsync()
+    private async Task OpenAuthorTermsAsync()
     {
         var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
-        var dialog = await DialogService.ShowAsync<AuthorApplicationDialog>(T["AuthorApplication.DialogTitle"], options);
+        var dialog = await DialogService.ShowAsync<AuthorTermsDialog>(T["AuthorTerms.DialogTitle"], options);
         var result = await dialog.Result;
-        if (result is null || result.Canceled || result.Data is not AuthorApplicationResponse application)
+        if (result is null || result.Canceled)
         {
             return;
         }
 
-        _application = application;
-        Snackbar.Add(T["AuthorApplication.Submitted"], Severity.Success);
-        StateHasChanged();
+        // Phiên mới mang role Author phát SessionChanged nên trang tự tải lại hồ sơ.
+        Snackbar.Add(T["AuthorTerms.Success"], Severity.Success);
     }
 
     private async Task HandleExpiredSessionAsync()
@@ -367,27 +341,6 @@
         UserRoles.Censor => "warning",
         UserRoles.Author => "brand",
         _ => "neutral"
-    };
-
-    private string StatusLabel(string status) => status switch
-    {
-        AuthorApplicationStatuses.Pending => T["AuthorApplication.Status.Pending"],
-        AuthorApplicationStatuses.Approved => T["AuthorApplication.Status.Approved"],
-        _ => T["AuthorApplication.Status.Rejected"]
-    };
-
-    private static string StatusTone(string status) => status switch
-    {
-        AuthorApplicationStatuses.Pending => "warning",
-        AuthorApplicationStatuses.Approved => "success",
-        _ => "danger"
-    };
-
-    private static string StatusIcon(string status) => status switch
-    {
-        AuthorApplicationStatuses.Pending => Icons.Material.Outlined.HourglassTop,
-        AuthorApplicationStatuses.Approved => Icons.Material.Outlined.CheckCircle,
-        _ => Icons.Material.Outlined.Cancel
     };
 
     public void Dispose()
