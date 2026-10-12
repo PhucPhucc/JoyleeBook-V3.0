@@ -1,0 +1,4 @@
+.jl-stat-card { display: grid; grid-template-columns: var(--jl-size-icon-l) minmax(0, 1fr); align-content: start; gap: var(--jl-space-2) var(--jl-space-3); min-height: 116px; padding: var(--jl-space-5); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
+.jl-stat-card__label { align-self: center; color: var(--jl-color-text-secondary); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); }
+.jl-stat-card__value { grid-column: 1 / -1; color: var(--jl-color-text-primary); font-size: var(--jl-type-h2-size); line-height: var(--jl-type-h2-leading); font-variant-numeric: tabular-nums; }
+.jl-stat-card__hint { grid-column: 1 / -1; color: var(--jl-color-text-muted); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); }

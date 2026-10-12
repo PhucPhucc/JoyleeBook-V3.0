@@ -85,6 +85,24 @@ public sealed class AuthenticationService(
         return response;
     }
 
+    public async Task<bool> ApplySessionAsync(
+        SignInResponse response,
+        CancellationToken cancellationToken = default)
+    {
+        if (_session is null
+            || JwtClaimReader.TryReadUserId(response.AccessToken) is null
+            || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.AccessToken)))
+        {
+            return false;
+        }
+
+        _session = new BrowserAuthSession(response.AccessToken, _session.Username, response.ExpiresAtUtc);
+        _initialized = true;
+        await sessionStore.SetAsync(_session, cancellationToken);
+        SessionChanged?.Invoke();
+        return true;
+    }
+
     public async Task<ApiResponse<SignInResponse>> SignUpAsync(
         SignUpRequest request,
         CancellationToken cancellationToken = default)

@@ -2,7 +2,6 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
-@inject ISnackbar Snackbar
 
 <AppProviders />
 
@@ -31,10 +30,7 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeri
             <a class="studio-public-link" href="/series">@T["Navigation.Reader"]</a>
             <ThemePicker />
             <LanguagePicker />
-            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="@T["Studio.Account"]">
-                <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
-                <MudMenuItem OnClick="SignOutAsync">@T["Auth.SignOut"]</MudMenuItem>
-            </MudMenu>
+            <AccountMenu />
         </MudAppBar>
 
         <MudDrawer @bind-Open="_drawerOpen"
@@ -129,18 +125,6 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageSeri
     }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
-
-    private async Task SignOutAsync()
-    {
-        var response = await AuthenticationService.SignOutAsync();
-        if (response.IsSuccess)
-        {
-            Navigation.NavigateTo("/login?returnUrl=%2Fstudio%2Fseries");
-            return;
-        }
-
-        Snackbar.Add(T["Auth.SignOut.ErrorShort"], Severity.Error);
-    }
 
     private void HandleSessionChanged()
     {

@@ -102,6 +102,27 @@ public sealed class ApiClient(
         }
     }
 
+    public async Task<ApiResponse<bool>> PutNoContentAsync(
+        string url,
+        object payload,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            request.Content = JsonContent.Create(payload);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
+                : await ReadErrorAsync<bool>(response, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return HandleConnectionError<bool>();
+        }
+    }
+
     public async Task<ApiResponse<bool>> DeleteAsync(string url, CancellationToken cancellationToken = default)
     {
         try
