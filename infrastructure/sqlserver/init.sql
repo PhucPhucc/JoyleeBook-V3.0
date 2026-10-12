@@ -99,3 +99,20 @@ IF USER_ID(N'joyleebook_series') IS NULL
 IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_series') <> 1
     ALTER ROLE [db_owner] ADD MEMBER [joyleebook_series];
 GO
+
+USE [master];
+GO
+IF DB_ID(N'UserDb') IS NULL CREATE DATABASE [UserDb];
+GO
+IF SUSER_ID(N'joyleebook_user') IS NULL
+    CREATE LOGIN [joyleebook_user] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_user', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_user] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
+GO
+USE [UserDb];
+GO
+IF USER_ID(N'joyleebook_user') IS NULL
+    CREATE USER [joyleebook_user] FOR LOGIN [joyleebook_user];
+IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_user') <> 1
+    ALTER ROLE [db_owner] ADD MEMBER [joyleebook_user];
+GO

@@ -73,10 +73,13 @@
                         <dt><MudIcon Icon="@Icons.Material.Outlined.Email" Size="Size.Small" aria-hidden="true" />@T["Profile.Email"]</dt>
                         <dd>@(string.IsNullOrWhiteSpace(_profile.Email) ? T["Profile.NotProvided"] : _profile.Email)</dd>
                     </div>
-                    <div>
-                        <dt><MudIcon Icon="@Icons.Material.Outlined.CalendarMonth" Size="Size.Small" aria-hidden="true" />@T["Profile.JoinedAt"]</dt>
-                        <dd>@ToBrowserTime(_profile.CreatedAtUtc).ToString("d")</dd>
-                    </div>
+                    @if (_account is not null)
+                    {
+                        <div>
+                            <dt><MudIcon Icon="@Icons.Material.Outlined.CalendarMonth" Size="Size.Small" aria-hidden="true" />@T["Profile.JoinedAt"]</dt>
+                            <dd>@ToBrowserTime(_account.CreatedAtUtc).ToString("d")</dd>
+                        </div>
+                    }
                 </dl>
             </div>
         </section>
@@ -142,7 +145,7 @@
                     @if (_profile.Role == UserRoles.Author)
                     {
                         <p>@T["AuthorTerms.AlreadyAuthor"]</p>
-                        @if (_profile.AuthorTermsAcceptedAtUtc is { } acceptedAt)
+                        @if (_account?.AuthorTermsAcceptedAtUtc is { } acceptedAt)
                         {
                             <p class="profile-author__meta">@T.Format("AuthorTerms.AcceptedAt", ToBrowserTime(acceptedAt).ToString("g"))</p>
                         }
@@ -170,6 +173,8 @@
 
 @code {
     private ProfileResponse? _profile;
+    // Thông tin tài khoản thuộc Authentication; lỗi tải chỉ ẩn các dòng liên quan.
+    private AccountResponse? _account;
     private ReadingStatisticsResponse? _statistics;
     private bool _ready;
     private bool _loading;
@@ -230,13 +235,19 @@
         try
         {
             _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
-            var profileResponse = await ProfileService.GetAsync(request.Token);
+            // Hồ sơ (User API) và tài khoản (Authentication) là hai service; frontend gọi song song qua Gateway.
+            var profileTask = ProfileService.GetAsync(request.Token);
+            var accountTask = ProfileService.GetAccountAsync(request.Token);
+            await Task.WhenAll(profileTask, accountTask);
+            var profileResponse = profileTask.Result;
+            var accountResponse = accountTask.Result;
             if (request.IsCancellationRequested || _disposed)
             {
                 return;
             }
 
-            if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized)
+            if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized
+                || accountResponse.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await HandleExpiredSessionAsync();
                 return;
@@ -249,6 +260,7 @@
             }
 
             _profile = profileResponse.Data;
+            _account = accountResponse.IsSuccess ? accountResponse.Data : null;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
         finally

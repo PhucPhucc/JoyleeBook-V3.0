@@ -8,6 +8,4 @@ public sealed record ProfileResponse(
     string? Bio,
     string? AvatarUrl,
     string? Email,
-    DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? UpdatedAtUtc,
-    DateTimeOffset? AuthorTermsAcceptedAtUtc);
+    DateTimeOffset? UpdatedAtUtc);

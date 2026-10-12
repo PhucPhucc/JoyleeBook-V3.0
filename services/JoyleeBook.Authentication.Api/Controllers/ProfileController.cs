@@ -8,39 +8,25 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Controllers;
 
+/// <summary>
+/// Thao tác tài khoản của chính người dùng (xem thông tin tài khoản, đổi mật khẩu, đăng ký tác giả). Xem/sửa hồ sơ thuộc User API (<c>/api/profiles/me</c>).
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/auth/me")]
 public sealed class ProfileController(IProfileService profileService) : ControllerBase
 {
-    [HttpGet]
-    [ProducesResponseType<ProfileResponse>(StatusCodes.Status200OK)]
+    [HttpGet("account")]
+    [ProducesResponseType<AccountResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ProfileResponse>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<AccountResponse>> GetAccount(CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var userId))
         {
             return Unauthorized();
         }
 
-        var response = await profileService.GetAsync(userId, cancellationToken);
-        return response is null ? Unauthorized() : Ok(response);
-    }
-
-    [HttpPut]
-    [ProducesResponseType<ProfileResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<ProfileResponse>> Update(
-        UpdateProfileRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetCurrentUserId(out var userId))
-        {
-            return Unauthorized();
-        }
-
-        var response = await profileService.UpdateAsync(userId, request, cancellationToken);
+        var response = await profileService.GetAccountAsync(userId, cancellationToken);
         return response is null ? Unauthorized() : Ok(response);
     }
 
