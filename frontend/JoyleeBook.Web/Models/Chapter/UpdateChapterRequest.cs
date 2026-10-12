@@ -5,7 +5,7 @@ namespace JoyleeBook.Web.Models.Chapter;
 public class UpdateChapterRequest
 {
     [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterTitleRequired))]
-    [StringLength(255, MinimumLength = 1, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterTitleLength))]
+    [StringLength(200, MinimumLength = 1, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterTitleLength))]
     public string Title { get; set; } = string.Empty;
 
     [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ChapterContentRequired))]

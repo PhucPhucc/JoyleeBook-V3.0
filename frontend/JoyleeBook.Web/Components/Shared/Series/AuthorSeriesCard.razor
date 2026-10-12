@@ -50,9 +50,11 @@
                               StartIcon="@Icons.Material.Outlined.Visibility">
                     @T["Common.ViewDetails"]
                 </JoyleeButton>
-                <MudTooltip Text="@T["Studio.ChapterManagementComingSoon"]">
-                    <span><MudButton Disabled="true" Size="Size.Small" StartIcon="@Icons.Material.Outlined.EditNote">@T["Studio.ManageChapters"]</MudButton></span>
-                </MudTooltip>
+                <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
+                              Size="Size.Small"
+                              StartIcon="@Icons.Material.Outlined.EditNote">
+                    Quản lý chương
+                </JoyleeButton>
             </div>
         </div>
     </div>
