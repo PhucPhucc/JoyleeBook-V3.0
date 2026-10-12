@@ -120,6 +120,16 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        var items = await dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.DeletedAt == null)
+            .Select(c => new { c.Id, c.SortOrder })
+            .ToListAsync(cancellationToken);
+        return items.Select(c => (c.Id, c.SortOrder)).ToList();
+    }
+
     public async Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default)
     {
         var ids = reorderedItems.Select(x => x.ChapterId).ToList();

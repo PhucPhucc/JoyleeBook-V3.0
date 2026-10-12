@@ -37,7 +37,7 @@ Authentication phát JWT, quản lý tài khoản và token bị thu hồi. Gate
 
 Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ của nó; đây là hành vi source đang có, chưa được thay đổi trong đợt dọn tài liệu/demo này.
 
-Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
+Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `moderation` (Admin/Censor) áp dụng cho PUT `/api/chapters/{id}/approve` và `/reject`, Chapters API cũng kiểm tra role này; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in và đọc Series đã xuất bản là public; sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
 
 Gateway, Community và Notification dùng chung `GatewayTrust:Key` để kiểm tra trust qua `X-Gateway-Key`. Compose lấy giá trị từ `GATEWAY_TRUST_KEY`; khóa này khác JWT signing key, không cần cho migration jobs. Gateway xóa khóa do caller gửi và chỉ gắn khóa thật cho hai cluster Community/Notification. Hai API kiểm tra khóa trước khi đọc X-User-Id/Role, không xác thực JWT người dùng lần nữa. Các service còn lại chưa được bổ sung kiểm tra trust trong đợt này.
 

@@ -12,6 +12,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
 {
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
+    // Chỉ kiểm duyệt viên và quản trị viên được duyệt hoặc từ chối chương chờ xuất bản.
+    private const string ModeratorRoles = "Admin,Censor";
 
     [HttpGet]
     public async Task<ActionResult<PagedResponse<ChapterSummaryResponse>>> GetBySeries(
@@ -85,7 +87,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
 
     [HttpPut("reorder")]
     [Authorize]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -98,10 +101,6 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var result = await chapterService.ReorderAsync(request, currentUserId, cancellationToken);
-        if (result.IsSuccess)
-        {
-            return Ok(new { success = true });
-        }
         return HandleResult(result);
     }
 
@@ -149,10 +148,11 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     }
 
     [HttpPut("{chapterId:guid}/approve")]
-    [Authorize]
+    [Authorize(Roles = ModeratorRoles)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Approve(Guid chapterId, CancellationToken cancellationToken)
     {
@@ -161,10 +161,11 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     }
 
     [HttpPut("{chapterId:guid}/reject")]
-    [Authorize]
+    [Authorize(Roles = ModeratorRoles)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Reject(Guid chapterId, CancellationToken cancellationToken)
     {

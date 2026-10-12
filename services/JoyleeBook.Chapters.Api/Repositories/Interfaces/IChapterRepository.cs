@@ -22,5 +22,6 @@ public interface IChapterRepository
     Task<bool> ExistsSortOrderAsync(Guid seriesId, int sortOrder, Guid? excludeChapterId = null, CancellationToken cancellationToken = default);
     Task<int> GetNextSortOrderAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Chapter>> GetChaptersByIdsAsync(IEnumerable<Guid> chapterIds, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default);
 }

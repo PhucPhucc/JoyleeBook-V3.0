@@ -127,7 +127,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         if (chapter.AuthorId != currentUserId)
         {
             return Result<ChapterDetailResponse>.Failure(
-                Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
+                Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
         }
 
         if (request.SortOrder <= 0)
@@ -170,7 +170,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
 
         if (chapter.AuthorId != currentUserId)
         {
-            return Result.Failure(Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
+            return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
         }
 
         chapter.DeletedAt = DateTime.UtcNow;
@@ -183,7 +183,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
-        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
         if (chapter.Status == ChapterStatus.Draft)
         {
@@ -198,7 +198,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
-        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
         if (chapter.Status == ChapterStatus.Pending || chapter.Status == ChapterStatus.Published)
         {
@@ -280,7 +280,20 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
 
         if (existingChapters.Any(c => c.AuthorId != currentUserId))
         {
-            return Result.Failure(Error.Validation("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa các chương này."));
+            return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa các chương này."));
+        }
+
+        // Các chương không có trong request giữ nguyên thứ tự; thứ tự cuối cùng của cả series không được trùng.
+        var requested = request.Chapters.ToDictionary(c => c.ChapterId, c => c.SortOrder);
+        var seriesOrders = await repository.GetSortOrdersBySeriesAsync(request.SeriesId, cancellationToken);
+        var finalOrders = seriesOrders
+            .Select(c => requested.TryGetValue(c.ChapterId, out var sortOrder) ? sortOrder : c.SortOrder)
+            .ToList();
+        if (finalOrders.Distinct().Count() != finalOrders.Count)
+        {
+            return Result.Failure(Error.Validation(
+                "CHAPTERS_SORT_ORDER_DUPLICATED",
+                "Thứ tự mới trùng với chương khác trong bộ truyện. Hãy gửi đầy đủ các chương cần đổi thứ tự."));
         }
 
         var reorderedItems = request.Chapters.Select(c => (c.ChapterId, c.SortOrder)).ToList();

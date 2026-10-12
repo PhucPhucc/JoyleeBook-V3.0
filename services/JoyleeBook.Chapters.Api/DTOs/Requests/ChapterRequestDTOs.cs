@@ -5,7 +5,7 @@ namespace JoyleeBook.Chapters.Api.DTOs.Requests;
 public sealed record CreateChapterRequest(
     Guid SeriesId,
 
-    [Required, StringLength(255, MinimumLength = 1)]
+    [Required, StringLength(200, MinimumLength = 1)]
     string Title,
 
     [Required]
@@ -17,7 +17,7 @@ public sealed record CreateChapterRequest(
 );
 
 public sealed record UpdateChapterRequest(
-    [Required, StringLength(255, MinimumLength = 1)]
+    [Required, StringLength(200, MinimumLength = 1)]
     string Title,
 
     [Required]

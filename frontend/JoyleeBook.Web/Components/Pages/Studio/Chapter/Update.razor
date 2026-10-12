@@ -109,7 +109,7 @@
         if (response.IsSuccess && response.Data != null)
         {
             request.Title = response.Data.Title;
-            request.Content = response.Data.Content;
+            request.Content = response.Data.Content ?? string.Empty;
             request.SortOrder = response.Data.SortOrder;
             request.PublishedAt = response.Data.PublishedAt;
         }

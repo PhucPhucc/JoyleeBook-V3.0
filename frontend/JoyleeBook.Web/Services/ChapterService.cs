@@ -72,14 +72,14 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<bool>($"/api/chapters/{id}/publish", new { }, cancellationToken);
+        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/publish", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> UnpublishAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<bool>($"/api/chapters/{id}/unpublish", new { }, cancellationToken);
+        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/unpublish", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
@@ -93,6 +93,6 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         ReorderChaptersRequest request,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<bool>("/api/chapters/reorder", request, cancellationToken);
+        return await apiClient.PutNoContentAsync("/api/chapters/reorder", request, cancellationToken);
     }
 }

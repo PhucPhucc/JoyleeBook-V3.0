@@ -1,9 +1,10 @@
 @page "/studio/series/{SeriesId:guid}/chapters"
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
 @inject IChapterService ChapterService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
-@using JoyleeBook.Web.Models.Chapter
 
 <PageTitle>Quản lý chương — Joyleebook Studio</PageTitle>
 
@@ -54,13 +55,21 @@
         </div>
     }
 
+    @{ var visibleItems = FilteredItems(); }
     @if (_loading)
     {
         <div class="d-flex justify-center my-8">
             <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
         </div>
     }
-    else if (_filteredItems.Count == 0)
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="Không tải được danh sách chương"
+                        Description="@_error"
+                        OnRetry="LoadChaptersAsync" />
+    }
+    else if (visibleItems.Count == 0)
     {
         <MudAlert Severity="Severity.Info" Class="my-4">
             @(string.IsNullOrWhiteSpace(_searchString) ? "Chưa có chương nào trong bộ truyện này." : "Không tìm thấy chương phù hợp với từ khóa tìm kiếm.")
@@ -80,10 +89,10 @@
                 </tr>
             </thead>
             <tbody>
-                @for (int i = 0; i < _filteredItems.Count; i++)
+                @for (int i = 0; i < visibleItems.Count; i++)
                 {
                     var index = i;
-                    var chapter = _filteredItems[i];
+                    var chapter = visibleItems[i];
                     var isDragged = _draggedIndex == index;
                     var isDropTarget = _dropTargetIndex == index;
                     var rowClass = $"chapter-drag-row {(isDragged ? "is-dragging" : "")} {(isDropTarget ? "is-drag-over" : "")}";
@@ -107,7 +116,7 @@
                                 </MudTooltip>
                                 <MudTooltip Text="Di chuyển xuống">
                                     <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
-                                                   Disabled="@(index == _filteredItems.Count - 1 || !string.IsNullOrWhiteSpace(_searchString))"
+                                                   Disabled="@(index == visibleItems.Count - 1 || !string.IsNullOrWhiteSpace(_searchString))"
                                                    OnClick="@(() => MoveDown(index))" />
                                 </MudTooltip>
                             </div>
@@ -181,53 +190,108 @@
     private bool _loading = true;
     private bool _hasOrderChanges = false;
     private bool _isSavingOrder = false;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    // API giới hạn 100 chương/trang; tải hết các trang để quản lý và sắp xếp được toàn bộ series.
+    private const int LoadPageSize = 100;
 
     private int? _draggedIndex;
     private int? _dropTargetIndex;
 
-    private List<ChapterSummaryResponse> _filteredItems
+    // Tính một lần cho mỗi lượt render (markup gán vào biến cục bộ) thay vì lọc lại ở mỗi dòng.
+    private List<ChapterSummaryResponse> FilteredItems()
     {
-        get
+        if (string.IsNullOrWhiteSpace(_searchString))
         {
-            if (string.IsNullOrWhiteSpace(_searchString))
-            {
-                return _items;
-            }
-
-            var trimmed = _searchString.Trim();
-            return _items.Where(c => c.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
-                                     || c.SortOrder.ToString().Contains(trimmed)).ToList();
+            return _items;
         }
+
+        var trimmed = _searchString.Trim();
+        return _items.Where(c => c.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+                                 || c.SortOrder.ToString().Contains(trimmed)).ToList();
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Phiên đăng nhập đọc qua JS interop nên chỉ tải dữ liệu sau lượt render đầu (không chạy khi prerender).
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (!AuthenticationService.IsSignedIn)
+        {
+            await NavigateToLoginAsync();
+            return;
+        }
+
         await LoadChaptersAsync();
     }
 
     private async Task LoadChaptersAsync()
     {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
         _loading = true;
+        _error = null;
         _hasOrderChanges = false;
+        await InvokeAsync(StateHasChanged);
+
         try
         {
-            var response = await ChapterService.GetAuthorPageBySeriesAsync(SeriesId, pageSize: 100);
-            if (response.IsSuccess && response.Data != null)
+            var loaded = new List<ChapterSummaryResponse>();
+            var page = 1;
+            int totalPages;
+            do
             {
-                _items = response.Data.Items.OrderBy(c => c.SortOrder).ThenBy(c => c.CreatedAt).ToList();
-                _originalItems = _items.Select(x => x with { }).ToList();
-            }
-            else
-            {
-                _items = new();
-                _originalItems = new();
-            }
+                var response = await ChapterService.GetAuthorPageBySeriesAsync(
+                    SeriesId, page: page, pageSize: LoadPageSize, cancellationToken: request.Token);
+                if (_disposed || request.IsCancellationRequested) return;
+
+                if (response.StatusCode == StatusCodes.Status401Unauthorized)
+                {
+                    await NavigateToLoginAsync();
+                    return;
+                }
+
+                if (!response.IsSuccess || response.Data is null)
+                {
+                    _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+                    return;
+                }
+
+                loaded.AddRange(response.Data.Items);
+                totalPages = response.Data.TotalPages;
+                page++;
+            } while (page <= totalPages);
+
+            _items = loaded.OrderBy(c => c.SortOrder).ThenBy(c => c.CreatedAt).ToList();
+            _originalItems = _items.Select(x => x with { }).ToList();
         }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
         {
-            _loading = false;
-            StateHasChanged();
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
+    }
+
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        var returnUrl = Uri.EscapeDataString($"/studio/series/{SeriesId}/chapters");
+        Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
     }
 
     private void OnSearchChanged(string text)

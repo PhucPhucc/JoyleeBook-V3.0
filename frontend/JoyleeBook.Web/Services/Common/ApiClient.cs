@@ -1,5 +1,4 @@
-using System.Net;
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Web.Interfaces;
@@ -61,16 +60,9 @@ public sealed class ApiClient(
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
         catch (HttpRequestException) { return HandleConnectionError<T>(); }
-        catch (JsonException)
-        {
-            if (typeof(T) == typeof(bool))
-            {
-                return ApiResponse<T>.Success((T)(object)true, 200);
-            }
-            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502);
-        }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<bool>> PostNoContentAsync(
@@ -105,16 +97,9 @@ public sealed class ApiClient(
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
         catch (HttpRequestException) { return HandleConnectionError<T>(); }
-        catch (JsonException)
-        {
-            if (typeof(T) == typeof(bool))
-            {
-                return ApiResponse<T>.Success((T)(object)true, 200);
-            }
-            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502);
-        }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<bool>> PutNoContentAsync(
@@ -171,40 +156,11 @@ public sealed class ApiClient(
             return await ReadErrorAsync<T>(response, cancellationToken);
         }
 
-        if (response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
-        {
-            if (typeof(T) == typeof(bool))
-            {
-                return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
-            }
-
-            return ApiResponse<T>.Success(default!, (int)response.StatusCode);
-        }
-
-        try
-        {
-            var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
-            if (data is null)
-            {
-                if (typeof(T) == typeof(bool))
-                {
-                    return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
-                }
-
-                return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode);
-            }
-
-            return ApiResponse<T>.Success(data, (int)response.StatusCode);
-        }
-        catch (JsonException)
-        {
-            if (typeof(T) == typeof(bool))
-            {
-                return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
-            }
-
-            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode);
-        }
+        // Endpoint không trả nội dung phải gọi qua các method *NoContentAsync.
+        var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+        return data is null
+            ? ApiResponse<T>.Fail(text["Api.InvalidResponse"], (int)response.StatusCode)
+            : ApiResponse<T>.Success(data, (int)response.StatusCode);
     }
 
     private async Task<ApiResponse<T>> ReadErrorAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
