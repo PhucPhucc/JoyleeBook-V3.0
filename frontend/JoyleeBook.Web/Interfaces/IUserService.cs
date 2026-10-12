@@ -5,7 +5,8 @@ namespace JoyleeBook.Web.Interfaces;
 
 public interface IUserService
 {
-    Task<ApiResponse<List<UserResponse>>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default);
+    Task<ApiResponse<ODataPage<UserResponse>>> QueryAsync(UserQuery query, CancellationToken cancellationToken = default);
     Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ApiResponse<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken = default);
     Task<ApiResponse<UserResponse>> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken cancellationToken = default);

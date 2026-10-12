@@ -75,13 +75,33 @@ public sealed class AuthenticationService(
                 StatusCodes.Status502BadGateway);
         }
 
-        _session = new BrowserAuthSession(
-            response.Data.AccessToken,
-            request.Username.Trim(),
-            response.Data.ExpiresAtUtc);
-        _initialized = true;
-        await sessionStore.SetAsync(_session, cancellationToken);
-        SessionChanged?.Invoke();
+        await StoreSessionAsync(response.Data, request.Username.Trim(), cancellationToken);
+        return response;
+    }
+
+    public async Task<ApiResponse<SignInResponse>> SignInWithGoogleAsync(
+        string idToken,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await apiClient.PostAsync<SignInResponse>(
+            "/api/auth/google",
+            new { idToken },
+            cancellationToken);
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            return response;
+        }
+
+        var username = JwtClaimReader.TryReadUsername(response.Data.AccessToken);
+        if (!HasValidIdentity(response.Data.AccessToken) || string.IsNullOrWhiteSpace(username))
+        {
+            return ApiResponse<SignInResponse>.Fail(
+                text["Auth.Session.InvalidIdentity"],
+                StatusCodes.Status502BadGateway);
+        }
+
+        await StoreSessionAsync(response.Data, username, cancellationToken);
         return response;
     }
 
@@ -89,17 +109,12 @@ public sealed class AuthenticationService(
         SignInResponse response,
         CancellationToken cancellationToken = default)
     {
-        if (_session is null
-            || JwtClaimReader.TryReadUserId(response.AccessToken) is null
-            || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.AccessToken)))
+        if (_session is null || !HasValidIdentity(response.AccessToken))
         {
             return false;
         }
 
-        _session = new BrowserAuthSession(response.AccessToken, _session.Username, response.ExpiresAtUtc);
-        _initialized = true;
-        await sessionStore.SetAsync(_session, cancellationToken);
-        SessionChanged?.Invoke();
+        await StoreSessionAsync(response, _session.Username, cancellationToken);
         return true;
     }
 
@@ -117,21 +132,14 @@ public sealed class AuthenticationService(
             return response;
         }
 
-        if (JwtClaimReader.TryReadUserId(response.Data.AccessToken) is null
-            || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken)))
+        if (!HasValidIdentity(response.Data.AccessToken))
         {
             return ApiResponse<SignInResponse>.Fail(
                 text["Auth.Session.InvalidIdentity"],
                 StatusCodes.Status502BadGateway);
         }
 
-        _session = new BrowserAuthSession(
-            response.Data.AccessToken,
-            request.Username.Trim(),
-            response.Data.ExpiresAtUtc);
-        _initialized = true;
-        await sessionStore.SetAsync(_session, cancellationToken);
-        SessionChanged?.Invoke();
+        await StoreSessionAsync(response.Data, request.Username.Trim(), cancellationToken);
         return response;
     }
 
@@ -162,6 +170,21 @@ public sealed class AuthenticationService(
         _session = null;
         _initialized = true;
         await sessionStore.ClearAsync(cancellationToken);
+        SessionChanged?.Invoke();
+    }
+
+    private static bool HasValidIdentity(string accessToken) =>
+        JwtClaimReader.TryReadUserId(accessToken) is not null
+        && UserRoles.IsKnown(JwtClaimReader.TryReadRole(accessToken));
+
+    private async Task StoreSessionAsync(
+        SignInResponse response,
+        string username,
+        CancellationToken cancellationToken)
+    {
+        _session = new BrowserAuthSession(response.AccessToken, username, response.ExpiresAtUtc);
+        _initialized = true;
+        await sessionStore.SetAsync(_session, cancellationToken);
         SessionChanged?.Invoke();
     }
 }

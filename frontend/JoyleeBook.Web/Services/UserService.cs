@@ -7,8 +7,54 @@ namespace JoyleeBook.Web.Services;
 
 public sealed class UserService(IApiClient apiClient) : IUserService
 {
-    public Task<ApiResponse<List<UserResponse>>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<List<UserResponse>>("/api/users", cancellationToken);
+    public Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<UserStatsResponse>("/api/users/stats", cancellationToken);
+
+    private static readonly HashSet<string> SortableFields = ["Username", "Role", "IsActive", "CreatedAtUtc"];
+
+    public Task<ApiResponse<ODataPage<UserResponse>>> QueryAsync(
+        UserQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var filters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            filters.Add($"contains(tolower(Username),'{ODataLiteral(query.Search.Trim().ToLowerInvariant())}')");
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Role))
+        {
+            filters.Add($"Role eq '{ODataLiteral(query.Role)}'");
+        }
+
+        if (query.IsActive is { } isActive)
+        {
+            filters.Add($"IsActive eq {(isActive ? "true" : "false")}");
+        }
+
+        var options = new List<string> { "$count=true", $"$top={Math.Max(query.Top, 0)}" };
+        if (query.Skip > 0)
+        {
+            options.Add($"$skip={query.Skip}");
+        }
+
+        if (filters.Count > 0)
+        {
+            options.Add("$filter=" + Uri.EscapeDataString(string.Join(" and ", filters)));
+        }
+
+        if (query.OrderBy is not null && SortableFields.Contains(query.OrderBy))
+        {
+            options.Add("$orderby=" + Uri.EscapeDataString(query.Descending ? $"{query.OrderBy} desc" : query.OrderBy));
+        }
+
+        return apiClient.GetAuthorizedAsync<ODataPage<UserResponse>>(
+            "/api/users/odata/Users?" + string.Join('&', options),
+            cancellationToken);
+    }
+
+    // OData string literals escape a single quote by doubling it.
+    private static string ODataLiteral(string value) => value.Replace("'", "''");
 
     public Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         apiClient.GetAuthorizedAsync<UserResponse>($"/api/users/{id}", cancellationToken);

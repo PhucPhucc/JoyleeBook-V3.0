@@ -21,19 +21,27 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Frontend gọi Gateway từ máy chủ Blazor nên giới hạn theo endpoint thay vì theo IP.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
-        (httpContext.Request.Path.Equals("/api/auth/sign-up", StringComparison.OrdinalIgnoreCase)
-         || httpContext.Request.Path.Equals("/api/auth/sign-up/", StringComparison.OrdinalIgnoreCase))
-            ? RateLimitPartition.GetFixedWindowLimiter(
-                "sign-up-global",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 30,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                })
-            : RateLimitPartition.GetNoLimiter("unlimited"));
+        IsPath(httpContext.Request.Path, "/api/auth/sign-up")
+            ? CreateFixedWindow("sign-up-global", permitLimit: 30)
+            // Google sign-in cũng tự tạo tài khoản mới nên cần giới hạn riêng.
+            : IsPath(httpContext.Request.Path, "/api/auth/google")
+                ? CreateFixedWindow("google-sign-in-global", permitLimit: 60)
+                : RateLimitPartition.GetNoLimiter("unlimited"));
+
+    static bool IsPath(PathString path, string route) =>
+        path.Equals(route, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(route + "/", StringComparison.OrdinalIgnoreCase);
+
+    static RateLimitPartition<string> CreateFixedWindow(string key, int permitLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
 });
 
 // Cấu hình JWT Bearer Authentication cho Gateway

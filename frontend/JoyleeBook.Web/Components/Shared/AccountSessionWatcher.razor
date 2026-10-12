@@ -1,0 +1,45 @@
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IAccountSessionMonitor SessionMonitor
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@code {
+    protected override void OnInitialized()
+    {
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+        SessionMonitor.ForcedLogout += HandleForcedLogout;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        await SessionMonitor.SyncAsync();
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(() => SessionMonitor.SyncAsync());
+
+    // Raised on a SignalR thread: hand off to the circuit and return so the hub connection is never blocked.
+    private void HandleForcedLogout(string reason) => _ = InvokeAsync(async () =>
+    {
+        if (!AuthenticationService.IsSignedIn) return;
+
+        await AuthenticationService.ClearSessionAsync();
+        Snackbar.Add(reason switch
+        {
+            "banned" => T["Auth.ForceLogout.Banned"],
+            "deleted" => T["Auth.ForceLogout.Deleted"],
+            "role-changed" => T["Auth.ForceLogout.RoleChanged"],
+            _ => T["Auth.ForceLogout.Generic"]
+        }, Severity.Warning, options => options.RequireInteraction = true);
+        Navigation.NavigateTo("/login", replace: true);
+    });
+
+    public void Dispose()
+    {
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        SessionMonitor.ForcedLogout -= HandleForcedLogout;
+    }
+}

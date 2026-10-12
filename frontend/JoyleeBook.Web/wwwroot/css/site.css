@@ -451,6 +451,36 @@ h1[tabindex="-1"]:focus {
     animation: spin 700ms linear infinite;
 }
 
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+    color: var(--ink-muted);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--line);
+}
+
+.auth-google {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 16px;
+}
+
+.auth-google--busy {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
 .auth-note {
     margin: 24px 0 0;
     padding-top: 20px;
