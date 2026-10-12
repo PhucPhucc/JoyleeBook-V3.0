@@ -12,4 +12,5 @@ public class Chapter
     public DateTime UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
+    public ChapterStatus Status { get; set; } = ChapterStatus.Pending;
 }

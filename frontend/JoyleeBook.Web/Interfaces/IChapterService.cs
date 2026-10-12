@@ -18,11 +18,13 @@ public interface IChapterService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Lấy danh sách chương chưa xuất bản của một bộ truyện, có phân trang.
-    /// GET /api/chapters/drafts?seriesId={seriesId}&page={page}&pageSize={pageSize}
+    /// Lấy danh sách chương của tác giả (bao gồm nháp, chờ duyệt, xuất bản).
+    /// GET /api/chapters?seriesId={seriesId}
     /// </summary>
-    Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetDraftsPageBySeriesAsync(
+    Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetAuthorPageBySeriesAsync(
         Guid seriesId,
+        string? search = null,
+        bool sortDescending = false,
         int page = 1,
         int pageSize = 20,
         CancellationToken cancellationToken = default);
@@ -58,11 +60,22 @@ public interface IChapterService
     /// </summary>
     Task<ApiResponse<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<ApiResponse<bool>> PublishAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ApiResponse<bool>> UnpublishAsync(Guid id, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Lấy chi tiết nội dung một chương để đọc.
     /// GET /api/chapters/{chapterId}
     /// </summary>
     Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
         Guid chapterId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Thay đổi thứ tự sắp xếp các chương của bộ truyện.
+    /// PUT /api/chapters/reorder
+    /// </summary>
+    Task<ApiResponse<bool>> ReorderAsync(
+        ReorderChaptersRequest request,
         CancellationToken cancellationToken = default);
 }

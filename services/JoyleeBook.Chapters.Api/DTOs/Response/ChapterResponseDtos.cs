@@ -1,3 +1,5 @@
+using JoyleeBook.Chapters.Api.Entities;
+
 namespace JoyleeBook.Chapters.Api.DTOs.Response;
 
 public sealed record PagedResponse<T>(
@@ -10,10 +12,12 @@ public sealed record PagedResponse<T>(
 
 public sealed record ChapterSummaryResponse(
     Guid Id, Guid SeriesId, Guid AuthorId, int SortOrder, string Title,
+    ChapterStatus Status,
     DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt
 );
 
 public sealed record ChapterDetailResponse(
     Guid Id, Guid SeriesId, Guid AuthorId, string Title, string Content, int SortOrder, int TotalChapters,
+    ChapterStatus Status,
     DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt
 );

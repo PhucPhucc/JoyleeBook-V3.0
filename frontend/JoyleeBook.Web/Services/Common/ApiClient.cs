@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Web.Interfaces;
@@ -59,9 +60,16 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException)
         {
-            return HandleConnectionError<T>();
+            if (typeof(T) == typeof(bool))
+            {
+                return ApiResponse<T>.Success((T)(object)true, 200);
+            }
+            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502);
         }
     }
 
@@ -96,9 +104,16 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException)
         {
-            return HandleConnectionError<T>();
+            if (typeof(T) == typeof(bool))
+            {
+                return ApiResponse<T>.Success((T)(object)true, 200);
+            }
+            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502);
         }
     }
 
@@ -156,10 +171,40 @@ public sealed class ApiClient(
             return await ReadErrorAsync<T>(response, cancellationToken);
         }
 
-        var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
-        return data is null
-            ? ApiResponse<T>.Fail(text["Api.InvalidResponse"], (int)response.StatusCode)
-            : ApiResponse<T>.Success(data, (int)response.StatusCode);
+        if (response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
+        {
+            if (typeof(T) == typeof(bool))
+            {
+                return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
+            }
+
+            return ApiResponse<T>.Success(default!, (int)response.StatusCode);
+        }
+
+        try
+        {
+            var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
+            if (data is null)
+            {
+                if (typeof(T) == typeof(bool))
+                {
+                    return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
+                }
+
+                return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode);
+            }
+
+            return ApiResponse<T>.Success(data, (int)response.StatusCode);
+        }
+        catch (JsonException)
+        {
+            if (typeof(T) == typeof(bool))
+            {
+                return ApiResponse<T>.Success((T)(object)true, (int)response.StatusCode);
+            }
+
+            return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode);
+        }
     }
 
     private async Task<ApiResponse<T>> ReadErrorAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
@@ -32,8 +32,10 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
             pageSize = DefaultPageSize;
         }
 
-        var result = await chapterService.GetPublishedPageBySeriesAsync(
-            seriesId, search, sortDescending, page, pageSize, cancellationToken);
+        Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
+
+        var result = await chapterService.GetPageBySeriesAsync(
+            seriesId, userId, search, sortDescending, page, pageSize, cancellationToken);
 
         return HandleResult(result);
     }
@@ -41,7 +43,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     [HttpGet("{chapterId:guid}")]
     public async Task<ActionResult<ChapterDetailResponse>> GetById(Guid chapterId, CancellationToken cancellationToken = default)
     {
-        var result = await chapterService.GetChapterDetailByIdAsync(chapterId, cancellationToken);
+        Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
+        var result = await chapterService.GetChapterDetailByIdAsync(chapterId, userId, cancellationToken);
 
         return HandleResult(result);
     }
@@ -60,6 +63,113 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
 
         var result = await chapterService.CreateAsync(request, currentUserId, cancellationToken);
         return HandleCreatedResult(result, $"/api/chapters/{result.Value?.Id}");
+    }
+
+    [HttpPut("{chapterId:guid}")]
+    [Authorize]
+    [ProducesResponseType(typeof(ChapterDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChapterDetailResponse>> Update(
+        Guid chapterId, [FromBody] UpdateChapterRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.UpdateAsync(chapterId, request, currentUserId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("reorder")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Reorder(
+        [FromBody] ReorderChaptersRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.ReorderAsync(request, currentUserId, cancellationToken);
+        if (result.IsSuccess)
+        {
+            return Ok(new { success = true });
+        }
+        return HandleResult(result);
+    }
+
+    [HttpDelete("{chapterId:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Delete(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await chapterService.DeleteAsync(chapterId, currentUserId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/publish")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Publish(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
+        var result = await chapterService.PublishAsync(chapterId, currentUserId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/unpublish")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Unpublish(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
+        var result = await chapterService.UnpublishAsync(chapterId, currentUserId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/approve")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Approve(Guid chapterId, CancellationToken cancellationToken)
+    {
+        var result = await chapterService.ApproveAsync(chapterId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/reject")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Reject(Guid chapterId, CancellationToken cancellationToken)
+    {
+        var result = await chapterService.RejectAsync(chapterId, cancellationToken);
+        return HandleResult(result);
     }
 
     private bool TryGetCurrentUserId(out Guid currentUserId)

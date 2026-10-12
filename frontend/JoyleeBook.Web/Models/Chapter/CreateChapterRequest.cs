@@ -18,5 +18,4 @@ public class CreateChapterRequest
 
     public DateTime? PublishedAt { get; set; }
 
-    public bool PublishImmediately { get; set; } = true;
 }
