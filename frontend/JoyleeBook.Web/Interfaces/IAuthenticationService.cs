@@ -21,6 +21,9 @@ public interface IAuthenticationService
     Task<ApiResponse<SignInResponse>> SignInAsync(
         SignInRequest request,
         CancellationToken cancellationToken = default);
+    Task<ApiResponse<SignInResponse>> SignInWithGoogleAsync(
+        string idToken,
+        CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default);
     Task ClearSessionAsync(CancellationToken cancellationToken = default);
 }

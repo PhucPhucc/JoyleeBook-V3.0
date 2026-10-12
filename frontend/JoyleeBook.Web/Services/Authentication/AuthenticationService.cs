@@ -85,6 +85,40 @@ public sealed class AuthenticationService(
         return response;
     }
 
+    public async Task<ApiResponse<SignInResponse>> SignInWithGoogleAsync(
+        string idToken,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await apiClient.PostAsync<SignInResponse>(
+            "/api/auth/google",
+            new { idToken },
+            cancellationToken);
+
+        if (!response.IsSuccess || response.Data is null)
+        {
+            return response;
+        }
+
+        var username = JwtClaimReader.TryReadUsername(response.Data.AccessToken);
+        if (JwtClaimReader.TryReadUserId(response.Data.AccessToken) is null
+            || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken))
+            || string.IsNullOrWhiteSpace(username))
+        {
+            return ApiResponse<SignInResponse>.Fail(
+                text["Auth.Session.InvalidIdentity"],
+                StatusCodes.Status502BadGateway);
+        }
+
+        _session = new BrowserAuthSession(
+            response.Data.AccessToken,
+            username,
+            response.Data.ExpiresAtUtc);
+        _initialized = true;
+        await sessionStore.SetAsync(_session, cancellationToken);
+        SessionChanged?.Invoke();
+        return response;
+    }
+
     public async Task<ApiResponse<SignInResponse>> SignUpAsync(
         SignUpRequest request,
         CancellationToken cancellationToken = default)

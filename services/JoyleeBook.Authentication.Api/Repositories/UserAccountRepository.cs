@@ -26,6 +26,13 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
             account => account.NormalizedUsername == normalizedUsername,
             cancellationToken);
 
+    public Task<UserAccount?> FindByGoogleSubjectAsync(
+        string googleSubject,
+        CancellationToken cancellationToken) =>
+        database.UserAccounts.SingleOrDefaultAsync(
+            account => account.GoogleSubject == googleSubject,
+            cancellationToken);
+
     public async Task<bool> CreateAsync(
         UserAccount account,
         CancellationToken cancellationToken)

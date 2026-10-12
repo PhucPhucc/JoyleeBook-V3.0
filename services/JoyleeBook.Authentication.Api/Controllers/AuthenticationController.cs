@@ -41,6 +41,20 @@ public sealed class AuthenticationController(
             : Ok(response);
     }
 
+    [HttpPost("google")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<SignInResponse>> SignInWithGoogle(
+        GoogleSignInRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await authenticationService.SignInWithGoogleAsync(request, cancellationToken);
+        return response is null
+            ? Unauthorized(new { message = "Google sign-in failed." })
+            : Ok(response);
+    }
+
     [Authorize]
     [HttpPost("sign-out")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -6,6 +6,7 @@ namespace JoyleeBook.Web.Services.Authentication;
 internal static class JwtClaimReader
 {
     private const string RoleClaimType = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
+    private const string NameClaimType = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name";
 
     public static Guid? TryReadUserId(string accessToken)
     {
@@ -36,6 +37,25 @@ internal static class JwtClaimReader
                 || document.RootElement.TryGetProperty("role", out role))
             {
                 return role.GetString();
+            }
+
+            return null;
+        }
+    }
+
+    public static string? TryReadUsername(string accessToken)
+    {
+        if (!TryReadPayload(accessToken, out var document))
+        {
+            return null;
+        }
+
+        using (document)
+        {
+            if (document.RootElement.TryGetProperty("unique_name", out var username)
+                || document.RootElement.TryGetProperty(NameClaimType, out username))
+            {
+                return username.GetString();
             }
 
             return null;

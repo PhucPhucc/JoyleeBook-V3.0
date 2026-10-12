@@ -14,6 +14,10 @@ public interface IUserAccountRepository
         string normalizedUsername,
         CancellationToken cancellationToken);
 
+    Task<UserAccount?> FindByGoogleSubjectAsync(
+        string googleSubject,
+        CancellationToken cancellationToken);
+
     Task<bool> CreateAsync(
         UserAccount account,
         CancellationToken cancellationToken);
