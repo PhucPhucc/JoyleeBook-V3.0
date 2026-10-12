@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using JoyleeBook.SeriesService.Api.Data;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
+using JoyleeBook.SeriesService.Api.Entities;
 
 namespace JoyleeBook.SeriesService.Api.Repositories;
 
@@ -19,6 +20,8 @@ public class SeriesRepository : ISeriesRepository
         return await _dbContext.Series
             .AsNoTracking()
             .Where(s => !s.IsDeleted && (!publishedOnly || s.IsPublish))
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -28,6 +31,8 @@ public class SeriesRepository : ISeriesRepository
         return await _dbContext.Series
             .AsNoTracking()
             .Where(s => s.AuthorId == authorId && !s.IsDeleted)
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(cancellationToken);
     }
@@ -35,6 +40,8 @@ public class SeriesRepository : ISeriesRepository
     public async Task<Series?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return await _dbContext.Series
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
     }
 
@@ -42,13 +49,51 @@ public class SeriesRepository : ISeriesRepository
     {
         _dbContext.Series.Add(series);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (series.SeriesGenres.Count > 0)
+        {
+            await _dbContext.Entry(series)
+                .Collection(s => s.SeriesGenres)
+                .Query()
+                .Include(sg => sg.Genre)
+                .LoadAsync(cancellationToken);
+        }
+
         return series;
     }
 
-    public async Task<Series> UpdateAsync(Series series, CancellationToken cancellationToken)
+    public async Task<Series> UpdateAsync(Series series, IEnumerable<Guid>? newGenreIds, CancellationToken cancellationToken)
     {
+        if (newGenreIds != null)
+        {
+            var targetIds = newGenreIds.Distinct().ToHashSet();
+            var currentIds = series.SeriesGenres.Select(sg => sg.GenreId).ToHashSet();
+
+            var toRemove = series.SeriesGenres.Where(sg => !targetIds.Contains(sg.GenreId)).ToList();
+            foreach (var item in toRemove)
+            {
+                series.SeriesGenres.Remove(item);
+            }
+
+            var toAdd = targetIds.Where(gid => !currentIds.Contains(gid));
+            foreach (var gid in toAdd)
+            {
+                series.SeriesGenres.Add(new SeriesGenre { SeriesId = series.Id, GenreId = gid });
+            }
+        }
+
         _dbContext.Series.Update(series);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (series.SeriesGenres.Count > 0)
+        {
+            await _dbContext.Entry(series)
+                .Collection(s => s.SeriesGenres)
+                .Query()
+                .Include(sg => sg.Genre)
+                .LoadAsync(cancellationToken);
+        }
+
         return series;
     }
 

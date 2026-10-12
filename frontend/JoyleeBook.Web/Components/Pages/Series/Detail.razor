@@ -12,9 +12,9 @@
 @using JoyleeBook.Web.Models.Rating
 @using JoyleeBook.Web.Interfaces
 
-<PageTitle>@(_series is null ? "Chi tiết bộ truyện" : _series.Title) — JoyleeBook</PageTitle>
+<PageTitle>@(_series is null ? T["Series.Detail.Title"] : _series.Title) — JoyleeBook</PageTitle>
 
-<MudBreadcrumbs Items="_items"></MudBreadcrumbs>
+<MudBreadcrumbs Items="BreadcrumbItems"></MudBreadcrumbs>
 
 @if (_loading)
 {
@@ -22,13 +22,13 @@
 }
 else if (_notFound)
 {
-    <JoyleeFeedback Title="Không tìm thấy bộ truyện" Description="Bộ truyện không tồn tại hoặc đã được xóa.">
-        <JoyleeButton Href="/series" Variant="Variant.Outlined">Về danh sách</JoyleeButton>
+    <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.Detail.NotFoundDescription"]">
+        <JoyleeButton Href="/series" Variant="Variant.Outlined">@T["Series.BackToList"]</JoyleeButton>
     </JoyleeFeedback>
 }
 else if (_error is not null)
 {
-    <JoyleeFeedback Error="true" Title="Chưa thể tải thông tin" Description="@_error" OnRetry="LoadData" />
+    <JoyleeFeedback Error="true" Title="@T["Series.Detail.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
 }
 else if (_series is not null)
 {
@@ -36,43 +36,56 @@ else if (_series is not null)
         <section class="series-hero" aria-labelledby="series-title">
             <div class="detail-cover"><JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" /></div>
             <div class="hero-content">
-                <p class="jl-eyebrow">Một câu chuyện từ JoyleeBook</p>
+                <p class="jl-eyebrow">@T["Series.Detail.Eyebrow"]</p>
                 <h1 id="series-title">@_series.Title</h1>
                 <div class="jl-badges">
                     <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
-                    <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")</JoyleeStatusBadge>
+                    <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? T["Series.Published"] : T["Series.Unpublished"])</JoyleeStatusBadge>
+                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    {
+                        @foreach (var genre in _series.Genres)
+                        {
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
+                        }
+                    }
                 </div>
 
                 <div class="d-flex flex-column gap-1 my-3">
                     <div class="d-flex align-center gap-2">
                         <MudRating SelectedValue="@_ratingDisplayValue" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
-                        <span style="font-weight: 600; font-size: 0.95rem;">
-                            @(_ratingSummary?.AverageRating > 0 ? _ratingSummary.AverageRating.ToString("0.0") : "Chưa có đánh giá")
+                        <span class="rating-value">
+                            @(_ratingSummary?.AverageRating > 0 ? _ratingSummary.AverageRating.ToString("0.0") : T["Rating.None"])
                         </span>
                         @if (_ratingSummary?.TotalRatings > 0)
                         {
-                            <span class="text-caption" style="color: var(--jl-color-text-subtle, #757575);">(@_ratingSummary.TotalRatings lượt đánh giá)</span>
+                            <span class="text-caption rating-count">(@T.Format("Rating.Count", _ratingSummary.TotalRatings))</span>
                         }
                     </div>
                 </div>
                 <dl class="dates">
-                    <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
-                    <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                    <div><dt>@T["Series.CreatedDate"]</dt><dd>@_series.CreatedAt.ToString("g")</dd></div>
+                    <div><dt>@T["Series.LastUpdated"]</dt><dd>@_series.UpdatedAt.ToString("g")</dd></div>
                 </dl>
 
-                <div class="reading-actions" aria-label="Hành động đọc truyện">
+                <div class="reading-actions" aria-label="@T["Series.Detail.ReadingActions"]">
                     <JoyleeButton Href="@FirstChapterHref"
                                   Disabled="@(FirstPublishedChapter is null)"
                                   StartIcon="@Icons.Material.Outlined.MenuBook"
                                   Class="start-reading-button">
-                        @(FirstPublishedChapter is null ? "Chưa có chương để đọc" : $"Đọc từ đầu (Chương {FirstPublishedChapter.SortOrder})")
+                        @(FirstPublishedChapter is null ? T["Series.Detail.NoChapterToRead"] : T.Format("Series.Detail.ReadFromStart", FirstPublishedChapter.SortOrder))
                     </JoyleeButton>
 
                     @if (!_authInitialized || _progressLoading)
                     {
-                        <div class="continue-reading-card is-loading" aria-label="Đang kiểm tra tiến độ đọc">
+                        <div class="continue-reading-card is-loading" aria-label="@T["Series.Detail.CheckingProgress"]">
                             <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-hidden="true" />
-                            <span><small>Đọc tiếp</small><strong>Đang kiểm tra tiến độ…</strong></span>
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.CheckingProgressShort"]</strong></span>
                         </div>
                     }
                     else if (_readingProgress is not null)
@@ -82,7 +95,7 @@ else if (_series is not null)
                            aria-label="@ContinueReadingLabel">
                             <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
                             <span>
-                                <small>Đọc tiếp</small>
+                                <small>@T["Series.Detail.ContinueReading"]</small>
                                 <strong>@ContinueReadingLabel</strong>
                             </span>
                         </a>
@@ -90,18 +103,18 @@ else if (_series is not null)
                     else if (AuthenticationService.IsSignedIn)
                     {
                         <button type="button" class="continue-reading-card" disabled
-                                aria-label="Chưa có tiến độ đọc để tiếp tục">
+                                aria-label="@T["Series.Detail.NoProgressToContinue"]">
                             <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
-                            <span><small>Đọc tiếp</small><strong>Chưa có tiến độ đọc</strong></span>
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.NoProgress"]</strong></span>
                         </button>
                     }
                     else
                     {
                         <a class="continue-reading-card is-active"
                            href="@LoginHref"
-                           aria-label="Đăng nhập để tiếp tục đọc">
+                           aria-label="@T["Series.Detail.SignInToContinue"]">
                             <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
-                            <span><small>Đọc tiếp</small><strong>Đăng nhập để khôi phục tiến độ</strong></span>
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.SignInToRestore"]</strong></span>
                         </a>
                     }
 
@@ -109,19 +122,19 @@ else if (_series is not null)
                                   StartIcon="@Icons.Material.Outlined.BookmarkBorder"
                                   Disabled="true"
                                   Class="library-action-button">
-                        Thêm vào tủ sách
+                        @T["Series.Detail.AddToLibrary"]
                     </JoyleeButton>
                 </div>
 
-                <div class="secondary-actions" aria-label="Hành động khác">
+                <div class="secondary-actions" aria-label="@T["Series.Detail.SecondaryActions"]">
                     <MudIconButton Icon="@Icons.Material.Outlined.ChatBubbleOutline"
                                    Variant="Variant.Outlined"
                                    OnClick="() => _showCommunity = true"
-                                   aria-label="Mở thảo luận &amp; đánh giá" />
+                                   aria-label="@T["Series.Detail.OpenCommunity"]" />
                     <MudIconButton Icon="@Icons.Material.Outlined.Share"
                                    Variant="Variant.Outlined"
                                    Disabled="true"
-                                   aria-label="Chia sẻ — sẽ được bổ sung sau" />
+                                   aria-label="@T["Series.Detail.ShareComingSoon"]" />
                     @if (_series.IsPublish && !_series.IsDeleted)
                     {
                         <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
@@ -131,22 +144,22 @@ else if (_series is not null)
                                   Variant="Variant.Text"
                                   StartIcon="@Icons.Material.Filled.ArrowBack"
                                   Class="back-to-series-button">
-                        Về danh sách
+                        @T["Series.Detail.BackShort"]
                     </JoyleeButton>
                 </div>
             </div>
         </section>
         <section class="introduction" aria-labelledby="introduction-title">
-            <p class="jl-eyebrow">Về câu chuyện</p>
-            <h2 id="introduction-title">Giới thiệu tác phẩm</h2>
-            <div class="description">@(string.IsNullOrWhiteSpace(_series.Description) ? "Bộ truyện này chưa có phần giới thiệu." : _series.Description)</div>
+            <p class="jl-eyebrow">@T["Series.Detail.About"]</p>
+            <h2 id="introduction-title">@T["Series.Detail.Introduction"]</h2>
+            <div class="description">@(string.IsNullOrWhiteSpace(_series.Description) ? T["Series.NoDescription"] : _series.Description)</div>
         </section>
         <details class="extra-info">
-            <summary>Thông tin bổ sung</summary>
+            <summary>@T["Series.Detail.AdditionalInfo"]</summary>
             <dl>
-                <div><dt>Mã bộ truyện</dt><dd>@_series.Id</dd></div>
-                <div><dt>Mã tác giả</dt><dd>@_series.AuthorId</dd></div>
-                <div><dt>Đã xóa</dt><dd>@(_series.IsDeleted ? "Có" : "Không")</dd></div>
+                <div><dt>@T["Series.Detail.SeriesId"]</dt><dd>@_series.Id</dd></div>
+                <div><dt>@T["Series.Detail.AuthorId"]</dt><dd>@_series.AuthorId</dd></div>
+                <div><dt>@T["Series.Detail.Deleted"]</dt><dd>@(_series.IsDeleted ? T["Common.Yes"] : T["Common.No"])</dd></div>
             </dl>
         </details>
 
@@ -159,14 +172,14 @@ else if (_series is not null)
                         aria-controls="panel-chapters"
                         @onclick="() => _showCommunity = false">
                     <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" aria-hidden="true" />
-                    Danh sách chương
+                    @T["Chapter.List"]
                     <span class="cl-tab-count">@(_chaptersTotalCount > 0 ? _chaptersTotalCount.ToString() : "—")</span>
                 </button>
                 <button role="tab" aria-selected="@_showCommunity" class="@($"cl-tab {(_showCommunity ? "is-active" : "")}")"
                         aria-controls="panel-community"
                         @onclick="() => _showCommunity = true">
                     <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Small" aria-hidden="true" />
-                    Thảo luận &amp; Đánh giá
+                    @T["Series.Detail.CommunityTab"]
                     <span class="cl-tab-count">@(_commentCount > 0 ? _commentCount.ToString() : "—")</span>
                 </button>
             </div>
@@ -184,20 +197,20 @@ else if (_series is not null)
             <div class="cl-toolbar" role="search">
                 <JoyleeSearchField Value="@_searchQuery"
                                    ValueChanged="OnSearchChanged"
-                                   Label="Tìm theo số hoặc tên chương..."
+                                   Label="@T["Chapter.Search"]"
                                    Class="cl-search" />
                 <div class="cl-sort-group">
                     <MudButton Variant="Variant.Outlined" Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.SwapVert"
                                OnClick="ToggleSort"
-                               aria-label="Đổi thứ tự sắp xếp">
-                        @(_sortOldest ? "Cũ nhất trước" : "Mới nhất trước")
+                               aria-label="@T["Chapter.Sort"]">
+                        @(_sortOldest ? T["Chapter.OldestFirst"] : T["Chapter.NewestFirst"])
                     </MudButton>
                     <MudButton Variant="Variant.Outlined" Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.FilterList"
                                OnClick="@ToggleFilter"
-                               aria-label="Lọc chương">
-                        @(_filterOnlyNew ? "Chương mới" : "Tất cả")
+                               aria-label="@T["Chapter.Filter"]">
+                        @(_filterOnlyNew ? T["Chapter.New"] : T["Common.All"])
                     </MudButton>
                 </div>
             </div>
@@ -223,7 +236,7 @@ else if (_series is not null)
                 {
                     <div style="padding: var(--jl-space-8)">
                         <JoyleeFeedback Error="true"
-                                        Title="Không tải được danh sách chương"
+                                        Title="@T["Chapter.LoadErrorTitle"]"
                                         Description="@_chaptersError"
                                         OnRetry="LoadChapters" />
                     </div>
@@ -231,15 +244,15 @@ else if (_series is not null)
                 else if (_chapters.Count == 0)
                 {
                     <div style="padding: var(--jl-space-8)">
-                        <JoyleeFeedback Title="Chưa có chương nào"
-                                        Description="Bộ truyện này chưa có chương được đăng. Quay lại sau nhé!" />
+                        <JoyleeFeedback Title="@T["Chapter.EmptyTitle"]"
+                                        Description="@T["Chapter.EmptyDescription"]" />
                     </div>
                 }
                 else if (!FilteredChapters.Any())
                 {
                     <div style="padding: var(--jl-space-8)">
-                        <JoyleeFeedback Title="Không tìm thấy chương nào"
-                                        Description="@($"Không có chương nào khớp với điều kiện tìm kiếm hiện tại.")" />
+                        <JoyleeFeedback Title="@T["Chapter.NotFoundTitle"]"
+                                        Description="@T["Chapter.NotFoundDescription"]" />
                     </div>
                 }
                 else
@@ -259,14 +272,14 @@ else if (_series is not null)
                     {
                         <div class="cl-footer">
                             <span class="cl-footer-info">
-                                Đang xem 1 – @_chapters.Count trong tổng số @_chaptersTotalCount chương
+                                @T.Format("Chapter.Showing", _chapters.Count, _chaptersTotalCount)
                             </span>
                             <JoyleeButton Variant="Variant.Outlined"
                                           Size="Size.Small"
                                           EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
                                           OnClick="LoadMoreChapters"
                                           Loading="_chaptersLoadingMore">
-                                Xem thêm @(Math.Min(_chaptersTotalCount - _chapters.Count, _pageSize)) chương khác
+                                @T.Format("Chapter.LoadMore", Math.Min(_chaptersTotalCount - _chapters.Count, _pageSize))
                             </JoyleeButton>
                         </div>
                     }
@@ -274,7 +287,7 @@ else if (_series is not null)
                     {
                         <div class="cl-footer">
                             <span class="cl-footer-info">
-                                Đang xem 1 – @_chapters.Count trong tổng số @_chaptersTotalCount chương
+                                @T.Format("Chapter.Showing", _chapters.Count, _chaptersTotalCount)
                             </span>
                         </div>
                     }
@@ -302,10 +315,10 @@ else if (_series is not null)
     private ReadingProgressResponse? _readingProgress;
     private readonly HashSet<Guid> _completedChapterIds = [];
 
-    private readonly List<BreadcrumbItem> _items =
+    private IReadOnlyList<BreadcrumbItem> BreadcrumbItems =>
     [
-        new("Bộ truyện", href: "series"),
-        new("Chi tiết", href: "#", true)
+        new(T["Navigation.Series"], href: "series"),
+        new(T["Common.ViewDetails"], href: "#", true)
     ];
 
     protected override async Task OnParametersSetAsync()
@@ -349,7 +362,7 @@ else if (_series is not null)
             if (request.IsCancellationRequested || _disposed) return;
             if (response.IsSuccess && response.Data is not null) _series = response.Data;
             else if (response.StatusCode == 404) _notFound = true;
-            else _error = response.ErrorMessage ?? "Phản hồi chưa có thông tin bộ truyện. Vui lòng thử lại.";
+            else _error = response.ErrorMessage ?? T["Series.Detail.MissingResponse"];
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
@@ -452,8 +465,8 @@ else if (_series is not null)
         ? null
         : $"/series/{Id}/chapters/{_readingProgress.ChapterId}";
     private string ContinueReadingLabel => _readingProgress is null
-        ? "Chưa có tiến độ đọc"
-        : $"Chương {_readingProgress.ChapterSortOrder} · {Math.Round(_readingProgress.ScrollPercentage)}%";
+        ? T["Series.Detail.NoProgress"]
+        : T.Format("Series.Detail.ContinueLabel", _readingProgress.ChapterSortOrder, Math.Round(_readingProgress.ScrollPercentage));
     private string LoginHref => $"/login?returnUrl={Uri.EscapeDataString($"/series/{Id}")}";
 
     // Filter / sort state
@@ -531,13 +544,13 @@ else if (_series is not null)
             }
             else
             {
-                _chaptersError = response.ErrorMessage ?? "Không tải được danh sách chương. Vui lòng thử lại.";
+                _chaptersError = response.ErrorMessage ?? T["Chapter.LoadError"];
             }
         }
         catch (Exception)
         {
             if (!_disposed)
-                _chaptersError = "Đã xảy ra lỗi kết nối. Vui lòng thử lại.";
+                _chaptersError = T["Api.ConnectionError"];
         }
         finally
         {

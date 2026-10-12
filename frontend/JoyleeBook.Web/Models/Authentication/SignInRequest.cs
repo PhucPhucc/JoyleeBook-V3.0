@@ -4,11 +4,11 @@ namespace JoyleeBook.Web.Models.Authentication;
 
 public sealed class SignInRequest
 {
-    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập.")]
-    [StringLength(64, ErrorMessage = "Tên đăng nhập không được vượt quá 64 ký tự.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameRequired))]
+    [StringLength(64, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameLength))]
     public string Username { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
-    [StringLength(256, ErrorMessage = "Mật khẩu không được vượt quá 256 ký tự.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.PasswordRequired))]
+    [StringLength(256, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.PasswordLength))]
     public string Password { get; set; } = string.Empty;
 }

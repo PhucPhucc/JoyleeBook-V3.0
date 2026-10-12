@@ -1,0 +1,66 @@
+﻿/* Sử dụng semantic tokens từ tokens.css */
+.jl-surface {
+    background-color: var(--jl-color-bg-surface);
+    border-color: var(--jl-color-border-default);
+}
+
+.jl-text-primary {
+    color: var(--jl-color-text-primary);
+}
+
+.jl-text-muted {
+    color: var(--jl-color-text-muted);
+}
+
+.jl-cover-upload-container {
+    position: relative;
+    width: 100%;
+}
+
+.jl-cover-preview {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    cursor: pointer;
+    background-color: var(--jl-color-bg-surface-subtle);
+    border: 1px dashed var(--jl-color-border-strong);
+    border-radius: var(--jl-radius-sm);
+}
+
+.jl-cover-empty {
+    aspect-ratio: 2 / 3;
+}
+
+.jl-cover-preview ::deep .jl-cover-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 2 / 3;
+}
+
+.jl-cover-preview ::deep .jl-cover-edit-badge {
+    pointer-events: none;
+}
+
+/* Ẩn input gốc nhưng vẫn giữ trong thứ tự tab; label phía sau hiển thị vòng focus. */
+.jl-cover-upload-container ::deep .jl-cover-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.jl-cover-upload-container ::deep .jl-cover-input:focus-visible + .jl-cover-preview {
+    outline: var(--jl-focus-width) solid var(--jl-color-border-focus);
+    outline-offset: var(--jl-focus-offset);
+}
+
+.jl-cover-preview .mud-file-upload-files {
+    display: none;
+}

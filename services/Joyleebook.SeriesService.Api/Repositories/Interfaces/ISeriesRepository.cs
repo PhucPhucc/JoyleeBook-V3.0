@@ -8,6 +8,6 @@ public interface ISeriesRepository
     Task<IReadOnlyList<Series>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken);
     Task<Series?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Series> CreateAsync(Series series, CancellationToken cancellationToken);
-    Task<Series> UpdateAsync(Series series, CancellationToken cancellationToken);
+    Task<Series> UpdateAsync(Series series, IEnumerable<Guid>? newGenreIds, CancellationToken cancellationToken);
     Task DeleteAsync(Series series, CancellationToken cancellationToken);
 }

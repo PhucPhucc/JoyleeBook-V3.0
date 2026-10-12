@@ -161,6 +161,16 @@ services:
       authentication-migrations:
         condition: service_completed_successfully
     restart: "no"
+  media:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.MediaService.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Cloudinary__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
+      Cloudinary__ApiKey: ${CLOUDINARY_API_KEY:-}
+      Cloudinary__ApiSecret: ${CLOUDINARY_API_SECRET:-}
   chapters-migrations:
     build:
       context: .
@@ -226,6 +236,7 @@ services:
       ReverseProxy__Clusters__community__Destinations__primary__Address: http://community:8080/
       ReverseProxy__Clusters__notification__Destinations__primary__Address: http://notification:8080/
       ReverseProxy__Clusters__series__Destinations__primary__Address: http://series:8080/
+      ReverseProxy__Clusters__media__Destinations__primary__Address: http://media:8080/
     depends_on:
       authentication:
         condition: service_started
@@ -240,6 +251,8 @@ services:
       notification:
         condition: service_started
       series:
+        condition: service_started
+      media:
         condition: service_started
   frontend:
     build:

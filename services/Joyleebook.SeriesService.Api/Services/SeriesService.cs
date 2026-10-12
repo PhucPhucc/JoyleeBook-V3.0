@@ -5,21 +5,25 @@ using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
+using JoyleeBook.SeriesService.Api.Entities;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
 public class SeriesService : ISeriesService
 {
     private readonly ISeriesRepository _seriesRepository;
+    private readonly IGenreRepository _genreRepository;
     private readonly IMapper _mapper;
     private readonly ILogger<SeriesService> _logger;
 
     public SeriesService(
         ISeriesRepository seriesRepository,
+        IGenreRepository genreRepository,
         IMapper mapper,
         ILogger<SeriesService> logger)
     {
         _seriesRepository = seriesRepository;
+        _genreRepository = genreRepository;
         _mapper = mapper;
         _logger = logger;
     }
@@ -84,13 +88,31 @@ public class SeriesService : ISeriesService
 
     public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)
     {
+        if (request.GenreIds is { Count: > 0 })
+        {
+            var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
+            if (validGenreIds.Count != request.GenreIds.Distinct().Count())
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
+            }
+        }
+
         var series = _mapper.Map<Series>(request);
+
+        if (request.GenreIds is { Count: > 0 })
+        {
+            series.SeriesGenres = request.GenreIds.Distinct()
+                .Select(gid => new SeriesGenre { SeriesId = series.Id, GenreId = gid })
+                .ToList();
+        }
 
         await _seriesRepository.CreateAsync(series, cancellationToken);
 
         _logger.LogInformation("Tạo Series thành công: {SeriesId} - {Title}", series.Id, series.Title);
 
-        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
+        var created = await _seriesRepository.GetByIdAsync(series.Id, cancellationToken);
+        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(created ?? series));
     }
 
     public async Task<Result<SeriesResponse>> UpdateAsync(
@@ -114,13 +136,24 @@ public class SeriesService : ISeriesService
                 Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền chỉnh sửa Series này."));
         }
 
+        if (request.GenreIds is { Count: > 0 })
+        {
+            var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
+            if (validGenreIds.Count != request.GenreIds.Distinct().Count())
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
+            }
+        }
+
         _mapper.Map(request, series);
 
-        await _seriesRepository.UpdateAsync(series, cancellationToken);
+        await _seriesRepository.UpdateAsync(series, request.GenreIds, cancellationToken);
 
         _logger.LogInformation("Cập nhật Series thành công: {SeriesId}", id);
 
-        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
+        var updated = await _seriesRepository.GetByIdAsync(id, cancellationToken);
+        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(updated ?? series));
     }
 
     public async Task<Result> DeleteAsync(

@@ -5,15 +5,15 @@ namespace JoyleeBook.Web.Models.User;
 
 public sealed class UserViewModel : IValidatableObject
 {
-    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập.")]
-    [StringLength(64, MinimumLength = 3, ErrorMessage = "Tên đăng nhập phải có từ 3 đến 64 ký tự.")]
-    [RegularExpression("^[A-Za-z0-9._-]+$", ErrorMessage = "Tên đăng nhập chỉ được chứa chữ, số, dấu chấm, gạch dưới và gạch ngang.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameRequired))]
+    [StringLength(64, MinimumLength = 3, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameLength))]
+    [RegularExpression("^[A-Za-z0-9._-]+$", ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameCharacters))]
     public string Username { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng chọn vai trò.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.RoleRequired))]
     public string Role { get; set; } = UserRoles.Reader;
 
-    [StringLength(128, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có từ 8 đến 128 ký tự.")]
+    [StringLength(128, MinimumLength = 8, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.PasswordLength))]
     public string? Password { get; set; }
 
     public string? ConfirmPassword { get; set; }
@@ -24,7 +24,7 @@ public sealed class UserViewModel : IValidatableObject
     {
         if (PasswordRequired && string.IsNullOrWhiteSpace(Password))
         {
-            yield return new ValidationResult("Vui lòng nhập mật khẩu.", [nameof(Password)]);
+            yield return new ValidationResult(ValidationMessages.PasswordRequired, [nameof(Password)]);
         }
 
         if (!string.IsNullOrEmpty(Password))
@@ -32,13 +32,13 @@ public sealed class UserViewModel : IValidatableObject
             if (!Password.Any(char.IsLetter) || !Password.Any(char.IsDigit))
             {
                 yield return new ValidationResult(
-                    "Mật khẩu phải có ít nhất một chữ cái và một chữ số.",
+                    ValidationMessages.PasswordCharacters,
                     [nameof(Password)]);
             }
 
             if (!string.Equals(Password, ConfirmPassword, StringComparison.Ordinal))
             {
-                yield return new ValidationResult("Mật khẩu xác nhận không khớp.", [nameof(ConfirmPassword)]);
+                yield return new ValidationResult(ValidationMessages.ConfirmPasswordMatch, [nameof(ConfirmPassword)]);
             }
         }
     }

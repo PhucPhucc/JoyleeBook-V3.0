@@ -12,4 +12,5 @@ public sealed record SeriesResponse(
     bool IsPublish,
     bool IsDeleted,
     DateTime CreatedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    IReadOnlyList<GenreResponse> Genres = default!);

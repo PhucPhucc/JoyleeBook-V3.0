@@ -4,9 +4,9 @@
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Models.Chapter
 
-<PageTitle>Thêm chương mới</PageTitle>
+<PageTitle>@T["Studio.ChapterCreate.Title"]</PageTitle>
 
-<JoyleePageHeader Title="Thêm Chương Mới" Subtitle="Tạo nội dung chương mới cho bộ truyện" />
+<JoyleePageHeader Title="@T["Studio.ChapterCreate.Heading"]" Subtitle="@T["Studio.ChapterCreate.Subtitle"]" />
 
 <MudPaper Class="pa-6" Elevation="1" Style="max-width: 800px;">
     <EditForm Model="request" OnValidSubmit="HandleSubmit">
@@ -23,7 +23,7 @@
         <MudGrid>
             <MudItem xs="12">
                 <MudTextField @bind-Value="request.Title"
-                               Label="Tiêu đề chương *"
+                               Label="@T["Studio.ChapterCreate.TitleField"]"
                                For="@(() => request.Title)"
                                Variant="Variant.Outlined"
                                Adornment="Adornment.Start"
@@ -32,7 +32,7 @@
 
             <MudItem xs="12" sm="6">
                 <MudNumericField @bind-Value="request.SortOrder"
-                                 Label="Thứ tự chương (Sort Order)"
+                                 Label="@T["Studio.ChapterCreate.SortOrder"]"
                                  For="@(() => request.SortOrder)"
                                  Variant="Variant.Outlined"
                                  HelperText="Tự động điền theo số chương hiện có (có thể tùy chỉnh)"
@@ -41,11 +41,11 @@
 
             <MudItem xs="12">
                 <MudTextField @bind-Value="request.Content"
-                               Label="Nội dung chương *"
+                               Label="@T["Studio.ChapterCreate.ContentField"]"
                                For="@(() => request.Content)"
                                Variant="Variant.Outlined"
                                Lines="12"
-                               Placeholder="Nhập nội dung chương truyện tại đây..." />
+                               Placeholder="@T["Studio.ChapterCreate.ContentPlaceholder"]" />
             </MudItem>
 
             <MudItem xs="12">
@@ -54,12 +54,12 @@
                     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
                                Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                                Disabled="@(isSaving || !sessionReady)" Class="rounded-pill">
-                        @(isSaving ? "Đang lưu..." : "Lưu chương")
+                        @(isSaving ? T["Studio.ChapterCreate.Saving"] : T["Studio.ChapterCreate.Save"])
                     </MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Default"
                                StartIcon="@Icons.Material.Filled.Cancel"
                                OnClick="Cancel" Class="rounded-pill">
-                        Hủy
+                        @T["Common.Cancel"]
                     </MudButton>
                 </div>
             </MudItem>
@@ -124,7 +124,7 @@
         }
         else
         {
-            errorMessage = response.ErrorMessage ?? "Tạo chương thất bại. Vui lòng thử lại.";
+            errorMessage = response.ErrorMessage ?? T["Studio.ChapterCreate.Error"];
         }
 
         isSaving = false;

@@ -4,9 +4,9 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
-<PageTitle>@(_series?.Title ?? "Chi tiết tác phẩm") — Joyleebook Studio</PageTitle>
+<PageTitle>@(_series?.Title ?? T["Studio.SeriesDetail.PageTitle"]) — Joyleebook Studio</PageTitle>
 
-<MudBreadcrumbs Items="_breadcrumbs" Class="studio-breadcrumbs" />
+<MudBreadcrumbs Items="Breadcrumbs" Class="studio-breadcrumbs" />
 
 @if (_loading)
 {
@@ -14,22 +14,22 @@
 }
 else if (_notFound)
 {
-    <JoyleeFeedback Title="Không tìm thấy tác phẩm"
-                    Description="Tác phẩm không tồn tại hoặc không còn thuộc danh sách của bạn.">
-        <JoyleeButton Href="/studio/series" Variant="Variant.Outlined">Về tác phẩm của tôi</JoyleeButton>
+    <JoyleeFeedback Title="@T["Studio.SeriesDetail.NotFound"]"
+                    Description="@T["Studio.SeriesDetail.NotFoundDescription"]">
+        <JoyleeButton Href="/studio/series" Variant="Variant.Outlined">@T["Studio.SeriesDetail.MySeries"]</JoyleeButton>
     </JoyleeFeedback>
 }
 else if (_forbidden)
 {
     <JoyleeFeedback Error="true"
-                    Title="Bạn không có quyền xem tác phẩm này"
-                    Description="Hãy quay lại danh sách tác phẩm thuộc tài khoản hiện tại.">
-        <JoyleeButton Href="/studio/series" Variant="Variant.Outlined">Về tác phẩm của tôi</JoyleeButton>
+                    Title="@T["Studio.SeriesDetail.Forbidden"]"
+                    Description="@T["Studio.SeriesDetail.ForbiddenDescription"]">
+        <JoyleeButton Href="/studio/series" Variant="Variant.Outlined">@T["Studio.SeriesDetail.MySeries"]</JoyleeButton>
     </JoyleeFeedback>
 }
 else if (_error is not null)
 {
-    <JoyleeFeedback Error="true" Title="Chưa thể tải tác phẩm" Description="@_error" OnRetry="LoadData" />
+    <JoyleeFeedback Error="true" Title="@T["Studio.SeriesDetail.LoadError"]" Description="@_error" OnRetry="LoadData" />
 }
 else if (_series is not null)
 {
@@ -39,7 +39,7 @@ else if (_series is not null)
                 <JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" />
             </div>
             <div class="studio-detail-content">
-                <p class="jl-eyebrow">Tác phẩm của tôi</p>
+                <p class="jl-eyebrow">@T["Studio.SeriesDetail.MySeries"]</p>
                 <h1 id="studio-series-title">@_series.Title</h1>
                 <div class="jl-badges">
                     <MudChip T="string"
@@ -50,27 +50,40 @@ else if (_series is not null)
                     <MudChip T="string"
                              Color="@(_series.IsPublish ? Color.Default : Color.Warning)"
                              Variant="Variant.Text">
-                        @(_series.IsPublish ? "Đã xuất bản" : "Bản nháp")
+                        @(_series.IsPublish ? T["Studio.SeriesDetail.Published"] : T["Studio.SeriesDetail.Draft"])
                     </MudChip>
+                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    {
+                        @foreach (var genre in _series.Genres)
+                        {
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
+                        }
+                    }
                 </div>
 
                 <dl class="studio-dates">
-                    <div><dt>Ngày tạo</dt><dd>@_series.CreatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
-                    <div><dt>Cập nhật gần nhất</dt><dd>@_series.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</dd></div>
+                    <div><dt>@T["Studio.SeriesDetail.CreatedAt"]</dt><dd>@_series.CreatedAt.ToString("g")</dd></div>
+                    <div><dt>@T["Studio.SeriesDetail.UpdatedAt"]</dt><dd>@_series.UpdatedAt.ToString("g")</dd></div>
                 </dl>
 
                 <div class="studio-detail-actions">
                     <JoyleeButton Href="/studio/series"
                                   Variant="Variant.Outlined"
                                   StartIcon="@Icons.Material.Filled.ArrowBack">
-                        Về danh sách
+                        @T["Admin.User.BackToList"]
                     </JoyleeButton>
-                    <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">Chỉnh sửa</JoyleeButton>
+                    <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">@T["Common.Edit"]</JoyleeButton>
                     <MudButton Variant="Variant.Filled" 
                                Color="Color.Primary" 
                                StartIcon="@Icons.Material.Filled.Add"
                                Href="@($"/studio/series/{Id}/chapters/create")">
-                        Thêm chương mới
+                        @T["Studio.SeriesDetail.AddChapter"]
                     </MudButton>
                 </div>
             </div>
@@ -78,29 +91,29 @@ else if (_series is not null)
 
         <div class="studio-detail-grid">
             <section class="studio-description" aria-labelledby="studio-description-title">
-                <p class="jl-eyebrow">Giới thiệu tác phẩm</p>
-                <h2 id="studio-description-title">Tóm tắt câu chuyện</h2>
-                <p>@(string.IsNullOrWhiteSpace(_series.Description) ? "Tác phẩm này chưa có phần giới thiệu." : _series.Description)</p>
+                <p class="jl-eyebrow">@T["Studio.SeriesDetail.Introduction"]</p>
+                <h2 id="studio-description-title">@T["Studio.SeriesDetail.Summary"]</h2>
+                <p>@(string.IsNullOrWhiteSpace(_series.Description) ? T["Studio.SeriesDetail.NoDescription"] : _series.Description)</p>
             </section>
 
             <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
-                <h2 id="studio-next-actions-title">Không gian biên tập</h2>
-                <p>Các công cụ sáng tác đang được cập nhật.</p>
-                <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.EditNote">Quản lý chương · Sắp có</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">Viết chương mới</MudButton>
+                <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
+                <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
+                <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.EditNote">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
                 <div class="studio-locked-metrics">
-                    <span>Chương<strong>—</strong></span>
-                    <span>Lượt đọc<strong>—</strong></span>
-                    <span>Đánh giá<strong>—</strong></span>
+                    <span>@T["Studio.SeriesDetail.Chapters"]<strong>—</strong></span>
+                    <span>@T["Studio.SeriesDetail.Reads"]<strong>—</strong></span>
+                    <span>@T["Studio.SeriesDetail.Rating"]<strong>—</strong></span>
                 </div>
             </aside>
         </div>
 
         <details class="studio-technical">
-            <summary>Thông tin kỹ thuật</summary>
+            <summary>@T["Studio.SeriesDetail.Technical"]</summary>
             <dl>
-                <div><dt>Mã tác phẩm</dt><dd>@_series.Id</dd></div>
-                <div><dt>Mã tác giả</dt><dd>@_series.AuthorId</dd></div>
+                <div><dt>@T["Studio.SeriesDetail.SeriesId"]</dt><dd>@_series.Id</dd></div>
+                <div><dt>@T["Studio.SeriesDetail.AuthorId"]</dt><dd>@_series.AuthorId</dd></div>
             </dl>
         </details>
     </article>
@@ -109,10 +122,10 @@ else if (_series is not null)
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    private readonly List<BreadcrumbItem> _breadcrumbs =
+    private IReadOnlyList<BreadcrumbItem> Breadcrumbs =>
     [
-        new("Tác phẩm của tôi", href: "/studio/series"),
-        new("Chi tiết", href: null, disabled: true)
+        new(T["Studio.SeriesDetail.MySeries"], href: "/studio/series"),
+        new(T["Studio.SeriesDetail.BreadcrumbDetail"], href: null, disabled: true)
     ];
 
     private CancellationTokenSource? _load;
@@ -171,7 +184,7 @@ else if (_series is not null)
             }
             else
             {
-                _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }

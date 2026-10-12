@@ -47,6 +47,8 @@ builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly));
 // Repositories & Services
 builder.Services.AddScoped<ISeriesRepository, SeriesRepository>();
 builder.Services.AddScoped<ISeriesService, SeriesService>();
+builder.Services.AddScoped<IGenreRepository, GenreRepository>();
+builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<SeriesDataSeeder>();
 
 // HealthChecks
@@ -68,6 +70,13 @@ builder.Services.AddSwaggerGen(options =>
         In = ParameterLocation.Header,
         Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực."
     });
+    options.AddSecurityDefinition("GatewayUserRole", new OpenApiSecurityScheme
+    {
+        Name = GatewayHeaderAuthenticationHandler.HeaderUserRole,
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Description = "Role của User (Admin, Author) được Gateway chuyển tiếp sau khi xác thực."
+    });
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -77,6 +86,17 @@ builder.Services.AddSwaggerGen(options =>
                 {
                     Type = ReferenceType.SecurityScheme,
                     Id = "GatewayUserId"
+                }
+            },
+            Array.Empty<string>()
+        },
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "GatewayUserRole"
                 }
             },
             Array.Empty<string>()

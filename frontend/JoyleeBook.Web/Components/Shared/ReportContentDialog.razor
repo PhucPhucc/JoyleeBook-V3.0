@@ -4,20 +4,20 @@
 
 <MudDialog>
     <DialogContent>
-        <MudText Typo="Typo.body1" Class="mb-3">Báo cáo “@TargetTitle”</MudText>
+        <MudText Typo="Typo.body1" Class="mb-3">@T.Format("Report.Target", TargetTitle)</MudText>
         @if (_error is not null)
         {
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@_error</MudAlert>
         }
-        <MudTextField T="string" @bind-Value="_reason" Label="Lý do báo cáo" Lines="4"
+        <MudTextField T="string" @bind-Value="_reason" Label="@T["Report.Reason"]" Lines="4"
                       Variant="Variant.Outlined" Immediate="true" MaxLength="500" Counter="500"
-                      Disabled="_saving" HelperText="Bắt buộc, tối đa 500 ký tự." />
+                      Disabled="_saving" HelperText="@T["Report.ReasonHelp"]" />
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_saving">Hủy</MudButton>
+        <MudButton OnClick="Cancel" Disabled="_saving">@T["Common.Cancel"]</MudButton>
         <MudButton OnClick="SubmitAsync" Variant="Variant.Filled" Color="Color.Primary"
                    Disabled="@(_saving || string.IsNullOrWhiteSpace(_reason))">
-            @(_saving ? "Đang gửi…" : "Gửi báo cáo")
+            @(_saving ? T["Report.Sending"] : T["Report.Send"])
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -38,7 +38,7 @@
         var reason = _reason.Trim();
         if (reason.Length is < 1 or > 500)
         {
-            _error = "Vui lòng nhập lý do từ 1 đến 500 ký tự.";
+            _error = T["Report.ReasonInvalid"];
             return;
         }
         _saving = true;
@@ -50,9 +50,9 @@
             if (result.IsSuccess) MudDialog.Close(DialogResult.Ok(true));
             else _error = result.StatusCode switch
             {
-                409 => "Bạn đã báo cáo nội dung này rồi.",
-                503 => "Chưa thể xác minh nội dung. Vui lòng thử lại sau.",
-                _ => result.ErrorMessage ?? "Chưa thể gửi báo cáo."
+                409 => T["Report.AlreadySubmitted"],
+                503 => T["Report.VerificationUnavailable"],
+                _ => result.ErrorMessage ?? T["Report.Error"]
             };
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }

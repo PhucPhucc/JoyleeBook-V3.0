@@ -11,7 +11,9 @@ public static class SeriesListing
     {
         var term = Fold(query?.Trim() ?? string.Empty);
         return items.Where(item => (!status.HasValue || item.Status == status.Value)
-                && (term.Length == 0 || Fold(item.Title ?? string.Empty).Contains(term, StringComparison.Ordinal)))
+                && (term.Length == 0
+                    || Fold(item.Title ?? string.Empty).Contains(term, StringComparison.Ordinal)
+                    || (item.Genres != null && item.Genres.Any(g => Fold(g.Name ?? string.Empty).Contains(term, StringComparison.Ordinal)))))
             .ToList();
     }
 

@@ -1,0 +1,14 @@
+@inject NavigationManager Navigation
+
+<MudMenu Icon="@Icons.Material.Outlined.Language" AriaLabel="@T["Language.Switch"]">
+    <MudMenuItem OnClick='@(() => ChangeLanguage("vi"))'>@T["Language.Vietnamese"]</MudMenuItem>
+    <MudMenuItem OnClick='@(() => ChangeLanguage("en"))'>@T["Language.English"]</MudMenuItem>
+</MudMenu>
+
+@code {
+    private void ChangeLanguage(string culture)
+    {
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/set-culture?culture={Uri.EscapeDataString(culture)}&returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

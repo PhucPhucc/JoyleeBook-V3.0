@@ -1,16 +1,21 @@
 @page "/studio/series/create"
 @inject ISeriesService SeriesService
+@inject IGenreService GenreService
 @inject IAuthenticationService AuthenticationService
+@inject IMediaService MediaService
+@inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@using JoyleeBook.Web.Interfaces
+@using JoyleeBook.Web.Models.Genre
 @using JoyleeBook.Web.Models.Series
 
-<PageTitle>Thêm Series mới</PageTitle>
+<PageTitle>@T["Studio.SeriesForm.CreateTitle"]</PageTitle>
 
-<JoyleePageHeader Title="Thêm Series Mới" Subtitle="Tạo một bộ truyện mới trong hệ thống" />
+<JoyleePageHeader Title="@T["Studio.SeriesForm.CreateHeading"]" Subtitle="@T["Studio.SeriesForm.CreateSubtitle"]"/>
 
-<MudPaper Class="pa-6" Elevation="1" Style="max-width: 700px;">
+<MudPaper Class="pa-6 jl-surface" Elevation="0" Outlined="true">
     <EditForm Model="request" OnValidSubmit="HandleSubmit">
-        <DataAnnotationsValidator />
+        <DataAnnotationsValidator/>
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -19,67 +24,146 @@
                 @errorMessage
             </MudAlert>
         }
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="4">
+                <div class="jl-cover-upload-container d-flex flex-column gap-3">
+                    <MudText Typo="Typo.subtitle2" Class="jl-text-primary">@T["Studio.SeriesForm.Cover"]</MudText>
 
-        <MudGrid>
-            <MudItem xs="12">
-                <MudTextField @bind-Value="request.Title"
-                              Label="Tiêu đề bộ truyện *"
-                              For="@(() => request.Title)"
-                              Variant="Variant.Outlined"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Title" />
+                    <!-- Input file ẩn bằng CSS nhưng vẫn nhận focus để chọn ảnh bằng bàn phím -->
+                    <InputFile id="coverInput" class="jl-cover-input" OnChange="@(e => HandleFileSelected(e.File))" accept=".jpg,.jpeg,.png,.webp" disabled="@isSaving"/>
+
+                    <!-- Vùng xem trước, dùng label để click vào là mở chọn file -->
+                    <label for="coverInput" class="jl-cover-preview position-relative mb-2">
+                        @if (!string.IsNullOrEmpty(previewImageUrl ?? request.CoverImageUrl))
+                        {
+                            <MudImage Src="@(previewImageUrl ?? request.CoverImageUrl)"
+                                      Alt="@T.Format("Cover.Alt", request.Title)"
+                                      ObjectFit="ObjectFit.Cover"
+                                      Class="jl-cover-image rounded-lg"/>
+
+                            <div class="position-absolute top-0 right-0 pa-2">
+                                <MudIconButton HtmlTag="div" Icon="@Icons.Material.Filled.Edit" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Small" Class="jl-cover-edit-badge" aria-hidden="true"/>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column align-center justify-center h-100 w-100 text-center pa-4 jl-cover-empty">
+                                <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Size="Size.Large" Color="Color.Default" Class="mb-2"/>
+                                <MudText Typo="Typo.body2">@T["Studio.SeriesForm.UploadCover"]</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">@T["Studio.SeriesForm.CoverRatio"]<br/>@T["Studio.SeriesForm.CoverMaxSize"]</MudText>
+                            </div>
+                        }
+                    </label>
+
+                    <!-- Ô chứa URL ẩn để DataAnnotationsValidator nhận diện -->
+                    <MudTextField @bind-Value="request.CoverImageUrl" For="@(() => request.CoverImageUrl)" Class="d-none"/>
+                </div>
             </MudItem>
+            <MudItem xs="12" md="8">
+                <MudGrid Spacing="3" Class="mt-1">
+                    <MudItem xs="12">
+                        <!-- Dùng Label, bỏ Placeholder -->
+                        <MudTextField @bind-Value="request.Title" Label="@T["Studio.SeriesForm.Title"]" For="@(() => request.Title)"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"/>
+                    </MudItem>
 
-            <MudItem xs="12">
-                <MudTextField @bind-Value="request.Description"
-                              Label="Mô tả"
-                              For="@(() => request.Description)"
-                              Variant="Variant.Outlined"
-                              Lines="4"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Description" />
+                    <MudItem xs="12">
+                        <!-- Tăng số Lines để có không gian gõ text -->
+                        <MudTextField @bind-Value="request.Description" Label="@T["Studio.SeriesForm.Description"]" For="@(() => request.Description)"
+                                      Variant="Variant.Outlined" Lines="5" Margin="Margin.Dense"/>
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        @if (genresLoadFailed)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                                <div class="d-flex align-center justify-space-between gap-2 flex-wrap">
+                                    <span>@T["Studio.SeriesForm.GenresLoadError"]</span>
+                                    <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Warning"
+                                               StartIcon="@Icons.Material.Filled.Refresh"
+                                               Disabled="genresLoading"
+                                               OnClick="RetryLoadGenresAsync">
+                                        @T["Common.Retry"]
+                                    </MudButton>
+                                </div>
+                            </MudAlert>
+                        }
+                        <MudSelect T="Guid"
+                                   Label="@T["Studio.SeriesForm.Genres"]"
+                                   MultiSelection="true"
+                                   @bind-SelectedValues="selectedGenreIds"
+                                   MultiSelectionTextFunc="GetMultiSelectionText"
+                                   AnchorOrigin="Origin.BottomCenter"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Clearable="true"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Outlined.Category"
+                                   HelperText="@T["Studio.SeriesForm.GenresHelp"]">
+                            @foreach (var genre in availableGenres)
+                            {
+                                <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+
+                        @if (selectedGenreIds.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                @foreach (var genreId in selectedGenreIds)
+                                {
+                                    var genre = availableGenres.FirstOrDefault(g => g.Id == genreId);
+                                    if (genre is not null)
+                                    {
+                                        <MudChip T="string"
+                                                 Color="Color.Primary"
+                                                 Variant="Variant.Filled"
+                                                 Size="Size.Small"
+                                                 Icon="@Icons.Material.Outlined.Label"
+                                                 OnClose="@(() => RemoveGenre(genre.Id))">
+                                            @genre.Name
+                                        </MudChip>
+                                    }
+                                }
+                            </div>
+                        }
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6">
+                        <MudSelect @bind-Value="request.Status" Label="@T["Studio.SeriesForm.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            <MudSelectItem Value="0">@T["Studio.SeriesForm.Completed"]</MudSelectItem>
+                            <MudSelectItem Value="1">@T["Studio.SeriesForm.Ongoing"]</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+
+                    <MudItem xs="12" sm="6" Class="d-flex align-center">
+                        <MudSwitch @bind-Value="request.IsPublish" Label="@T["Studio.SeriesForm.Publish"]" Color="Color.Primary"/>
+                    </MudItem>
+                </MudGrid>
+
             </MudItem>
-
-            <MudItem xs="12">
-                <MudTextField @bind-Value="request.CoverImageUrl"
-                              Label="URL Ảnh bìa *"
-                              For="@(() => request.CoverImageUrl)"
-                              Variant="Variant.Outlined"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Image"
-                              Placeholder="https://..." />
-            </MudItem>
-
-            <MudItem xs="12" sm="6">
-                <MudSelect @bind-Value="request.Status"
-                           Label="Trạng thái *"
-                           Variant="Variant.Outlined"
-                           AnchorOrigin="Origin.BottomCenter">
-                    <MudSelectItem Value="0">Hoàn thành</MudSelectItem>
-                    <MudSelectItem Value="1">Đang tiến hành</MudSelectItem>
-                </MudSelect>
-            </MudItem>
-
-            <MudItem xs="12" sm="6" Class="d-flex align-center">
-                <MudSwitch @bind-Value="request.IsPublish"
-                           Label="Xuất bản ngay"
-                           Color="Color.Primary" />
-            </MudItem>
-
-            <MudItem xs="12">
-                <MudDivider Class="my-2" />
-                <div class="d-flex gap-3 mt-4">
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
-                               Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                               Disabled="@(isSaving || !sessionReady)" Class="rounded-pill">
-                        @(isSaving ? "Đang lưu..." : "Lưu lại")
+            <MudItem xs="12" Class="d-flex flex-column justify-end mt-4">
+                <MudDivider Class="mb-4"/>
+                <div class="d-flex flex-row justify-end gap-3">
+                    <!-- Nút Hủy là Secondary/Ghost (Màu Default) -->
+                    <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel" Disabled="isSaving">
+                        @T["Common.Cancel"]
                     </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Default"
-                               StartIcon="@Icons.Material.Filled.Cancel"
-                               OnClick="Cancel" Class="rounded-pill">
-                        Hủy
+
+                    <!-- Nút Lưu là Primary (Màu Brand) -->
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                               Disabled="@(isSaving || !sessionReady || !IsFormValid)">
+                        @if (isSaving)
+                        {
+                            <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true"/>
+                            <span>@saveStatusText</span>
+                        }
+                        else
+                        {
+                            <span>@T["Studio.SeriesForm.Create"]</span>
+                        }
                     </MudButton>
                 </div>
+
             </MudItem>
         </MudGrid>
     </EditForm>
@@ -87,14 +171,26 @@
 
 @code {
     private CreateSeriesRequest request = new();
+    private List<GenreResponse> availableGenres = [];
+    private IReadOnlyCollection<Guid> selectedGenreIds = [];
+    private bool genresLoadFailed;
+    private bool genresLoading;
+    private IBrowserFile? selectedCoverFile;
+    private string? previewImageUrl;
 
     private bool isSaving = false;
+    private string saveStatusText = string.Empty;
     private bool sessionReady;
     private string? errorMessage;
+
+    private bool IsFormValid =>
+        !string.IsNullOrWhiteSpace(request.Title) &&
+        (selectedCoverFile is not null || !string.IsNullOrWhiteSpace(request.CoverImageUrl));
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        saveStatusText = T["Studio.SeriesForm.Saving"];
         await AuthenticationService.InitializeAsync();
         if (AuthenticationService.UserId is not Guid authorId)
         {
@@ -109,28 +205,155 @@
         }
 
         request.AuthorId = authorId;
+
+        await LoadGenresAsync();
+
         sessionReady = true;
         await InvokeAsync(StateHasChanged);
     }
 
+    // 1. Khi chọn file: Đọc thành Base64 hiển thị xem trước tức thì
+    private async Task HandleFileSelected(IBrowserFile? file)
+    {
+        if (file is null) return;
+
+        if (file.Size > 5 * 1024 * 1024)
+        {
+            errorMessage = T["Studio.SeriesForm.CoverTooLarge"];
+            Snackbar.Add(errorMessage, Severity.Error);
+            return;
+        }
+
+        errorMessage = null;
+        selectedCoverFile = file;
+
+        // Đọc stream thành Base64 để hiển thị preview ngay lập tức
+        await using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        previewImageUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+
+        // Gán giá trị tạm thời để vượt qua validation [Required] của form
+        request.CoverImageUrl = "https://res.cloudinary.com/pending-upload";
+    }
+
+    // 2. Khi bấm "Lưu lại": Mới gọi MediaService tải lên Cloudinary rồi gọi SeriesService
     private async Task HandleSubmit()
     {
+        if (isSaving) return;
+
+        if (selectedCoverFile is null && string.IsNullOrWhiteSpace(request.CoverImageUrl))
+        {
+            errorMessage = T["Studio.SeriesForm.CoverRequired"];
+            return;
+        }
+
         isSaving = true;
         errorMessage = null;
 
-        var response = await SeriesService.CreateAsync(request);
-
-        if (response.IsSuccess)
+        try
         {
-            Navigation.NavigateTo("/studio/series");
-        }
-        else
-        {
-            errorMessage = response.ErrorMessage ?? "Tạo Series thất bại. Vui lòng thử lại.";
-        }
+            // Bước 1: Upload ảnh bìa lên Cloudinary qua Media API
+            if (selectedCoverFile is not null)
+            {
+                saveStatusText = T["Studio.SeriesForm.UploadingCover"];
+                StateHasChanged();
 
-        isSaving = false;
+                var uploadResponse = await MediaService.UploadCoverAsync(selectedCoverFile);
+                if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
+                {
+                    errorMessage = uploadResponse.ErrorMessage ?? T["Studio.SeriesForm.UploadCoverError"];
+                    Snackbar.Add(errorMessage, Severity.Error);
+                    isSaving = false;
+                    return;
+                }
+
+                // Gán URL thật từ Cloudinary vào request
+                request.CoverImageUrl = uploadResponse.Data.Url;
+                // Đã có URL thật: lần thử lại sau lỗi lưu không upload thêm asset mới.
+                selectedCoverFile = null;
+            }
+
+            // Bước 2: Tạo bộ truyện trong SeriesService
+            saveStatusText = T["Studio.SeriesForm.SavingCreate"];
+            StateHasChanged();
+
+            request.GenreIds = selectedGenreIds.ToList();
+            var response = await SeriesService.CreateAsync(request);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Studio.SeriesForm.Created"], Severity.Success);
+                Navigation.NavigateTo("/studio/series");
+            }
+            else
+            {
+                errorMessage = response.ErrorMessage ?? T["Studio.SeriesForm.CreateError"];
+                Snackbar.Add(errorMessage, Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = T["Studio.SeriesForm.UnexpectedError"];
+            Snackbar.Add(errorMessage, Severity.Error);
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
     private void Cancel() => Navigation.NavigateTo("/studio/series");
+
+    private async Task<bool> LoadGenresAsync()
+    {
+        genresLoading = true;
+        try
+        {
+            var genreResponse = await GenreService.GetAllAsync();
+            genresLoadFailed = !genreResponse.IsSuccess || genreResponse.Data is null;
+            if (!genresLoadFailed)
+            {
+                availableGenres = genreResponse.Data!;
+            }
+        }
+        catch (Exception)
+        {
+            genresLoadFailed = true;
+        }
+        finally
+        {
+            genresLoading = false;
+        }
+
+        return !genresLoadFailed;
+    }
+
+    private async Task RetryLoadGenresAsync()
+    {
+        if (genresLoading) return;
+        var selectedGenres = availableGenres.Where(g => selectedGenreIds.Contains(g.Id)).ToList();
+        if (await LoadGenresAsync())
+        {
+            // Giữ thể loại đang chọn hiển thị được dù danh sách mới không còn chứa chúng.
+            availableGenres = MergeGenres(availableGenres, selectedGenres);
+        }
+    }
+
+    private static List<GenreResponse> MergeGenres(IEnumerable<GenreResponse> genres, IEnumerable<GenreResponse> extra) =>
+        genres.Concat(extra).DistinctBy(g => g.Id).ToList();
+
+    private string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
+    {
+        var names = availableGenres
+            .Where(g => selectedGenreIds.Contains(g.Id))
+            .Select(g => g.Name)
+            .ToList();
+
+        return names.Count > 0 ? string.Join(", ", names) : string.Empty;
+    }
+
+    private void RemoveGenre(Guid genreId)
+    {
+        selectedGenreIds = selectedGenreIds.Where(id => id != genreId).ToList();
+    }
 }

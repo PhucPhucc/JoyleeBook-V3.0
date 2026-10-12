@@ -2,7 +2,7 @@
     <MudCardMedia Image="@ImageUrl" Height="200" />
     <MudCardContent>
         <MudText Typo="Typo.h6" Class="fw-bold text-truncate" title="@Title">@Title</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Surface" Class="mb-2 text-muted">Tác giả: @Author</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Surface" Class="mb-2 text-muted">@T.Format("Series.Author", Author)</MudText>
         <div class="d-flex flex-wrap gap-1 mb-2">
             @if (Categories != null)
             {
@@ -16,7 +16,7 @@
     </MudCardContent>
     <MudCardActions Class="d-flex justify-space-between align-center px-4 pb-4">
         <MudText Typo="Typo.caption" Color="Color.Primary"><MudIcon Icon="@Icons.Material.Filled.RemoveRedEye" Size="Size.Small" Class="mr-1"/> @Views</MudText>
-        <JoyleeButton Variant="Variant.Outlined" Color="Color.Primary" Class="px-2" OnClick="OnReadClick">Đọc ngay</JoyleeButton>
+        <JoyleeButton Variant="Variant.Outlined" Color="Color.Primary" Class="px-2" OnClick="OnReadClick">@T["Reader.ReadNow"]</JoyleeButton>
     </MudCardActions>
 </MudCard>
 

@@ -8,15 +8,15 @@
 @using JoyleeBook.Web.Models.Library
 @using JoyleeBook.Web.Models.Series
 
-<PageTitle>Lịch sử đọc — JoyleeBook</PageTitle>
+<PageTitle>@T["History.PageTitle"]</PageTitle>
 
-<main class="history-page" aria-label="Lịch sử đọc">
-    <JoyleePageHeader Title="Lịch sử đọc"
-                      Subtitle="Những câu chuyện bạn đã ghé qua, sẵn sàng để tiếp tục." />
+<main class="history-page" aria-label="@T["History.Heading"]">
+    <JoyleePageHeader Title="@T["History.Heading"]"
+                      Subtitle="@T["History.Subtitle"]" />
 
     @if (!_ready || _loading)
     {
-        <section class="history-list" aria-label="Đang tải lịch sử đọc" aria-busy="true">
+        <section class="history-list" aria-label="@T["History.Loading"]" aria-busy="true">
             @for (var i = 0; i < 3; i++)
             {
                 <article class="history-card history-card--skeleton" aria-hidden="true">
@@ -35,30 +35,30 @@
     else if (_error is not null)
     {
         <JoyleeFeedback Error="true"
-                        Title="Chưa thể tải lịch sử đọc"
-                        Description="Kết nối tới thư viện đang gián đoạn. Tiến độ của bạn vẫn được giữ nguyên."
+                        Title="@T["History.LoadErrorTitle"]"
+                        Description="@T["History.LoadErrorDescription"]"
                         OnRetry="LoadHistoryAsync" />
     }
     else if (_items.Count == 0)
     {
-        <JoyleeFeedback Title="Bạn chưa có lịch sử đọc"
-                        Description="Mở một chương bất kỳ để bắt đầu hành trình đọc của riêng bạn.">
+        <JoyleeFeedback Title="@T["History.EmptyTitle"]"
+                        Description="@T["History.EmptyDescription"]">
             <JoyleeButton Href="/series"
                           StartIcon="@Icons.Material.Outlined.Explore">
-                Khám phá truyện
+                @T["History.Explore"]
             </JoyleeButton>
         </JoyleeFeedback>
     }
     else
     {
-        <section class="history-list" aria-label="Các truyện đã đọc">
+        <section class="history-list" aria-label="@T["History.ListLabel"]">
             @foreach (var item in _items)
             {
                 <article class="history-card @(item.IsUnavailable ? "history-card--unavailable" : null)">
                     @if (item.IsUnavailable)
                     {
                         <div class="history-card__cover history-card__cover--unavailable" aria-hidden="true">
-                            <JoyleeCover Title="Tác phẩm không còn khả dụng" />
+                            <JoyleeCover Title="@T["History.SeriesUnavailable"]" />
                         </div>
                     }
                     else
@@ -68,7 +68,7 @@
                            tabindex="-1"
                            aria-hidden="true">
                         <JoyleeCover Source="@item.Series?.CoverImageUrl"
-                                     Title="@(item.Series?.Title ?? "Truyện đã đọc")" />
+                                     Title="@(item.Series?.Title ?? T["History.SeriesFallback"])" />
                         </a>
                     }
 
@@ -78,14 +78,14 @@
                             <span>@FormatLastRead(item.Progress.LastReadAtUtc)</span>
                             @if (item.IsUnavailable)
                             {
-                                <JoyleeStatusBadge Tone="warning">Không còn khả dụng</JoyleeStatusBadge>
+                                <JoyleeStatusBadge Tone="warning">@T["History.Unavailable"]</JoyleeStatusBadge>
                             }
                         </div>
 
                         <h2>
                             @if (item.IsUnavailable)
                             {
-                                <span>Tác phẩm không còn khả dụng</span>
+                                <span>@T["History.SeriesUnavailable"]</span>
                             }
                             else
                             {
@@ -96,25 +96,27 @@
                         @if (item.IsUnavailable)
                         {
                             <p class="history-card__chapter">
-                                Tác phẩm này có thể đã bị xóa hoặc ngừng xuất bản. Lịch sử đọc được giữ lại để bạn nhận biết hoạt động trước đây.
+                                @T["History.UnavailableDescription"]
                             </p>
                         }
                         else
                         {
                             <p class="history-card__chapter">
-                                Chương @item.Progress.ChapterSortOrder@(string.IsNullOrWhiteSpace(item.ChapterTitle) ? " · Chương không còn khả dụng" : $": {item.ChapterTitle}")
+                                @(string.IsNullOrWhiteSpace(item.ChapterTitle)
+                                    ? T.Format("History.ChapterUnavailable", item.Progress.ChapterSortOrder)
+                                    : T.Format("History.ChapterWithTitle", item.Progress.ChapterSortOrder, item.ChapterTitle))
                             </p>
                         }
 
                         <div class="history-progress" aria-disabled="@item.IsUnavailable">
                             <div class="history-progress__labels">
-                                <span>@(item.Progress.IsCompleted ? "Đã hoàn thành chương" : "Tiến độ chương")</span>
+                                <span>@(item.Progress.IsCompleted ? T["History.ChapterCompleted"] : T["History.ChapterProgress"])</span>
                                 <strong>@Math.Round(item.Progress.ScrollPercentage)%</strong>
                             </div>
                             <MudProgressLinear Value="@item.Progress.ScrollPercentage"
                                                Color="Color.Primary"
                                                Rounded="true"
-                                               aria-label="@($"Đã đọc {Math.Round(item.Progress.ScrollPercentage)} phần trăm chương")" />
+                                               aria-label="@T.Format("History.ProgressAria", Math.Round(item.Progress.ScrollPercentage))" />
                         </div>
 
                         <div class="history-card__actions">
@@ -122,14 +124,14 @@
                             {
                                 <JoyleeButton Href="@(item.CanContinue ? $"/series/{item.Progress.SeriesId}/chapters/{item.Progress.ChapterId}" : $"/series/{item.Progress.SeriesId}")"
                                               StartIcon="@(item.CanContinue ? Icons.Material.Filled.PlayArrow : Icons.Material.Outlined.Info)">
-                                    @(item.CanContinue ? "Đọc tiếp" : "Xem tác phẩm")
+                                    @(item.CanContinue ? T["History.Continue"] : T["History.ViewSeries"])
                                 </JoyleeButton>
                                 @if (item.CanContinue)
                                 {
                                     <JoyleeButton Href="@($"/series/{item.Progress.SeriesId}")"
                                                   Variant="Variant.Text"
                                                   Color="Color.Inherit">
-                                        Xem tác phẩm
+                                        @T["History.ViewSeries"]
                                     </JoyleeButton>
                                 }
                             }
@@ -208,7 +210,7 @@
             var response = await LibraryService.GetHistoryAsync(request.Token);
             if (!response.IsSuccess || response.Data is null)
             {
-                _error = response.ErrorMessage ?? "Không tải được lịch sử đọc.";
+                _error = response.ErrorMessage ?? T["History.LoadError"];
                 return;
             }
 
@@ -228,7 +230,7 @@
                 if (!seriesResponse.IsSuccess
                     && seriesResponse.StatusCode != StatusCodes.Status404NotFound)
                 {
-                    _error = seriesResponse.ErrorMessage ?? "Không tải được thông tin tác phẩm trong lịch sử.";
+                    _error = seriesResponse.ErrorMessage ?? T["History.SeriesLoadError"];
                     _items.Clear();
                     return;
                 }
@@ -246,7 +248,7 @@
         {
             if (!_disposed)
             {
-                _error = "Không tải được lịch sử đọc.";
+                _error = T["History.LoadError"];
             }
         }
         finally
@@ -258,17 +260,17 @@
         }
     }
 
-    private static string FormatLastRead(DateTime timestamp)
+    private string FormatLastRead(DateTime timestamp)
     {
         var utc = timestamp.Kind == DateTimeKind.Utc
             ? timestamp
             : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
         var elapsed = DateTime.UtcNow - utc;
-        if (elapsed.TotalMinutes < 1) return "Vừa đọc xong";
-        if (elapsed.TotalHours < 1) return $"Đọc {Math.Max(1, (int)elapsed.TotalMinutes)} phút trước";
-        if (elapsed.TotalDays < 1) return $"Đọc {(int)elapsed.TotalHours} giờ trước";
-        if (elapsed.TotalDays < 7) return $"Đọc {(int)elapsed.TotalDays} ngày trước";
-        return $"Đọc ngày {utc:dd/MM/yyyy}";
+        if (elapsed.TotalMinutes < 1) return T["History.JustRead"];
+        if (elapsed.TotalHours < 1) return T.Format("History.MinutesAgo", Math.Max(1, (int)elapsed.TotalMinutes));
+        if (elapsed.TotalDays < 1) return T.Format("History.HoursAgo", (int)elapsed.TotalHours);
+        if (elapsed.TotalDays < 7) return T.Format("History.DaysAgo", (int)elapsed.TotalDays);
+        return T.Format("History.ReadOn", utc);
     }
 
     private void RedirectToSignIn() =>

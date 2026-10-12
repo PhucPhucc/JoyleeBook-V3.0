@@ -4,16 +4,16 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
-<PageTitle>Chi tiết người dùng — JoyleeBook Admin</PageTitle>
+<PageTitle>@T["Admin.User.DetailTitle"]</PageTitle>
 
 <header class="user-detail-header">
     <div>
-        <p class="jl-eyebrow">Joyleebook Admin</p>
-        <h1>Chi tiết người dùng</h1>
-        <p>Thông tin tài khoản phục vụ quản lý người dùng.</p>
+        <p class="jl-eyebrow">@T["Admin.User.Eyebrow"]</p>
+        <h1>@T["Admin.User.DetailHeading"]</h1>
+        <p>@T["Admin.User.DetailDescription"]</p>
     </div>
     <JoyleeButton Href="/admin/users" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">
-        Về danh sách
+        @T["Admin.User.BackToList"]
     </JoyleeButton>
 </header>
 
@@ -23,15 +23,15 @@
 }
 else if (_notFound)
 {
-    <JoyleeFeedback Title="Không tìm thấy người dùng"
-                    Description="Tài khoản này không tồn tại hoặc đã bị xóa.">
-        <JoyleeButton Href="/admin/users" Variant="Variant.Outlined">Về danh sách</JoyleeButton>
+    <JoyleeFeedback Title="@T["Admin.User.NotFound"]"
+                    Description="@T["Admin.User.NotFoundDescription"]">
+        <JoyleeButton Href="/admin/users" Variant="Variant.Outlined">@T["Admin.User.BackToList"]</JoyleeButton>
     </JoyleeFeedback>
 }
 else if (_error is not null)
 {
     <JoyleeFeedback Error="true"
-                    Title="Chưa thể tải chi tiết người dùng"
+                    Title="@T["Admin.User.DetailLoadError"]"
                     Description="@_error"
                     OnRetry="LoadUserAsync" />
 }
@@ -45,22 +45,22 @@ else if (_user is not null)
                     <h2>@_user.Username</h2>
                     @if (_user.Id == AuthenticationService.UserId)
                     {
-                        <span>Tài khoản của bạn</span>
+                        <span>@T["Admin.User.YourAccount"]</span>
                     }
                 </div>
             </div>
             <dl class="user-detail-fields">
-                <div><dt>ID người dùng</dt><dd class="user-detail-id">@_user.Id</dd></div>
-                <div><dt>Tên đăng nhập</dt><dd>@_user.Username</dd></div>
+                <div><dt>@T["Admin.User.UserId"]</dt><dd class="user-detail-id">@_user.Id</dd></div>
+                <div><dt>@T["Admin.User.Username"]</dt><dd>@_user.Username</dd></div>
                 <div>
-                    <dt>Vai trò</dt>
+                    <dt>@T["Admin.User.Role"]</dt>
                     <dd><MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(_user.Role)" Size="Size.Small">@RoleLabel(_user.Role)</MudChip></dd>
                 </div>
                 <div>
-                    <dt>Trạng thái</dt>
-                    <dd><JoyleeStatusBadge Tone="@(_user.IsActive ? "success" : "danger")">@(_user.IsActive ? "Hoạt động" : "Đã khóa")</JoyleeStatusBadge></dd>
+                    <dt>@T["Admin.User.Status"]</dt>
+                    <dd><JoyleeStatusBadge Tone="@(_user.IsActive ? "success" : "danger")">@(_user.IsActive ? T["Admin.User.Active"] : T["Admin.User.Banned"])</JoyleeStatusBadge></dd>
                 </div>
-                <div><dt>Ngày tạo</dt><dd>@_user.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd></div>
+                <div><dt>@T["Admin.User.CreatedAt"]</dt><dd>@_user.CreatedAtUtc.ToLocalTime().ToString("g")</dd></div>
             </dl>
         </MudPaper>
     </section>
@@ -129,7 +129,7 @@ else if (_user is not null)
             }
             else
             {
-                _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -143,12 +143,12 @@ else if (_user is not null)
         }
     }
 
-    private static string RoleLabel(string role) => role switch
+    private string RoleLabel(string role) => role switch
     {
-        UserRoles.Admin => "Quản trị viên",
-        UserRoles.Censor => "Kiểm duyệt viên",
-        UserRoles.Author => "Tác giả",
-        UserRoles.Reader => "Độc giả",
+        UserRoles.Admin => T["Role.Admin"],
+        UserRoles.Censor => T["Role.Censor"],
+        UserRoles.Author => T["Role.Author"],
+        UserRoles.Reader => T["Role.Reader"],
         _ => role
     };
 

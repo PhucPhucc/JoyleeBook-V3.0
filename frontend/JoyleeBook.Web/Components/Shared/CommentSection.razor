@@ -10,22 +10,22 @@
 <section class="@($"comment-section {(IsSeriesMode ? "is-embedded" : "")}")" aria-labelledby="comment-heading">
     <h2 id="comment-heading" class="comment-heading">
         <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" Size="Size.Small" />
-        <span>@(IsSeriesMode ? "Thảo luận" : "Bình luận")</span>
+        <span>@(IsSeriesMode ? T["Comment.Discussion"] : T["Comment.Title"])</span>
         <span class="comment-count">@_totalCount</span>
     </h2>
 
     @if (!AuthenticationService.IsSignedIn)
     {
         <div class="comment-signin">
-            <span>Đăng nhập để tham gia bình luận.</span>
+            <span>@T["Comment.SignInRequired"]</span>
             <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="GoToLogin">
-                Đăng nhập
+                @T["Auth.SignIn"]
             </MudButton>
         </div>
     }
     else if (IsSeriesMode && _chapterOptions.Count == 0)
     {
-        <p class="comment-empty">Bộ truyện chưa có chương nào để bình luận.</p>
+        <p class="comment-empty">@T["Comment.NoChapters"]</p>
     }
     else
     {
@@ -34,7 +34,7 @@
             {
                 <MudSelect T="Guid"
                            @bind-Value="_selectedChapterId"
-                           Label="Bình luận cho chương"
+                           Label="@T["Comment.ChapterLabel"]"
                            Variant="Variant.Outlined"
                            Dense="true"
                            Class="mb-3"
@@ -46,7 +46,7 @@
                 </MudSelect>
             }
             <MudTextField @bind-Value="_newContent"
-                          Placeholder="@(IsSeriesMode ? "Chia sẻ cảm nghĩ của bạn..." : "Chia sẻ cảm nghĩ của bạn về chương này...")"
+                          Placeholder="@(IsSeriesMode ? T["Comment.PlaceholderSeries"] : T["Comment.PlaceholderChapter"])"
                           Variant="Variant.Outlined"
                           Lines="3"
                           MaxLength="@MaxContentLength"
@@ -60,7 +60,7 @@
                            StartIcon="@Icons.Material.Filled.Send"
                            Disabled="@(_submitting || TargetChapterId == Guid.Empty || string.IsNullOrWhiteSpace(_newContent))"
                            OnClick="SubmitAsync">
-                    Gửi bình luận
+                    @T["Comment.Send"]
                 </MudButton>
             </div>
         </div>
@@ -82,13 +82,13 @@
     else if (_error is not null)
     {
         <JoyleeFeedback Error="true"
-                        Title="Không tải được bình luận"
+                        Title="@T["Comment.LoadErrorTitle"]"
                         Description="@_error"
                         OnRetry="ReloadAsync" />
     }
     else if (_comments.Count == 0)
     {
-        <p class="comment-empty">Chưa có bình luận nào. Hãy là người đầu tiên!</p>
+        <p class="comment-empty">@T["Comment.Empty"]</p>
     }
     else
     {
@@ -101,10 +101,10 @@
                     <div class="comment-body">
                         <div class="comment-meta">
                             <strong>@comment.Username</strong>
-                            <span>@comment.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                            <span>@comment.CreatedAt.ToLocalTime().ToString("g")</span>
                             @if (comment.IsEdited)
                             {
-                                <span class="comment-edited">(đã chỉnh sửa)</span>
+                                <span class="comment-edited">@T["Comment.Edited"]</span>
                             }
                         </div>
 
@@ -118,13 +118,13 @@
                                           Immediate="true"
                                           Disabled="_submitting" />
                             <div class="comment-inline-actions">
-                                <MudButton Size="Size.Small" OnClick="CancelEdit" Disabled="_submitting">Hủy</MudButton>
+                                <MudButton Size="Size.Small" OnClick="CancelEdit" Disabled="_submitting">@T["Common.Cancel"]</MudButton>
                                 <MudButton Size="Size.Small"
                                            Variant="Variant.Filled"
                                            Color="Color.Primary"
                                            Disabled="@(_submitting || string.IsNullOrWhiteSpace(_editContent))"
                                            OnClick="() => SaveEditAsync(comment)">
-                                    Lưu
+                                    @T["Common.Save"]
                                 </MudButton>
                             </div>
                         }
@@ -143,8 +143,8 @@
                         @if (_reportingId == comment.Id)
                         {
                             <MudTextField @bind-Value="_reportReason"
-                                          Label="Lý do báo cáo"
-                                          Placeholder="Ví dụ: spam, ngôn từ xúc phạm, tiết lộ nội dung..."
+                                          Label="@T["Report.Reason"]"
+                                          Placeholder="@T["Comment.ReportPlaceholder"]"
                                           Variant="Variant.Outlined"
                                           Lines="2"
                                           MaxLength="@MaxReasonLength"
@@ -152,13 +152,13 @@
                                           Immediate="true"
                                           Disabled="_submitting" />
                             <div class="comment-inline-actions">
-                                <MudButton Size="Size.Small" OnClick="CancelReport" Disabled="_submitting">Hủy</MudButton>
+                                <MudButton Size="Size.Small" OnClick="CancelReport" Disabled="_submitting">@T["Common.Cancel"]</MudButton>
                                 <MudButton Size="Size.Small"
                                            Variant="Variant.Filled"
                                            Color="Color.Warning"
                                            Disabled="@(_submitting || string.IsNullOrWhiteSpace(_reportReason))"
                                            OnClick="() => SubmitReportAsync(comment)">
-                                    Gửi báo cáo
+                                    @T["Report.Send"]
                                 </MudButton>
                             </div>
                         }
@@ -168,12 +168,12 @@
                             <div class="comment-actions">
                                 @if (isOwner)
                                 {
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => StartEdit(comment)">Sửa</MudButton>
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="() => DeleteAsync(comment)">Xóa</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => StartEdit(comment)">@T["Common.Edit"]</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="() => DeleteAsync(comment)">@T["Common.Delete"]</MudButton>
                                 }
                                 else
                                 {
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Flag" OnClick="() => StartReport(comment)">Báo cáo</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Flag" OnClick="() => StartReport(comment)">@T["Report.Action"]</MudButton>
                                 }
                             </div>
                         }
@@ -186,7 +186,7 @@
         {
             <div class="comment-more">
                 <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_loading" OnClick="LoadMoreAsync">
-                    @(_loading ? "Đang tải..." : "Xem thêm bình luận")
+                    @(_loading ? T["Common.Loading"] : T["Comment.LoadMore"])
                 </MudButton>
             </div>
         }
@@ -268,7 +268,7 @@
         {
             foreach (var chapter in response.Data.Items.OrderBy(c => c.SortOrder))
             {
-                var label = $"Chương {chapter.SortOrder}: {chapter.Title}";
+                var label = T.Format("Chapter.Label", chapter.SortOrder, chapter.Title);
                 _chapterTitles[chapter.Id] = label;
                 _chapterOptions.Add((chapter.Id, label));
             }
@@ -307,7 +307,7 @@
         }
         else if (_comments.Count == 0)
         {
-            _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+            _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
         }
 
         _loading = false;
@@ -328,11 +328,11 @@
             _comments.Insert(0, response.Data);
             _newContent = string.Empty;
             await SetTotalCountAsync(_totalCount + 1);
-            Snackbar.Add("Đã đăng bình luận.", Severity.Success);
+            Snackbar.Add(T["Comment.Created"], Severity.Success);
         }
         else
         {
-            Snackbar.Add(response.ErrorMessage ?? "Không thể đăng bình luận.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.CreateError"], Severity.Warning);
         }
     }
 
@@ -365,11 +365,11 @@
             var index = _comments.FindIndex(c => c.Id == comment.Id);
             if (index >= 0) _comments[index] = response.Data;
             CancelEdit();
-            Snackbar.Add("Đã cập nhật bình luận.", Severity.Success);
+            Snackbar.Add(T["Comment.Updated"], Severity.Success);
         }
         else
         {
-            Snackbar.Add(response.ErrorMessage ?? "Không thể cập nhật bình luận.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.UpdateError"], Severity.Warning);
         }
     }
 
@@ -378,14 +378,14 @@
     {
         var parameters = new DialogParameters
         {
-            [nameof(JoyleeDialog.ContentText)] = "Bình luận sẽ bị xóa vĩnh viễn. Bạn có chắc chắn?",
-            [nameof(JoyleeDialog.SubmitText)] = "Xóa",
+            [nameof(JoyleeDialog.ContentText)] = T["Comment.DeleteConfirm"],
+            [nameof(JoyleeDialog.SubmitText)] = T["Common.Delete"],
             [nameof(JoyleeDialog.SubmitColor)] = Color.Error,
             [nameof(JoyleeDialog.Icon)] = Icons.Material.Outlined.Delete,
             [nameof(JoyleeDialog.IconColor)] = Color.Error
         };
         var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
-        var dialog = await DialogService.ShowAsync<JoyleeDialog>("Xóa bình luận", parameters, options);
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(T["Comment.DeleteTitle"], parameters, options);
         var result = await dialog.Result;
         if (result is null || result.Canceled) return;
 
@@ -394,11 +394,11 @@
         {
             _comments.RemoveAll(c => c.Id == comment.Id);
             await SetTotalCountAsync(Math.Max(0, _totalCount - 1));
-            Snackbar.Add("Đã xóa bình luận.", Severity.Success);
+            Snackbar.Add(T["Comment.Deleted"], Severity.Success);
         }
         else
         {
-            Snackbar.Add(response.ErrorMessage ?? "Không thể xóa bình luận.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.DeleteError"], Severity.Warning);
         }
     }
 
@@ -429,16 +429,16 @@
         if (response.IsSuccess)
         {
             CancelReport();
-            Snackbar.Add("Đã gửi báo cáo. Kiểm duyệt viên sẽ xem xét bình luận này.", Severity.Success);
+            Snackbar.Add(T["Comment.ReportSubmitted"], Severity.Success);
         }
         else if (response.StatusCode == 409)
         {
             CancelReport();
-            Snackbar.Add("Bạn đã báo cáo bình luận này rồi.", Severity.Info);
+            Snackbar.Add(T["Comment.ReportDuplicate"], Severity.Info);
         }
         else
         {
-            Snackbar.Add(response.ErrorMessage ?? "Không thể gửi báo cáo.", Severity.Warning);
+            Snackbar.Add(response.ErrorMessage ?? T["Report.Error"], Severity.Warning);
         }
     }
 
@@ -452,7 +452,7 @@
     }
 
     private string ChapterLabel(Guid chapterId) =>
-        _chapterTitles.TryGetValue(chapterId, out var title) ? title : "Xem chương";
+        _chapterTitles.TryGetValue(chapterId, out var title) ? title : T["Chapter.View"];
 
     private void GoToLogin()
     {

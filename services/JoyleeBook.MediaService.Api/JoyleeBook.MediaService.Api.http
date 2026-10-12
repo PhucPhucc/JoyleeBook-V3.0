@@ -1,0 +1,5 @@
+@JoyleeBook.MediaService.Api_HostAddress = http://localhost:5108
+
+GET {{JoyleeBook.MediaService.Api_HostAddress}}/health/live
+
+###

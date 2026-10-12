@@ -7,7 +7,8 @@ namespace JoyleeBook.Web.Services.Authentication;
 
 public sealed class AuthenticationService(
     IApiClient apiClient,
-    IAuthSessionStore sessionStore) : IAuthenticationService
+    IAuthSessionStore sessionStore,
+    IAppLocalizer text) : IAuthenticationService
 {
     private BrowserAuthSession? _session;
     private bool _initialized;
@@ -63,14 +64,14 @@ public sealed class AuthenticationService(
         if (JwtClaimReader.TryReadUserId(response.Data.AccessToken) is null)
         {
             return ApiResponse<SignInResponse>.Fail(
-                "Phiên đăng nhập không chứa định danh người dùng hợp lệ.",
+                text["Auth.Session.InvalidUserId"],
                 StatusCodes.Status502BadGateway);
         }
 
         if (!UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken)))
         {
             return ApiResponse<SignInResponse>.Fail(
-                "Phiên đăng nhập không chứa vai trò người dùng hợp lệ.",
+                text["Auth.Session.InvalidRole"],
                 StatusCodes.Status502BadGateway);
         }
 
@@ -102,7 +103,7 @@ public sealed class AuthenticationService(
             || !UserRoles.IsKnown(JwtClaimReader.TryReadRole(response.Data.AccessToken)))
         {
             return ApiResponse<SignInResponse>.Fail(
-                "Phiên đăng nhập không chứa định danh hoặc vai trò người dùng hợp lệ.",
+                text["Auth.Session.InvalidIdentity"],
                 StatusCodes.Status502BadGateway);
         }
 

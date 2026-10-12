@@ -4,6 +4,9 @@
 <ItemGroup>
   <PackageReference Include="MudBlazor" Version="9.9.0" />
 </ItemGroup>
+<ItemGroup>
+  <Content Update="Resources\translations.json" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup>
 
 </Project>
 
