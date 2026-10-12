@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
-using JoyleeBook.Authentication.Api.Authorization;
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.OData;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 

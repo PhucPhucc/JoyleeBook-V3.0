@@ -1,4 +1,4 @@
-namespace JoyleeBook.Authentication.Api.Authorization;
+namespace JoyleeBook.Authentication.Api.Constants;
 
 public static class AuthorTerms
 {

@@ -1,9 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using JoyleeBook.Authentication.Api.Authorization;
 
-namespace JoyleeBook.Authentication.Api.DTOs;
+namespace JoyleeBook.Authentication.Api.DTOs.Requests;
 
-public sealed class CreateUserRequest : IValidatableObject
+public sealed class SignUpRequest : IValidatableObject
 {
     [Required]
     [StringLength(64, MinimumLength = 3)]
@@ -18,9 +17,6 @@ public sealed class CreateUserRequest : IValidatableObject
     [Compare(nameof(Password), ErrorMessage = "Password confirmation does not match.")]
     public string ConfirmPassword { get; init; } = string.Empty;
 
-    [Required]
-    public string Role { get; init; } = string.Empty;
-
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (string.IsNullOrWhiteSpace(Username))
@@ -33,11 +29,6 @@ public sealed class CreateUserRequest : IValidatableObject
             yield return new ValidationResult(
                 "Password must contain at least one letter and one number.",
                 [nameof(Password)]);
-        }
-
-        if (UserRoles.Normalize(Role) is null)
-        {
-            yield return new ValidationResult("Role is invalid.", [nameof(Role)]);
         }
     }
 }

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
-using JoyleeBook.Authentication.Api.Authorization;
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs.Requests;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;

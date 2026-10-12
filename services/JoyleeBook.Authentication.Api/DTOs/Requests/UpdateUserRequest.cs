@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 
-namespace JoyleeBook.Authentication.Api.DTOs;
+namespace JoyleeBook.Authentication.Api.DTOs.Requests;
 
 public sealed class UpdateUserRequest : IValidatableObject
 {

@@ -2,7 +2,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Requests;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Controllers;

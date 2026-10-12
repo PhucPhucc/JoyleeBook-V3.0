@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data;

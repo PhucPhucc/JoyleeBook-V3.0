@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;

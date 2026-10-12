@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Entities;
 
-namespace JoyleeBook.Authentication.Api.Data;
+namespace JoyleeBook.Authentication.Api.Data.Seeders;
 
 public sealed class AdminAccountSeeder(
     AuthenticationDbContext database,

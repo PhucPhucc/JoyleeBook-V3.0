@@ -1,4 +1,4 @@
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Services.Interfaces;

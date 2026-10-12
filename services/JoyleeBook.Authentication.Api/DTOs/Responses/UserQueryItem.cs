@@ -1,4 +1,4 @@
-namespace JoyleeBook.Authentication.Api.DTOs;
+namespace JoyleeBook.Authentication.Api.DTOs.Responses;
 
 // Settable properties keep the projection translatable when OData composes $filter/$orderby over it.
 public sealed class UserQueryItem

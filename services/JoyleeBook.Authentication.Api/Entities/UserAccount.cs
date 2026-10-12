@@ -1,4 +1,4 @@
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 
 namespace JoyleeBook.Authentication.Api.Entities;
 

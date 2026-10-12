@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace JoyleeBook.Authentication.Api.DTOs;
+namespace JoyleeBook.Authentication.Api.DTOs.Requests;
 
 public sealed class ChangePasswordRequest : IValidatableObject
 {

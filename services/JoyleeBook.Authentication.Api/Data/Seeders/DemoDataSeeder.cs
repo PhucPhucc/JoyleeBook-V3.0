@@ -1,9 +1,9 @@
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-namespace JoyleeBook.Authentication.Api.Data;
+namespace JoyleeBook.Authentication.Api.Data.Seeders;
 
 public static class DemoDataSeeder
 {

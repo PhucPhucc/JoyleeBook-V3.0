@@ -1,4 +1,4 @@
-namespace JoyleeBook.Authentication.Api.DTOs;
+namespace JoyleeBook.Authentication.Api.DTOs.Responses;
 
 public sealed record UserResponse(
     Guid Id,
