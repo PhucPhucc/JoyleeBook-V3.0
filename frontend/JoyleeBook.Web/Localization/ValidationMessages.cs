@@ -13,6 +13,12 @@ public static class ValidationMessages
     public static string ConfirmPasswordRequired => Get("Validation.ConfirmPassword.Required");
     public static string ConfirmPasswordMatch => Get("Validation.ConfirmPassword.Match");
     public static string RoleRequired => Get("Validation.Role.Required");
+    public static string CurrentPasswordRequired => Get("Validation.CurrentPassword.Required");
+    public static string NewPasswordDifferent => Get("Validation.NewPassword.Different");
+    public static string DisplayNameLength => Get("Validation.Profile.DisplayNameLength");
+    public static string BioLength => Get("Validation.Profile.BioLength");
+    public static string EmailLength => Get("Validation.Profile.EmailLength");
+    public static string EmailInvalid => Get("Validation.Profile.EmailInvalid");
     public static string GenreNameRequired => Get("Validation.Genre.NameRequired");
     public static string GenreNameLength => Get("Validation.Genre.NameLength");
     public static string GenreDescriptionLength => Get("Validation.Genre.DescriptionLength");

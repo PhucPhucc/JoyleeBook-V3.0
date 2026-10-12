@@ -1,0 +1,22 @@
+.edit-profile-page { max-width: 760px; margin-inline: auto; }
+.edit-panel { display: flex; flex-direction: column; gap: var(--jl-space-2); margin-bottom: var(--jl-space-8); padding: var(--jl-space-6); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
+.edit-panel h2 { margin: 0 0 var(--jl-space-4); font-size: var(--jl-type-h3-size); line-height: var(--jl-type-h3-leading); }
+.edit-panel__description { max-width: 65ch; margin: calc(-1 * var(--jl-space-2)) 0 var(--jl-space-4); color: var(--jl-color-text-secondary); }
+.edit-panel__actions { display: flex; justify-content: flex-end; margin-top: var(--jl-space-6); }
+
+.avatar-field { display: flex; align-items: center; gap: var(--jl-space-5); }
+.avatar-field__body { display: flex; min-width: 0; flex-direction: column; gap: var(--jl-space-1); }
+.avatar-field__label { font-weight: 600; }
+.avatar-field__body small { color: var(--jl-color-text-secondary); font-size: var(--jl-type-caption-size); }
+.avatar-field__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--jl-space-2); margin-top: var(--jl-space-2); }
+.avatar-field__actions ::deep .avatar-field__input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.avatar-field__picker { display: inline-flex; min-height: 44px; align-items: center; gap: var(--jl-space-2); padding: 0 var(--jl-space-4); border: 1px solid var(--jl-color-border-strong); border-radius: var(--jl-radius-md); color: var(--jl-color-text-primary); font-weight: 600; cursor: pointer; transition: background-color var(--jl-motion-fast) var(--jl-ease-out); }
+.avatar-field__picker:hover { background: var(--jl-color-bg-surface-subtle); }
+.avatar-field__picker.is-disabled { color: var(--jl-color-text-disabled); cursor: not-allowed; }
+.avatar-field__actions ::deep .avatar-field__input:focus-visible + .avatar-field__picker { outline: var(--jl-focus-width) solid var(--jl-color-border-focus); outline-offset: var(--jl-focus-offset); }
+
+@media (max-width: 599px) {
+    .edit-panel { padding: var(--jl-space-5); }
+    .avatar-field { flex-direction: column; align-items: flex-start; }
+    .edit-panel__actions ::deep .jl-button { width: 100%; }
+}

@@ -16,6 +16,11 @@ public interface ILibraryService
     Task<ApiResponse<IReadOnlyList<ReadingProgressResponse>>> GetHistoryAsync(
         CancellationToken cancellationToken = default);
 
+    Task<ApiResponse<ReadingStatisticsResponse>> GetStatisticsAsync(
+        int days,
+        int utcOffsetMinutes,
+        CancellationToken cancellationToken = default);
+
     Task<ApiResponse<IReadOnlyList<CompletedChapterResponse>>> GetCompletedChaptersAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default);

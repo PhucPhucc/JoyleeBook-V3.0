@@ -15,5 +15,14 @@ public interface ILibraryService
         Guid seriesId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Thống kê đọc của người dùng. Ngày được tính theo múi giờ <paramref name="utcOffsetMinutes"/> (phút lệch so với UTC, VN = 420).
+    /// </summary>
+    Task<Result<ReadingStatisticsResponse>> GetStatisticsAsync(
+        Guid userId,
+        int days,
+        int utcOffsetMinutes,
+        CancellationToken cancellationToken = default);
+
     Task<Result<ReadingProgressResponse>> UpsertProgressAsync(Guid userId, UpsertReadingProgressRequest request, CancellationToken cancellationToken = default);
 }
