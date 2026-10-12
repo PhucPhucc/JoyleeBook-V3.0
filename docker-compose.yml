@@ -1,29 +1,54 @@
 name: joyleebook
 services:
-  sqlserver:
+  sqlserver-db:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      SERVICES_DB_PASSWORD: ${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env}
+    entrypoint: ["/bin/bash", "/init/start.sh"]
+    stop_grace_period: 30s
     ports:
       - "127.0.0.1:14333:1433"
     volumes:
       - sql-data:/var/opt/mssql
+      - ./infrastructure/sqlserver:/init:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' -b -o /dev/null"]
+      test: ["CMD-SHELL", "test -f /tmp/joyleebook-sql-initialized && SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q 'SELECT 1' -b -l 2 -t 2 -o /dev/null"]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 30s
+  # One-shot entry point for database-only development.
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    network_mode: none
+    entrypoint: ["/bin/bash", "-c", "echo 'Databases, migrations and demo seed are ready.'"]
+    depends_on:
+      authentication-migrations:
+        condition: service_completed_successfully
+      series-migrations:
+        condition: service_completed_successfully
+      chapters-migrations:
+        condition: service_completed_successfully
+      notification-migrations:
+        condition: service_completed_successfully
+      community-migrations:
+        condition: service_completed_successfully
+      library-migrations:
+        condition: service_completed_successfully
+    restart: "no"
   sql-init:
+    profiles: ["maintenance"]
     image: mcr.microsoft.com/mssql/server:2022-latest
     depends_on:
-      sqlserver:
+      sqlserver-db:
         condition: service_healthy
     environment:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
       SERVICES_DB_PASSWORD: ${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env}
+      SQL_INIT_HOST: sqlserver-db
     volumes:
       - ./infrastructure/sqlserver:/init:ro,z
     entrypoint: ["/bin/bash", "/init/init.sh"]
@@ -34,12 +59,10 @@ services:
       dockerfile: services/JoyleeBook.Authentication.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Jwt__Key: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
-      AdminSeed__Username: ${ADMIN_USERNAME:-admin}
-      AdminSeed__Password: ${ADMIN_PASSWORD:-}
     depends_on:
-      authentication-migrations:
+      sqlserver:
         condition: service_completed_successfully
   authentication-migrations:
     build:
@@ -47,11 +70,16 @@ services:
       dockerfile: services/JoyleeBook.Authentication.Api/Dockerfile
       target: migrations
     environment:
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ASPNETCORE_ENVIRONMENT: Development
+      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
+      DemoSeed__Password: ${DEMO_SEED_PASSWORD:-}
+      AdminSeed__Username: ${ADMIN_USERNAME:-admin}
+      AdminSeed__Password: ${ADMIN_PASSWORD:-}
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Jwt__Key: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
     depends_on:
-      sql-init:
-        condition: service_completed_successfully
+      sqlserver-db:
+        condition: service_healthy
     restart: "no"
   # story:
   #   build:
@@ -59,9 +87,9 @@ services:
   #     dockerfile: services/JoyleeBook.StoryService.Api/Dockerfile
   #   environment:
   #     ASPNETCORE_ENVIRONMENT: Development
-  #     ConnectionStrings__Database: "Server=sqlserver,1433;Database=StoryDb;User Id=joyleebook_story;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+  #     ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=StoryDb;User Id=joyleebook_story;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
   #   depends_on:
-  #     sql-init:
+  #     sqlserver:
   #       condition: service_completed_successfully
   chapters:
     build:
@@ -69,9 +97,9 @@ services:
       dockerfile: services/JoyleeBook.Chapters.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-     chapters-migrations:
+      sqlserver:
         condition: service_completed_successfully
   library:
     build:
@@ -79,43 +107,36 @@ services:
       dockerfile: services/JoyleeBook.Library.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Chapters__BaseUrl: http://chapters:8080/
     depends_on:
-      library-migrations:
+      sqlserver:
         condition: service_completed_successfully
       chapters:
         condition: service_started
-  library-migrations:
-    build:
-      context: .
-      dockerfile: services/JoyleeBook.Library.Api/Dockerfile
-      target: migrations
-    environment:
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
-    depends_on:
-      sql-init:
-        condition: service_completed_successfully
-    restart: "no"
   community:
     build:
       context: .
       dockerfile: services/JoyleeBook.Community.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Services__Series__BaseUrl: http://series:8080/
+      Services__Chapters__BaseUrl: http://chapters:8080/
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      sql-init:
+      sqlserver:
         condition: service_completed_successfully
   notification:
     build:
       context: .
-      dockerfile: services/JoyleeBook.Notification.Api/Dockerfile
+      dockerfile: services/JoyleeBook.Notifications.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      sql-init:
+      sqlserver:
         condition: service_completed_successfully
   series:
     build:
@@ -123,9 +144,9 @@ services:
       dockerfile: services/Joyleebook.SeriesService.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      series-migrations:
+      sqlserver:
         condition: service_completed_successfully
   series-migrations:
     build:
@@ -133,21 +154,68 @@ services:
       dockerfile: services/Joyleebook.SeriesService.Api/Dockerfile
       target: migrations
     environment:
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ASPNETCORE_ENVIRONMENT: Development
+      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      sql-init:
+      authentication-migrations:
         condition: service_completed_successfully
     restart: "no"
+  media:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.MediaService.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Cloudinary__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
+      Cloudinary__ApiKey: ${CLOUDINARY_API_KEY:-}
+      Cloudinary__ApiSecret: ${CLOUDINARY_API_SECRET:-}
   chapters-migrations:
     build:
       context: .
       dockerfile: services/JoyleeBook.Chapters.Api/Dockerfile
       target: migrations
     environment:
-      ConnectionStrings__Database: "Server=sqlserver,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      ASPNETCORE_ENVIRONMENT: Development
+      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      sql-init:
+      series-migrations:
         condition: service_completed_successfully
+    restart: "no"
+  notification-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Notifications.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=NotificationDb;User Id=joyleebook_notification;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
+    restart: "no"
+  community-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Community.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
+    restart: "no"
+  library-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Library.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sqlserver-db:
+        condition: service_healthy
     restart: "no"
   gateway:
     build:
@@ -159,6 +227,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Frontend__Origin: http://localhost:5080
       Jwt__Key: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       Authentication__BaseUrl: http://authentication:8080/
       ReverseProxy__Clusters__authentication__Destinations__primary__Address: http://authentication:8080/
       # ReverseProxy__Clusters__story__Destinations__primary__Address: http://story:8080/
@@ -167,6 +236,7 @@ services:
       ReverseProxy__Clusters__community__Destinations__primary__Address: http://community:8080/
       ReverseProxy__Clusters__notification__Destinations__primary__Address: http://notification:8080/
       ReverseProxy__Clusters__series__Destinations__primary__Address: http://series:8080/
+      ReverseProxy__Clusters__media__Destinations__primary__Address: http://media:8080/
     depends_on:
       authentication:
         condition: service_started
@@ -181,6 +251,8 @@ services:
       notification:
         condition: service_started
       series:
+        condition: service_started
+      media:
         condition: service_started
   frontend:
     build:

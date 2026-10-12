@@ -12,3 +12,5 @@ TestResults/
 
 .omx
 .impeccable
+# Per-developer IDE state
+*.user

@@ -22,6 +22,55 @@ namespace JoyleeBook.SeriesService.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("JoyleeBook.SeriesService.Api.Entities.Genre", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Genres");
+                });
+
+            modelBuilder.Entity("JoyleeBook.SeriesService.Api.Entities.SeriesGenre", b =>
+                {
+                    b.Property<Guid>("SeriesId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GenreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("SeriesId", "GenreId");
+
+                    b.HasIndex("GenreId");
+
+                    b.ToTable("SeriesGenres");
+                });
+
             modelBuilder.Entity("Joyleebook.SeriesService.Api.Entities.Series", b =>
                 {
                     b.Property<Guid>("Id")
@@ -64,6 +113,35 @@ namespace JoyleeBook.SeriesService.Api.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Series");
+                });
+
+            modelBuilder.Entity("JoyleeBook.SeriesService.Api.Entities.SeriesGenre", b =>
+                {
+                    b.HasOne("JoyleeBook.SeriesService.Api.Entities.Genre", "Genre")
+                        .WithMany("SeriesGenres")
+                        .HasForeignKey("GenreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Joyleebook.SeriesService.Api.Entities.Series", "Series")
+                        .WithMany("SeriesGenres")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Genre");
+
+                    b.Navigation("Series");
+                });
+
+            modelBuilder.Entity("JoyleeBook.SeriesService.Api.Entities.Genre", b =>
+                {
+                    b.Navigation("SeriesGenres");
+                });
+
+            modelBuilder.Entity("Joyleebook.SeriesService.Api.Entities.Series", b =>
+                {
+                    b.Navigation("SeriesGenres");
                 });
 #pragma warning restore 612, 618
         }

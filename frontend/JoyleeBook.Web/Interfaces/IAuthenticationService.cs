@@ -21,6 +21,14 @@ public interface IAuthenticationService
     Task<ApiResponse<SignInResponse>> SignInAsync(
         SignInRequest request,
         CancellationToken cancellationToken = default);
+    Task<ApiResponse<SignInResponse>> SignInWithGoogleAsync(
+        string idToken,
+        CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Thay phiên hiện tại bằng token mới do API cấp (ví dụ sau khi được nâng role), giữ nguyên username.
+    /// Trả về false nếu chưa đăng nhập hoặc token không hợp lệ.
+    /// </summary>
+    Task<bool> ApplySessionAsync(SignInResponse response, CancellationToken cancellationToken = default);
     Task ClearSessionAsync(CancellationToken cancellationToken = default);
 }

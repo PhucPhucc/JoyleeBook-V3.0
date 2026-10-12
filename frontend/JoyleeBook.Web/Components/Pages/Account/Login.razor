@@ -1,23 +1,27 @@
 @page "/login"
+@using System.Globalization
 @using JoyleeBook.Web.Models.Authentication
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager NavigationManager
+@inject IConfiguration Configuration
+@inject IJSRuntime JS
+@implements IDisposable
 
-<PageTitle>Đăng nhập - JoyleeBook</PageTitle>
+<PageTitle>@T["Auth.Login.Title"]</PageTitle>
 
 <section class="auth-page" aria-labelledby="login-title">
     <div class="auth-story" aria-hidden="true">
         <div class="auth-story__ornament">J</div>
         <blockquote>
-            “Có những câu chuyện chỉ thật sự bắt đầu khi ta mở lại đúng trang đã dừng.”
+            @T["Auth.Login.Quote"]
         </blockquote>
-        <p class="auth-story__caption">Lưu truyện, theo dõi chương mới và tiếp tục hành trình của bạn.</p>
+        <p class="auth-story__caption">@T["Auth.Login.Caption"]</p>
     </div>
 
     <div class="auth-panel">
         <div class="auth-panel__heading">
-            <h1 id="login-title">Đăng nhập JoyleeBook</h1>
-            <p>Dùng tên đăng nhập để mở thư viện và các tính năng dành riêng cho bạn.</p>
+            <h1 id="login-title">@T["Auth.Login.Heading"]</h1>
+            <p>@T["Auth.Login.Description"]</p>
         </div>
 
         <EditForm Model="@_request" OnValidSubmit="SignInAsync" class="auth-form" FormName="sign-in">
@@ -32,7 +36,7 @@
             }
 
             <div class="form-field">
-                <label for="username">Tên đăng nhập</label>
+                <label for="username">@T["Field.Username"]</label>
                 <InputText id="username"
                            class="text-input"
                            @bind-Value="_request.Username"
@@ -44,8 +48,8 @@
 
             <div class="form-field">
                 <div class="form-field__label-row">
-                    <label for="password">Mật khẩu</label>
-                    <span>Phân biệt chữ hoa và chữ thường</span>
+                    <label for="password">@T["Field.Password"]</label>
+                    <span>@T["Auth.PasswordCaseSensitive"]</span>
                 </div>
                 <InputText id="password"
                            class="text-input"
@@ -65,18 +69,28 @@
                 @if (_submitting)
                 {
                     <span class="button-progress" aria-hidden="true"></span>
-                    <span>Đang đăng nhập…</span>
+                    <span>@T["Auth.SigningIn"]</span>
                 }
                 else
                 {
-                    <span>Đăng nhập</span>
+                    <span>@T["Auth.SignIn"]</span>
                 }
             </JoyleeButton>
         </EditForm>
 
+        @if (!string.IsNullOrWhiteSpace(_googleClientId))
+        {
+            <div class="auth-divider" role="separator">
+                <span>@T["Auth.Login.Or"]</span>
+            </div>
+            <div class="auth-google @(_submitting ? "auth-google--busy" : null)"
+                 @ref="_googleButton"
+                 aria-busy="@(_submitting ? "true" : "false")"></div>
+        }
+
         <p class="auth-note">
-            Chưa có tài khoản? <a class="text-link" href="/register">Tạo tài khoản miễn phí</a>.
-            JWT chỉ được lưu trong phiên trình duyệt này.
+            @T["Auth.Login.NoAccount"] <a class="text-link" href="/register">@T["Auth.Login.CreateFreeAccount"]</a>.
+            @T["Auth.Login.SessionOnly"]
         </p>
     </div>
 </section>
@@ -85,9 +99,17 @@
     private readonly SignInRequest _request = new();
     private bool _submitting;
     private string? _errorMessage;
+    private string? _googleClientId;
+    private ElementReference _googleButton;
+    private DotNetObjectReference<Login>? _dotNetReference;
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _googleClientId = Configuration["GoogleAuthentication:ClientId"];
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -100,6 +122,60 @@
         if (AuthenticationService.IsSignedIn)
         {
             NavigationManager.NavigateTo(GetSafeReturnUrl());
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_googleClientId))
+        {
+            return;
+        }
+
+        _dotNetReference = DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "joyleeGoogle.render",
+                _googleButton,
+                _googleClientId,
+                _dotNetReference,
+                CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+        }
+        catch (JSException)
+        {
+            _errorMessage = T["Auth.Login.GoogleUnavailable"];
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnGoogleCredentialAsync(string credential)
+    {
+        if (_submitting || string.IsNullOrWhiteSpace(credential))
+        {
+            return;
+        }
+
+        _submitting = true;
+        _errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await AuthenticationService.SignInWithGoogleAsync(credential);
+            if (response.IsSuccess)
+            {
+                NavigationManager.NavigateTo(GetSafeReturnUrl());
+                return;
+            }
+
+            _errorMessage = response.StatusCode == StatusCodes.Status401Unauthorized
+                ? T["Auth.Login.GoogleFailed"]
+                : response.ErrorMessage ?? T["Auth.Login.Error"];
+        }
+        finally
+        {
+            _submitting = false;
+            StateHasChanged();
         }
     }
 
@@ -126,9 +202,9 @@
             _request.Password = string.Empty;
             _errorMessage = response.StatusCode switch
             {
-                StatusCodes.Status400BadRequest => "Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại.",
-                StatusCodes.Status401Unauthorized => "Tên đăng nhập hoặc mật khẩu không đúng.",
-                _ => response.ErrorMessage ?? "Chưa thể đăng nhập. Vui lòng thử lại."
+                StatusCodes.Status400BadRequest => T["Auth.Login.Invalid"],
+                StatusCodes.Status401Unauthorized => T["Auth.Login.InvalidCredentials"],
+                _ => response.ErrorMessage ?? T["Auth.Login.Error"]
             };
         }
         finally
@@ -148,4 +224,6 @@
 
         return "/series";
     }
+
+    public void Dispose() => _dotNetReference?.Dispose();
 }

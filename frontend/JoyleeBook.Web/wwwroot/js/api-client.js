@@ -28,13 +28,13 @@ async function refresh() {
         await Promise.all(services.map(async ({ name, path }) => {
             const row = document.createElement("p");
             const status = document.createElement("span");
-            status.textContent = `${name}: Đang kiểm tra… `;
+            status.textContent = `${name}: ${container.dataset.checking} `;
             row.append(status);
 
             if (container.dataset.docs === "true") {
                 const link = document.createElement("a");
                 link.href = new URL(`/docs/${name.toLowerCase()}/swagger/index.html`, container.dataset.gateway);
-                link.textContent = "Swagger";
+                link.textContent = container.dataset.swagger;
                 row.append(link);
             }
 
@@ -43,7 +43,7 @@ async function refresh() {
                 const result = await request(container.dataset.gateway, `/api/${path}/health`);
                 status.textContent = `${name}: ${result.status} ✓ `;
             } catch (error) {
-                status.textContent = `${name}: Không sẵn sàng (${error.message}) `;
+                status.textContent = `${name}: ${container.dataset.unavailable} (${error.message}) `;
             }
         }));
     } finally {

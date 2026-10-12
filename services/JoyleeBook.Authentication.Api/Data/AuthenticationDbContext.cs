@@ -19,7 +19,16 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
         user.Property(account => account.NormalizedUsername).HasMaxLength(64).IsRequired();
         user.Property(account => account.PasswordHash).HasMaxLength(512).IsRequired();
         user.Property(account => account.Role).HasMaxLength(64).IsRequired();
+        user.Property(account => account.DisplayName).HasMaxLength(64);
+        user.Property(account => account.Bio).HasMaxLength(500);
+        user.Property(account => account.AvatarUrl).HasMaxLength(500);
+        user.Property(account => account.Email).HasMaxLength(256);
+        user.Property(account => account.GoogleSubject).HasMaxLength(255);
+        user.Property(account => account.AuthorTermsVersion).HasMaxLength(32);
         user.HasIndex(account => account.NormalizedUsername).IsUnique();
+        user.HasIndex(account => account.GoogleSubject)
+            .IsUnique()
+            .HasFilter("[GoogleSubject] IS NOT NULL");
 
         var revokedToken = modelBuilder.Entity<RevokedAccessToken>();
         revokedToken.ToTable("RevokedAccessTokens");

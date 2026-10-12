@@ -1,4 +1,4 @@
-using System.Net.Http.Headers;
+﻿using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Web.Interfaces;
@@ -10,7 +10,8 @@ namespace JoyleeBook.Web.Services.Common;
 public sealed class ApiClient(
     HttpClient httpClient,
     ISnackbar snackbar,
-    IAuthSessionStore sessionStore) : IApiClient
+    IAuthSessionStore sessionStore,
+    IAppLocalizer text) : IApiClient
 {
     public async Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken = default)
     {
@@ -20,9 +21,9 @@ public sealed class ApiClient(
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
         catch (HttpRequestException) { return HandleConnectionError<T>(); }
-        catch (JsonException) { return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<T>> GetAuthorizedAsync<T>(
@@ -34,7 +35,7 @@ public sealed class ApiClient(
             var session = await sessionStore.GetAsync(cancellationToken);
             if (session is null || session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
             {
-                return ApiResponse<T>.Fail("Bạn cần đăng nhập để thực hiện thao tác này.", 401);
+                return ApiResponse<T>.Fail(text["Api.AuthenticationRequired"], 401);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -43,9 +44,9 @@ public sealed class ApiClient(
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (OperationCanceledException) { return ApiResponse<T>.Fail("Máy chủ phản hồi quá lâu. Vui lòng thử lại.", 504); }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
         catch (HttpRequestException) { return HandleConnectionError<T>(); }
-        catch (JsonException) { return ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", 502); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<T>> PostAsync<T>(string url, object payload, CancellationToken cancellationToken = default)
@@ -58,10 +59,10 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
-        {
-            return HandleConnectionError<T>();
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
     public async Task<ApiResponse<bool>> PostNoContentAsync(
@@ -95,9 +96,30 @@ public sealed class ApiClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
+    }
+
+    public async Task<ApiResponse<bool>> PutNoContentAsync(
+        string url,
+        object payload,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            request.Content = JsonContent.Create(payload);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
+                : await ReadErrorAsync<bool>(response, cancellationToken);
+        }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            return HandleConnectionError<T>();
+            return HandleConnectionError<bool>();
         }
     }
 
@@ -134,9 +156,10 @@ public sealed class ApiClient(
             return await ReadErrorAsync<T>(response, cancellationToken);
         }
 
+        // Endpoint không trả nội dung phải gọi qua các method *NoContentAsync.
         var data = await response.Content.ReadFromJsonAsync<T>(cancellationToken: cancellationToken);
         return data is null
-            ? ApiResponse<T>.Fail("Phản hồi từ máy chủ không hợp lệ.", (int)response.StatusCode)
+            ? ApiResponse<T>.Fail(text["Api.InvalidResponse"], (int)response.StatusCode)
             : ApiResponse<T>.Success(data, (int)response.StatusCode);
     }
 
@@ -148,6 +171,9 @@ public sealed class ApiClient(
         {
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            if ((int)response.StatusCode < 500 && document.RootElement.TryGetProperty("detail", out var detail)
+                && detail.ValueKind == JsonValueKind.String)
+                message = detail.GetString() ?? message;
             if (document.RootElement.TryGetProperty("message", out var messageElement))
             {
                 message = messageElement.GetString() ?? message;
@@ -160,26 +186,42 @@ public sealed class ApiClient(
 
         if ((int)response.StatusCode >= 500)
         {
-            snackbar.Add("Máy chủ đang bận. Vui lòng thử lại sau.", Severity.Error);
+            snackbar.Add(text["Api.ServerBusy"], Severity.Error);
         }
 
         return ApiResponse<T>.Fail(message, (int)response.StatusCode);
     }
 
-    private static string ErrorMessage(int statusCode) => statusCode switch
+    private string ErrorMessage(int statusCode) => statusCode switch
     {
-        400 or 422 => "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại thông tin.",
-        401 => "Bạn cần đăng nhập để thực hiện thao tác này.",
-        403 => "Bạn không có quyền truy cập dữ liệu này.",
-        404 => "Dữ liệu không tồn tại hoặc đã được xóa.",
-        409 => "Dữ liệu đã thay đổi. Vui lòng tải lại và thử lại.",
-        _ => "Máy chủ tạm thời không sẵn sàng. Vui lòng thử lại."
+        400 or 422 => text["Api.ValidationError"],
+        401 => text["Api.AuthenticationRequired"],
+        403 => text["Api.Forbidden"],
+        404 => text["Api.NotFound"],
+        409 => text["Api.Conflict"],
+        _ => text["Api.Unavailable"]
     };
 
     private ApiResponse<T> HandleConnectionError<T>()
     {
-        const string message = "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+        var message = text["Api.ConnectionError"];
         snackbar.Add(message, Severity.Error);
         return ApiResponse<T>.Fail(message, 503);
+    }
+
+    public async Task<ApiResponse<T>> PostMultipartAsync<T>(string url, MultipartFormDataContent content, CancellationToken cancellationToken = default)
+    {
+       try
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        await AttachAuthorizationHeaderAsync(request, cancellationToken);
+        request.Content = content;
+        using var response = await httpClient.SendAsync(request, cancellationToken);
+        return await ReadResponseAsync<T>(response, cancellationToken);
+    }
+    catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+    {
+        return HandleConnectionError<T>();
+    }
     }
 }

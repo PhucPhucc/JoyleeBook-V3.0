@@ -2,7 +2,11 @@
 <PropertyGroup><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <PropertyGroup><UserSecretsId>JoyleeBook.Web-development</UserSecretsId></PropertyGroup>
 <ItemGroup>
+  <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.20" />
   <PackageReference Include="MudBlazor" Version="9.9.0" />
+</ItemGroup>
+<ItemGroup>
+  <Content Update="Resources\translations.json" CopyToOutputDirectory="PreserveNewest" />
 </ItemGroup>
 
 </Project>

@@ -4,7 +4,7 @@
     <p>@Description</p>
     @if (OnRetry.HasDelegate)
     {
-        <JoyleeButton Variant="Variant.Outlined" OnClick="() => OnRetry.InvokeAsync()">Thử lại</JoyleeButton>
+        <JoyleeButton Variant="Variant.Outlined" OnClick="() => OnRetry.InvokeAsync()">@T["Common.Retry"]</JoyleeButton>
     }
     @ChildContent
 </section>

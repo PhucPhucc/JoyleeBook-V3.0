@@ -1,15 +1,17 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.OData;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.HealthChecks;
+using JoyleeBook.Authentication.Api.Hubs;
+using JoyleeBook.Authentication.Api.OData;
 using JoyleeBook.Authentication.Api.Options;
 using JoyleeBook.Authentication.Api.Repositories;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -29,21 +31,15 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("Configure ConnectionStrings:Database using an environment variable or appsettings.Local.json in Development.");
 }
 
-// Explicit deployment job mode: never seed demo data during normal API startup.
-if (args.Contains("--seed-demo", StringComparer.Ordinal))
-{
-    if (!builder.Environment.IsDevelopment())
-        throw new InvalidOperationException("Demo seed jobs may only run in Development.");
-    await using var database = new AuthenticationDbContext(
-        new DbContextOptionsBuilder<AuthenticationDbContext>().UseSqlServer(connectionString).Options);
-    await DemoDataSeeder.SeedAsync(database, builder.Configuration);
-    if (!string.IsNullOrWhiteSpace(builder.Configuration["AdminSeed:Password"]))
-        await new AdminAccountSeeder(database, new PasswordHasher<UserAccount>(), builder.Configuration).SeedAsync();
-    Console.WriteLine("Authentication seed job completed.");
-    return;
-}
-
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddOData(options => options
+        .Select()
+        .Filter()
+        .OrderBy()
+        .Count()
+        .SetMaxTop(UserEdmModel.MaxPageSize)
+        .AddRouteComponents(UserEdmModel.RoutePrefix, UserEdmModel.Build()));
+builder.Services.AddSignalR();
 builder.Services.AddDbContext<AuthenticationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddScoped<AdminAccountSeeder>();
 builder.Services.AddOptions<JwtOptions>()
@@ -76,26 +72,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnTokenValidated = async context =>
             {
                 var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
-                var userAccountIdValue = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                    ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
-                var role = context.Principal?.FindFirst(ClaimTypes.Role)?.Value;
-                if (string.IsNullOrWhiteSpace(jwtId)
-                    || !Guid.TryParse(userAccountIdValue, out var userAccountId)
-                    || string.IsNullOrWhiteSpace(role))
+                if (string.IsNullOrWhiteSpace(jwtId))
                 {
-                    context.Fail("The access token does not contain the required claims.");
+                    context.Fail("The access token does not contain a jti claim.");
                     return;
                 }
 
-                var tokenValidation = context.HttpContext.RequestServices
-                    .GetRequiredService<IAccessTokenValidationService>();
-                if (!await tokenValidation.IsValidAsync(
-                        jwtId,
-                        userAccountId,
-                        role,
-                        context.HttpContext.RequestAborted))
+                var revocations = context.HttpContext.RequestServices.GetRequiredService<ITokenRevocationService>();
+                if (await revocations.IsRevokedAsync(jwtId, context.HttpContext.RequestAborted))
                 {
-                    context.Fail("The access token is no longer valid for this account.");
+                    context.Fail("The access token has been revoked.");
                 }
             }
         };
@@ -105,10 +91,15 @@ builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAcco
 builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
 builder.Services.AddScoped<IRevokedAccessTokenRepository, RevokedAccessTokenRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.Configure<GoogleAuthenticationOptions>(
+    builder.Configuration.GetSection(GoogleAuthenticationOptions.SectionName));
+builder.Services.AddScoped<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<ITokenRevocationService, TokenRevocationService>();
 builder.Services.AddScoped<IAccessTokenValidationService, AccessTokenValidationService>();
 builder.Services.AddScoped<IUserManagementService, UserManagementService>();
+builder.Services.AddSingleton<IAccountSessionNotifier, AccountSessionNotifier>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options =>
 {
@@ -128,6 +119,10 @@ await using (var scope = app.Services.CreateAsyncScope())
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
     await adminSeeder.SeedAsync();
 }
+if (args.Contains("--seed-demo"))
+{
+    return;
+}
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger(options => options.PreSerializeFilters.Add((document, _) => document.Servers = [new OpenApiServer { Url = "/" }]));
@@ -136,6 +131,7 @@ if (app.Environment.IsDevelopment())
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<AccountHub>(AccountHub.Path);
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.Run();

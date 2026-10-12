@@ -1,7 +1,7 @@
-@typeparam T
-@attribute [CascadingTypeParameter(nameof(T))]
+@typeparam TItem
+@attribute [CascadingTypeParameter(nameof(TItem))]
 
-<MudDataGrid Items="@Items" Filterable="true" SortMode="@SortMode.Multiple" Groupable="true" 
+<MudDataGrid T="TItem" Items="@Items" Filterable="true" SortMode="@SortMode.Multiple" Groupable="true"
              Class="@($"joylee-datagrid {Class}")" Elevation="1" Dense="true" Hover="true">
     <ToolBarContent>
         <MudText Typo="Typo.h6">@Title</MudText>
@@ -15,20 +15,20 @@
         @Columns
     </Columns>
     <PagerContent>
-        <MudDataGridPager T="T" PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+        <MudDataGridPager T="TItem" PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
     </PagerContent>
     <NoRecordsContent>
         <MudText Typo="Typo.subtitle1" Align="Align.Center" Class="py-4">
             <MudIcon Icon="@Icons.Material.Filled.SearchOff" Class="mr-2" /> 
-            Không tìm thấy dữ liệu nào phù hợp.
+            @T["DataGrid.NoRecords"]
         </MudText>
     </NoRecordsContent>
 </MudDataGrid>
 
 @code {
-    [Parameter] public IEnumerable<T>? Items { get; set; }
+    [Parameter] public IEnumerable<TItem>? Items { get; set; }
     [Parameter] public RenderFragment? Columns { get; set; }
-    [Parameter] public string Title { get; set; } = "Danh sách dữ liệu";
+    [Parameter] public string Title { get; set; } = string.Empty;
     [Parameter] public RenderFragment? ToolBarActions { get; set; }
     [Parameter] public string Class { get; set; } = string.Empty;
 }

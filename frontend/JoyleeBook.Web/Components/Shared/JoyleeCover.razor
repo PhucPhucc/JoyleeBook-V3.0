@@ -1,15 +1,15 @@
 <div class="jl-cover">
     @if (!_failed && ValidUrl)
     {
-        <img @key="Source" src="@Source" alt="@($"Bìa truyện {Title}")" loading="lazy" width="400" height="600" @onerror="() => _failed = true" />
+        <img @key="Source" src="@Source" alt="@T.Format("Cover.Alt", Title)" loading="lazy" width="400" height="600" @onerror="() => _failed = true" />
     }
     else
     {
-        <div class="cover-fallback" role="img" aria-label="@($"Chưa có bìa truyện {Title}")">
+        <div class="cover-fallback" role="img" aria-label="@T.Format("Cover.MissingAlt", Title)">
             <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Large" />
             <span>JOYLEEBOOK</span>
             <strong>@Title</strong>
-            <small>Chưa có ảnh bìa</small>
+            <small>@T["Cover.Missing"]</small>
         </div>
     }
 </div>

@@ -1,0 +1,469 @@
+@implements IDisposable
+@inject ICommentService CommentService
+@inject IChapterService ChapterService
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Comment
+
+<section class="@($"comment-section {(IsSeriesMode ? "is-embedded" : "")}")" aria-labelledby="comment-heading">
+    <h2 id="comment-heading" class="comment-heading">
+        <MudIcon Icon="@Icons.Material.Outlined.ChatBubbleOutline" Size="Size.Small" />
+        <span>@(IsSeriesMode ? T["Comment.Discussion"] : T["Comment.Title"])</span>
+        <span class="comment-count">@_totalCount</span>
+    </h2>
+
+    @if (!AuthenticationService.IsSignedIn)
+    {
+        <div class="comment-signin">
+            <span>@T["Comment.SignInRequired"]</span>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="GoToLogin">
+                @T["Auth.SignIn"]
+            </MudButton>
+        </div>
+    }
+    else if (IsSeriesMode && _chapterOptions.Count == 0)
+    {
+        <p class="comment-empty">@T["Comment.NoChapters"]</p>
+    }
+    else
+    {
+        <div class="comment-composer">
+            @if (IsSeriesMode)
+            {
+                <MudSelect T="Guid"
+                           @bind-Value="_selectedChapterId"
+                           Label="@T["Comment.ChapterLabel"]"
+                           Variant="Variant.Outlined"
+                           Dense="true"
+                           Class="mb-3"
+                           Disabled="_submitting">
+                    @foreach (var option in _chapterOptions)
+                    {
+                        <MudSelectItem T="Guid" Value="@option.Id">@option.Label</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <MudTextField @bind-Value="_newContent"
+                          Placeholder="@(IsSeriesMode ? T["Comment.PlaceholderSeries"] : T["Comment.PlaceholderChapter"])"
+                          Variant="Variant.Outlined"
+                          Lines="3"
+                          MaxLength="@MaxContentLength"
+                          Counter="@MaxContentLength"
+                          Immediate="true"
+                          Disabled="_submitting" />
+            <div class="comment-composer-actions">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.Send"
+                           Disabled="@(_submitting || TargetChapterId == Guid.Empty || string.IsNullOrWhiteSpace(_newContent))"
+                           OnClick="SubmitAsync">
+                    @T["Comment.Send"]
+                </MudButton>
+            </div>
+        </div>
+    }
+
+    @if (_loading && _comments.Count == 0)
+    {
+        @for (var i = 0; i < 3; i++)
+        {
+            <div class="comment-item">
+                <MudSkeleton SkeletonType="SkeletonType.Circle" Width="36px" Height="36px" />
+                <div class="comment-body">
+                    <MudSkeleton Width="30%" Height="1rem" />
+                    <MudSkeleton Width="90%" Height="1rem" />
+                </div>
+            </div>
+        }
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Comment.LoadErrorTitle"]"
+                        Description="@_error"
+                        OnRetry="ReloadAsync" />
+    }
+    else if (_comments.Count == 0)
+    {
+        <p class="comment-empty">@T["Comment.Empty"]</p>
+    }
+    else
+    {
+        <ul class="comment-list">
+            @foreach (var comment in _comments)
+            {
+                var isOwner = AuthenticationService.UserId == comment.UserId;
+                <li class="comment-item" @key="comment.Id">
+                    <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(comment.Username)</MudAvatar>
+                    <div class="comment-body">
+                        <div class="comment-meta">
+                            <strong>@comment.Username</strong>
+                            <span>@comment.CreatedAt.ToLocalTime().ToString("g")</span>
+                            @if (comment.IsEdited)
+                            {
+                                <span class="comment-edited">@T["Comment.Edited"]</span>
+                            }
+                        </div>
+
+                        @if (_editingId == comment.Id)
+                        {
+                            <MudTextField @bind-Value="_editContent"
+                                          Variant="Variant.Outlined"
+                                          Lines="3"
+                                          MaxLength="@MaxContentLength"
+                                          Counter="@MaxContentLength"
+                                          Immediate="true"
+                                          Disabled="_submitting" />
+                            <div class="comment-inline-actions">
+                                <MudButton Size="Size.Small" OnClick="CancelEdit" Disabled="_submitting">@T["Common.Cancel"]</MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_editContent))"
+                                           OnClick="() => SaveEditAsync(comment)">
+                                    @T["Common.Save"]
+                                </MudButton>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="comment-content">@comment.Content</p>
+                        }
+
+                        @if (IsSeriesMode)
+                        {
+                            <a class="comment-chapter" href="@($"/series/{SeriesId}/chapters/{comment.ChapterId}")">
+                                @ChapterLabel(comment.ChapterId)
+                            </a>
+                        }
+
+                        @if (_reportingId == comment.Id)
+                        {
+                            <MudTextField @bind-Value="_reportReason"
+                                          Label="@T["Report.Reason"]"
+                                          Placeholder="@T["Comment.ReportPlaceholder"]"
+                                          Variant="Variant.Outlined"
+                                          Lines="2"
+                                          MaxLength="@MaxReasonLength"
+                                          Counter="@MaxReasonLength"
+                                          Immediate="true"
+                                          Disabled="_submitting" />
+                            <div class="comment-inline-actions">
+                                <MudButton Size="Size.Small" OnClick="CancelReport" Disabled="_submitting">@T["Common.Cancel"]</MudButton>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Filled"
+                                           Color="Color.Warning"
+                                           Disabled="@(_submitting || string.IsNullOrWhiteSpace(_reportReason))"
+                                           OnClick="() => SubmitReportAsync(comment)">
+                                    @T["Report.Send"]
+                                </MudButton>
+                            </div>
+                        }
+
+                        @if (AuthenticationService.IsSignedIn && _editingId != comment.Id && _reportingId != comment.Id)
+                        {
+                            <div class="comment-actions">
+                                @if (isOwner)
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="() => StartEdit(comment)">@T["Common.Edit"]</MudButton>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="() => DeleteAsync(comment)">@T["Common.Delete"]</MudButton>
+                                }
+                                else
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Flag" OnClick="() => StartReport(comment)">@T["Report.Action"]</MudButton>
+                                }
+                            </div>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        @if (_page < _totalPages)
+        {
+            <div class="comment-more">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="_loading" OnClick="LoadMoreAsync">
+                    @(_loading ? T["Common.Loading"] : T["Comment.LoadMore"])
+                </MudButton>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private const int MaxContentLength = 1000;
+    private const int MaxReasonLength = 500;
+    private const int PageSize = 10;
+
+    // Bắt buộc: bộ truyện chứa bình luận
+    [Parameter, EditorRequired] public Guid SeriesId { get; set; }
+    // Có ChapterId => chế độ trang chương; không có => chế độ cả bộ truyện (tab Thảo luận & Đánh giá)
+    [Parameter] public Guid? ChapterId { get; set; }
+    // Báo cho trang cha khi tổng số bình luận thay đổi (để cập nhật số trên tab)
+    [Parameter] public EventCallback<int> OnCountChanged { get; set; }
+
+    private readonly List<CommentResponse> _comments = [];
+    private readonly List<(Guid Id, string Label)> _chapterOptions = [];
+    private readonly Dictionary<Guid, string> _chapterTitles = [];
+    private (Guid SeriesId, Guid? ChapterId)? _loadedKey;
+    private Guid _selectedChapterId;
+    private int _page;
+    private int _totalPages;
+    private int _totalCount;
+    private bool _loading;
+    private bool _submitting;
+    private string? _error;
+    private string _newContent = string.Empty;
+    private Guid? _editingId;
+    private string _editContent = string.Empty;
+    private Guid? _reportingId;
+    private string _reportReason = string.Empty;
+
+    private bool IsSeriesMode => ChapterId is null;
+
+    // Chương sẽ nhận bình luận mới: chương hiện tại, hoặc chương đang chọn trong dropdown
+    private Guid TargetChapterId => ChapterId ?? _selectedChapterId;
+
+    // Theo dõi đăng nhập/đăng xuất để vẽ lại nút bấm
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    // Phiên đăng nhập nằm ở trình duyệt nên chỉ đọc được sau lần render đầu
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        StateHasChanged();
+    }
+
+    // Đổi sang chương/bộ truyện khác => tải lại bình luận từ đầu
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (SeriesId, ChapterId);
+        if (_loadedKey == key) return;
+
+        _loadedKey = key;
+        CancelEdit();
+        CancelReport();
+
+        if (IsSeriesMode)
+        {
+            await LoadChapterOptionsAsync();
+        }
+
+        await ReloadAsync();
+    }
+
+    // Chế độ bộ truyện: lấy danh sách chương cho dropdown và nhãn "Chương X: tên" dưới mỗi bình luận
+    private async Task LoadChapterOptionsAsync()
+    {
+        _chapterOptions.Clear();
+        _chapterTitles.Clear();
+
+        var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
+        if (response.IsSuccess && response.Data is not null)
+        {
+            foreach (var chapter in response.Data.Items.OrderBy(c => c.SortOrder))
+            {
+                var label = T.Format("Chapter.Label", chapter.SortOrder, chapter.Title);
+                _chapterTitles[chapter.Id] = label;
+                _chapterOptions.Add((chapter.Id, label));
+            }
+        }
+
+        _selectedChapterId = _chapterOptions.Count > 0 ? _chapterOptions[0].Id : Guid.Empty;
+    }
+
+    private async Task ReloadAsync()
+    {
+        _comments.Clear();
+        _page = 0;
+        _totalPages = 0;
+        _totalCount = 0;
+        await LoadMoreAsync();
+    }
+
+    // Tải trang kế tiếp và nối vào danh sách (nút "Xem thêm")
+    private async Task LoadMoreAsync()
+    {
+        _loading = true;
+        _error = null;
+
+        var nextPage = _page + 1;
+        var response = ChapterId is { } chapterId
+            ? await CommentService.GetByChapterAsync(chapterId, nextPage, PageSize)
+            : await CommentService.GetBySeriesAsync(SeriesId, nextPage, PageSize);
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var knownIds = _comments.Select(c => c.Id).ToHashSet();
+            _comments.AddRange(response.Data.Items.Where(c => !knownIds.Contains(c.Id)));
+            _page = response.Data.Page;
+            _totalPages = response.Data.TotalPages;
+            await SetTotalCountAsync(response.Data.TotalCount);
+        }
+        else if (_comments.Count == 0)
+        {
+            _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+        }
+
+        _loading = false;
+    }
+
+    // US-37: gửi bình luận mới, thành công thì chèn lên đầu danh sách
+    private async Task SubmitAsync()
+    {
+        var content = _newContent.Trim();
+        if (string.IsNullOrEmpty(content) || TargetChapterId == Guid.Empty) return;
+
+        _submitting = true;
+        var response = await CommentService.CreateAsync(SeriesId, TargetChapterId, content);
+        _submitting = false;
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            _comments.Insert(0, response.Data);
+            _newContent = string.Empty;
+            await SetTotalCountAsync(_totalCount + 1);
+            Snackbar.Add(T["Comment.Created"], Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.CreateError"], Severity.Warning);
+        }
+    }
+
+    // US-38: bật chế độ sửa inline cho 1 bình luận (chỉ chủ bình luận thấy nút Sửa)
+    private void StartEdit(CommentResponse comment)
+    {
+        CancelReport();
+        _editingId = comment.Id;
+        _editContent = comment.Content;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editContent = string.Empty;
+    }
+
+    // Lưu nội dung đã sửa, thay bình luận cũ trong danh sách
+    private async Task SaveEditAsync(CommentResponse comment)
+    {
+        var content = _editContent.Trim();
+        if (string.IsNullOrEmpty(content)) return;
+
+        _submitting = true;
+        var response = await CommentService.UpdateAsync(comment.Id, content);
+        _submitting = false;
+
+        if (response.IsSuccess && response.Data is not null)
+        {
+            var index = _comments.FindIndex(c => c.Id == comment.Id);
+            if (index >= 0) _comments[index] = response.Data;
+            CancelEdit();
+            Snackbar.Add(T["Comment.Updated"], Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.UpdateError"], Severity.Warning);
+        }
+    }
+
+    // US-39: hỏi xác nhận bằng JoyleeDialog rồi mới xóa (chỉ chủ bình luận thấy nút Xóa)
+    private async Task DeleteAsync(CommentResponse comment)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = T["Comment.DeleteConfirm"],
+            [nameof(JoyleeDialog.SubmitText)] = T["Common.Delete"],
+            [nameof(JoyleeDialog.SubmitColor)] = Color.Error,
+            [nameof(JoyleeDialog.Icon)] = Icons.Material.Outlined.Delete,
+            [nameof(JoyleeDialog.IconColor)] = Color.Error
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(T["Comment.DeleteTitle"], parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled) return;
+
+        var response = await CommentService.DeleteAsync(comment.Id);
+        if (response.IsSuccess)
+        {
+            _comments.RemoveAll(c => c.Id == comment.Id);
+            await SetTotalCountAsync(Math.Max(0, _totalCount - 1));
+            Snackbar.Add(T["Comment.Deleted"], Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Comment.DeleteError"], Severity.Warning);
+        }
+    }
+
+    // US-41: mở ô nhập lý do báo cáo (chỉ hiện trên bình luận của người khác)
+    private void StartReport(CommentResponse comment)
+    {
+        CancelEdit();
+        _reportingId = comment.Id;
+        _reportReason = string.Empty;
+    }
+
+    private void CancelReport()
+    {
+        _reportingId = null;
+        _reportReason = string.Empty;
+    }
+
+    // Gửi báo cáo; 409 nghĩa là đã báo cáo trước đó
+    private async Task SubmitReportAsync(CommentResponse comment)
+    {
+        var reason = _reportReason.Trim();
+        if (string.IsNullOrEmpty(reason)) return;
+
+        _submitting = true;
+        var response = await CommentService.ReportAsync(comment.Id, reason);
+        _submitting = false;
+
+        if (response.IsSuccess)
+        {
+            CancelReport();
+            Snackbar.Add(T["Comment.ReportSubmitted"], Severity.Success);
+        }
+        else if (response.StatusCode == 409)
+        {
+            CancelReport();
+            Snackbar.Add(T["Comment.ReportDuplicate"], Severity.Info);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Report.Error"], Severity.Warning);
+        }
+    }
+
+    // Cập nhật tổng số và báo trang cha nếu số thay đổi
+    private async Task SetTotalCountAsync(int count)
+    {
+        if (count == _totalCount) return;
+
+        _totalCount = count;
+        await OnCountChanged.InvokeAsync(count);
+    }
+
+    private string ChapterLabel(Guid chapterId) =>
+        _chapterTitles.TryGetValue(chapterId, out var title) ? title : T["Chapter.View"];
+
+    private void GoToLogin()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}");
+    }
+
+    private static string Initial(string username) =>
+        string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
+
+    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

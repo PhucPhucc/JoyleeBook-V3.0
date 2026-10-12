@@ -13,6 +13,7 @@ const string adminPolicy = "admin";
 
 // Load appsettings.Local.json khi chạy local (ưu tiên nếu có)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+builder.Configuration.AddEnvironmentVariables();
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration["Frontend:Origin"] ?? "http://localhost:5080")
@@ -20,19 +21,27 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Frontend gọi Gateway từ máy chủ Blazor nên giới hạn theo endpoint thay vì theo IP.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
-        (httpContext.Request.Path.Equals("/api/auth/sign-up", StringComparison.OrdinalIgnoreCase)
-         || httpContext.Request.Path.Equals("/api/auth/sign-up/", StringComparison.OrdinalIgnoreCase))
-            ? RateLimitPartition.GetFixedWindowLimiter(
-                "sign-up-global",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 30,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                })
-            : RateLimitPartition.GetNoLimiter("unlimited"));
+        IsPath(httpContext.Request.Path, "/api/auth/sign-up")
+            ? CreateFixedWindow("sign-up-global", permitLimit: 30)
+            // Google sign-in cũng tự tạo tài khoản mới nên cần giới hạn riêng.
+            : IsPath(httpContext.Request.Path, "/api/auth/google")
+                ? CreateFixedWindow("google-sign-in-global", permitLimit: 60)
+                : RateLimitPartition.GetNoLimiter("unlimited"));
+
+    static bool IsPath(PathString path, string route) =>
+        path.Equals(route, StringComparison.OrdinalIgnoreCase)
+        || path.Equals(route + "/", StringComparison.OrdinalIgnoreCase);
+
+    static RateLimitPartition<string> CreateFixedWindow(string key, int permitLimit) =>
+        RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
 });
 
 // Cấu hình JWT Bearer Authentication cho Gateway
@@ -46,6 +55,13 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
     }
 
     throw new InvalidOperationException("Jwt:Key is not configured or contains less than 32 UTF-8 bytes.");
+}
+
+var gatewayTrustKey = builder.Configuration["GatewayTrust:Key"];
+if (string.IsNullOrWhiteSpace(gatewayTrustKey) || Encoding.UTF8.GetByteCount(gatewayTrustKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.");
 }
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "JoyleeBook.Authentication";
@@ -114,6 +130,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("moderation", policy => policy.RequireAuthenticatedUser().RequireRole("Admin", "Censor"));
     options.AddPolicy("authenticated", policy => policy.RequireAuthenticatedUser());
     options.AddPolicy(adminPolicy, policy => policy
         .RequireAuthenticatedUser()
@@ -127,12 +144,18 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddTransforms(builderContext =>
     {
+        var forwardsGatewayTrust = builderContext.Route.ClusterId is "community" or "notification" or "media";
         builderContext.AddRequestTransform(transformContext =>
         {
             // 1. Chống giả mạo: Xóa triệt để các header định danh do client gửi lên
             transformContext.ProxyRequest.Headers.Remove("X-User-Id");
             transformContext.ProxyRequest.Headers.Remove("X-User-Role");
             transformContext.ProxyRequest.Headers.Remove("X-User-Name");
+            transformContext.ProxyRequest.Headers.Remove("X-Gateway-Key");
+            if (forwardsGatewayTrust)
+            {
+                transformContext.ProxyRequest.Headers.Add("X-Gateway-Key", gatewayTrustKey);
+            }
 
             // 2. Nếu người dùng đã xác thực JWT hợp lệ, trích xuất claims và forward xuống downstream
             var user = transformContext.HttpContext.User;

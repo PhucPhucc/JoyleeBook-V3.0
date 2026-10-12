@@ -20,6 +20,8 @@ public sealed record UserManagementResult<T>(T? Value, UserManagementError Error
 public interface IUserManagementService
 {
     Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken cancellationToken);
+    IQueryable<UserQueryItem> Query();
+    Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken);
     Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> UpdateAsync(

@@ -28,6 +28,14 @@ public sealed class LibraryService(IApiClient apiClient) : ILibraryService
             "/api/library/history",
             cancellationToken);
 
+    public Task<ApiResponse<ReadingStatisticsResponse>> GetStatisticsAsync(
+        int days,
+        int utcOffsetMinutes,
+        CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<ReadingStatisticsResponse>(
+            $"/api/library/stats?days={days}&utcOffsetMinutes={utcOffsetMinutes}",
+            cancellationToken);
+
     public Task<ApiResponse<IReadOnlyList<CompletedChapterResponse>>> GetCompletedChaptersAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>

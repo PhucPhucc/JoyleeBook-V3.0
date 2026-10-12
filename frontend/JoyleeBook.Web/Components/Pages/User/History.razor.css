@@ -11,7 +11,7 @@
 .history-progress { width: 100%; margin-top: var(--jl-space-4); }
 .history-progress__labels { display: flex; justify-content: space-between; gap: var(--jl-space-3); margin-bottom: var(--jl-space-2); color: var(--jl-color-text-secondary); font-size: .75rem; }
 .history-progress__labels strong { color: var(--jl-color-text-brand); font-variant-numeric: tabular-nums; }
-.history-progress :deep(.mud-progress-linear) { height: 4px; }
+.history-progress ::deep .mud-progress-linear { height: 4px; }
 .history-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--jl-space-2); margin-top: var(--jl-space-4); }
 .history-card--skeleton { min-height: 170px; }
 .history-card--unavailable { background: var(--jl-color-bg-surface-subtle); box-shadow: none; }
@@ -27,5 +27,5 @@
 
 @media (max-width: 599px) {
     .history-card__actions { width: 100%; }
-    .history-card__actions :deep(.jl-button:first-child) { flex: 1; }
+    .history-card__actions ::deep .jl-button:first-child { flex: 1; }
 }

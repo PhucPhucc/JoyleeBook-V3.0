@@ -6,20 +6,20 @@
                 <MudIcon Icon="@Icon" Color="@IconColor" Style="font-size: 3rem;" />
             </div>
         }
-        <MudText Typo="Typo.body1" Align="Align.Center">@ContentText</MudText>
+        <MudText Typo="Typo.body1" Align="Align.Center">@ResolvedContentText</MudText>
     </DialogContent>
     <DialogActions>
-        <JoyleeButton Color="Color.Default" OnClick="Cancel">@CancelText</JoyleeButton>
-        <JoyleeButton Color="@SubmitColor" OnClick="Submit">@SubmitText</JoyleeButton>
+        <JoyleeButton Color="Color.Default" OnClick="Cancel">@ResolvedCancelText</JoyleeButton>
+        <JoyleeButton Color="@SubmitColor" OnClick="Submit">@ResolvedSubmitText</JoyleeButton>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public string ContentText { get; set; } = "Bạn có chắc chắn thực hiện hành động này?";
-    [Parameter] public string SubmitText { get; set; } = "Đồng ý";
-    [Parameter] public string CancelText { get; set; } = "Hủy";
+    [Parameter] public string? ContentText { get; set; }
+    [Parameter] public string? SubmitText { get; set; }
+    [Parameter] public string? CancelText { get; set; }
     [Parameter] public Color SubmitColor { get; set; } = Color.Primary;
     
     [Parameter] public string? Icon { get; set; }
@@ -27,4 +27,8 @@
 
     private void Submit() => MudDialog.Close(DialogResult.Ok(true));
     private void Cancel() => MudDialog.Cancel();
+
+    private string ResolvedContentText => ContentText ?? T["Dialog.DefaultContent"];
+    private string ResolvedSubmitText => SubmitText ?? T["Common.Confirm"];
+    private string ResolvedCancelText => CancelText ?? T["Common.Cancel"];
 }

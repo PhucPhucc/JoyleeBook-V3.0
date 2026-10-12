@@ -4,11 +4,11 @@
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
     <NotFound>
-        <PageTitle>Không tìm thấy trang - JoyleeBook</PageTitle>
+        <PageTitle>@T["Page.NotFound.Title"]</PageTitle>
         <LayoutView Layout="@typeof(MainLayout)">
             <section class="jl-container jl-py-8 text-center" role="alert">
-                <h1>Trang này không tồn tại.</h1>
-                <a class="text-link" href="/series">Quay lại danh sách truyện</a>
+                <h1>@T["Page.NotFound.Heading"]</h1>
+                <a class="text-link" href="/series">@T["Page.NotFound.BackToSeries"]</a>
             </section>
         </LayoutView>
     </NotFound>

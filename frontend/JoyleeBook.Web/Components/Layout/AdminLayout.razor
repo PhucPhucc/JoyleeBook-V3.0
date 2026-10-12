@@ -2,7 +2,6 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
-@inject ISnackbar Snackbar
 
 <AppProviders />
 
@@ -10,10 +9,10 @@
 {
     <div class="admin-boot" role="status" aria-live="polite">
         <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-        <span>Đang mở khu vực quản trị…</span>
+        <span>@T["Admin.Loading"]</span>
     </div>
 }
-else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUsers)
+else if (CanAccess)
 {
     <MudLayout Class="admin-layout">
         <MudAppBar Elevation="0" Class="admin-appbar">
@@ -21,19 +20,17 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUser
                            Edge="Edge.Start"
                            Color="Color.Inherit"
                            OnClick="ToggleDrawer"
-                           aria-label="Mở điều hướng quản trị" />
-            <a class="admin-wordmark" href="/admin/users" aria-label="Joyleebook Admin">
+                           aria-label="@T["Admin.OpenNavigation"]" />
+            <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/users" : "/admin/reports")" aria-label="@T["Brand.AdminLabel"]">
                 <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
                 <span>Joyleebook</span>
-                <small>Admin</small>
+                <small>@T["Brand.Admin"]</small>
             </a>
             <MudSpacer />
-            <a class="admin-public-link" href="/series">Trang đọc</a>
+            <a class="admin-public-link" href="/series">@T["Navigation.Reader"]</a>
             <ThemePicker />
-            <MudMenu Icon="@Icons.Material.Filled.AccountCircle" AriaLabel="Tài khoản quản trị">
-                <MudMenuItem Disabled="true">@AuthenticationService.Username</MudMenuItem>
-                <MudMenuItem OnClick="SignOutAsync">Đăng xuất</MudMenuItem>
-            </MudMenu>
+            <LanguagePicker />
+            <AccountMenu />
         </MudAppBar>
 
         <MudDrawer @bind-Open="_drawerOpen"
@@ -45,36 +42,39 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUser
                 <MudAvatar Color="Color.Primary" Size="Size.Medium">@UserInitial</MudAvatar>
                 <div>
                     <strong>@AuthenticationService.Username</strong>
-                    <span>Quản trị viên hệ thống</span>
+                    <span>@(AuthenticationService.CanManageUsers ? T["Role.Admin"] : T["Role.Censor"])</span>
                 </div>
             </div>
 
-            <nav class="admin-navigation" aria-label="Điều hướng quản trị">
-                <p>Quản lý nền tảng</p>
-                <MudNavLink Href="/admin/users"
-                            Match="NavLinkMatch.Prefix"
-                            Icon="@Icons.Material.Outlined.ManageAccounts">
-                    Người dùng
-                </MudNavLink>
-                <div class="admin-nav-disabled" aria-disabled="true">
-                    <MudIcon Icon="@Icons.Material.Outlined.Category" />
-                    <span>Thể loại</span><small>Sắp có</small>
-                </div>
+            <nav class="admin-navigation" aria-label="@T["Admin.Navigation"]">
+                <p>@T["Admin.PlatformManagement"]</p>
+                @if (AuthenticationService.CanManageUsers)
+                {
+                    <MudNavLink Href="/admin/users"
+                                Match="NavLinkMatch.Prefix"
+                                Icon="@Icons.Material.Outlined.ManageAccounts">
+                        @T["Admin.Users"]
+                    </MudNavLink>
+                    <MudNavLink Href="/admin/genres"
+                                Match="NavLinkMatch.Prefix"
+                                Icon="@Icons.Material.Outlined.Category">
+                        @T["Admin.Genres"]
+                    </MudNavLink>
+                }
                 <div class="admin-nav-disabled" aria-disabled="true">
                     <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
-                    <span>Thống kê hệ thống</span><small>Sắp có</small>
+                    <span>@T["Admin.SystemStatistics"]</span><small>@T["Common.ComingSoon"]</small>
                 </div>
 
-                <p>Kiểm duyệt</p>
-                <div class="admin-nav-disabled" aria-disabled="true">
-                    <MudIcon Icon="@Icons.Material.Outlined.Flag" />
-                    <span>Báo cáo vi phạm</span><small>Sắp có</small>
-                </div>
+                <p>@T["Admin.Moderation"]</p>
+                <MudNavLink Href="/admin/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
+                    @T["Admin.ViolationReports"]
+                </MudNavLink>
             </nav>
 
             <div class="admin-security-note">
                 <MudIcon Icon="@Icons.Material.Outlined.Security" Color="Color.Primary" />
-                <div><strong>Khu vực được bảo vệ</strong><span>Mọi thao tác yêu cầu quyền Admin</span></div>
+                <div><strong>@T["Admin.ProtectedArea"]</strong><span>@T["Admin.AccessChecked"]</span></div>
             </div>
         </MudDrawer>
 
@@ -87,6 +87,10 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUser
 }
 
 @code {
+    private bool CanAccess => AuthenticationService.IsSignedIn &&
+        (AuthenticationService.CanManageUsers || (AuthenticationService.Role == UserRoles.Censor &&
+        string.Equals(Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].TrimEnd('/'),
+            "admin/reports", StringComparison.OrdinalIgnoreCase)));
     private bool _ready;
     private bool _drawerOpen = true;
 
@@ -107,7 +111,7 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUser
             return;
         }
 
-        if (!AuthenticationService.CanManageUsers)
+        if (!CanAccess)
         {
             Navigation.NavigateTo("/series", replace: true);
             return;
@@ -117,19 +121,12 @@ else if (AuthenticationService.IsSignedIn && AuthenticationService.CanManageUser
         StateHasChanged();
     }
 
-    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
-
-    private async Task SignOutAsync()
+    protected override void OnParametersSet()
     {
-        var response = await AuthenticationService.SignOutAsync();
-        if (response.IsSuccess)
-        {
-            Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers");
-            return;
-        }
-
-        Snackbar.Add("Chưa thể đăng xuất. Vui lòng thử lại.", Severity.Error);
+        if (_ready && !CanAccess) Navigation.NavigateTo("/series", replace: true);
     }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 
     private void HandleSessionChanged()
     {

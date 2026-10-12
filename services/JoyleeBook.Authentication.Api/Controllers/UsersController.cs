@@ -18,6 +18,11 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
     public async Task<ActionResult<IReadOnlyList<UserResponse>>> GetAll(CancellationToken cancellationToken) =>
         Ok(await userManagement.GetAllAsync(cancellationToken));
 
+    [HttpGet("stats")]
+    [ProducesResponseType<UserStatsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<UserStatsResponse>> GetStats(CancellationToken cancellationToken) =>
+        Ok(await userManagement.GetStatsAsync(cancellationToken));
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

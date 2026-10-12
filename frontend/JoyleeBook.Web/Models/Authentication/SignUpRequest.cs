@@ -4,17 +4,17 @@ namespace JoyleeBook.Web.Models.Authentication;
 
 public sealed class SignUpRequest : IValidatableObject
 {
-    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập.")]
-    [StringLength(64, MinimumLength = 3, ErrorMessage = "Tên đăng nhập phải có từ 3 đến 64 ký tự.")]
-    [RegularExpression("^[A-Za-z0-9._-]+$", ErrorMessage = "Chỉ dùng chữ cái, số, dấu chấm, gạch dưới hoặc gạch ngang.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameRequired))]
+    [StringLength(64, MinimumLength = 3, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameLength))]
+    [RegularExpression("^[A-Za-z0-9._-]+$", ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.UsernameCharacters))]
     public string Username { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
-    [StringLength(128, MinimumLength = 8, ErrorMessage = "Mật khẩu phải có từ 8 đến 128 ký tự.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.PasswordRequired))]
+    [StringLength(128, MinimumLength = 8, ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.PasswordLength))]
     public string Password { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Vui lòng nhập lại mật khẩu.")]
-    [Compare(nameof(Password), ErrorMessage = "Mật khẩu nhập lại chưa khớp.")]
+    [Required(ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ConfirmPasswordRequired))]
+    [Compare(nameof(Password), ErrorMessageResourceType = typeof(ValidationMessages), ErrorMessageResourceName = nameof(ValidationMessages.ConfirmPasswordMatch))]
     public string ConfirmPassword { get; set; } = string.Empty;
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -22,7 +22,7 @@ public sealed class SignUpRequest : IValidatableObject
         if (!Password.Any(char.IsLetter) || !Password.Any(char.IsDigit))
         {
             yield return new ValidationResult(
-                "Mật khẩu cần có ít nhất một chữ cái và một chữ số.",
+                ValidationMessages.PasswordCharacters,
                 [nameof(Password)]);
         }
     }
