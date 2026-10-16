@@ -40,6 +40,16 @@ public sealed class UserManagementService(
         return account is null ? null : ToResponse(account);
     }
 
+    // Id không tồn tại (ví dụ tài khoản đã xóa) bị bỏ qua; client tự hiển thị giá trị dự phòng.
+    public async Task<IReadOnlyList<UserSummaryResponse>> GetSummariesAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? []
+            : (await userAccounts.GetByIdsAsync(ids, cancellationToken))
+                .Select(account => new UserSummaryResponse(account.Id, account.Username))
+                .ToList();
+
     public async Task<UserManagementResult<UserResponse>> CreateAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken)
