@@ -4,6 +4,7 @@
 @inject IAuthenticationService AuthenticationService
 @inject IMediaService MediaService
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Interfaces
 @using JoyleeBook.Web.Models.Genre
@@ -156,23 +157,38 @@ else
 
                 <MudItem xs="12" Class="d-flex flex-column justify-end mt-4">
                     <MudDivider Class="mb-4"/>
-                    <div class="d-flex flex-row justify-end gap-3">
-                        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel" Disabled="isSaving">
-                            @T["Common.Cancel"]
-                        </MudButton>
-
-                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
-                                   Disabled="@(isSaving || !IsFormValid)">
-                            @if (isSaving)
+                    <div class="d-flex flex-row justify-space-between align-center">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete"
+                                   OnClick="ConfirmDeleteAsync" Disabled="@(isSaving || isDeleting)">
+                            @if (isDeleting)
                             {
                                 <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true"/>
-                                <span>@saveStatusText</span>
+                                <span>@T["Common.Loading"]</span>
                             }
                             else
                             {
-                                <span>@T["Studio.SeriesForm.Update"]</span>
+                                <span>@T["Studio.SeriesDetail.Delete"]</span>
                             }
                         </MudButton>
+
+                        <div class="d-flex flex-row justify-end gap-3">
+                            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel" Disabled="@(isSaving || isDeleting)">
+                                @T["Common.Cancel"]
+                            </MudButton>
+
+                            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary"
+                                       Disabled="@(isSaving || isDeleting || !IsFormValid)">
+                                @if (isSaving)
+                                {
+                                    <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true"/>
+                                    <span>@saveStatusText</span>
+                                }
+                                else
+                                {
+                                    <span>@T["Studio.SeriesForm.Update"]</span>
+                                }
+                            </MudButton>
+                        </div>
                     </div>
                 </MudItem>
             </MudGrid>
@@ -194,6 +210,7 @@ else
     private bool isLoading = true;
     private bool notFound = false;
     private bool isSaving = false;
+    private bool isDeleting = false;
     private string saveStatusText = string.Empty;
     private string? errorMessage;
 
@@ -392,5 +409,45 @@ else
     private void RemoveGenre(Guid genreId)
     {
         selectedGenreIds = selectedGenreIds.Where(id => id != genreId).ToList();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (isSaving || isDeleting) return;
+
+        var parameters = new DialogParameters
+        {
+            [nameof(DeleteSeriesDialog.SeriesTitle)] = request.Title
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<DeleteSeriesDialog>(T["Studio.SeriesDetail.DeleteConfirmTitle"], parameters, options);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is null || dialogResult.Canceled) return;
+
+        isDeleting = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await SeriesService.DeleteAsync(Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Studio.SeriesDetail.DeleteSuccess"], Severity.Success);
+                Navigation.NavigateTo("/studio/series");
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+        }
+        finally
+        {
+            isDeleting = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 }

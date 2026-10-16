@@ -3,6 +3,8 @@
 @inject ISeriesService SeriesService
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>@(_series?.Title ?? T["Studio.SeriesDetail.PageTitle"]) — Joyleebook Studio</PageTitle>
 
@@ -84,6 +86,21 @@ else if (_series is not null)
                                StartIcon="@Icons.Material.Filled.Add"
                                Href="@($"/studio/series/{Id}/chapters/create")">
                         @T["Studio.SeriesDetail.AddChapter"]
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Error"
+                               StartIcon="@Icons.Material.Outlined.Delete"
+                               Disabled="_deleting"
+                               OnClick="ConfirmDeleteAsync">
+                        @if (_deleting)
+                        {
+                            <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true" />
+                            <span>@T["Common.Loading"]</span>
+                        }
+                        else
+                        {
+                            <span>@T["Studio.SeriesDetail.Delete"]</span>
+                        }
                     </MudButton>
                 </div>
             </div>
@@ -193,6 +210,51 @@ else if (_series is not null)
             if (!_disposed && !request.IsCancellationRequested)
             {
                 _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private bool _deleting;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleting || _series is null) return;
+
+        var parameters = new DialogParameters
+        {
+            [nameof(DeleteSeriesDialog.SeriesTitle)] = _series.Title
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<DeleteSeriesDialog>(T["Studio.SeriesDetail.DeleteConfirmTitle"], parameters, options);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is null || dialogResult.Canceled) return;
+
+        _deleting = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await SeriesService.DeleteAsync(Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Studio.SeriesDetail.DeleteSuccess"], Severity.Success);
+                Navigation.NavigateTo("/studio/series");
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _deleting = false;
                 await InvokeAsync(StateHasChanged);
             }
         }
