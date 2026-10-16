@@ -15,31 +15,12 @@ public sealed class ProfileService(
     IJwtTokenService jwtTokenService,
     TimeProvider timeProvider) : IProfileService
 {
-    public async Task<ProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken)
     {
         var account = await userAccounts.FindByIdAsync(userId, cancellationToken);
-        return account is null ? null : ToResponse(account);
-    }
-
-    public async Task<ProfileResponse?> UpdateAsync(
-        Guid userId,
-        UpdateProfileRequest request,
-        CancellationToken cancellationToken)
-    {
-        var account = await userAccounts.FindByIdAsync(userId, cancellationToken);
-        if (account is null)
-        {
-            return null;
-        }
-
-        account.DisplayName = Clean(request.DisplayName);
-        account.Bio = Clean(request.Bio);
-        account.AvatarUrl = Clean(request.AvatarUrl);
-        account.Email = Clean(request.Email);
-        account.UpdatedAtUtc = timeProvider.GetUtcNow();
-
-        await userAccounts.UpdateAsync(account, cancellationToken);
-        return ToResponse(account);
+        return account is null
+            ? null
+            : new AccountResponse(account.CreatedAtUtc, account.AuthorTermsVersion, account.AuthorTermsAcceptedAtUtc);
     }
 
     public async Task<ChangePasswordError> ChangePasswordAsync(
@@ -107,19 +88,4 @@ public sealed class ProfileService(
         await tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
         return new BecomeAuthorResult(jwtTokenService.CreateAccessToken(account), BecomeAuthorError.None);
     }
-
-    private static string? Clean(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static ProfileResponse ToResponse(UserAccount account) => new(
-        account.Id,
-        account.Username,
-        account.Role,
-        account.DisplayName,
-        account.Bio,
-        account.AvatarUrl,
-        account.Email,
-        account.CreatedAtUtc,
-        account.UpdatedAtUtc,
-        account.AuthorTermsAcceptedAtUtc);
 }

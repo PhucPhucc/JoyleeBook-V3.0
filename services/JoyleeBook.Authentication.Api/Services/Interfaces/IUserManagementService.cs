@@ -24,6 +24,9 @@ public interface IUserManagementService
     IQueryable<UserQueryItem> Query();
     Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken);
     Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<UserSummaryResponse>> GetSummariesAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> UpdateAsync(
         Guid id,

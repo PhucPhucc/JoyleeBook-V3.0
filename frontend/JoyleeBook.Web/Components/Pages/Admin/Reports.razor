@@ -4,7 +4,11 @@
 @using JoyleeBook.Web.Models.Comment
 @implements IDisposable
 @inject IReportService ReportService
+@inject IUserService UserService
 @inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
 <PageTitle>@T["Admin.Report.PageTitle"]</PageTitle>
@@ -20,9 +24,9 @@
     <MudSelect T="string" Value="_status" ValueChanged="ChangeStatusAsync" Label="@T["Field.Status"]"
                Variant="Variant.Outlined" Class="mb-4">
         <MudSelectItem T="string" Value="@(string.Empty)">@T["Admin.Report.All"]</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Pending")">@T["Admin.Report.Pending"]</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Resolved")">@T["Admin.Report.Resolved"]</MudSelectItem>
-        <MudSelectItem T="string" Value="@("Dismissed")">@T["Admin.Report.Dismissed"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@ReportStatuses.Pending">@T["Admin.Report.Pending"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@ReportStatuses.Resolved">@T["Admin.Report.Resolved"]</MudSelectItem>
+        <MudSelectItem T="string" Value="@ReportStatuses.Dismissed">@T["Admin.Report.Dismissed"]</MudSelectItem>
     </MudSelect>
     @if (_loading)
     {
@@ -38,24 +42,92 @@
     }
     else
     {
-        <MudStack Spacing="3">
+        @if (_namesUnavailable)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@T["Admin.Report.NamesUnavailable"]</MudAlert>
+        }
+        <div class="report-list">
             @foreach (var item in _rows)
             {
-                <MudPaper Outlined="true" Class="pa-4 report-row" @key="item.Id">
-                    <MudText Typo="Typo.h6">@item.Title</MudText>
-                    <MudText Typo="Typo.body2">@StatusLabel(item.Status) · @item.CreatedAt.ToLocalTime().ToString("g")</MudText>
-                    <MudText Typo="Typo.body1" Class="my-3 report-reason">@item.Reason</MudText>
+                <article class="report-row" @key="item.Id" aria-labelledby="@($"report-{item.Id}")">
+                    <header class="report-row__header">
+                        <div class="report-row__heading">
+                            <h2 id="@($"report-{item.Id}")">@item.Title</h2>
+                            <span class="report-row__meta">
+                                @T.Format("Admin.Report.ReportedAt", ToBrowserTime(item.CreatedAt))
+                            </span>
+                        </div>
+                        <JoyleeStatusBadge Tone="@StatusTone(item.Status)" Icon="@StatusIcon(item.Status)">
+                            @StatusLabel(item.Status)
+                        </JoyleeStatusBadge>
+                    </header>
+
+                    <dl class="report-people">
+                        <div>
+                            <dt>@T["Admin.Report.ReporterLabel"]</dt>
+                            <dd>@UserName(item.ReporterId)</dd>
+                        </div>
+                        <div>
+                            <dt>@(item.IsContent ? T["Admin.Report.AuthorLabel"] : T["Admin.Report.CommentAuthorLabel"])</dt>
+                            <dd>@(item.AuthorName ?? UserName(item.AuthorId))</dd>
+                        </div>
+                        @if (item.HandledById is { } handlerId)
+                        {
+                            <div>
+                                <dt>@T["Admin.Report.HandledByLabel"]</dt>
+                                <dd>
+                                    @UserName(handlerId)
+                                    @if (item.HandledAt is { } handledAt)
+                                    {
+                                        <span class="report-people__time">· @ToBrowserTime(handledAt).ToString("g")</span>
+                                    }
+                                </dd>
+                            </div>
+                        }
+                    </dl>
+
+                    <section class="report-block">
+                        <h3>@T["Admin.Report.ReasonLabel"]</h3>
+                        <p>@item.Reason</p>
+                    </section>
                     @if (item.Content is not null)
                     {
-                        <MudText Typo="Typo.body2" Class="mb-3 report-reason">@item.Content</MudText>
+                        <section class="report-block">
+                            <h3>@T["Admin.Report.CommentContentLabel"]</h3>
+                            <p>@item.Content</p>
+                        </section>
                     }
-                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.Reporter", item.ReporterId)</MudText>
-                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.Author", item.AuthorId)</MudText>
-                    <MudText Typo="Typo.caption">@T.Format("Admin.Report.TargetId", item.TargetId)</MudText>
-                    <MudButton Href="@item.Link" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.OpenInNew">@T["Admin.Report.ViewContent"]</MudButton>
-                </MudPaper>
+                    @if (!string.IsNullOrWhiteSpace(item.Note))
+                    {
+                        <section class="report-block report-block--note">
+                            <h3>@T["Admin.Report.NoteLabel"]</h3>
+                            <p>@item.Note</p>
+                        </section>
+                    }
+
+                    <footer class="report-row__actions">
+                        <JoyleeButton Href="@item.Link" Variant="Variant.Text" Color="Color.Inherit"
+                                      StartIcon="@Icons.Material.Outlined.OpenInNew">
+                            @T["Admin.Report.ViewContent"]
+                        </JoyleeButton>
+                        @if (item.IsContent && item.Status == ReportStatuses.Pending)
+                        {
+                            <span class="report-row__spacer"></span>
+                            <JoyleeButton Variant="Variant.Outlined" Color="Color.Default"
+                                          StartIcon="@Icons.Material.Outlined.DoNotDisturbOn"
+                                          OnClick="() => HandleAsync(item, ReportStatuses.Dismissed)">
+                                @T["Admin.Report.Dismiss"]
+                            </JoyleeButton>
+                            <JoyleeButton Color="Color.Error"
+                                          StartIcon="@Icons.Material.Outlined.Gavel"
+                                          OnClick="() => HandleAsync(item, ReportStatuses.Resolved)">
+                                @T["Admin.Report.Resolve"]
+                            </JoyleeButton>
+                        }
+                    </footer>
+                </article>
             }
-        </MudStack>
+        </div>
         <MudText Typo="Typo.body2" Class="mt-4">@T.Format("Admin.Report.PageSummary", _total, _page, _totalPages)</MudText>
         <MudPagination Count="_totalPages" Selected="_page" SelectedChanged="ChangePageAsync" Class="my-4" />
     }
@@ -63,14 +135,18 @@
 
 @code {
     private bool CanView => AuthenticationService.IsSignedIn && AuthenticationService.Role is UserRoles.Admin or UserRoles.Censor;
-    private bool _ready, _loading, _disposed;
-    private int _tab, _page = 1, _total, _totalPages;
-    private string _status = "Pending";
+    private bool _ready, _loading, _disposed, _namesUnavailable;
+    private int _tab, _page = 1, _total, _totalPages, _utcOffsetMinutes;
+    private string _status = ReportStatuses.Pending;
     private string? _error;
     private List<ReportRow> _rows = [];
+    // Tên lấy từ Authentication qua Gateway; Id thiếu trong từ điển là tài khoản đã xóa hoặc lookup lỗi.
+    private readonly Dictionary<Guid, string> _names = [];
     private CancellationTokenSource? _loadCts;
-    private sealed record ReportRow(Guid Id, string Title, Guid TargetId, Guid ReporterId, Guid AuthorId,
-        string Reason, string Status, DateTime CreatedAt, string Link, string? Content = null);
+
+    private sealed record ReportRow(Guid Id, bool IsContent, string Title, Guid TargetId, Guid ReporterId,
+        Guid AuthorId, string? AuthorName, string Reason, string Status, DateTime CreatedAt, string Link,
+        string? Content = null, DateTime? HandledAt = null, Guid? HandledById = null, string? Note = null);
 
     protected override void OnInitialized() => AuthenticationService.SessionChanged += SessionChanged;
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -80,6 +156,7 @@
         if (_disposed) return;
         _ready = true;
         if (!CanView) { Redirect(); return; }
+        _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
         await LoadAsync();
     }
 
@@ -95,6 +172,7 @@
         var cts = _loadCts = new CancellationTokenSource();
         _loading = true;
         _error = null;
+        _namesUnavailable = false;
         _rows.Clear();
         StateHasChanged();
         try
@@ -106,8 +184,9 @@
                 if (result.Data is { } data && result.IsSuccess)
                 {
                     _total = data.TotalCount; _totalPages = data.TotalPages;
-                    _rows = data.Items.Select(r => new ReportRow(r.Id, T["Admin.Report.Comment"], r.CommentId, r.ReporterUserId,
-                        r.CommentAuthorId, r.Reason, r.Status, r.CreatedAt, $"/chapters/{r.ChapterId}", r.CommentContent)).ToList();
+                    _rows = data.Items.Select(r => new ReportRow(r.Id, false, T["Admin.Report.Comment"], r.CommentId,
+                        r.ReporterUserId, r.CommentAuthorId, r.CommentAuthorUsername, r.Reason, r.Status, r.CreatedAt,
+                        $"/chapters/{r.ChapterId}", r.CommentContent)).ToList();
                 }
                 else _error = result.ErrorMessage;
             }
@@ -118,11 +197,17 @@
                 if (result.Data is { } data && result.IsSuccess)
                 {
                     _total = data.TotalCount; _totalPages = data.TotalPages;
-                    _rows = data.Items.Select(r => new ReportRow(r.Id, r.TargetTitleSnapshot, r.TargetId, r.ReporterUserId,
-                        r.TargetAuthorIdSnapshot, r.Reason, r.Status, r.CreatedAt,
-                        r.TargetType == "Series" ? $"/series/{r.TargetId}" : $"/series/{r.StoryId}/chapters/{r.TargetId}")).ToList();
+                    _rows = data.Items.Select(ToRow).ToList();
                 }
                 else _error = result.ErrorMessage;
+            }
+
+            if (_error is null)
+            {
+                // Hiện danh sách trước, tên được điền sau khi lookup xong.
+                _loading = false;
+                StateHasChanged();
+                await LoadNamesAsync(cts.Token);
             }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
@@ -130,6 +215,99 @@
         {
             if (!_disposed && !cts.IsCancellationRequested) { _loading = false; StateHasChanged(); }
         }
+    }
+
+    // Tên chỉ phục vụ hiển thị; lỗi lookup không chặn danh sách mà hiện mã tài khoản thay thế.
+    private async Task LoadNamesAsync(CancellationToken cancellationToken)
+    {
+        var missing = _rows
+            .SelectMany(row => new[] { row.ReporterId, row.AuthorName is null ? row.AuthorId : Guid.Empty, row.HandledById ?? Guid.Empty })
+            .Where(id => id != Guid.Empty && !_names.ContainsKey(id))
+            .Distinct()
+            .ToList();
+        if (missing.Count == 0) return;
+
+        var result = await UserService.LookupAsync(missing, cancellationToken);
+        if (cancellationToken.IsCancellationRequested || _disposed) return;
+        if (result is { IsSuccess: true, Data: { } users })
+        {
+            foreach (var user in users) _names[user.Id] = user.Username;
+        }
+        else
+        {
+            _namesUnavailable = true;
+        }
+    }
+
+    private async Task HandleAsync(ReportRow row, string status)
+    {
+        var parameters = new DialogParameters<ReportHandleDialog>
+        {
+            { dialog => dialog.ReportId, row.Id },
+            { dialog => dialog.Status, status },
+            { dialog => dialog.TargetTitle, row.Title }
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var title = status == ReportStatuses.Resolved ? T["Admin.Report.ResolveTitle"] : T["Admin.Report.DismissTitle"];
+        var dialog = await DialogService.ShowAsync<ReportHandleDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        if (_disposed || result is null || result.Canceled || result.Data is not ReportHandleDialog.Outcome outcome) return;
+
+        if (outcome.AlreadyHandled || outcome.Report is null)
+        {
+            Snackbar.Add(T["Admin.Report.AlreadyHandled"], Severity.Info);
+            await LoadAsync();
+            return;
+        }
+
+        // Người xử lý là người đang đăng nhập nên không cần lookup lại tên.
+        if (AuthenticationService.UserId is { } currentUserId && AuthenticationService.Username is { } username)
+        {
+            _names[currentUserId] = username;
+        }
+
+        Snackbar.Add(status == ReportStatuses.Resolved
+            ? T["Admin.Report.HandleSuccess.Resolved"]
+            : T["Admin.Report.HandleSuccess.Dismissed"], Severity.Success);
+
+        if (!string.IsNullOrEmpty(_status) && outcome.Report.Status != _status)
+        {
+            // Báo cáo không còn khớp bộ lọc; tải lại để tổng số và offset phân trang khớp với máy chủ.
+            if (_rows.Count == 1 && _page > 1) _page--;
+            await LoadAsync();
+            return;
+        }
+
+        var index = _rows.FindIndex(existing => existing.Id == row.Id);
+        if (index >= 0) _rows[index] = ToRow(outcome.Report);
+        StateHasChanged();
+    }
+
+    private ReportRow ToRow(ContentReportResponse r) => new(r.Id, true, r.TargetTitleSnapshot, r.TargetId,
+        r.ReporterUserId, r.TargetAuthorIdSnapshot, null, r.Reason, r.Status, r.CreatedAt,
+        r.TargetType == "Series" ? $"/series/{r.TargetId}" : $"/series/{r.StoryId}/chapters/{r.TargetId}",
+        HandledAt: r.HandledAt, HandledById: r.HandledByUserId, Note: r.ModeratorNote);
+
+    private string UserName(Guid id) => _names.TryGetValue(id, out var name)
+        ? name
+        : T.Format("Admin.Report.UnknownUser", id.ToString("N")[..8]);
+
+    private async Task<int> GetUtcOffsetMinutesAsync()
+    {
+        try { return await JS.InvokeAsync<int>("joyleeTime.utcOffsetMinutes"); }
+        catch (JSException) { return 0; }
+    }
+
+    // Blazor Server chạy trên máy chủ nên dùng múi giờ trình duyệt thay cho ToLocalTime().
+    private DateTime ToBrowserTime(DateTime timestamp)
+    {
+        var utc = timestamp.Kind switch
+        {
+            DateTimeKind.Utc => timestamp,
+            DateTimeKind.Local => timestamp.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(timestamp, DateTimeKind.Utc)
+        };
+        return utc.AddMinutes(_utcOffsetMinutes);
     }
 
     private void SessionChanged() => _ = InvokeAsync(() =>
@@ -141,7 +319,24 @@
     private void Redirect() => Navigation.NavigateTo(AuthenticationService.IsSignedIn
         ? "/series" : "/login?returnUrl=%2Fadmin%2Freports", replace: true);
     private string StatusLabel(string status) => status switch
-    { "Pending" => T["Admin.Report.Pending"], "Resolved" => T["Admin.Report.Resolved"], "Dismissed" => T["Admin.Report.Dismissed"], _ => status };
+    {
+        ReportStatuses.Pending => T["Admin.Report.Pending"],
+        ReportStatuses.Resolved => T["Admin.Report.Resolved"],
+        ReportStatuses.Dismissed => T["Admin.Report.Dismissed"],
+        _ => status
+    };
+    private static string StatusTone(string status) => status switch
+    {
+        ReportStatuses.Pending => "warning",
+        ReportStatuses.Resolved => "success",
+        _ => "neutral"
+    };
+    private static string StatusIcon(string status) => status switch
+    {
+        ReportStatuses.Pending => Icons.Material.Outlined.HourglassTop,
+        ReportStatuses.Resolved => Icons.Material.Outlined.CheckCircle,
+        _ => Icons.Material.Outlined.DoNotDisturbOn
+    };
     public void Dispose()
     {
         _disposed = true;

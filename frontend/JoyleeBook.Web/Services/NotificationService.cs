@@ -1,0 +1,26 @@
+using JoyleeBook.Web.Interfaces;
+using JoyleeBook.Web.Models.Common;
+using JoyleeBook.Web.Models.Notification;
+using JoyleeBook.Web.Services.Common;
+
+namespace JoyleeBook.Web.Services;
+
+public sealed class NotificationService(IApiClient apiClient) : INotificationService
+{
+    // API chỉ cho phép userId trùng người gọi; truyền Id của phiên hiện tại.
+    public Task<ApiResponse<PagedNotificationsResponse>> GetMineAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<PagedNotificationsResponse>(
+            $"/api/notifications/user/{userId}?page={page}&pageSize={pageSize}",
+            cancellationToken);
+
+    public Task<ApiResponse<NotificationResponse>> MarkSeenAsync(
+        Guid notificationId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PatchAsync<NotificationResponse>(
+            $"/api/notifications/{notificationId}/seen",
+            cancellationToken: cancellationToken);
+}

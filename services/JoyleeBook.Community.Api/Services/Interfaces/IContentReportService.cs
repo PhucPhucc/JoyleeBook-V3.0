@@ -11,4 +11,6 @@ public interface IContentReportService
         ReportContentRequest request, Guid reporterId, CancellationToken cancellationToken = default);
     Task<Result<PagedResponse<ContentReportResponse>>> GetPageAsync(ReportTargetType? type,
         ContentReportStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<Result<ContentReportResponse>> HandleAsync(Guid reportId, UpdateContentReportStatusRequest request,
+        Guid moderatorId, CancellationToken cancellationToken = default);
 }

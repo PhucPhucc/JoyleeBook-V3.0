@@ -123,6 +123,29 @@ public sealed class ApiClient(
         }
     }
 
+    public async Task<ApiResponse<T>> PatchAsync<T>(
+        string url,
+        object? payload = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Patch, url);
+            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            if (payload is not null)
+            {
+                request.Content = JsonContent.Create(payload);
+            }
+
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            return await ReadResponseAsync<T>(response, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<T>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<T>(); }
+        catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
+    }
+
     public async Task<ApiResponse<bool>> DeleteAsync(string url, CancellationToken cancellationToken = default)
     {
         try

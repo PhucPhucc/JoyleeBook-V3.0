@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace JoyleeBook.Authentication.Api.DTOs.Requests;
+namespace JoyleeBook.UserService.Api.DTOs.Requests;
 
 public sealed class UpdateProfileRequest : IValidatableObject
 {

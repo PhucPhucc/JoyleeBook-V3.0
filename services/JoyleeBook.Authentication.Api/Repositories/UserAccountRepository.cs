@@ -32,6 +32,14 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<UserAccount>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
+        await database.UserAccounts
+            .AsNoTracking()
+            .Where(account => ids.Contains(account.Id))
+            .ToListAsync(cancellationToken);
+
     public Task<UserAccount?> FindByNormalizedUsernameAsync(
         string normalizedUsername,
         CancellationToken cancellationToken) =>

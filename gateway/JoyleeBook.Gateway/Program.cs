@@ -144,7 +144,9 @@ builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddTransforms(builderContext =>
     {
-        var forwardsGatewayTrust = builderContext.Route.ClusterId is "community" or "notification" or "media";
+        // Cluster bật "ForwardGatewayTrust": "true" trong Metadata nhận X-Gateway-Key để service xác minh request đến từ Gateway.
+        var forwardsGatewayTrust = builderContext.Cluster?.Metadata?.TryGetValue("ForwardGatewayTrust", out var forwardTrust) == true
+            && bool.TryParse(forwardTrust, out var enabled) && enabled;
         builderContext.AddRequestTransform(transformContext =>
         {
             // 1. Chống giả mạo: Xóa triệt để các header định danh do client gửi lên

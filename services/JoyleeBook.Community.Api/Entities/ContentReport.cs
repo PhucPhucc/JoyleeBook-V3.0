@@ -15,4 +15,9 @@ public sealed class ContentReport
     public DateTime CreatedAt { get; set; }
     public string TargetTitleSnapshot { get; set; } = string.Empty;
     public Guid TargetAuthorIdSnapshot { get; set; }
+
+    // Kết quả kiểm duyệt; null khi báo cáo còn Pending.
+    public DateTime? HandledAt { get; set; }
+    public Guid? HandledByUserId { get; set; }
+    public string? ModeratorNote { get; set; }
 }

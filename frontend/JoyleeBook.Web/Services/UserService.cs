@@ -59,6 +59,15 @@ public sealed class UserService(IApiClient apiClient) : IUserService
     public Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         apiClient.GetAuthorizedAsync<UserResponse>($"/api/users/{id}", cancellationToken);
 
+    public Task<ApiResponse<IReadOnlyList<UserSummaryResponse>>> LookupAsync(IEnumerable<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var query = string.Join("&", ids.Where(id => id != Guid.Empty).Distinct().Select(id => $"ids={id}"));
+        return string.IsNullOrEmpty(query)
+            ? Task.FromResult(ApiResponse<IReadOnlyList<UserSummaryResponse>>.Success([]))
+            : apiClient.GetAuthorizedAsync<IReadOnlyList<UserSummaryResponse>>($"/api/users/lookup?{query}", cancellationToken);
+    }
+
     public Task<ApiResponse<UserResponse>> CreateAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken = default) =>
