@@ -80,6 +80,10 @@ public sealed class ReportService(
         apiClient.GetAuthorizedAsync<PagedResponse<CommentReportResponse>>(
             $"/api/reports/comments?page={page}&pageSize=20{StatusQuery(status)}", cancellationToken);
 
+    public Task<ApiResponse<ContentReportResponse>> HandleContentAsync(Guid reportId,
+        UpdateContentReportStatusRequest request, CancellationToken cancellationToken = default) =>
+        apiClient.PutAsync<ContentReportResponse>($"/api/reports/content/{reportId}/status", request, cancellationToken);
+
     private static string StatusQuery(string? status) => string.IsNullOrEmpty(status)
         ? string.Empty : $"&status={Uri.EscapeDataString(status)}";
 }

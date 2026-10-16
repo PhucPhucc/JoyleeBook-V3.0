@@ -42,4 +42,18 @@ public sealed class ContentReportRepository(CommunityDbContext context) : IConte
             .Skip(skip).Take(take).ToListAsync(cancellationToken);
         return (items, total);
     }
+
+    public Task<ContentReport?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        context.ContentReports.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    // Điều kiện Status == Pending trong cùng câu UPDATE để hai kiểm duyệt viên không ghi đè nhau.
+    public async Task<bool> TryHandleAsync(Guid id, ContentReportStatus status, Guid moderatorId, string? note,
+        DateTime handledAt, CancellationToken cancellationToken) =>
+        await context.ContentReports
+            .Where(r => r.Id == id && r.Status == ContentReportStatus.Pending)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(r => r.Status, status)
+                .SetProperty(r => r.HandledAt, handledAt)
+                .SetProperty(r => r.HandledByUserId, moderatorId)
+                .SetProperty(r => r.ModeratorNote, note), cancellationToken) == 1;
 }

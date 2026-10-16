@@ -1,6 +1,6 @@
 # Community: báo cáo vi phạm
 
-Community sở hữu `CommentReports` và `ContentReports` trong `CommunityDb`. `ContentReports` dùng chung cho Series/Chapter; `CommentReports` và API cũ được giữ nguyên. Đợt này có gửi/xem báo cáo, chưa có kết luận hoặc thao tác ẩn nội dung.
+Community sở hữu `CommentReports` và `ContentReports` trong `CommunityDb`. `ContentReports` dùng chung cho Series/Chapter; `CommentReports` và API cũ được giữ nguyên. Có gửi/xem báo cáo và kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`); chưa có thao tác ẩn nội dung.
 
 ## Cấu hình runtime
 
@@ -16,7 +16,8 @@ Swagger dùng Bearer tại `http://localhost:5081/docs/community/swagger/index.h
 ## API và nghiệp vụ
 
 - `POST /api/reports/series/{seriesId}` và `POST /api/reports/chapters/{chapterId}`: yêu cầu đăng nhập, body `{ "reason", "storyId", "title", "authorId" }`, trả `201 ContentReportResponse`. `storyId` là Series.Id (bằng `seriesId` khi báo cáo Series); `title`/`authorId` là của chính đối tượng.
-- `GET /api/reports/content?targetType=Series&status=Pending&page=1&pageSize=20`: chỉ `Admin/Censor`; bỏ `targetType` hoặc `status` để không lọc theo trường đó. `targetType`: `Series`, `Chapter`; trạng thái: `Pending`, `Resolved`, `Dismissed`. Hiện mọi báo cáo mới là `Pending`.
+- `PUT /api/reports/content/{id}/status`: chỉ `Admin/Censor`, body `{ "status": "Resolved" | "Dismissed", "note"?: "…" }`. Chỉ báo cáo `Pending` mới xử lý được; `409` nếu đã có người xử lý, `404` nếu không tồn tại. Lưu `HandledAt`, `HandledByUserId`, `ModeratorNote` (tối đa 500 ký tự).
+- `GET /api/reports/content?targetType=Series&status=Pending&page=1&pageSize=20`: chỉ `Admin/Censor`; bỏ `targetType` hoặc `status` để không lọc theo trường đó. `targetType`: `Series`, `Chapter`; trạng thái: `Pending`, `Resolved`, `Dismissed`. Báo cáo mới luôn là `Pending`.
 - `GET /api/reports/comments` và `POST /api/comments/{commentId}/reports` là API cũ. Giao diện `/admin/reports` có ba tab tương ứng; tất cả frontend request qua `IApiClient` → Gateway.
 
 Lý do trim, 1–500 ký tự; tiêu đề trim, 1–250 ký tự. Người gửi lấy từ claims. Frontend (`ReportService`) kiểm tra trước khi gửi: Series phải công khai, chưa xóa; Chapter phải có PublishedAt khác null và thuộc Series công khai. Community chặn tự báo cáo bằng `authorId` trong body.

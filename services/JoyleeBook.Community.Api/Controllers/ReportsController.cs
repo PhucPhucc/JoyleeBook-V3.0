@@ -31,6 +31,20 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
         CancellationToken cancellationToken = default) =>
         HandleResult(await contentReports.GetPageAsync(targetType, status, page, pageSize, cancellationToken));
 
+    // Admin/Censor đánh dấu báo cáo tác phẩm/chương là Resolved hoặc Dismissed, kèm ghi chú tùy chọn.
+    [HttpPut("content/{id:guid}/status")]
+    [Authorize(Roles = "Admin,Censor")]
+    [ProducesResponseType(typeof(ContentReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> HandleContentReport(Guid id, UpdateContentReportStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var moderatorId)) return Unauthorized();
+        return HandleResult(await contentReports.HandleAsync(id, request, moderatorId, cancellationToken));
+    }
+
     private async Task<ActionResult> CreateAsync(ReportTargetType type, Guid id,
         ReportContentRequest request, CancellationToken cancellationToken)
     {

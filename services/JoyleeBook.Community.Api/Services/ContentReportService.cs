@@ -51,9 +51,45 @@ public sealed class ContentReportService(IContentReportRepository repository) : 
             items.Select(Map).ToList(), page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize)));
     }
 
+    public async Task<Result<ContentReportResponse>> HandleAsync(Guid reportId, UpdateContentReportStatusRequest request,
+        Guid moderatorId, CancellationToken cancellationToken = default)
+    {
+        // So khớp đúng tên trạng thái; Enum.TryParse nhận cả số và chuỗi ghép như "Pending,Resolved".
+        ContentReportStatus? status = request.Status?.Trim() switch
+        {
+            var value when string.Equals(value, nameof(ContentReportStatus.Resolved), StringComparison.OrdinalIgnoreCase)
+                => ContentReportStatus.Resolved,
+            var value when string.Equals(value, nameof(ContentReportStatus.Dismissed), StringComparison.OrdinalIgnoreCase)
+                => ContentReportStatus.Dismissed,
+            _ => null
+        };
+        if (reportId == Guid.Empty || moderatorId == Guid.Empty || status is null)
+            return Result<ContentReportResponse>.Failure(
+                Error.Validation("Report.InvalidStatus", "Trạng thái xử lý phải là Resolved hoặc Dismissed."));
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note?.Length > 500)
+            return Result<ContentReportResponse>.Failure(
+                Error.Validation("Report.InvalidNote", "Ghi chú xử lý tối đa 500 ký tự."));
+
+        if (!await repository.TryHandleAsync(reportId, status.Value, moderatorId, note, DateTime.UtcNow, cancellationToken))
+        {
+            return await repository.GetByIdAsync(reportId, cancellationToken) is null
+                ? Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."))
+                : Result<ContentReportResponse>.Failure(
+                    Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
+        }
+
+        var handled = await repository.GetByIdAsync(reportId, cancellationToken);
+        return handled is null
+            ? Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."))
+            : Result<ContentReportResponse>.Success(Map(handled));
+    }
+
     private static Result<ContentReportResponse> Duplicate() => Result<ContentReportResponse>.Failure(
         Error.Conflict("Report.Duplicate", "Bạn đã báo cáo nội dung này rồi."));
     private static ContentReportResponse Map(ContentReport r) => new(r.Id, r.TargetType.ToString(), r.TargetId,
         r.StoryId, r.ReporterUserId, r.Reason, r.Status.ToString(), DateTime.SpecifyKind(r.CreatedAt, DateTimeKind.Utc),
-        r.TargetTitleSnapshot, r.TargetAuthorIdSnapshot);
+        r.TargetTitleSnapshot, r.TargetAuthorIdSnapshot,
+        r.HandledAt is { } handledAt ? DateTime.SpecifyKind(handledAt, DateTimeKind.Utc) : null,
+        r.HandledByUserId, r.ModeratorNote);
 }
