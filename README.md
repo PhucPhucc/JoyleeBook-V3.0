@@ -9,7 +9,7 @@ Các lệnh trong tài liệu chạy tại thư mục chứa `JoyleeBook.sln` v�
 - [Demo/test toàn bộ](#docker): `docker compose up`.
 - [Phát triển bằng dotnet/IDE](#local): `docker compose up -d --build sqlserver`, sau đó chạy các project cần thiết trên máy.
 
-Xem [kiến trúc](docs/Architecture.md), [review và danh sách cân nhắc xóa](docs/Project-Review.md), [kết quả kiểm chứng](docs/Verification.md).
+Xem [kiến trúc](docs/Architecture.md), [review và danh sách cân nhắc xóa](docs/Project-Review.md), [kết quả kiểm chứng](docs/Verification.md), [CI/CD và quy trình nhánh](docs/CI-CD.md).
 
 <a id="setup"></a>
 ## 1. Chuẩn bị lần đầu
