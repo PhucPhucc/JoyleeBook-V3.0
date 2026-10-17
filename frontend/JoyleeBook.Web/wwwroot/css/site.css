@@ -1113,6 +1113,57 @@ h1[tabindex="-1"]:focus {
     text-indent: 0;
 }
 
+.reader-body p {
+    margin-bottom: var(--jl-space-6);
+    line-height: 1.85;
+}
+
+.reader-body h1,
+.reader-body h2,
+.reader-body h3 {
+    color: var(--jl-color-text-primary);
+    margin-top: var(--jl-space-8);
+    margin-bottom: var(--jl-space-4);
+    font-weight: 700;
+}
+
+.reader-body blockquote {
+    border-left: 4px solid var(--jl-color-bg-brand);
+    padding: var(--jl-space-3) var(--jl-space-5);
+    margin: var(--jl-space-6) 0;
+    font-style: italic;
+    background-color: var(--jl-color-bg-surface-subtle);
+    border-radius: 0 var(--jl-radius-sm, 4px) var(--jl-radius-sm, 4px) 0;
+}
+
+.reader-body hr {
+    border: none;
+    border-top: 1px solid var(--jl-color-border-subtle);
+    margin: var(--jl-space-8) 0;
+}
+
+.reader-body ul,
+.reader-body ol {
+    padding-left: var(--jl-space-8);
+    margin-bottom: var(--jl-space-6);
+}
+
+.reader-body li {
+    margin-bottom: var(--jl-space-2);
+}
+
+.reader-body .ql-align-center {
+    text-align: center;
+}
+
+.reader-body .ql-align-right {
+    text-align: right;
+}
+
+.reader-body .ql-align-justify {
+    text-align: justify;
+}
+
 /* Ornament separator */
 .reader-ornament {
     display: flex;

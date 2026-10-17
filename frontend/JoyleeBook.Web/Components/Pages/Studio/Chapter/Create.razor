@@ -8,7 +8,7 @@
 
 <JoyleePageHeader Title="@T["Studio.ChapterCreate.Heading"]" Subtitle="@T["Studio.ChapterCreate.Subtitle"]" />
 
-<MudPaper Class="pa-6" Elevation="1" Style="max-width: 800px;">
+<MudPaper Class="pa-6" Elevation="1" Style="max-width: 960px;">
     <EditForm Model="request" OnValidSubmit="HandleSubmit">
         <DataAnnotationsValidator />
 
@@ -40,12 +40,19 @@
             </MudItem>
 
             <MudItem xs="12">
-                <MudTextField @bind-Value="request.Content"
-                               Label="@T["Studio.ChapterCreate.ContentField"]"
-                               For="@(() => request.Content)"
-                               Variant="Variant.Outlined"
-                               Lines="12"
-                               Placeholder="@T["Studio.ChapterCreate.ContentPlaceholder"]" />
+                <div class="mb-2 d-flex justify-space-between align-center">
+                    <label class="mud-input-label mud-typography mud-typography-body2" style="font-weight: 500;">
+                        @(T["Studio.ChapterCreate.ContentField"] ?? "Nội dung chương") *
+                    </label>
+                    <span class="mud-typography mud-typography-caption" style="color: var(--jl-color-text-muted);">
+                        Định dạng phong phú (In đậm, nghiêng, gạch chân, tiêu đề, màu sắc, căn lề...)
+                    </span>
+                </div>
+                <JoyleeRichTextEditor @ref="_editor"
+                                      @bind-Value="request.Content"
+                                      DraftKey="@($"joylee_draft_chapter_create_{SeriesId}")"
+                                      Placeholder="@(T["Studio.ChapterCreate.ContentPlaceholder"] ?? "Nhập nội dung chương truyện tại đây...")" />
+                <ValidationMessage For="@(() => request.Content)" Class="mud-input-helper-text mud-input-error-text mt-1" />
             </MudItem>
 
             <MudItem xs="12">
@@ -72,6 +79,7 @@
     public Guid SeriesId { get; set; }
 
     private CreateChapterRequest request = new();
+    private JoyleeRichTextEditor? _editor;
     private bool isSaving = false;
     private bool sessionReady;
     private string? errorMessage;
@@ -120,6 +128,10 @@
 
         if (response.IsSuccess)
         {
+            if (_editor is not null)
+            {
+                await _editor.ClearDraftAsync();
+            }
             Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
         }
         else

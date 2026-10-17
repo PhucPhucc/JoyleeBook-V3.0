@@ -19,6 +19,7 @@ if (builder.Environment.IsDevelopment()
 }
 
 builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly));
+builder.Services.AddSingleton<IChapterHtmlSanitizer, ChapterHtmlSanitizer>();
 builder.Services.AddScoped<IChapterRepository, ChapterRepository>();
 builder.Services.AddScoped<IChapterService, ChapterService>();
 builder.Services.AddScoped<ChapterDataSeeder>();
