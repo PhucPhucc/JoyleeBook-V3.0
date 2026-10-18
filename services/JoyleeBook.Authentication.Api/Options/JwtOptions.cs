@@ -18,4 +18,7 @@ public sealed class JwtOptions
 
     [Range(1, 1440)]
     public int AccessTokenMinutes { get; init; } = 30;
+
+    [Range(1, 90)]
+    public int RefreshTokenDays { get; init; } = 7;
 }

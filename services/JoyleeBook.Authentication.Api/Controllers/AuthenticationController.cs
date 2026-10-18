@@ -12,7 +12,8 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthenticationController(
     IAuthenticationService authenticationService,
-    ITokenRevocationService tokenRevocationService) : ControllerBase
+    ITokenRevocationService tokenRevocationService,
+    IRefreshTokenService refreshTokenService) : ControllerBase
 {
     [HttpPost("sign-up")]
     [ProducesResponseType<SignInResponse>(StatusCodes.Status201Created)]
@@ -68,6 +69,20 @@ public sealed class AuthenticationController(
             : Ok(response);
     }
 
+    [HttpPost("refresh")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<SignInResponse>> Refresh(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await refreshTokenService.RefreshAsync(request.RefreshToken, cancellationToken);
+        return response is null
+            ? Unauthorized(new { message = "The refresh token is invalid or expired." })
+            : Ok(response);
+    }
+
     [Authorize]
     [HttpPost("sign-out")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -89,6 +104,12 @@ public sealed class AuthenticationController(
             jwtId,
             DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
             cancellationToken);
+        // Token cấp trước khi có refresh token không mang claim sid.
+        if (Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sid), out var sessionId))
+        {
+            await refreshTokenService.RevokeSessionAsync(sessionId, cancellationToken);
+        }
+
         return NoContent();
     }
 }

@@ -26,10 +26,12 @@ public sealed class AccountSessionMonitor(
         try
         {
             // Read the session while still on the circuit; SignalR reconnects run outside it.
-            var session = authentication.IsSignedIn ? await sessionStore.GetAsync(cancellationToken) : null;
+            var session = authentication.IsSignedIn
+                ? await sessionStore.GetValidAsync(cancellationToken: cancellationToken)
+                : null;
             var accessToken = session?.AccessToken;
 
-            // Token đổi (ví dụ sau khi trở thành tác giả) thì token cũ đã bị thu hồi nên phải kết nối lại.
+            // Token đổi (làm mới định kỳ hoặc sau khi trở thành tác giả) thì kết nối lại bằng token mới.
             if (_connection is not null && accessToken == _connectedToken)
             {
                 return;

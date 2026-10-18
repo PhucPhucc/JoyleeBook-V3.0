@@ -12,7 +12,7 @@ namespace JoyleeBook.Authentication.Api.Services;
 public sealed class AuthenticationService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
-    IJwtTokenService jwtTokenService,
+    IRefreshTokenService refreshTokenService,
     IGoogleIdTokenValidator googleIdTokenValidator) : IAuthenticationService
 {
     private const int MinUsernameLength = 3;
@@ -42,7 +42,7 @@ public sealed class AuthenticationService(
         account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
 
         return await userAccounts.CreateAsync(account, cancellationToken)
-            ? jwtTokenService.CreateAccessToken(account)
+            ? await refreshTokenService.IssueAsync(account, cancellationToken)
             : null;
     }
 
@@ -70,7 +70,7 @@ public sealed class AuthenticationService(
                 cancellationToken);
         }
 
-        return jwtTokenService.CreateAccessToken(account);
+        return await refreshTokenService.IssueAsync(account, cancellationToken);
     }
 
     public async Task<SignInResponse?> SignInWithGoogleAsync(
@@ -87,7 +87,7 @@ public sealed class AuthenticationService(
             ?? await CreateGoogleAccountAsync(identity, cancellationToken);
 
         return account is { IsActive: true }
-            ? jwtTokenService.CreateAccessToken(account)
+            ? await refreshTokenService.IssueAsync(account, cancellationToken)
             : null;
     }
 

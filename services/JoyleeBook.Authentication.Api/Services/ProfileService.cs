@@ -12,7 +12,7 @@ public sealed class ProfileService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
     ITokenRevocationService tokenRevocationService,
-    IJwtTokenService jwtTokenService,
+    IRefreshTokenService refreshTokenService,
     TimeProvider timeProvider) : IProfileService
 {
     public async Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken)
@@ -48,8 +48,9 @@ public sealed class ProfileService(
             passwordHasher.HashPassword(account, request.NewPassword),
             cancellationToken);
 
-        // The caller must sign in again with the new password.
+        // The caller must sign in again with the new password; other sessions can no longer refresh either.
         await tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
+        await refreshTokenService.RevokeAllForUserAsync(userId, cancellationToken);
         return ChangePasswordError.None;
     }
 
@@ -57,6 +58,7 @@ public sealed class ProfileService(
         Guid userId,
         string currentJwtId,
         DateTimeOffset currentTokenExpiresAtUtc,
+        Guid? currentSessionId,
         BecomeAuthorRequest request,
         CancellationToken cancellationToken)
     {
@@ -84,8 +86,15 @@ public sealed class ProfileService(
         account.UpdatedAtUtc = now;
         await userAccounts.UpdateAsync(account, cancellationToken);
 
-        // Token cũ mang role Reader sẽ bị Gateway từ chối; thu hồi và cấp token mới ngay.
+        // Token cũ mang role Reader sẽ bị Gateway từ chối; thu hồi cả phiên cũ và mở phiên mới ngay.
         await tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
-        return new BecomeAuthorResult(jwtTokenService.CreateAccessToken(account), BecomeAuthorError.None);
+        if (currentSessionId is { } sessionId)
+        {
+            await refreshTokenService.RevokeSessionAsync(sessionId, cancellationToken);
+        }
+
+        return new BecomeAuthorResult(
+            await refreshTokenService.IssueAsync(account, cancellationToken),
+            BecomeAuthorError.None);
     }
 }

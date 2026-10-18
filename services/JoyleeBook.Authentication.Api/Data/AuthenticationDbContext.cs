@@ -7,6 +7,7 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,6 +35,17 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
         revokedToken.HasIndex(token => token.JwtId).IsUnique();
         revokedToken.HasIndex(token => token.ExpiresAtUtc);
         revokedToken.HasOne(token => token.UserAccount)
+            .WithMany()
+            .HasForeignKey(token => token.UserAccountId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var refreshToken = modelBuilder.Entity<RefreshToken>();
+        refreshToken.ToTable("RefreshTokens");
+        refreshToken.HasKey(token => token.Id);
+        refreshToken.Property(token => token.TokenHash).HasMaxLength(64).IsRequired();
+        refreshToken.HasIndex(token => token.TokenHash).IsUnique();
+        refreshToken.HasIndex(token => token.SessionId);
+        refreshToken.HasOne(token => token.UserAccount)
             .WithMany()
             .HasForeignKey(token => token.UserAccountId)
             .OnDelete(DeleteBehavior.Cascade);
