@@ -73,7 +73,7 @@ docker compose ps -a
 docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations sqlserver
 ```
 
-Lệnh tạo bảy database/login và áp dụng migrations đã commit. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
+Lệnh tạo bảy database/login và áp dụng migrations đã commit. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`, `RefreshTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
 
 Nếu trước đó đã chạy toàn bộ stack, chuyển chế độ theo [bảo trì](#maintenance); chọn `sqlserver` không tự dừng container khác.
 

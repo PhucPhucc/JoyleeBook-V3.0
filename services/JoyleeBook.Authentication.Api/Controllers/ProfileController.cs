@@ -83,6 +83,7 @@ public sealed class ProfileController(IProfileService profileService) : Controll
             userId,
             jwtId,
             DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
+            Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sid), out var sessionId) ? sessionId : null,
             request,
             cancellationToken);
         return result.Error switch

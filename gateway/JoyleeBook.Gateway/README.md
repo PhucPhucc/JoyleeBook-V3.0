@@ -23,7 +23,7 @@ Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103
 
 ## Route và policy
 
-- `/api/auth` → Authentication; sign-in/sign-up public, sign-out có Authorize tại API.
+- `/api/auth` → Authentication; sign-in/sign-up/refresh public, sign-out có Authorize tại API.
 - `/api/users` → Authentication, Gateway yêu cầu Admin.
 - `/api/profiles` → User; health public, `/api/profiles/me` (xem/sửa hồ sơ) yêu cầu đăng nhập.
 - `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
