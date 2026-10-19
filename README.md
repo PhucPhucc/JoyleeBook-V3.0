@@ -30,7 +30,7 @@ Mở `.env` và điền:
 - `SERVICES_DB_PASSWORD`: mật khẩu chung Development của bảy login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
 - Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa, chữ thường, số; chỉ dùng `A-Z a-z 0-9 _ ! @ # % -`.
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
-- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media và User; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Series hiện chưa kiểm tra khóa trust. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
+- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User và Series; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
 - `DEMO_SEED_PASSWORD`: 12–256 ký tự khi `DEMO_SEED_ENABLED=true`. Đặt `false` nếu không muốn thêm dữ liệu mẫu.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Bỏ trống thì stack vẫn chạy nhưng upload trả HTTP 503. Khi chạy Media bằng dotnet, điền section `Cloudinary` trong `appsettings.Local.json`.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
@@ -91,7 +91,7 @@ Các project sau có sẵn mẫu; sao chép nếu file local chưa tồn tại:
 [ -f services/JoyleeBook.UserService.Api/appsettings.Local.json ] || cp services/JoyleeBook.UserService.Api/appsettings.Local.example.json services/JoyleeBook.UserService.Api/appsettings.Local.json
 ```
 
-Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media và User (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
+Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User và Series (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
 
 Chapters và Library chưa có file mẫu. Community có mẫu khóa trust/URL HTTP tại `services/JoyleeBook.Community.Api/appsettings.Local.example.json`; bổ sung connection string theo cấu hình dưới đây. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
 

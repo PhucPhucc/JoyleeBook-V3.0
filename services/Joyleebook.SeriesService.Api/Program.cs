@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +27,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
 // --- DI Registration ---
 builder.Services.AddControllers();
 
-// Xác thực dựa trên Header X-User-Id do Gateway chuyển tiếp
+// Xác thực dựa trên X-User-* do Gateway chuyển tiếp, chỉ tin khi X-Gateway-Key khớp GatewayTrust:Key
+builder.Services.AddOptions<GatewayTrustOptions>()
+    .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
+        "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.")
+    .ValidateOnStart();
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
         GatewayHeaderAuthenticationHandler.SchemeName, null);
@@ -61,22 +67,21 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "JoyleeBook Series API",
         Version = "v1",
-        Description = "API quản lý Series (bộ truyện) trong hệ thống JoyleeBook."
+        Description = "API quản lý Series (bộ truyện) trong hệ thống JoyleeBook. " +
+            "Để gọi API có xác thực, mở Swagger qua Gateway tại /docs/series/swagger/index.html. " +
+            "Bearer token được xác thực tại Gateway; gọi trực tiếp Series với token sẽ trả 401."
     });
-    options.AddSecurityDefinition("GatewayUserId", new OpenApiSecurityScheme
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Name = GatewayHeaderAuthenticationHandler.HeaderUserId,
-        Type = SecuritySchemeType.ApiKey,
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
         In = ParameterLocation.Header,
-        Description = "User Id (GUID) được Gateway chuyển tiếp sau khi xác thực."
+        Description = "Chỉ nhập accessToken, không thêm tiền tố Bearer. Sử dụng Swagger qua Gateway."
     });
-    options.AddSecurityDefinition("GatewayUserRole", new OpenApiSecurityScheme
-    {
-        Name = GatewayHeaderAuthenticationHandler.HeaderUserRole,
-        Type = SecuritySchemeType.ApiKey,
-        In = ParameterLocation.Header,
-        Description = "Role của User (Admin, Author) được Gateway chuyển tiếp sau khi xác thực."
-    });
+
     options.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
@@ -85,18 +90,7 @@ builder.Services.AddSwaggerGen(options =>
                 Reference = new OpenApiReference
                 {
                     Type = ReferenceType.SecurityScheme,
-                    Id = "GatewayUserId"
-                }
-            },
-            Array.Empty<string>()
-        },
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "GatewayUserRole"
+                    Id = "Bearer"
                 }
             },
             Array.Empty<string>()

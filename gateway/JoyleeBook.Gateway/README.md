@@ -15,7 +15,7 @@ Phát triển: chuẩn bị SQL bằng `docker compose up -d --build sqlserver`,
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
-Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community, Notification, Media và User; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key. Gateway chỉ gắn `X-Gateway-Key` cho cluster có `"Metadata": { "ForwardGatewayTrust": "true" }` trong `appsettings.json`; khi thêm service xác minh Gateway, bật metadata này cho cluster của nó thay vì sửa code.
+Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community, Notification, Media, User và Series; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key. Gateway chỉ gắn `X-Gateway-Key` cho cluster có `"Metadata": { "ForwardGatewayTrust": "true" }` trong `appsettings.json`; khi thêm service xác minh Gateway, bật metadata này cho cluster của nó thay vì sửa code.
 
 Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
 
@@ -29,7 +29,7 @@ Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103
 - `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
 - `/api/chapters`, `/api/library`, `/api/comments|reviews|ratings|reports`, `/api/notifications` → API tương ứng. Gửi content report yêu cầu đăng nhập; xem report yêu cầu Admin/Censor. Notification POST yêu cầu Admin, GET/PATCH yêu cầu đăng nhập và service kiểm tra người nhận.
 
-Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ X-User-* và X-Gateway-Key do caller gửi, lấy danh tính từ claims. Gateway chỉ gắn khóa trust chung cho cluster Community, Notification, Media và User; các cluster khác không nhận khóa này.
+Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ X-User-* và X-Gateway-Key do caller gửi, lấy danh tính từ claims. Gateway chỉ gắn khóa trust chung cho cluster Community, Notification, Media, User và Series; các cluster khác không nhận khóa này.
 
 Series hiện tin trực tiếp header nếu bị gọi bỏ qua Gateway. Xác thực tại Gateway không khắc phục được đường vào trực tiếp này; xem [review](../../docs/Project-Review.md).
 
