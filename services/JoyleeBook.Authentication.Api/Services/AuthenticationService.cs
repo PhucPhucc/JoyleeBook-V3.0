@@ -1,11 +1,14 @@
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
+using JoyleeBook.Authentication.Api.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
@@ -13,7 +16,10 @@ public sealed class AuthenticationService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
     IRefreshTokenService refreshTokenService,
-    IGoogleIdTokenValidator googleIdTokenValidator) : IAuthenticationService
+    IGoogleIdTokenValidator googleIdTokenValidator,
+    AuthenticationDbContext database,
+    IEmailService emailService,
+    IConfiguration configuration) : IAuthenticationService
 {
     private const int MinUsernameLength = 3;
     private const int MaxUsernameLength = 64;
@@ -48,8 +54,16 @@ public sealed class AuthenticationService(
 
     public async Task<SignInResponse?> SignInAsync(SignInRequest request, CancellationToken cancellationToken)
     {
-        var normalizedUsername = request.Username.Trim().ToUpperInvariant();
+        var identifier = request.Username.Trim();
+        var normalizedUsername = identifier.ToUpperInvariant();
         var account = await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
+
+        if (account is null && identifier.Contains('@'))
+        {
+            var normalizedEmail = identifier.ToLowerInvariant();
+            account = await database.UserAccounts
+                .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
+        }
 
         if (account is null || !account.IsActive || string.IsNullOrEmpty(account.PasswordHash))
         {
@@ -166,5 +180,140 @@ public sealed class AuthenticationService(
             : Guid.NewGuid().ToString("N")[..8];
         var prefixLength = Math.Min(baseUsername.Length, MaxUsernameLength - suffix.Length);
         return baseUsername[..prefixLength] + suffix;
+    }
+
+    public async Task<bool> ValidateResetTokenAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        // Tìm tài khoản theo email                                                             
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var account = await database.UserAccounts
+            .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
+
+        if (account is null)
+        {
+            return false;
+        }
+
+        var tokenHash = HashToken(token);
+
+        // Tìm token trong DB (qua DbContext hoặc Repository)                                   
+        var resetToken = await database.PasswordResetTokens
+            .FirstOrDefaultAsync(t => t.UserId == account.Id && t.TokenHash == tokenHash, cancellationToken);
+
+        if (resetToken is null)
+        {
+            return false;
+        }
+
+        // Kiểm tra chưa bị sử dụng và chưa hết hạn                                             
+        var isExpired = resetToken.ExpiresAtUtc <= DateTimeOffset.UtcNow;
+        var isUsed = resetToken.UsedAtUtc is not null;
+
+        return !isExpired && !isUsed;
+    }
+
+    public async Task<ResetPasswordResult> ResetPasswordAsync(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal))
+        {
+            return ResetPasswordResult.PasswordMismatch;
+        }
+
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var account = await database.UserAccounts
+            .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
+
+        if (account is null)
+        {
+            return ResetPasswordResult.InvalidOrExpiredToken;
+        }
+
+        var tokenHash = HashToken(request.Token);
+        var resetToken = await database.PasswordResetTokens
+            .FirstOrDefaultAsync(t => t.UserId == account.Id && t.TokenHash == tokenHash, cancellationToken);
+
+        // Kiểm tra token
+        if (resetToken is null || resetToken.UsedAtUtc is not null || resetToken.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+        {
+            return ResetPasswordResult.InvalidOrExpiredToken;
+        }
+
+        // Băm và cập nhật mật khẩu mới
+        account.PasswordHash = passwordHasher.HashPassword(account, request.NewPassword);
+        account.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+        // Đánh dấu token này đã được dùng
+        resetToken.UsedAtUtc = DateTimeOffset.UtcNow;
+
+        await database.SaveChangesAsync(cancellationToken);
+
+        return ResetPasswordResult.Success;
+    }
+
+    public async Task ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email))
+        {
+            return;
+        }
+
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var account = await database.UserAccounts
+            .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
+
+        if (account is null || string.IsNullOrWhiteSpace(account.Email))
+        {
+            return;
+        }
+
+        // Vô hiệu hoá các token đặt lại mật khẩu cũ chưa sử dụng của tài khoản này
+        var activeExistingTokens = await database.PasswordResetTokens
+            .Where(t => t.UserId == account.Id && t.UsedAtUtc == null && t.ExpiresAtUtc > DateTimeOffset.UtcNow)
+            .ToListAsync(cancellationToken);
+
+        foreach (var oldToken in activeExistingTokens)
+        {
+            oldToken.UsedAtUtc = DateTimeOffset.UtcNow;
+        }
+
+        // Tạo chuỗi token ngẫu nhiên an toàn 32 bytes (64 ký tự hex)
+        var rawToken = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        var tokenHash = HashToken(rawToken);
+
+        var resetToken = new PasswordResetToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = account.Id,
+            TokenHash = tokenHash,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(15)
+        };
+
+        database.PasswordResetTokens.Add(resetToken);
+        await database.SaveChangesAsync(cancellationToken);
+
+        var frontendOrigin = configuration["Frontend:Origin"]?.TrimEnd('/') ?? "http://localhost:5080";
+        var resetUrl = $"{frontendOrigin}/reset-password?email={Uri.EscapeDataString(account.Email)}&token={Uri.EscapeDataString(rawToken)}";
+
+        await emailService.SendPasswordResetEmailAsync(account.Email, resetUrl, cancellationToken);
+    }
+
+    private static string HashToken(string token)
+    {
+        var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.
+  GetBytes(token));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 }

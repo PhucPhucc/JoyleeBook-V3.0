@@ -97,6 +97,9 @@ builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.Configure<GoogleAuthenticationOptions>(
     builder.Configuration.GetSection(GoogleAuthenticationOptions.SectionName));
 builder.Services.AddScoped<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
+builder.Services.Configure<SmtpOptions>(
+    builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<ITokenRevocationService, TokenRevocationService>();
 builder.Services.AddScoped<IAccessTokenValidationService, AccessTokenValidationService>();
@@ -121,6 +124,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
     await adminSeeder.SeedAsync();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+    await DemoDataSeeder.SeedAsync(dbContext, app.Configuration);
 }
 if (args.Contains("--seed-demo"))
 {

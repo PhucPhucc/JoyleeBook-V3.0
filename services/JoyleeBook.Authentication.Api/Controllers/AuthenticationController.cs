@@ -2,10 +2,11 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
+using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
-
 namespace JoyleeBook.Authentication.Api.Controllers;
 
 [ApiController]
@@ -111,5 +112,48 @@ public sealed class AuthenticationController(
         }
 
         return NoContent();
+    }
+
+    [HttpGet("validate-reset-token")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ValidateResetToken(
+        [FromQuery] string email,
+        [FromQuery] string token,
+        CancellationToken cancellationToken)
+    {
+        var isValid = await authenticationService.ValidateResetTokenAsync(email, token, cancellationToken);
+        return isValid ? Ok(new { message = "Reset token is valid." }) : BadRequest(new { message = "Invalid or expired reset token." });
+    }
+
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(
+       [FromBody] ResetPasswordRequest request,
+       CancellationToken cancellationToken)
+    {
+        var result = await authenticationService.ResetPasswordAsync(request, cancellationToken);
+        return result switch
+        {
+            ResetPasswordResult.Success => Ok(new
+            {
+                message = "Password has been reset successfully." }),                                                                            
+            ResetPasswordResult.InvalidOrExpiredToken => BadRequest(new
+            {
+                message = "Reset link is invalid or has expired." }),                                                               
+            _ => BadRequest(new { message = "Unable to reset password." })
+        };
+    }
+
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await authenticationService.ForgotPasswordAsync(request, cancellationToken);
+        return Ok(new { message = "If the email is registered, a password reset link has been sent." });
     }
 }

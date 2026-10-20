@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
@@ -34,6 +35,22 @@ public sealed class UserManagementService(
         var stats = await userAccounts.GetStatsAsync(cancellationToken);
         return new UserStatsResponse(stats.Total, stats.Active, stats.Banned, stats.Admins);
     }
+
+    public async Task<SystemUserStatisticsResponse> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken)
+    {
+        var fromDate = ParsePeriod(period);
+        return await userAccounts.GetSystemStatisticsAsync(fromDate, cancellationToken);
+    }
+
+    private static DateTimeOffset? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTimeOffset.UtcNow.Date,
+            "7d" => DateTimeOffset.UtcNow.AddDays(-7),
+            "30d" => DateTimeOffset.UtcNow.AddDays(-30),
+            "90d" => DateTimeOffset.UtcNow.AddDays(-90),
+            _ => null
+        };
 
     public async Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {

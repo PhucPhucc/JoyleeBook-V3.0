@@ -29,6 +29,25 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
             .SingleOrDefaultAsync(cancellationToken)
         ?? new UserAccountStats(0, 0, 0, 0);
 
+    public async Task<DTOs.SystemUserStatisticsResponse> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken)
+    {
+        var stats = await database.UserAccounts
+            .GroupBy(_ => 1)
+            .Select(accounts => new DTOs.SystemUserStatisticsResponse(
+                accounts.Count(),
+                accounts.Count(a => a.IsActive),
+                accounts.Count(a => !a.IsActive),
+                accounts.Count(a => a.Role == UserRoles.Admin),
+                accounts.Count(a => a.Role == UserRoles.Censor),
+                accounts.Count(a => a.Role == UserRoles.Author),
+                accounts.Count(a => a.Role == UserRoles.Reader),
+                fromDate.HasValue ? accounts.Count(a => a.CreatedAtUtc >= fromDate.Value) : accounts.Count()
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return stats ?? new DTOs.SystemUserStatisticsResponse(0, 0, 0, 0, 0, 0, 0, 0);
+    }
+
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
 

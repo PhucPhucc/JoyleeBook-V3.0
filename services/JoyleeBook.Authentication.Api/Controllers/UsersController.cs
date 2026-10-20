@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
@@ -23,6 +24,13 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
     [ProducesResponseType<UserStatsResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<UserStatsResponse>> GetStats(CancellationToken cancellationToken) =>
         Ok(await userManagement.GetStatsAsync(cancellationToken));
+
+    [HttpGet("statistics")]
+    [ProducesResponseType<SystemUserStatisticsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SystemUserStatisticsResponse>> GetStatistics(
+        [FromQuery] string? period,
+        CancellationToken cancellationToken) =>
+        Ok(await userManagement.GetSystemStatisticsAsync(period, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]

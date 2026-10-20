@@ -3,10 +3,12 @@ using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data;
+
 public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbContext> options) : DbContext(options)
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -37,6 +39,25 @@ public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbCon
         revokedToken.HasOne(token => token.UserAccount)
             .WithMany()
             .HasForeignKey(token => token.UserAccountId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var resetToken = modelBuilder.Entity<PasswordResetToken>();
+        resetToken.ToTable("PasswordResetTokens");
+        resetToken.HasKey(t => t.Id);
+
+        resetToken.Property(t => t.TokenHash)
+            .HasMaxLength(128)
+            .IsRequired();
+
+        // Đánh index để tra cứu token nhanh khi validate link                                      
+        resetToken.HasIndex(t => t.TokenHash);
+        resetToken.HasIndex(t => t.UserId);
+        resetToken.HasIndex(t => t.ExpiresAtUtc);
+
+        // Khóa ngoại liên kết với UserAccount                                                      
+        resetToken.HasOne<UserAccount>()
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         var refreshToken = modelBuilder.Entity<RefreshToken>();
