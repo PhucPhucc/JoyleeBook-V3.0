@@ -63,7 +63,7 @@
                     @foreach (var ch in _allChapters)
                     {
                         var isSelected = ch.Id == ChapterId;
-                        <MudMenuItem OnClick="@(() => NavigateToChapterAsync(ch.Id))"
+                        <MudMenuItem OnClick="@(() => NavigateToChapter(ch.Id))"
                                      Class="@(isSelected ? "mud-theme-primary" : "")">
                             <span style="@(isSelected ? "font-weight: 700; color: var(--jl-color-text-brand);" : "")">
                                 #@ch.SortOrder.ToString("D2"): @ch.Title
@@ -106,7 +106,7 @@
     </div>
 
     @* ── Main Reading Content ─────────────────────────────────── *@
-    <main id="reader-progress-surface" class="reader-content-wrap">
+    <main class="reader-content-wrap">
         @if (_loading)
         {
             <div class="reader-hero-card" style="margin-bottom: 2rem;">
@@ -172,7 +172,8 @@
             </section>
 
             @* ── Paragraph Content ────────────────────────────── *@
-            <article class="reader-body">
+            @* Chỉ phần nội dung chương được tính tiến độ, không gồm bình luận bên dưới. *@
+            <article id="reader-progress-surface" class="reader-body">
                 @foreach (var paragraph in Paragraphs)
                 {
                     <p class="reader-paragraph">@paragraph</p>
@@ -190,7 +191,7 @@
                 {
                     <a href="@($"/series/{EffectiveSeriesId}/chapters/{_prevChapter.Id}")"
                        class="reader-nav-card prev"
-                       @onclick="(() => NavigateToChapterAsync(_prevChapter.Id))"
+                       @onclick="(() => NavigateToChapter(_prevChapter.Id))"
                        @onclick:preventDefault>
                         <span class="reader-nav-card-label">← @T["Reader.PreviousChapter"]</span>
                         <span class="reader-nav-card-title">@_prevChapter.Title</span>
@@ -205,7 +206,7 @@
                 {
                     <a href="@($"/series/{EffectiveSeriesId}/chapters/{_nextChapter.Id}")"
                        class="reader-nav-card next"
-                       @onclick="(() => NavigateToChapterAsync(_nextChapter.Id))"
+                       @onclick="(() => NavigateToChapter(_nextChapter.Id))"
                        @onclick:preventDefault>
                         <span class="reader-nav-card-label">@T["Reader.NextChapter"] →</span>
                         <span class="reader-nav-card-title">@_nextChapter.Title</span>
@@ -233,11 +234,14 @@
     private bool _disposed;
     private bool _isBookmarked;
     private bool _authReady;
+    private bool _rendered;
     private bool _attachProgressTracker;
     private bool _savingProgress;
     private bool _saveErrorShown;
     private float _scrollPercentage;
-    private (float Percentage, bool Completed, DateTime ReadAtUtc)? _pendingSave;
+    private Guid? _requestedChapterId;
+    // Mỗi bản ghi giữ id chương ngay lúc xếp hàng để không lưu nhầm sang chương kế tiếp.
+    private readonly List<PendingProgress> _pendingSaves = [];
     private CancellationTokenSource? _loadCts;
     private DotNetObjectReference<Read>? _dotNetReference;
 
@@ -262,12 +266,21 @@
         }
     }
 
-    protected override Task OnParametersSetAsync() => LoadChapterData();
+    private sealed record PendingProgress(
+        Guid SeriesId,
+        Guid ChapterId,
+        float Percentage,
+        bool Completed,
+        DateTime ReadAtUtc);
+
+    protected override Task OnParametersSetAsync() =>
+        _requestedChapterId == ChapterId ? Task.CompletedTask : LoadChapterData();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
+            _rendered = true;
             await AuthenticationService.InitializeAsync();
             _authReady = true;
             if (_chapter is not null)
@@ -276,23 +289,37 @@
             }
         }
 
-        if (_attachProgressTracker && _chapter is not null)
+        // Phần tử theo dõi chỉ có trong DOM khi chương đã hiển thị xong.
+        if (_attachProgressTracker && _chapter is not null && !_loading)
         {
             _attachProgressTracker = false;
             _dotNetReference ??= DotNetObjectReference.Create(this);
-            await JSRuntime.InvokeVoidAsync(
-                "joyleeReaderProgress.attach",
-                "reader-progress-surface",
-                _dotNetReference,
-                _scrollPercentage);
+            try
+            {
+                await JSRuntime.InvokeVoidAsync(
+                    "joyleeReaderProgress.attach",
+                    "reader-progress-surface",
+                    _dotNetReference,
+                    _chapter.Id,
+                    _scrollPercentage);
+            }
+            catch (JSDisconnectedException) { }
         }
     }
 
     private async Task LoadChapterData()
     {
+        _requestedChapterId = ChapterId;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         var request = _loadCts = new CancellationTokenSource();
+
+        // Chốt vị trí của chương đang mở (kể cả khi đi bằng Back/Forward) rồi gỡ bộ theo dõi
+        // trước khi DOM chuyển sang skeleton của chương mới.
+        _attachProgressTracker = false;
+        await FlushReadingProgressAsync();
+        await DetachProgressTrackerAsync();
+        if (request.IsCancellationRequested || _disposed) return;
 
         _loading = true;
         _error = null;
@@ -309,7 +336,7 @@
                 _chapter = response.Data;
 
                 // Tải thông tin Series nếu chưa có
-                if (_series is null && _chapter.SeriesId != Guid.Empty)
+                if (_series?.Id != _chapter.SeriesId && _chapter.SeriesId != Guid.Empty)
                 {
                     var seriesResponse = await SeriesClient.GetByIdAsync(_chapter.SeriesId, request.Token);
                     if (seriesResponse.IsSuccess && seriesResponse.Data is not null)
@@ -387,20 +414,18 @@
         }
     }
 
-    private async Task NavigateToChapterAsync(Guid targetChapterId)
-    {
-        await FlushReadingProgressAsync();
+    // LoadChapterData chốt tiến độ chương cũ, nên chuyển trang không phải chờ lưu.
+    private void NavigateToChapter(Guid targetChapterId) =>
         NavigationManager.NavigateTo($"/series/{EffectiveSeriesId}/chapters/{targetChapterId}");
+
+    private void GoToPrevChapter()
+    {
+        if (_prevChapter is not null) NavigateToChapter(_prevChapter.Id);
     }
 
-    private Task GoToPrevChapter()
+    private void GoToNextChapter()
     {
-        return _prevChapter is null ? Task.CompletedTask : NavigateToChapterAsync(_prevChapter.Id);
-    }
-
-    private Task GoToNextChapter()
-    {
-        return _nextChapter is null ? Task.CompletedTask : NavigateToChapterAsync(_nextChapter.Id);
+        if (_nextChapter is not null) NavigateToChapter(_nextChapter.Id);
     }
 
     private async Task PrepareReadingProgressAsync(CancellationToken cancellationToken = default)
@@ -423,43 +448,56 @@
     }
 
     [JSInvokable]
-    public Task UpdateReadingProgress(double percentage, bool completed)
+    public Task UpdateReadingProgress(Guid chapterId, double percentage, bool completed)
     {
-        _scrollPercentage = (float)Math.Clamp(percentage, 0d, 100d);
-        if (!_disposed)
+        // Báo cáo trễ từ chương trước thì bỏ qua.
+        if (_disposed || _chapter is null || _chapter.Id != chapterId)
         {
-            StateHasChanged();
+            return Task.CompletedTask;
         }
 
-        return QueueProgressSaveAsync(_scrollPercentage, completed);
+        _scrollPercentage = (float)Math.Clamp(percentage, 0d, 100d);
+        StateHasChanged();
+        QueueProgressSave(_chapter, _scrollPercentage, completed);
+        return Task.CompletedTask;
     }
 
-    private async Task QueueProgressSaveAsync(float percentage, bool completed)
+    private void QueueProgressSave(ChapterDetailResponse chapter, float percentage, bool completed)
     {
-        if (!AuthenticationService.IsSignedIn || _chapter is null || _disposed)
+        if (!AuthenticationService.IsSignedIn)
         {
             return;
         }
 
-        _pendingSave = (percentage, completed, DateTime.UtcNow);
-        if (_savingProgress)
+        _pendingSaves.RemoveAll(pending => pending.ChapterId == chapter.Id);
+        _pendingSaves.Add(new PendingProgress(chapter.SeriesId, chapter.Id, percentage, completed, DateTime.UtcNow));
+        if (!_savingProgress)
         {
-            return;
+            _ = SavePendingProgressAsync();
         }
+    }
 
+    private async Task SavePendingProgressAsync()
+    {
         _savingProgress = true;
         try
         {
-            while (_pendingSave is { } pending && !_disposed)
+            // Vẫn gửi nốt sau khi component bị hủy để không mất vị trí cuối cùng.
+            while (_pendingSaves.Count > 0)
             {
-                _pendingSave = null;
-                var request = new UpsertReadingProgressRequest(
-                    _chapter.SeriesId,
-                    _chapter.Id,
+                var pending = _pendingSaves[0];
+                _pendingSaves.RemoveAt(0);
+                var response = await LibraryClient.UpsertProgressAsync(new UpsertReadingProgressRequest(
+                    pending.SeriesId,
+                    pending.ChapterId,
                     pending.Percentage,
                     pending.Completed,
-                    pending.ReadAtUtc);
-                var response = await LibraryClient.UpsertProgressAsync(request);
+                    pending.ReadAtUtc));
+                if (_disposed)
+                {
+                    continue;
+                }
+
                 if (!response.IsSuccess && !_saveErrorShown)
                 {
                     _saveErrorShown = true;
@@ -471,6 +509,10 @@
                 }
             }
         }
+        catch (Exception exception) when (exception is ObjectDisposedException or OperationCanceledException)
+        {
+            // Circuit đã đóng: không còn gì để lưu.
+        }
         finally
         {
             _savingProgress = false;
@@ -479,15 +521,34 @@
 
     private async Task FlushReadingProgressAsync()
     {
-        if (!AuthenticationService.IsSignedIn || _chapter is null)
+        // Khi prerender chưa có JS; chỉ lưu khi bộ theo dõi đang gắn đúng chương này.
+        if (!_rendered || !AuthenticationService.IsSignedIn || _chapter is not { } chapter)
         {
             return;
         }
 
         try
         {
-            var percentage = await JSRuntime.InvokeAsync<double>("joyleeReaderProgress.getCurrentPercentage");
-            await QueueProgressSaveAsync((float)percentage, percentage >= 99);
+            var percentage = await JSRuntime.InvokeAsync<double>(
+                "joyleeReaderProgress.getCurrentPercentage", chapter.Id);
+            if (percentage >= 0)
+            {
+                QueueProgressSave(chapter, (float)percentage, percentage >= 99);
+            }
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task DetachProgressTrackerAsync()
+    {
+        if (!_rendered)
+        {
+            return;
+        }
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("joyleeReaderProgress.detach");
         }
         catch (JSDisconnectedException) { }
     }
@@ -509,11 +570,7 @@
         _disposed = true;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
-        try
-        {
-            await JSRuntime.InvokeVoidAsync("joyleeReaderProgress.detach");
-        }
-        catch (JSDisconnectedException) { }
+        await DetachProgressTrackerAsync();
         _dotNetReference?.Dispose();
     }
 }
