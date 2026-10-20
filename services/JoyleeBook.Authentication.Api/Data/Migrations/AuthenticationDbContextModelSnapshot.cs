@@ -22,6 +22,40 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.PasswordResetToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset?>("UsedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PasswordResetTokens", (string)null);
+                });
+
             modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.RevokedAccessToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -129,6 +163,15 @@ namespace JoyleeBook.Authentication.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_UserAccounts_Role", "[Role] IN (N'Admin', N'Censor', N'Author', N'Reader')");
                         });
+                });
+
+            modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.PasswordResetToken", b =>
+                {
+                    b.HasOne("JoyleeBook.Authentication.Api.Entities.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("JoyleeBook.Authentication.Api.Entities.RevokedAccessToken", b =>

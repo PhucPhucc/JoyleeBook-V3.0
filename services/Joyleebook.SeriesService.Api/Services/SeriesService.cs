@@ -182,4 +182,21 @@ public class SeriesService : ISeriesService
 
         return Result.Success();
     }
+
+    public async Task<Result<SeriesStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await _seriesRepository.GetStatisticsAsync(fromDate, cancellationToken);
+        return Result<SeriesStatisticsResponse>.Success(stats);
+    }
+
+    private static DateTime? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTime.UtcNow.Date,
+            "7d" => DateTime.UtcNow.AddDays(-7),
+            "30d" => DateTime.UtcNow.AddDays(-30),
+            "90d" => DateTime.UtcNow.AddDays(-90),
+            _ => null
+        };
 }

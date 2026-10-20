@@ -1,4 +1,5 @@
 using Joyleebook.SeriesService.Api.Entities;
+using JoyleeBook.SeriesService.Api.DTOs.Responses;
 
 namespace JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 
@@ -9,5 +10,6 @@ public interface ISeriesRepository
     Task<Series?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Series> CreateAsync(Series series, CancellationToken cancellationToken);
     Task<Series> UpdateAsync(Series series, IEnumerable<Guid>? newGenreIds, CancellationToken cancellationToken);
+    Task<SeriesStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken);
     Task DeleteAsync(Series series, CancellationToken cancellationToken);
 }

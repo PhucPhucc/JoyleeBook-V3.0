@@ -1,6 +1,7 @@
 using JoyleeBook.Chapters.Api.Data;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
+using JoyleeBook.Chapters.Api.DTOs.Response;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Chapters.Api.Repositories;
@@ -150,5 +151,22 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<ChapterStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken = default)
+    {
+        var stats = await dbContext.Chapters
+            .Where(c => c.DeletedAt == null)
+            .GroupBy(_ => 1)
+            .Select(g => new ChapterStatisticsResponse(
+                g.Count(),
+                g.Count(c => c.Status == ChapterStatus.Published),
+                g.Count(c => c.Status == ChapterStatus.Pending),
+                g.Count(c => c.Status == ChapterStatus.Draft),
+                fromDate.HasValue ? g.Count(c => c.CreatedAt >= fromDate.Value) : g.Count()
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return stats ?? new ChapterStatisticsResponse(0, 0, 0, 0, 0);
     }
 }

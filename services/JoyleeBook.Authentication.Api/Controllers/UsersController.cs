@@ -23,6 +23,13 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
     public async Task<ActionResult<UserStatsResponse>> GetStats(CancellationToken cancellationToken) =>
         Ok(await userManagement.GetStatsAsync(cancellationToken));
 
+    [HttpGet("statistics")]
+    [ProducesResponseType<SystemUserStatisticsResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<SystemUserStatisticsResponse>> GetStatistics(
+        [FromQuery] string? period,
+        CancellationToken cancellationToken) =>
+        Ok(await userManagement.GetSystemStatisticsAsync(period, cancellationToken));
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -10,6 +10,7 @@ public interface IUserAccountRepository
 
     IQueryable<UserAccount> Query();
     Task<UserAccountStats> GetStatsAsync(CancellationToken cancellationToken);
+    Task<DTOs.SystemUserStatisticsResponse> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken);
 
     Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 

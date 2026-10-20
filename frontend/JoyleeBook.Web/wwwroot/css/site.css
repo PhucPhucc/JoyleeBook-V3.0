@@ -388,6 +388,43 @@ h1[tabindex="-1"]:focus {
     outline: none;
 }
 
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-input-wrapper .text-input {
+    padding-right: 44px;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--ink-muted);
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm, 6px);
+    transition: color 150ms ease, background-color 150ms ease;
+}
+
+.password-toggle-btn:hover {
+    color: var(--ink);
+    background-color: var(--surface-subtle, rgba(0, 0, 0, 0.05));
+}
+
+.password-toggle-btn:focus-visible {
+    outline: 2px solid var(--brand);
+}
+
 .validation-message {
     color: var(--danger);
     font-size: 0.78rem;

@@ -301,4 +301,21 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
 
         return Result.Success();
     }
+
+    public async Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await repository.GetStatisticsAsync(fromDate, cancellationToken);
+        return Result<ChapterStatisticsResponse>.Success(stats);
+    }
+
+    private static DateTime? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTime.UtcNow.Date,
+            "7d" => DateTime.UtcNow.AddDays(-7),
+            "30d" => DateTime.UtcNow.AddDays(-30),
+            "90d" => DateTime.UtcNow.AddDays(-90),
+            _ => null
+        };
 }

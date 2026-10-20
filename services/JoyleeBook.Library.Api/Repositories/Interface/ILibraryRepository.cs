@@ -31,4 +31,8 @@ public interface ILibraryRepository
         Entities.Library library,
         bool recordCompletion,
         CancellationToken cancellationToken = default);
+
+    Task<JoyleeBook.Library.Api.DTOs.Response.SystemReadingStatisticsResponse> GetSystemStatisticsAsync(
+        DateTime? fromDate,
+        CancellationToken cancellationToken = default);
 }

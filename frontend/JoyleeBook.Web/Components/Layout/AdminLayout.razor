@@ -21,7 +21,7 @@ else if (CanAccess)
                            Color="Color.Inherit"
                            OnClick="ToggleDrawer"
                            aria-label="@T["Admin.OpenNavigation"]" />
-            <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/users" : "/admin/reports")" aria-label="@T["Brand.AdminLabel"]">
+            <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/statistics" : "/admin/reports")" aria-label="@T["Brand.AdminLabel"]">
                 <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
                 <span>Joyleebook</span>
                 <small>@T["Brand.Admin"]</small>
@@ -50,6 +50,11 @@ else if (CanAccess)
                 <p>@T["Admin.PlatformManagement"]</p>
                 @if (AuthenticationService.CanManageUsers)
                 {
+                    <MudNavLink Href="/admin/statistics"
+                                Match="NavLinkMatch.Prefix"
+                                Icon="@Icons.Material.Outlined.Assessment">
+                        @T["Admin.SystemStatistics"]
+                    </MudNavLink>
                     <MudNavLink Href="/admin/users"
                                 Match="NavLinkMatch.Prefix"
                                 Icon="@Icons.Material.Outlined.ManageAccounts">
@@ -61,10 +66,6 @@ else if (CanAccess)
                         @T["Admin.Genres"]
                     </MudNavLink>
                 }
-                <div class="admin-nav-disabled" aria-disabled="true">
-                    <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
-                    <span>@T["Admin.SystemStatistics"]</span><small>@T["Common.ComingSoon"]</small>
-                </div>
 
                 <p>@T["Admin.Moderation"]</p>
                 <MudNavLink Href="/admin/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">

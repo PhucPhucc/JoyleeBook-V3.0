@@ -30,4 +30,5 @@ public interface IChapterService
     Task<Result> ApproveAsync(Guid chapterId, CancellationToken cancellationToken = default);
     Task<Result> RejectAsync(Guid chapterId, CancellationToken cancellationToken = default);
     Task<Result> ReorderAsync(ReorderChaptersRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default);
 }

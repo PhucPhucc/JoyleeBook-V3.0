@@ -1,0 +1,964 @@
+@page "/admin"
+@page "/admin/statistics"
+@layout AdminLayout
+@using JoyleeBook.Web.Models.Common
+@using JoyleeBook.Web.Interfaces
+@using MudBlazor
+@inject ISystemStatisticsService StatisticsService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="admin-stats-container">
+    <!-- Header -->
+    <header class="admin-page-header">
+        <div>
+            <div class="d-flex align-center gap-2 mb-1">
+                <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Medium" Color="Color.Primary" />
+                <span class="text-caption font-weight-bold text-uppercase" style="letter-spacing: 0.08em; color: var(--jl-color-text-secondary);">
+                    Admin Center &bull; JoyleeBook
+                </span>
+            </div>
+            <h1>Thống kê hệ thống</h1>
+            <p class="header-desc">
+                Theo dõi toàn diện các chỉ số tăng trưởng người dùng, khối lượng nội dung xuất bản và tần suất hoạt động của độc giả theo thời gian thực.
+            </p>
+        </div>
+
+        <div class="header-controls">
+            <!-- Period Filter -->
+            <div class="period-segmented-control" role="group" aria-label="Bộ lọc thời gian">
+                <button type="button"
+                        class="period-tab @(selectedPeriod == "all" ? "is-active" : "")"
+                        disabled="@isLoading"
+                        @onclick='() => ChangePeriodAsync("all")'>
+                    Toàn thời gian
+                </button>
+                <button type="button"
+                        class="period-tab @(selectedPeriod == "today" ? "is-active" : "")"
+                        disabled="@isLoading"
+                        @onclick='() => ChangePeriodAsync("today")'>
+                    Hôm nay
+                </button>
+                <button type="button"
+                        class="period-tab @(selectedPeriod == "7d" ? "is-active" : "")"
+                        disabled="@isLoading"
+                        @onclick='() => ChangePeriodAsync("7d")'>
+                    7 ngày
+                </button>
+                <button type="button"
+                        class="period-tab @(selectedPeriod == "30d" ? "is-active" : "")"
+                        disabled="@isLoading"
+                        @onclick='() => ChangePeriodAsync("30d")'>
+                    30 ngày
+                </button>
+                <button type="button"
+                        class="period-tab @(selectedPeriod == "90d" ? "is-active" : "")"
+                        disabled="@isLoading"
+                        @onclick='() => ChangePeriodAsync("90d")'>
+                    90 ngày
+                </button>
+            </div>
+
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                           Variant="Variant.Outlined"
+                           Size="Size.Small"
+                           Disabled="@isLoading"
+                           OnClick="@LoadAllStatisticsAsync"
+                           aria-label="Làm mới dữ liệu" />
+        </div>
+    </header>
+
+    <!-- Category Navigation Bar -->
+    <nav class="category-nav-bar" aria-label="Danh mục thống kê">
+        <button type="button"
+                class="category-tab-btn @(activeTab == "overview" ? "is-active" : "")"
+                @onclick='() => SetTab("overview")'>
+            <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Small" />
+            <span>Tổng quan đa chiều</span>
+        </button>
+        <button type="button"
+                class="category-tab-btn @(activeTab == "users" ? "is-active" : "")"
+                @onclick='() => SetTab("users")'>
+            <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Small" />
+            <span>Người dùng & Phân quyền</span>
+        </button>
+        <button type="button"
+                class="category-tab-btn @(activeTab == "content" ? "is-active" : "")"
+                @onclick='() => SetTab("content")'>
+            <MudIcon Icon="@Icons.Material.Filled.AutoStories" Size="Size.Small" />
+            <span>Nội dung & Tác phẩm</span>
+        </button>
+        <button type="button"
+                class="category-tab-btn @(activeTab == "reading" ? "is-active" : "")"
+                @onclick='() => SetTab("reading")'>
+            <MudIcon Icon="@Icons.Material.Filled.MenuBook" Size="Size.Small" />
+            <span>Hoạt động độc giả</span>
+        </button>
+    </nav>
+
+    <!-- Content Area -->
+    @if (isLoading)
+    {
+        <div class="d-flex flex-column align-center justify-center py-12">
+            <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
+            <p class="mt-4 text-secondary">Đang tổng hợp dữ liệu thống kê hệ thống...</p>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-6">
+            @errorMessage
+            <div class="mt-2">
+                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="@LoadAllStatisticsAsync">
+                    Thử tải lại
+                </MudButton>
+            </div>
+        </MudAlert>
+    }
+    else
+    {
+        @* ================= TAB 1: TỔNG QUAN ĐA CHIỀU ================= *@
+        @if (activeTab == "overview")
+        {
+            <!-- Top Metric Cards -->
+            <div class="category-hero-summary">
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng người dùng</span>
+                    <span class="stat-metric-card__value">@FormatNumber(userStats?.TotalUsers ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Mới trong kỳ: <strong>+@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng bộ truyện</span>
+                    <span class="stat-metric-card__value">@FormatNumber(seriesStats?.TotalSeries ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Mới trong kỳ: <strong>+@FormatNumber(seriesStats?.NewSeriesInPeriod ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng số chương</span>
+                    <span class="stat-metric-card__value">@FormatNumber(chapterStats?.TotalChapters ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Mới trong kỳ: <strong>+@FormatNumber(chapterStats?.NewChaptersInPeriod ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Lượt đọc tích lũy</span>
+                    <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalReadingSessions ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Độc giả trong kỳ: <strong>@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</strong>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Grouped Bar Chart: Comparison between Total vs New in Period -->
+            <div class="chart-panel-card">
+                <div class="chart-panel-card__header">
+                    <div>
+                        <h3>Biểu đồ so sánh: Quy mô tổng thể vs Tăng trưởng trong kỳ</h3>
+                        <p>Trực quan hóa khối lượng dữ liệu tích lũy và lượng bổ sung mới theo khoảng thời gian đã chọn</p>
+                    </div>
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                        @GetPeriodDisplayName()
+                    </MudChip>
+                </div>
+
+                <div class="chart-canvas-wrap">
+                    @if (overviewSeries.Any(s => s.Data.Any(v => v > 0)))
+                    {
+                        <MudChart T="double"
+                                  ChartType="ChartType.Bar"
+                                  ChartSeries="@overviewSeries"
+                                  ChartLabels="@overviewLabels"
+                                  ChartOptions="@overviewChartOptions"
+                                  Width="100%"
+                                  Height="320px" />
+                    }
+                    else
+                    {
+                        <div class="pa-8 text-center text-secondary">
+                            <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
+                            <p>Chưa có dữ liệu thống kê để hiển thị biểu đồ</p>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Detailed Overview Table -->
+            <div class="editorial-section">
+                <div class="editorial-section__header">
+                    <div>
+                        <h2>Chỉ số cốt lõi hệ thống</h2>
+                        <p>Bảng phân rã chi tiết giữa các dịch vụ thành phần</p>
+                    </div>
+                </div>
+                <div class="editorial-table-wrap">
+                    <table class="editorial-table">
+                        <thead>
+                            <tr>
+                                <th>Chỉ số</th>
+                                <th class="table-col-num">Tích lũy</th>
+                                <th class="table-col-num">Phát sinh trong kỳ</th>
+                                <th class="table-col-bar">Tỷ lệ tăng trưởng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--brand"></span>
+                                        <strong>Thành viên / Tài khoản người dùng</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(userStats?.TotalUsers ?? 0)</td>
+                                <td class="table-col-num">+@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill" style="width: @CalculateRatio(userStats?.NewUsersInPeriod, userStats?.TotalUsers)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(userStats?.NewUsersInPeriod, userStats?.TotalUsers)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--warning"></span>
+                                        <strong>Bộ truyện xuất bản</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(seriesStats?.TotalSeries ?? 0)</td>
+                                <td class="table-col-num">+@FormatNumber(seriesStats?.NewSeriesInPeriod ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--warning" style="width: @CalculateRatio(seriesStats?.NewSeriesInPeriod, seriesStats?.TotalSeries)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(seriesStats?.NewSeriesInPeriod, seriesStats?.TotalSeries)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--info"></span>
+                                        <strong>Chương nội dung</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(chapterStats?.TotalChapters ?? 0)</td>
+                                <td class="table-col-num">+@FormatNumber(chapterStats?.NewChaptersInPeriod ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--info" style="width: @CalculateRatio(chapterStats?.NewChaptersInPeriod, chapterStats?.TotalChapters)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(chapterStats?.NewChaptersInPeriod, chapterStats?.TotalChapters)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--success"></span>
+                                        <strong>Chương đọc hoàn tất</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(readingStats?.TotalCompletedChapters ?? 0)</td>
+                                <td class="table-col-num">+@FormatNumber(readingStats?.CompletedChaptersInPeriod ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--success" style="width: @CalculateRatio(readingStats?.CompletedChaptersInPeriod, readingStats?.TotalCompletedChapters)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(readingStats?.CompletedChaptersInPeriod, readingStats?.TotalCompletedChapters)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ================= TAB 2: NGƯỜI DÙNG & PHÂN QUYỀN ================= *@
+        @if (activeTab == "users")
+        {
+            <!-- User Metric Cards -->
+            <div class="category-hero-summary category-hero-summary--3">
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng thành viên</span>
+                    <span class="stat-metric-card__value">@FormatNumber(userStats?.TotalUsers ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Hoạt động: <strong>@FormatNumber(userStats?.ActiveUsers ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Đăng ký trong kỳ</span>
+                    <span class="stat-metric-card__value">@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Thời khoảng: @GetPeriodDisplayName()
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tài khoản bị khóa</span>
+                    <span class="stat-metric-card__value">@FormatNumber(userStats?.BannedUsers ?? 0)</span>
+                    <span class="stat-metric-card__sub" style="color: var(--jl-color-text-danger);">
+                        @(CalculateRatio(userStats?.BannedUsers, userStats?.TotalUsers))% tổng số
+                    </span>
+                </div>
+            </div>
+
+            <!-- Split Panel: Donut Chart for Roles + Breakdown Table -->
+            <div class="editorial-split-grid">
+                <!-- Donut Chart -->
+                <div class="chart-panel-card">
+                    <div class="chart-panel-card__header">
+                        <div>
+                            <h3>Phân bổ vai trò (Donut Chart)</h3>
+                            <p>Tỷ trọng độc giả, tác giả, quản trị viên & kiểm duyệt</p>
+                        </div>
+                    </div>
+                    <div class="chart-canvas-wrap chart-canvas-wrap--donut">
+                        @if (userRolesSeries.Any(s => s.Data.Any(v => v > 0)))
+                        {
+                            <MudChart T="double"
+                                      ChartType="ChartType.Donut"
+                                      ChartSeries="@userRolesSeries"
+                                      ChartLabels="@userRolesLabels"
+                                      ChartOptions="@userRolesChartOptions"
+                                      Width="280px"
+                                      Height="280px" />
+                        }
+                        else
+                        {
+                            <div class="pa-8 text-center text-secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Large" Class="mb-2 opacity-50" />
+                                <p>Chưa có dữ liệu phân bổ vai trò</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Roles & Status Details Table -->
+                <div class="editorial-section">
+                    <div class="editorial-section__header">
+                        <div>
+                            <h2>Chi tiết nhóm vai trò & Trạng thái</h2>
+                            <p>Số lượng và tỷ lệ phần trăm phân cấp người dùng</p>
+                        </div>
+                    </div>
+                    <div class="editorial-table-wrap">
+                        <table class="editorial-table">
+                            <thead>
+                                <tr>
+                                    <th>Nhóm / Trạng thái</th>
+                                    <th class="table-col-num">Số lượng</th>
+                                    <th class="table-col-bar">Tỷ trọng</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <div class="cell-item-label">
+                                            <span class="status-dot status-dot--info"></span>
+                                            <span>Độc giả (Reader)</span>
+                                        </div>
+                                    </td>
+                                    <td class="table-col-num">@FormatNumber(userStats?.Readers ?? 0)</td>
+                                    <td class="table-col-bar">
+                                        <div class="prop-bar-container">
+                                            <div class="prop-bar-track">
+                                                <div class="prop-bar-fill prop-bar-fill--info" style="width: @CalculateRatio(userStats?.Readers, userStats?.TotalUsers)%"></div>
+                                            </div>
+                                            <span class="prop-bar-percent">@CalculateRatio(userStats?.Readers, userStats?.TotalUsers)%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="cell-item-label">
+                                            <span class="status-dot status-dot--warning"></span>
+                                            <span>Tác giả (Author)</span>
+                                        </div>
+                                    </td>
+                                    <td class="table-col-num">@FormatNumber(userStats?.Authors ?? 0)</td>
+                                    <td class="table-col-bar">
+                                        <div class="prop-bar-container">
+                                            <div class="prop-bar-track">
+                                                <div class="prop-bar-fill prop-bar-fill--warning" style="width: @CalculateRatio(userStats?.Authors, userStats?.TotalUsers)%"></div>
+                                            </div>
+                                            <span class="prop-bar-percent">@CalculateRatio(userStats?.Authors, userStats?.TotalUsers)%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="cell-item-label">
+                                            <span class="status-dot status-dot--brand"></span>
+                                            <span>Quản trị viên (Admin)</span>
+                                        </div>
+                                    </td>
+                                    <td class="table-col-num">@FormatNumber(userStats?.Admins ?? 0)</td>
+                                    <td class="table-col-bar">
+                                        <div class="prop-bar-container">
+                                            <div class="prop-bar-track">
+                                                <div class="prop-bar-fill" style="width: @CalculateRatio(userStats?.Admins, userStats?.TotalUsers)%"></div>
+                                            </div>
+                                            <span class="prop-bar-percent">@CalculateRatio(userStats?.Admins, userStats?.TotalUsers)%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="cell-item-label">
+                                            <span class="status-dot status-dot--success"></span>
+                                            <span>Kiểm duyệt viên (Censor)</span>
+                                        </div>
+                                    </td>
+                                    <td class="table-col-num">@FormatNumber(userStats?.Censors ?? 0)</td>
+                                    <td class="table-col-bar">
+                                        <div class="prop-bar-container">
+                                            <div class="prop-bar-track">
+                                                <div class="prop-bar-fill prop-bar-fill--success" style="width: @CalculateRatio(userStats?.Censors, userStats?.TotalUsers)%"></div>
+                                            </div>
+                                            <span class="prop-bar-percent">@CalculateRatio(userStats?.Censors, userStats?.TotalUsers)%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="cell-item-label">
+                                            <span class="status-dot status-dot--danger"></span>
+                                            <span>Tài khoản bị cấm (Banned)</span>
+                                        </div>
+                                    </td>
+                                    <td class="table-col-num">@FormatNumber(userStats?.BannedUsers ?? 0)</td>
+                                    <td class="table-col-bar">
+                                        <div class="prop-bar-container">
+                                            <div class="prop-bar-track">
+                                                <div class="prop-bar-fill" style="background: var(--jl-color-text-danger); width: @CalculateRatio(userStats?.BannedUsers, userStats?.TotalUsers)%"></div>
+                                            </div>
+                                            <span class="prop-bar-percent">@CalculateRatio(userStats?.BannedUsers, userStats?.TotalUsers)%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @* ================= TAB 3: NỘI DUNG & TÁC PHẨM ================= *@
+        @if (activeTab == "content")
+        {
+            <!-- Content Metric Cards -->
+            <div class="category-hero-summary category-hero-summary--3">
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng bộ truyện</span>
+                    <span class="stat-metric-card__value">@FormatNumber(seriesStats?.TotalSeries ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Đã phát hành: <strong>@FormatNumber(seriesStats?.PublishedSeries ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng số chương</span>
+                    <span class="stat-metric-card__value">@FormatNumber(chapterStats?.TotalChapters ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Đã duyệt công khai: <strong>@FormatNumber(chapterStats?.PublishedChapters ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Chương chờ duyệt</span>
+                    <span class="stat-metric-card__value" style="color: var(--mud-palette-warning);">
+                        @FormatNumber(chapterStats?.PendingChapters ?? 0)
+                    </span>
+                    <span class="stat-metric-card__sub">
+                        Cần ban kiểm duyệt xử lý
+                    </span>
+                </div>
+            </div>
+
+            <!-- Split Panel: Pie Chart for Series Status + Bar Chart for Chapter Queue -->
+            <div class="editorial-split-grid">
+                <!-- Pie Chart: Series Status -->
+                <div class="chart-panel-card">
+                    <div class="chart-panel-card__header">
+                        <div>
+                            <h3>Trạng thái phát hành truyện (Pie Chart)</h3>
+                            <p>Tỷ lệ truyện công khai, nháp, hoàn thành và đang viết</p>
+                        </div>
+                    </div>
+                    <div class="chart-canvas-wrap chart-canvas-wrap--donut">
+                        @if (seriesStatusSeries.Any(s => s.Data.Any(v => v > 0)))
+                        {
+                            <MudChart T="double"
+                                      ChartType="ChartType.Pie"
+                                      ChartSeries="@seriesStatusSeries"
+                                      ChartLabels="@seriesStatusLabels"
+                                      ChartOptions="@seriesStatusChartOptions"
+                                      Width="280px"
+                                      Height="280px" />
+                        }
+                        else
+                        {
+                            <div class="pa-8 text-center text-secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.PieChartOutline" Size="Size.Large" Class="mb-2 opacity-50" />
+                                <p>Chưa có dữ liệu trạng thái bộ truyện</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Bar Chart: Chapter Workflow Queue -->
+                <div class="chart-panel-card">
+                    <div class="chart-panel-card__header">
+                        <div>
+                            <h3>Hàng đợi kiểm duyệt chương (Bar Chart)</h3>
+                            <p>Số lượng chương theo tiến trình xuất bản & duyệt</p>
+                        </div>
+                    </div>
+                    <div class="chart-canvas-wrap">
+                        @if (chapterWorkflowSeries.Any(s => s.Data.Any(v => v > 0)))
+                        {
+                            <MudChart T="double"
+                                      ChartType="ChartType.Bar"
+                                      ChartSeries="@chapterWorkflowSeries"
+                                      ChartLabels="@chapterWorkflowLabels"
+                                      ChartOptions="@chapterWorkflowChartOptions"
+                                      Width="100%"
+                                      Height="280px" />
+                        }
+                        else
+                        {
+                            <div class="pa-8 text-center text-secondary">
+                                <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
+                                <p>Chưa có dữ liệu kiểm duyệt chương</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Detailed Content Table -->
+            <div class="editorial-section">
+                <div class="editorial-section__header">
+                    <div>
+                        <h2>Chi tiết khối lượng tác phẩm</h2>
+                        <p>Số liệu tổng hợp tình trạng biên tập truyện và chương</p>
+                    </div>
+                </div>
+                <div class="editorial-table-wrap">
+                    <table class="editorial-table">
+                        <thead>
+                            <tr>
+                                <th>Hạng mục phân loại</th>
+                                <th class="table-col-num">Số lượng</th>
+                                <th class="table-col-num">Mới trong kỳ</th>
+                                <th class="table-col-bar">Tỷ lệ hoàn thiện</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--success"></span>
+                                        <strong>Truyện đã phát hành (Published)</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(seriesStats?.PublishedSeries ?? 0)</td>
+                                <td class="table-col-num">+@FormatNumber(seriesStats?.NewSeriesInPeriod ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--success" style="width: @CalculateRatio(seriesStats?.PublishedSeries, seriesStats?.TotalSeries)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(seriesStats?.PublishedSeries, seriesStats?.TotalSeries)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--warning"></span>
+                                        <strong>Truyện bản nháp (Draft)</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(seriesStats?.DraftSeries ?? 0)</td>
+                                <td class="table-col-num">-</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--warning" style="width: @CalculateRatio(seriesStats?.DraftSeries, seriesStats?.TotalSeries)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(seriesStats?.DraftSeries, seriesStats?.TotalSeries)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--info"></span>
+                                        <strong>Truyện đã kết thúc (Completed)</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(seriesStats?.CompletedSeries ?? 0)</td>
+                                <td class="table-col-num">-</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--info" style="width: @CalculateRatio(seriesStats?.CompletedSeries, seriesStats?.TotalSeries)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(seriesStats?.CompletedSeries, seriesStats?.TotalSeries)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--brand"></span>
+                                        <strong>Chương chờ duyệt (Pending Review)</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(chapterStats?.PendingChapters ?? 0)</td>
+                                <td class="table-col-num">-</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill" style="width: @CalculateRatio(chapterStats?.PendingChapters, chapterStats?.TotalChapters)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(chapterStats?.PendingChapters, chapterStats?.TotalChapters)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ================= TAB 4: HOẠT ĐỘNG ĐỘC GIẢ ================= *@
+        @if (activeTab == "reading")
+        {
+            <!-- Reading Metric Cards -->
+            <div class="category-hero-summary category-hero-summary--3">
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Tổng lượt đọc (Sessions)</span>
+                    <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalReadingSessions ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Tích lũy toàn hệ thống
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Chương đọc xong</span>
+                    <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalCompletedChapters ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Trong kỳ: <strong>+@FormatNumber(readingStats?.CompletedChaptersInPeriod ?? 0)</strong>
+                    </span>
+                </div>
+                <div class="stat-metric-card">
+                    <span class="stat-metric-card__label">Độc giả tích cực trong kỳ</span>
+                    <span class="stat-metric-card__value">@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</span>
+                    <span class="stat-metric-card__sub">
+                        Thời khoảng: @GetPeriodDisplayName()
+                    </span>
+                </div>
+            </div>
+
+            <!-- Reading Bar Chart -->
+            <div class="chart-panel-card">
+                <div class="chart-panel-card__header">
+                    <div>
+                        <h3>Biểu đồ tương tác độc giả (Bar Chart)</h3>
+                        <p>So sánh số phiên đọc tích lũy và số chương hoàn thành qua các mốc thời gian</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap">
+                    @if (readingBarSeries.Any(s => s.Data.Any(v => v > 0)))
+                    {
+                        <MudChart T="double"
+                                  ChartType="ChartType.Bar"
+                                  ChartSeries="@readingBarSeries"
+                                  ChartLabels="@readingBarLabels"
+                                  ChartOptions="@readingBarChartOptions"
+                                  Width="100%"
+                                  Height="300px" />
+                    }
+                    else
+                    {
+                        <div class="pa-8 text-center text-secondary">
+                            <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
+                            <p>Chưa có dữ liệu hoạt động đọc trong kỳ</p>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Engagement Analysis Table -->
+            <div class="editorial-section">
+                <div class="editorial-section__header">
+                    <div>
+                        <h2>Chỉ số gắn kết độc giả (Engagement Analytics)</h2>
+                        <p>Đo lường độ sâu khi độc giả tiêu thụ nội dung trên nền tảng</p>
+                    </div>
+                </div>
+                <div class="editorial-table-wrap">
+                    <table class="editorial-table">
+                        <thead>
+                            <tr>
+                                <th>Chỉ số gắn kết</th>
+                                <th class="table-col-num">Giá trị ghi nhận</th>
+                                <th class="table-col-num">Kỳ được chọn</th>
+                                <th class="table-col-bar">Tỷ lệ tương đối</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--brand"></span>
+                                        <strong>Tỷ lệ đọc xong chương (Completion Rate)</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@(CalculateRatio(readingStats?.TotalCompletedChapters, readingStats?.TotalReadingSessions))%</td>
+                                <td class="table-col-num">@(CalculateRatio(readingStats?.CompletedChaptersInPeriod, readingStats?.ActiveReadersInPeriod))%</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill" style="width: @CalculateRatio(readingStats?.TotalCompletedChapters, readingStats?.TotalReadingSessions)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(readingStats?.TotalCompletedChapters, readingStats?.TotalReadingSessions)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--success"></span>
+                                        <strong>Độc giả quay lại trong kỳ</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</td>
+                                <td class="table-col-num">@FormatNumber(userStats?.ActiveUsers ?? 0)</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill prop-bar-fill--success" style="width: @CalculateRatio(readingStats?.ActiveReadersInPeriod, userStats?.ActiveUsers)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(readingStats?.ActiveReadersInPeriod, userStats?.ActiveUsers)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private string activeTab = "overview";
+    private string selectedPeriod = "all";
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    // Service Data Records
+    private SystemUserStatistics? userStats;
+    private SystemSeriesStatistics? seriesStats;
+    private SystemChapterStatistics? chapterStats;
+    private SystemReadingStatistics? readingStats;
+
+    // --- Chart Data: Tab 1 (Overview Bar Chart) ---
+    private string[] overviewLabels = new[] { "Người dùng", "Bộ truyện", "Số chương", "Lượt đọc" };
+    private List<ChartSeries<double>> overviewSeries = new();
+    private ChartOptions overviewChartOptions = new()
+    {
+        ChartPalette = new[] { "#773B8E", "#D58522" } // Warm Plum & Warm Amber
+    };
+
+    // --- Chart Data: Tab 2 (Users Donut Chart) ---
+    private string[] userRolesLabels = new[] { "Độc giả", "Tác giả", "Quản trị viên", "Kiểm duyệt" };
+    private List<ChartSeries<double>> userRolesSeries = new();
+    private ChartOptions userRolesChartOptions = new()
+    {
+        ChartPalette = new[] { "#3976B8", "#D58522", "#773B8E", "#2D7B57" }
+    };
+
+    // --- Chart Data: Tab 3 (Content Pie & Bar Charts) ---
+    private string[] seriesStatusLabels = new[] { "Đã xuất bản", "Bản nháp", "Hoàn thành", "Đang ra" };
+    private List<ChartSeries<double>> seriesStatusSeries = new();
+    private ChartOptions seriesStatusChartOptions = new()
+    {
+        ChartPalette = new[] { "#2D7B57", "#D58522", "#3976B8", "#773B8E" }
+    };
+
+    private string[] chapterWorkflowLabels = new[] { "Đã duyệt", "Chờ duyệt", "Bản nháp", "Mới trong kỳ" };
+    private List<ChartSeries<double>> chapterWorkflowSeries = new();
+    private ChartOptions chapterWorkflowChartOptions = new()
+    {
+        ChartPalette = new[] { "#3976B8" }
+    };
+
+    // --- Chart Data: Tab 4 (Reading Bar Chart) ---
+    private string[] readingBarLabels = new[] { "Tổng lượt đọc", "Chương đã đọc xong", "Độc giả trong kỳ", "Chương xong trong kỳ" };
+    private List<ChartSeries<double>> readingBarSeries = new();
+    private ChartOptions readingBarChartOptions = new()
+    {
+        ChartPalette = new[] { "#773B8E" }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllStatisticsAsync();
+    }
+
+    private void SetTab(string tab)
+    {
+        activeTab = tab;
+    }
+
+    private async Task ChangePeriodAsync(string period)
+    {
+        if (selectedPeriod == period || isLoading) return;
+        selectedPeriod = period;
+        await LoadAllStatisticsAsync();
+    }
+
+    private async Task LoadAllStatisticsAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            var userTask = StatisticsService.GetUserStatisticsAsync(selectedPeriod);
+            var seriesTask = StatisticsService.GetSeriesStatisticsAsync(selectedPeriod);
+            var chapterTask = StatisticsService.GetChapterStatisticsAsync(selectedPeriod);
+            var readingTask = StatisticsService.GetReadingStatisticsAsync(selectedPeriod);
+
+            await Task.WhenAll(userTask, seriesTask, chapterTask, readingTask);
+
+            var userRes = await userTask;
+            var seriesRes = await seriesTask;
+            var chapterRes = await chapterTask;
+            var readingRes = await readingTask;
+
+            if (userRes.IsSuccess) userStats = userRes.Data;
+            if (seriesRes.IsSuccess) seriesStats = seriesRes.Data;
+            if (chapterRes.IsSuccess) chapterStats = chapterRes.Data;
+            if (readingRes.IsSuccess) readingStats = readingRes.Data;
+
+            UpdateChartDatasets();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Không thể tải số liệu thống kê. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.";
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void UpdateChartDatasets()
+    {
+        // 1. Overview Comparative Bar Chart
+        overviewSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double>
+            {
+                Name = "Tích lũy toàn hệ thống",
+                Data = new ChartData<double>(new double[]
+                {
+                    userStats?.TotalUsers ?? 0,
+                    seriesStats?.TotalSeries ?? 0,
+                    chapterStats?.TotalChapters ?? 0,
+                    readingStats?.TotalReadingSessions ?? 0
+                })
+            },
+            new ChartSeries<double>
+            {
+                Name = "Phát sinh trong kỳ",
+                Data = new ChartData<double>(new double[]
+                {
+                    userStats?.NewUsersInPeriod ?? 0,
+                    seriesStats?.NewSeriesInPeriod ?? 0,
+                    chapterStats?.NewChaptersInPeriod ?? 0,
+                    readingStats?.CompletedChaptersInPeriod ?? 0
+                })
+            }
+        };
+
+        // 2. User Roles Donut Chart
+        userRolesSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double> { Name = "Độc giả", Data = new ChartData<double>(new double[] { userStats?.Readers ?? 0 }) },
+            new ChartSeries<double> { Name = "Tác giả", Data = new ChartData<double>(new double[] { userStats?.Authors ?? 0 }) },
+            new ChartSeries<double> { Name = "Quản trị viên", Data = new ChartData<double>(new double[] { userStats?.Admins ?? 0 }) },
+            new ChartSeries<double> { Name = "Kiểm duyệt viên", Data = new ChartData<double>(new double[] { userStats?.Censors ?? 0 }) }
+        };
+
+        // 3. Series Status Pie Chart
+        seriesStatusSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double> { Name = "Đã xuất bản", Data = new ChartData<double>(new double[] { seriesStats?.PublishedSeries ?? 0 }) },
+            new ChartSeries<double> { Name = "Bản nháp", Data = new ChartData<double>(new double[] { seriesStats?.DraftSeries ?? 0 }) },
+            new ChartSeries<double> { Name = "Đã hoàn thành", Data = new ChartData<double>(new double[] { seriesStats?.CompletedSeries ?? 0 }) },
+            new ChartSeries<double> { Name = "Đang ra", Data = new ChartData<double>(new double[] { seriesStats?.OngoingSeries ?? 0 }) }
+        };
+
+        // 4. Chapter Queue Bar Chart
+        chapterWorkflowSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double>
+            {
+                Name = "Số lượng chương",
+                Data = new ChartData<double>(new double[]
+                {
+                    chapterStats?.PublishedChapters ?? 0,
+                    chapterStats?.PendingChapters ?? 0,
+                    chapterStats?.DraftChapters ?? 0,
+                    chapterStats?.NewChaptersInPeriod ?? 0
+                })
+            }
+        };
+
+        // 5. Reading Activity Bar Chart
+        readingBarSeries = new List<ChartSeries<double>>
+        {
+            new ChartSeries<double>
+            {
+                Name = "Hoạt động đọc",
+                Data = new ChartData<double>(new double[]
+                {
+                    readingStats?.TotalReadingSessions ?? 0,
+                    readingStats?.TotalCompletedChapters ?? 0,
+                    readingStats?.ActiveReadersInPeriod ?? 0,
+                    readingStats?.CompletedChaptersInPeriod ?? 0
+                })
+            }
+        };
+    }
+
+    private string GetPeriodDisplayName() => selectedPeriod switch
+    {
+        "today" => "Hôm nay",
+        "7d" => "7 ngày qua",
+        "30d" => "30 ngày qua",
+        "90d" => "90 ngày qua",
+        _ => "Toàn thời gian"
+    };
+
+    private static string FormatNumber(int value) => value.ToString("N0");
+
+    private static int CalculateRatio(int? part, int? total)
+    {
+        if (part == null || total == null || total.Value <= 0) return 0;
+        var ratio = (int)Math.Round((double)part.Value / total.Value * 100);
+        return Math.Clamp(ratio, 0, 100);
+    }
+}

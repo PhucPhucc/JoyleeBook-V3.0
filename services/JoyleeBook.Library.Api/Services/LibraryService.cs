@@ -257,4 +257,21 @@ public sealed class LibraryService : ILibraryService
             IsCompleted: entity.IsCompleted,
             LastReadAtUtc: entity.LastReadAt
         );
+
+    public async Task<Result<SystemReadingStatisticsResponse>> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken = default)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await _repository.GetSystemStatisticsAsync(fromDate, cancellationToken);
+        return Result<SystemReadingStatisticsResponse>.Success(stats);
+    }
+
+    private static DateTime? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTime.UtcNow.Date,
+            "7d" => DateTime.UtcNow.AddDays(-7),
+            "30d" => DateTime.UtcNow.AddDays(-30),
+            "90d" => DateTime.UtcNow.AddDays(-90),
+            _ => null
+        };
 }
