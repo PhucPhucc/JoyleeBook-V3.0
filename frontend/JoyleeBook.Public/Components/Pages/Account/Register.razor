@@ -20,6 +20,11 @@
             <p>@T["Auth.Register.Description"]</p>
         </div>
 
+        @if (_completion is not null)
+        {
+            <LoginCompletionForm Completion="_completion" />
+        }
+
         <EditForm Model="@_request" OnValidSubmit="SignUpAsync" class="auth-form" FormName="sign-up">
             <DataAnnotationsValidator />
 
@@ -91,6 +96,7 @@
     private readonly SignUpRequest _request = new();
     private bool _submitting;
     private string? _errorMessage;
+    private LoginCompletion? _completion;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -108,7 +114,7 @@
 
     private async Task SignUpAsync()
     {
-        if (_submitting)
+        if (_submitting || _completion is not null)
         {
             return;
         }
@@ -122,8 +128,8 @@
             var response = await AuthenticationService.SignUpAsync(_request, "/series");
             if (response.IsSuccess)
             {
-                // Tải lại trang qua URL hoàn tất để HTTP request ghi cookie đăng nhập.
-                NavigationManager.NavigateTo(response.Data!, forceLoad: true);
+                // Form ẩn POST mã hoàn tất để HTTP request đó ghi cookie; giữ trạng thái bận tới khi trang tải lại.
+                _completion = response.Data;
                 return;
             }
 
@@ -138,7 +144,7 @@
         }
         finally
         {
-            _submitting = false;
+            _submitting = _completion is not null;
         }
     }
 }

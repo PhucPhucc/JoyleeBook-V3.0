@@ -17,22 +17,22 @@ public interface IAuthenticationService
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Đăng ký rồi đăng nhập. Thành công thì <c>Data</c> là URL hoàn tất đăng nhập dùng một lần;
-    /// trang phải gọi <c>NavigateTo(url, forceLoad: true)</c> để HTTP request đó ghi cookie.
+    /// Đăng ký rồi đăng nhập. Thành công thì <c>Data</c> chứa mã hoàn tất đăng nhập dùng một lần;
+    /// trang phải render <c>LoginCompletionForm</c> để trình duyệt POST mã đó và ghi cookie.
     /// </summary>
-    Task<ApiResponse<string>> SignUpAsync(
+    Task<ApiResponse<LoginCompletion>> SignUpAsync(
         SignUpRequest request,
         string? returnUrl,
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc cref="SignUpAsync" />
-    Task<ApiResponse<string>> SignInAsync(
+    Task<ApiResponse<LoginCompletion>> SignInAsync(
         SignInRequest request,
         string? returnUrl,
         CancellationToken cancellationToken = default);
 
     /// <inheritdoc cref="SignUpAsync" />
-    Task<ApiResponse<string>> SignInWithGoogleAsync(
+    Task<ApiResponse<LoginCompletion>> SignInWithGoogleAsync(
         string idToken,
         string? returnUrl,
         CancellationToken cancellationToken = default);

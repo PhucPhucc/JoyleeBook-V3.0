@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using JoyleeBook.Web.Shared.Http;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -13,18 +14,24 @@ public static class AccountEndpoints
 {
     public const string CompletePath = "/account/complete";
 
-    public static string CompletionUrl(string code, string? returnUrl) =>
-        $"{CompletePath}?code={Uri.EscapeDataString(code)}&returnUrl={Uri.EscapeDataString(LocalUrl.OrDefault(returnUrl, "/"))}";
-
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder endpoints, string loginPath)
     {
-        endpoints.MapGet(CompletePath, async (
-            string? code,
-            string? returnUrl,
+        // POST kèm antiforgery (xem LoginCompletionForm): mã đăng nhập chỉ đổi được từ chính trình duyệt
+        // đã đăng nhập, nên không thể gửi link chứa mã của người khác để ép nạn nhân vào tài khoản đó.
+        endpoints.MapPost(CompletePath, async (
             HttpContext context,
+            IAntiforgery antiforgery,
             LoginCodeStore loginCodes,
             SessionStore sessions) =>
         {
+            if (!context.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(context))
+            {
+                return Results.LocalRedirect(loginPath);
+            }
+
+            var form = await context.Request.ReadFormAsync(context.RequestAborted);
+            var code = form["code"].ToString();
+            var returnUrl = form["returnUrl"].ToString();
             var response = loginCodes.Redeem(code);
             var sessionId = response is null ? null : sessions.Create(response);
             if (sessionId is null)
@@ -49,7 +56,7 @@ public static class AccountEndpoints
                     AllowRefresh = false
                 });
             return Results.LocalRedirect(LocalUrl.OrDefault(returnUrl, "/"));
-        });
+        }).DisableAntiforgery(); // Tự kiểm tra ở trên để token sai thì về trang đăng nhập thay vì lỗi 400.
 
         return endpoints;
     }

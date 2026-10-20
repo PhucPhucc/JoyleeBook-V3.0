@@ -49,19 +49,19 @@ public sealed class AuthenticationService : IAuthenticationService, IDisposable
     public Task InitializeAsync(CancellationToken cancellationToken = default) =>
         _authenticationState.GetAuthenticationStateAsync();
 
-    public Task<ApiResponse<string>> SignUpAsync(
+    public Task<ApiResponse<LoginCompletion>> SignUpAsync(
         SignUpRequest request,
         string? returnUrl,
         CancellationToken cancellationToken = default) =>
         BeginSessionAsync("/api/auth/sign-up", request, returnUrl, cancellationToken);
 
-    public Task<ApiResponse<string>> SignInAsync(
+    public Task<ApiResponse<LoginCompletion>> SignInAsync(
         SignInRequest request,
         string? returnUrl,
         CancellationToken cancellationToken = default) =>
         BeginSessionAsync("/api/auth/sign-in", request, returnUrl, cancellationToken);
 
-    public Task<ApiResponse<string>> SignInWithGoogleAsync(
+    public Task<ApiResponse<LoginCompletion>> SignInWithGoogleAsync(
         string idToken,
         string? returnUrl,
         CancellationToken cancellationToken = default) =>
@@ -118,7 +118,7 @@ public sealed class AuthenticationService : IAuthenticationService, IDisposable
 
     public void Dispose() => _authenticationState.AuthenticationStateChanged -= OnAuthenticationStateChanged;
 
-    private async Task<ApiResponse<string>> BeginSessionAsync(
+    private async Task<ApiResponse<LoginCompletion>> BeginSessionAsync(
         string url,
         object payload,
         string? returnUrl,
@@ -127,16 +127,18 @@ public sealed class AuthenticationService : IAuthenticationService, IDisposable
         var response = await _apiClient.PostAsync<SignInResponse>(url, payload, cancellationToken);
         if (!response.IsSuccess || response.Data is null)
         {
-            return ApiResponse<string>.Fail(response.ErrorMessage ?? _text["Api.Unavailable"], response.StatusCode);
+            return ApiResponse<LoginCompletion>.Fail(response.ErrorMessage ?? _text["Api.Unavailable"], response.StatusCode);
         }
 
         if (!SessionStore.HasValidIdentity(response.Data))
         {
-            return ApiResponse<string>.Fail(_text["Auth.Session.InvalidIdentity"], StatusCodes.Status502BadGateway);
+            return ApiResponse<LoginCompletion>.Fail(_text["Auth.Session.InvalidIdentity"], StatusCodes.Status502BadGateway);
         }
 
         var code = _loginCodes.Issue(response.Data);
-        return ApiResponse<string>.Success(AccountEndpoints.CompletionUrl(code, returnUrl), response.StatusCode);
+        return ApiResponse<LoginCompletion>.Success(
+            new LoginCompletion(code, LocalUrl.OrDefault(returnUrl, "/")),
+            response.StatusCode);
     }
 
     private void OnAuthenticationStateChanged(Task<AuthenticationState> state) => SessionChanged?.Invoke();

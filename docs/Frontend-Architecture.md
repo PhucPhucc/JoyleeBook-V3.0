@@ -112,7 +112,8 @@ Blazor Server chỉ có HTTP request ở lần mở trang đầu; sau đó mọi
 |---|---|
 | `SessionStore` | Implement `ITicketStore` trên `IMemoryCache`. Khóa = session id (claim `jl:sid`). Hết hạn cùng refresh token. Khóa refresh theo từng phiên để nhiều tab không refresh trùng. |
 | `LoginCodeStore` | Mã ngẫu nhiên dùng **một lần**, sống **30 giây**, trỏ tới kết quả đăng nhập vừa lấy từ Gateway. |
-| `AccountEndpoints` | Minimal API `GET /account/complete?code=&returnUrl=`. Mỗi app gọi `app.MapAccountEndpoints(loginPath)`. |
+| `AccountEndpoints` | Minimal API `POST /account/complete` (form `code`, `returnUrl` kèm antiforgery token). Mỗi app gọi `app.MapAccountEndpoints(loginPath)`. |
+| `LoginCompletionForm` | Component trong `Components/`: form ẩn có `<AntiforgeryToken />`, tự submit bằng `joyleeAccount.submit` (`js/account.js`) khi circuit nhận được mã. |
 | `JoyleeAuthenticationStateProvider` | Kế thừa `RevalidatingServerAuthenticationStateProvider`. Framework đặt trạng thái ban đầu từ cookie; circuit gọi `SetSession`/`SetAnonymous` khi phiên thay đổi; mỗi phút kiểm tra lại: phiên không còn thì coi như đăng xuất, role đổi ở tab khác thì cập nhật claims. |
 | `UserSession` | Scoped: đọc session id từ trạng thái đăng nhập, lấy access token còn hạn từ `SessionStore` (tự refresh khi còn dưới 1 phút). |
 | `ApiClient` | Typed `HttpClient` tới Gateway, gắn Bearer token qua `UserSession`, gặp 401 thì refresh một lần rồi gửi lại. Typed client được tạo trong scope của circuit nên không cần `DelegatingHandler` hay `CircuitServicesAccessor`. |
@@ -131,13 +132,14 @@ Component và page **không dùng `HttpContext`**; chỉ dùng `AuthenticationSt
 Trang Login (MudBlazor, interactive)
   → circuit gọi Gateway /api/auth/sign-in (hoặc /api/auth/google)
   → LoginCodeStore.Issue(kết quả) → code
-  → NavigateTo("/account/complete?code=...&returnUrl=...", forceLoad: true)
-GET /account/complete  (HTTP request thật)
+  → render LoginCompletionForm → trình duyệt submit form (code, returnUrl, antiforgery token)
+POST /account/complete  (HTTP request thật)
+  → kiểm tra antiforgery (sai thì về trang đăng nhập)
   → LoginCodeStore.Redeem(code) → tạo phiên trong SessionStore (bỏ phiên cũ nếu có)
   → SignInAsync(cookie chứa khóa phiên) → redirect returnUrl
 ```
 
-`returnUrl` chỉ nhận đường dẫn nội bộ (`LocalUrl.IsLocal`). Mã sai hoặc hết hạn thì quay lại trang đăng nhập. Trang reload một lần sau khi đăng nhập là chấp nhận được.
+`returnUrl` chỉ nhận đường dẫn nội bộ (`LocalUrl.IsLocal`). Mã sai hoặc hết hạn thì quay lại trang đăng nhập. Endpoint chỉ nhận POST có antiforgery token của chính trình duyệt đã đăng nhập, nên không thể gửi link chứa mã của tài khoản khác để ép người dùng vào tài khoản đó (login CSRF). Trang reload một lần sau khi đăng nhập là chấp nhận được.
 
 **Refresh token:** `SessionStore` gọi `/api/auth/refresh`, ghi cặp token mới vào phiên. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id) và request refresh không bị hủy giữa chừng.
 
