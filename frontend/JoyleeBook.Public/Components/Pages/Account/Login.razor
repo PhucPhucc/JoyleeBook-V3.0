@@ -161,10 +161,11 @@
 
         try
         {
-            var response = await AuthenticationService.SignInWithGoogleAsync(credential);
+            var response = await AuthenticationService.SignInWithGoogleAsync(credential, GetSafeReturnUrl());
             if (response.IsSuccess)
             {
-                NavigationManager.NavigateTo(GetSafeReturnUrl());
+                // Tải lại trang qua URL hoàn tất để HTTP request ghi cookie đăng nhập.
+                NavigationManager.NavigateTo(response.Data!, forceLoad: true);
                 return;
             }
 
@@ -192,10 +193,11 @@
         try
         {
             _request.Username = _request.Username.Trim();
-            var response = await AuthenticationService.SignInAsync(_request);
+            var response = await AuthenticationService.SignInAsync(_request, GetSafeReturnUrl());
             if (response.IsSuccess)
             {
-                NavigationManager.NavigateTo(GetSafeReturnUrl());
+                // Tải lại trang qua URL hoàn tất để HTTP request ghi cookie đăng nhập.
+                NavigationManager.NavigateTo(response.Data!, forceLoad: true);
                 return;
             }
 
@@ -213,17 +215,7 @@
         }
     }
 
-    private string GetSafeReturnUrl()
-    {
-        if (!string.IsNullOrWhiteSpace(ReturnUrl)
-            && ReturnUrl.StartsWith("/", StringComparison.Ordinal)
-            && !ReturnUrl.StartsWith("//", StringComparison.Ordinal))
-        {
-            return ReturnUrl;
-        }
-
-        return "/series";
-    }
+    private string GetSafeReturnUrl() => LocalUrl.OrDefault(ReturnUrl, "/series");
 
     public void Dispose() => _dotNetReference?.Dispose();
 }

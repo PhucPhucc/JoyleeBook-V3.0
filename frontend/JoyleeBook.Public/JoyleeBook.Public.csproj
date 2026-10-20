@@ -2,9 +2,6 @@
 <PropertyGroup><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <PropertyGroup><UserSecretsId>JoyleeBook.Public-development</UserSecretsId></PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.20" />
-</ItemGroup>
-<ItemGroup>
   <ProjectReference Include="..\JoyleeBook.Web.Shared\JoyleeBook.Web.Shared.csproj" />
 </ItemGroup>
 

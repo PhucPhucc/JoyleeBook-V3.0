@@ -120,7 +120,7 @@ docker compose config --quiet && echo "Cấu hình OK"
 | `DOTNET_gcServer: "0"` | Dùng Workstation GC thay cho Server GC, giảm đáng kể RAM mỗi container .NET. |
 | `restart: unless-stopped` | Container tự khởi động lại khi crash hoặc khi VM reboot. |
 
-Chỉ chạy **một** container `frontend`. Token đăng nhập nằm trong cookie HttpOnly; frontend chuyển token giữa circuit Blazor và endpoint `/auth/session` bằng ticket lưu trong bộ nhớ tiến trình, và gộp các lần refresh trùng giữa nhiều tab cũng trong bộ nhớ. Nếu chạy nhiều bản sau load balancer, request đổi ticket có thể tới bản khác, cookie không được ghi và người dùng bị đăng xuất ngẫu nhiên. Muốn scale ngang phải chuyển `AuthTicketStore` và `AuthRefreshCoordinator` sang bộ nhớ dùng chung (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
+Chỉ chạy **một** container `frontend`. Cookie đăng nhập (`JoyleeBook.Public.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
 

@@ -126,7 +126,8 @@ else if (CanAccess)
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 
-    private void HandleSessionChanged()
+    // Có thể được gọi từ luồng nền (kiểm tra lại phiên định kỳ) nên chuyển về circuit trước khi điều hướng.
+    private void HandleSessionChanged() => _ = InvokeAsync(() =>
     {
         if (_ready && !AuthenticationService.IsSignedIn)
         {
@@ -134,8 +135,8 @@ else if (CanAccess)
             return;
         }
 
-        _ = InvokeAsync(StateHasChanged);
-    }
+        StateHasChanged();
+    });
 
     private void NavigateToLogin()
     {

@@ -1,4 +1,4 @@
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Auth;
 
 public interface IAccountSessionMonitor
 {

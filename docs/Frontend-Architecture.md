@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–4). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–4 và phần hạ tầng phiên của bước 5). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -100,7 +100,7 @@ Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đ�
 
 ### 4.1. Nguyên tắc
 
-Blazor Server chỉ có HTTP request ở lần mở trang đầu; sau đó mọi thao tác chạy qua WebSocket (circuit). Cookie chỉ ghi được bằng `Set-Cookie` của một HTTP response, nên **code trong circuit không ghi được cookie**. Thiết kế dưới đây chỉ cần HTTP request khi đăng nhập và đăng xuất; mọi thay đổi khác trong phiên được cập nhật ở server.
+Blazor Server chỉ có HTTP request ở lần mở trang đầu; sau đó mọi thao tác chạy qua WebSocket (circuit). Cookie chỉ ghi được bằng `Set-Cookie` của một HTTP response, nên **code trong circuit không ghi được cookie**. Thiết kế dưới đây chỉ cần một HTTP request lúc đăng nhập; mọi thay đổi khác trong phiên (refresh, đổi role, đăng xuất) được cập nhật ở server.
 
 - Dùng **cookie authentication chuẩn** của ASP.NET Core với `SessionStore` (`ITicketStore`). Cookie chỉ chứa **khóa phiên** đã mã hóa.
 - Phiên (claims, access token, refresh token, thời hạn) nằm trong `SessionStore` **in-memory** của từng app.
@@ -112,10 +112,14 @@ Blazor Server chỉ có HTTP request ở lần mở trang đầu; sau đó mọi
 |---|---|
 | `SessionStore` | Implement `ITicketStore` trên `IMemoryCache`. Khóa = session id (claim `jl:sid`). Hết hạn cùng refresh token. Khóa refresh theo từng phiên để nhiều tab không refresh trùng. |
 | `LoginCodeStore` | Mã ngẫu nhiên dùng **một lần**, sống **30 giây**, trỏ tới kết quả đăng nhập vừa lấy từ Gateway. |
-| `AccountEndpoints` | Minimal API: `GET /account/complete?code=&returnUrl=` và `POST /account/logout`. Hai app gọi `app.MapAccountEndpoints()`. |
-| `JoyleeAuthenticationStateProvider` | Kế thừa `RevalidatingServerAuthenticationStateProvider`. Đọc claims từ `SessionStore`, gọi `SetAuthenticationState` khi phiên thay đổi, kiểm tra lại mỗi phút: phiên không còn thì coi như đăng xuất. |
-| `GatewayTokenHandler` | `DelegatingHandler` gắn Bearer token và refresh khi token còn dưới 1 phút. Handler chạy trong DI scope riêng của `IHttpClientFactory`, nên lấy phiên qua `CircuitServicesAccessor` (trong circuit) hoặc `HttpContext.User` (khi prerender). |
-| `AccountSessionMonitor` | Giữ như hiện tại: nghe `hubs/account` của Authentication API; khi bị khóa/xóa thì xóa phiên trong `SessionStore`. |
+| `AccountEndpoints` | Minimal API `GET /account/complete?code=&returnUrl=`. Mỗi app gọi `app.MapAccountEndpoints(loginPath)`. |
+| `JoyleeAuthenticationStateProvider` | Kế thừa `RevalidatingServerAuthenticationStateProvider`. Framework đặt trạng thái ban đầu từ cookie; circuit gọi `SetSession`/`SetAnonymous` khi phiên thay đổi; mỗi phút kiểm tra lại: phiên không còn thì coi như đăng xuất, role đổi ở tab khác thì cập nhật claims. |
+| `UserSession` | Scoped: đọc session id từ trạng thái đăng nhập, lấy access token còn hạn từ `SessionStore` (tự refresh khi còn dưới 1 phút). |
+| `ApiClient` | Typed `HttpClient` tới Gateway, gắn Bearer token qua `UserSession`, gặp 401 thì refresh một lần rồi gửi lại. Typed client được tạo trong scope của circuit nên không cần `DelegatingHandler` hay `CircuitServicesAccessor`. |
+| `AuthenticationService` | Facade cho UI (`IsSignedIn`, `Role`, `SignInAsync`, `SignOutAsync`, `ApplySessionAsync`…). |
+| `AccountSessionMonitor` | Nghe `hubs/account` của Authentication API, lấy token mới mỗi lần kết nối lại; khi bị khóa/xóa thì xóa phiên trong `SessionStore`. |
+
+Đăng ký bằng `AddJoyleeGateway(configuration)` và `AddJoyleeAuthentication(cookieName, loginPath)`; pipeline gọi `UseForwardedHeaders`, `UseAuthentication`, `UseAuthorization` trước `UseAntiforgery`.
 
 Component và page **không dùng `HttpContext`**; chỉ dùng `AuthenticationStateProvider` và client.
 
@@ -126,20 +130,20 @@ Component và page **không dùng `HttpContext`**; chỉ dùng `AuthenticationSt
 ```
 Trang Login (MudBlazor, interactive)
   → circuit gọi Gateway /api/auth/sign-in (hoặc /api/auth/google)
-  → LoginCodeStore.Create(kết quả) → code
+  → LoginCodeStore.Issue(kết quả) → code
   → NavigateTo("/account/complete?code=...&returnUrl=...", forceLoad: true)
 GET /account/complete  (HTTP request thật)
-  → LoginCodeStore.Take(code) → tạo phiên trong SessionStore
+  → LoginCodeStore.Redeem(code) → tạo phiên trong SessionStore (bỏ phiên cũ nếu có)
   → SignInAsync(cookie chứa khóa phiên) → redirect returnUrl
 ```
 
-`returnUrl` chỉ nhận đường dẫn nội bộ (giữ kiểm tra `IsLocalReturnUrl` hiện có). Trang reload một lần sau khi đăng nhập là chấp nhận được.
+`returnUrl` chỉ nhận đường dẫn nội bộ (`LocalUrl.IsLocal`). Mã sai hoặc hết hạn thì quay lại trang đăng nhập. Trang reload một lần sau khi đăng nhập là chấp nhận được.
 
-**Refresh token:** `GatewayTokenHandler` gọi `/api/auth/refresh`, ghi cặp token mới vào `SessionStore`. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id).
+**Refresh token:** `SessionStore` gọi `/api/auth/refresh`, ghi cặp token mới vào phiên. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id) và request refresh không bị hủy giữa chừng.
 
 **Reader lên Author:** `POST /api/auth/me/become-author` đã trả cặp token mới có role Author và thu hồi phiên cũ. Circuit thay token và claims trong `SessionStore`, rồi `SetAuthenticationState`. Studio mở ngay, không reload, không đăng nhập lại.
 
-**Đăng xuất:** `AccountMenu` dùng `<form method="post" action="/account/logout">` kèm `<AntiforgeryToken />`. Endpoint gọi Gateway `/api/auth/sign-out` để thu hồi refresh token, xóa phiên trong `SessionStore`, `SignOutAsync`, rồi redirect. Các tab khác mất phiên ở lần kiểm tra lại kế tiếp.
+**Đăng xuất:** circuit gọi Gateway `/api/auth/sign-out` để thu hồi refresh token, xóa phiên trong `SessionStore` rồi `SetAnonymous`. Cookie còn lại trỏ tới phiên không tồn tại nên request sau coi như chưa đăng nhập; không cần endpoint POST và antiforgery. Các tab khác mất phiên ở lần kiểm tra lại kế tiếp (tối đa 1 phút).
 
 **Bị khóa/xóa tài khoản:** `AccountSessionMonitor` nhận sự kiện, xóa phiên trong `SessionStore`, hiện thông báo và chuyển về trang đăng nhập. Cookie còn lại trỏ tới phiên không tồn tại nên request sau coi như chưa đăng nhập.
 
@@ -159,7 +163,7 @@ Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm t
 ### 4.5. Hai app chạy song song
 
 - Cookie không phân biệt port, nên mỗi app dùng **tên cookie auth riêng**: `JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`. Cookie ngôn ngữ `.AspNetCore.Culture` dùng chung là chấp nhận được.
-- Cookie auth: `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS (qua `X-Forwarded-Proto` sau reverse proxy), hết hạn cùng refresh token, không sliding.
+- Cookie auth: `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS (qua `X-Forwarded-Proto` sau reverse proxy), hết hạn cùng refresh token lúc đăng nhập (phiên tối đa 7 ngày), không sliding.
 - Nếu Admin đăng nhập bằng Google, thêm `http://localhost:5082` (và domain thật) vào **Authorized JavaScript origins** của Google Client ID.
 
 ### 4.6. Giới hạn đã chấp nhận
@@ -169,7 +173,7 @@ Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm t
 - Không giữ refresh token trong cookie làm dự phòng: token bị xoay vòng trong circuit nên bản trong cookie sẽ cũ, dùng lại sẽ khiến API thu hồi cả phiên.
 - Nếu sau này cần giữ phiên qua restart hoặc chạy nhiều instance: thay `IMemoryCache` bằng `IDistributedCache` (Redis). Redis chỉ chứa phiên, không chứa dữ liệu nghiệp vụ.
 
-Cách này thay cho cơ chế hiện tại (`AuthTicketStore`, `CookieAuthSessionStore`, `AuthCookies`, `/auth/session*`, `auth-session.js`).
+Cách này thay cho cơ chế cũ (`AuthTicketStore`, `CookieAuthSessionStore`, `AuthCookies`, `/auth/session*`, `auth-session.js`), đã gỡ ở bước 5.
 
 ## 5. Quy tắc viết code
 
@@ -186,6 +190,8 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 2. **Đổi tên app hiện tại thành `JoyleeBook.Public`:** project, namespace, Dockerfile, `docker-compose.yml`, `JoyleeBook.sln`. Làm sớm để các bước sau không phải đổi namespace hai lần.
 3. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models` (tách các `*ViewModel` sang `ViewModels/` của app), `Localization`, `Theme`, component design system `Joylee*`, `ThemePicker`, `LanguagePicker` và CSS/JS dùng chung; sửa đường dẫn asset sang `_content/JoyleeBook.Web.Shared/...`. Component còn phụ thuộc `IAuthenticationService` (`AccountMenu`, `AccountSessionWatcher`) ở lại Public tới bước 5.
 4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`, cùng `Http/IApiClient` và `AddJoyleeClients()`. Phần cài đặt `ApiClient` còn dùng cơ chế ticket nên ở lại Public tới bước 5.
-5. **Chuẩn hóa đăng nhập theo mục 4:** `SessionStore`, `LoginCodeStore`, `/account/*`, `GatewayTokenHandler`, `[Authorize]`; bỏ cơ chế ticket.
+5. **Chuẩn hóa đăng nhập theo mục 4**, chia hai phần:
+   - 5a: `SessionStore`, `LoginCodeStore`, `/account/complete`, `JoyleeAuthenticationStateProvider`, `UserSession`, `ApiClient`/`AuthenticationService`/`AccountSessionMonitor` chuyển sang `Shared`; bỏ cơ chế ticket.
+   - 5b: `[Authorize]` + `AuthorizeRouteView` + policy; bỏ kiểm tra role thủ công trong layout và trang.
 6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
 7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Design-System.md` theo cấu trúc hai app và `Web.Shared`.

@@ -1,3 +1,5 @@
+using JoyleeBook.Web.Shared.Auth;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Thêm các service của Blazor Server
@@ -7,10 +9,13 @@ builder.Services.AddRazorComponents()
 // MudBlazor, theme và đa ngôn ngữ dùng chung với các app frontend khác
 builder.Services.AddJoyleeWebShared();
 
-// Đăng ký toàn bộ Services (HttpClient, Custom Services) từ file DependencyInjection.cs
-builder.Services.AddWebProjectServices(builder.Configuration);
+// Client gọi API qua Gateway và đăng nhập bằng cookie + phiên phía server
+builder.Services.AddJoyleeGateway(builder.Configuration);
+builder.Services.AddJoyleeAuthentication(cookieName: "JoyleeBook.Public.Session", loginPath: "/login");
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -41,13 +46,15 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStaticFiles();
 app.UseRequestLocalization();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery(); // Bắt buộc cho Blazor trong .NET 8
 
 // Giữ lại endpoint health check cho Docker Compose
 app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
 app.MapCultureEndpoint(fallbackUrl: "/series");
 
-app.MapAuthSessionEndpoints();
+app.MapAccountEndpoints(loginPath: "/login");
 
 // Map các components của Blazor với App làm Root Component
 app.MapRazorComponents<JoyleeBook.Public.App>()

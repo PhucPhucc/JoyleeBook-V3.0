@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace JoyleeBook.Public.Services.Authentication;
+namespace JoyleeBook.Web.Shared.Auth;
 
 internal static class JwtClaimReader
 {

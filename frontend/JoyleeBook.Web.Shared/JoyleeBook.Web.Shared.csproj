@@ -2,6 +2,7 @@
 <PropertyGroup><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
 <ItemGroup>
   <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.20" />
   <PackageReference Include="MudBlazor" Version="9.9.0" />
 </ItemGroup>
 <ItemGroup>

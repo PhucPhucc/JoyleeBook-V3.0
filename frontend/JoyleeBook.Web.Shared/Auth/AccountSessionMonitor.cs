@@ -1,13 +1,15 @@
 using System.Net;
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Configuration;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
-namespace JoyleeBook.Public.Services.Authentication;
+namespace JoyleeBook.Web.Shared.Auth;
 
 public sealed class AccountSessionMonitor(
-    HttpClient gatewayClient,
+    IOptions<GatewayOptions> gateway,
     IAuthenticationService authentication,
-    IAuthSessionStore sessionStore,
+    UserSession session,
     ILogger<AccountSessionMonitor> logger) : IAccountSessionMonitor, IAsyncDisposable
 {
     private const string HubPath = "hubs/account";
@@ -26,38 +28,37 @@ public sealed class AccountSessionMonitor(
         try
         {
             // Read the session while still on the circuit; SignalR reconnects run outside it.
-            var session = authentication.IsSignedIn
-                ? await sessionStore.GetValidAsync(cancellationToken: cancellationToken)
+            var accessToken = authentication.IsSignedIn
+                ? (await session.GetAccessTokenAsync(cancellationToken: cancellationToken))?.Value
                 : null;
-            var accessToken = session?.AccessToken;
 
-            // Token đổi (làm mới định kỳ hoặc sau khi trở thành tác giả) thì kết nối lại bằng token mới.
+            // Đăng nhập, đăng xuất hoặc đổi role (token mới) thì kết nối lại; refresh định kỳ không cần
+            // vì AccessTokenProvider lấy token mới mỗi lần kết nối lại.
             if (_connection is not null && accessToken == _connectedToken)
             {
                 return;
             }
 
             await StopAsync();
-            if (session is null || string.IsNullOrEmpty(accessToken))
+            if (string.IsNullOrEmpty(accessToken))
             {
                 return;
             }
 
             var connection = new HubConnectionBuilder()
-                .WithUrl(new Uri(gatewayClient.BaseAddress!, HubPath), options =>
-                    options.AccessTokenProvider = () => Task.FromResult<string?>(accessToken))
+                .WithUrl(new Uri(gateway.Value.BaseUrl, HubPath), options =>
+                    options.AccessTokenProvider = async () => (await session.GetAccessTokenAsync())?.Value)
                 .WithAutomaticReconnect()
                 .Build();
             connection.On<string>("ForceLogout", reason => ForcedLogout?.Invoke(reason));
 
             var restart = new CancellationTokenSource();
-            var expiresAtUtc = session.ExpiresAtUtc;
             connection.Closed += exception =>
             {
                 // Closed với exception null là do chủ động dừng; còn lại là tự kết nối lại đã bỏ cuộc.
                 if (exception is not null)
                 {
-                    _ = RestartAsync(connection, expiresAtUtc, restart.Token);
+                    _ = RestartAsync(connection, restart.Token);
                 }
 
                 return Task.CompletedTask;
@@ -89,14 +90,11 @@ public sealed class AccountSessionMonitor(
         }
     }
 
-    // Keeps retrying until the token expires so realtime logout survives a long API outage.
-    private async Task RestartAsync(
-        HubConnection connection,
-        DateTimeOffset expiresAtUtc,
-        CancellationToken cancellationToken)
+    // Keeps retrying while the session lasts so realtime logout survives a long API outage.
+    private async Task RestartAsync(HubConnection connection, CancellationToken cancellationToken)
     {
         var delay = InitialRestartDelay;
-        while (!cancellationToken.IsCancellationRequested && DateTimeOffset.UtcNow < expiresAtUtc)
+        while (!cancellationToken.IsCancellationRequested && authentication.IsSignedIn)
         {
             try
             {

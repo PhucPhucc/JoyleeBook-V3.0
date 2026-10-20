@@ -119,10 +119,11 @@
         try
         {
             _request.Username = _request.Username.Trim();
-            var response = await AuthenticationService.SignUpAsync(_request);
+            var response = await AuthenticationService.SignUpAsync(_request, "/series");
             if (response.IsSuccess)
             {
-                NavigationManager.NavigateTo("/series");
+                // Tải lại trang qua URL hoàn tất để HTTP request ghi cookie đăng nhập.
+                NavigationManager.NavigateTo(response.Data!, forceLoad: true);
                 return;
             }
 

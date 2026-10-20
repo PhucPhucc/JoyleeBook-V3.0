@@ -1,4 +1,5 @@
 using System.Globalization;
+using JoyleeBook.Web.Shared.Http;
 using JoyleeBook.Web.Shared.Localization;
 using JoyleeBook.Web.Shared.Theme;
 using Microsoft.AspNetCore.Builder;
@@ -44,16 +45,9 @@ public static class WebSharedExtensions
                 CookieRequestCultureProvider.DefaultCookieName,
                 CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(selectedCulture)),
                 new CookieOptions { IsEssential = true, SameSite = SameSiteMode.Lax, Path = "/" });
-            return Results.LocalRedirect(IsLocalReturnUrl(returnUrl) ? returnUrl! : fallbackUrl);
+            return Results.LocalRedirect(LocalUrl.OrDefault(returnUrl, fallbackUrl));
         });
 
         return endpoints;
     }
-
-    // Cùng điều kiện với LocalRedirect: chặn "//", "/\" và ký tự điều khiển để không ném lỗi 500.
-    private static bool IsLocalReturnUrl(string? url) =>
-        url is { Length: > 0 }
-        && url[0] == '/'
-        && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))
-        && !url.Any(char.IsControl);
 }

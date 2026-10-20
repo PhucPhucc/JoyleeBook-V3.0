@@ -2,18 +2,17 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using JoyleeBook.Public.Interfaces;
-using JoyleeBook.Web.Shared.Http;
-using JoyleeBook.Web.Shared.Models.Authentication;
+using JoyleeBook.Web.Shared.Auth;
 using JoyleeBook.Web.Shared.Models.Common;
 using MudBlazor;
 
-namespace JoyleeBook.Public.Services.Common;
+namespace JoyleeBook.Web.Shared.Http;
 
+/// <summary>Typed HttpClient tới Gateway; tạo trong scope của circuit nên đọc được phiên hiện tại để gắn token.</summary>
 public sealed class ApiClient(
     HttpClient httpClient,
     ISnackbar snackbar,
-    IAuthSessionStore sessionStore,
+    UserSession session,
     IAppLocalizer text) : IApiClient
 {
     public async Task<ApiResponse<T>> GetAsync<T>(string url, CancellationToken cancellationToken = default)
@@ -35,7 +34,7 @@ public sealed class ApiClient(
     {
         try
         {
-            if (await sessionStore.GetValidAsync(cancellationToken: cancellationToken) is null)
+            if (await session.GetAccessTokenAsync(cancellationToken: cancellationToken) is null)
             {
                 return ApiResponse<T>.Fail(text["Api.AuthenticationRequired"], 401);
             }
@@ -165,16 +164,16 @@ public sealed class ApiClient(
         CancellationToken cancellationToken,
         bool retryOnUnauthorized = true)
     {
-        var session = await sessionStore.GetValidAsync(cancellationToken: cancellationToken);
-        var response = await SendAsync(createRequest, session, cancellationToken);
-        if (!retryOnUnauthorized || session is null || response.StatusCode != HttpStatusCode.Unauthorized)
+        var accessToken = await session.GetAccessTokenAsync(cancellationToken: cancellationToken);
+        var response = await SendAsync(createRequest, accessToken, cancellationToken);
+        if (!retryOnUnauthorized || accessToken is null || response.StatusCode != HttpStatusCode.Unauthorized)
         {
             return response;
         }
 
         // Access token có thể vừa bị thu hồi hoặc lệch đồng hồ: làm mới một lần rồi gửi lại.
-        var refreshed = await sessionStore.GetValidAsync(forceRefresh: true, cancellationToken);
-        if (refreshed is null || refreshed.AccessToken == session.AccessToken)
+        var refreshed = await session.GetAccessTokenAsync(forceRefresh: true, cancellationToken);
+        if (refreshed is null || refreshed.Value == accessToken.Value)
         {
             return response;
         }
@@ -185,13 +184,13 @@ public sealed class ApiClient(
 
     private async Task<HttpResponseMessage> SendAsync(
         Func<HttpRequestMessage> createRequest,
-        BrowserAuthSession? session,
+        SessionAccessToken? accessToken,
         CancellationToken cancellationToken)
     {
         using var request = createRequest();
-        if (session is not null)
+        if (accessToken is not null)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Value);
         }
 
         return await httpClient.SendAsync(request, cancellationToken);
