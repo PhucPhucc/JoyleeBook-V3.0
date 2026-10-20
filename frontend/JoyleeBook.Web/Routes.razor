@@ -1,3 +1,10 @@
+@* Provider đặt một lần ở đây để không bị tạo lại khi đổi layout. *@
+<JoyleeThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<AccountSessionWatcher />
+
 <Router AppAssembly="@typeof(App).Assembly">
     <Found Context="routeData">
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />

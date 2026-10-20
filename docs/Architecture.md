@@ -14,7 +14,7 @@ Các ứng dụng không tham chiếu project của nhau. Giao tiếp xuyên ser
 
 FE nằm trong `frontend/JoyleeBook.Web`. Layout ở `Components/Layout`, UI dùng lại ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web/Design-System.md).
 
-`Gateway:BaseUrl` dành cho HttpClient trên Blazor server; `Gateway:PublicUrl` dành cho trình duyệt. Trong Docker, BaseUrl là `http://gateway:8080`, PublicUrl là `http://localhost:5081`. Local cả hai là `http://localhost:5081`.
+`Gateway:BaseUrl` dành cho HttpClient trên Blazor server: Docker `http://gateway:8080`, local `http://localhost:5081`. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Kế hoạch tách frontend thành app Public/Admin ở [Frontend-Architecture](Frontend-Architecture.md).
 
 Gateway quản lý routing, CORS, JWT/policy và kiểm tra token/tài khoản với Authentication qua HTTP; không có DbContext hoặc nghiệp vụ truyện. Gateway xóa X-User-Id/Role/Name từ caller rồi tạo lại từ claims đã xác thực.
 

@@ -290,7 +290,6 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Gateway__BaseUrl: http://gateway:8080
-      Gateway__PublicUrl: http://localhost:5081
     volumes:
       - frontend-data-protection:/home/app/.aspnet/DataProtection-Keys
     depends_on:

@@ -48,7 +48,7 @@ Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo d
 
 `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
 
-- FE: http://localhost:5080 — trang trạng thái; truyện: http://localhost:5080/series.
+- FE: http://localhost:5080 — danh sách truyện (cũng ở `/series`).
 - Gateway: http://localhost:5081.
 - SQL từ host: `localhost,14333`; từ container: `sqlserver-db,1433`.
 - API không publish cổng ra host trong Compose gốc.
@@ -115,7 +115,7 @@ Database/login tương ứng:
 
 Authentication, Chapters và Library chỉ nạp file local trong Development khi chưa có connection string. Community, Notification và User nạp local trong Development và ưu tiên biến môi trường. Gateway ưu tiên biến môi trường sau file local; Gateway/Series hiện vẫn nạp file local kể cả ngoài Development, và Series có thể ghi đè biến môi trường; xem [review](docs/Project-Review.md). Không sao chép file local sang môi trường triển khai.
 
-FE không cần SQL/JWT secret: `Gateway:BaseUrl` là URL Blazor server gọi, `Gateway:PublicUrl` là URL trình duyệt gọi. Local dùng `http://localhost:5081`; Compose dùng `http://gateway:8080` cho BaseUrl và `http://localhost:5081` cho PublicUrl. `Frontend:Origin` của Gateway phải đúng `http://localhost:5080`.
+FE không cần SQL/JWT secret: `Gateway:BaseUrl` là URL Blazor server gọi; trình duyệt không gọi Gateway. Local dùng `http://localhost:5081`; Compose dùng `http://gateway:8080`. `Frontend:Origin` của Gateway phải đúng `http://localhost:5080`.
 
 ### Bước 3 — chạy từng project
 

@@ -110,11 +110,7 @@ services:
     environment:
       <<: *dotnet-env
       Frontend__Origin: https://$WEB
-  frontend:
-    restart: unless-stopped
-    environment:
-      <<: *dotnet-env
-      Gateway__PublicUrl: https://$API
+  frontend:       { environment: *dotnet-env, restart: unless-stopped }
 EOF
 docker compose config --quiet && echo "Cấu hình OK"
 ```
@@ -126,7 +122,6 @@ docker compose config --quiet && echo "Cấu hình OK"
 
 Chỉ chạy **một** container `frontend`. Token đăng nhập nằm trong cookie HttpOnly; frontend chuyển token giữa circuit Blazor và endpoint `/auth/session` bằng ticket lưu trong bộ nhớ tiến trình, và gộp các lần refresh trùng giữa nhiều tab cũng trong bộ nhớ. Nếu chạy nhiều bản sau load balancer, request đổi ticket có thể tới bản khác, cookie không được ghi và người dùng bị đăng xuất ngẫu nhiên. Muốn scale ngang phải chuyển `AuthTicketStore` và `AuthRefreshCoordinator` sang bộ nhớ dùng chung (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
-| `Gateway__PublicUrl` | URL Gateway mà JavaScript trên trình duyệt gọi tới, phải là URL public, không phải `localhost` hay tên DNS nội bộ Docker. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
 
 Không đặt tên `docker-compose.override.yml` vì Compose tự nạp file đó cả trên máy dev. Khi `main` thêm service API mới, thêm một dòng tương ứng vào file này.
@@ -220,7 +215,7 @@ Trên trình duyệt:
 |---|---|---|
 | `curl` trả rỗng, trình duyệt báo lỗi kết nối/chứng chỉ | `Caddyfile` không có tên miền đang truy cập, hoặc DNS chưa trỏ đúng | `cat /etc/caddy/Caddyfile`, `getent hosts <domain>`, `sudo journalctl -u caddy --no-pager -n 40` |
 | `502 Bad Gateway` | Container frontend/gateway chưa chạy | `docker compose ps -a`, `docker compose logs frontend gateway --tail 50` |
-| Trang tải được nhưng bấm không phản hồi, lỗi CORS | `Frontend__Origin` hoặc `Gateway__PublicUrl` sai | `docker compose config \| grep -E "Frontend__Origin\|Gateway__PublicUrl"` |
+| Trang tải được nhưng bấm không phản hồi | Frontend không gọi được Gateway (`Gateway__BaseUrl` sai hoặc gateway chưa chạy) | `docker compose logs frontend --tail 50`, `docker compose config \| grep Gateway__BaseUrl` |
 | Job migration `Exited (1)` | Thiếu `ADMIN_PASSWORD`/`DEMO_SEED_PASSWORD`, hoặc password SQL sai định dạng | `docker compose logs <tên-job> --tail 50`, sửa `.env`, chạy lại `docker compose up -d` |
 | Build bị kill | Hết RAM | Kiểm tra swap bằng `free -h`; build lần lượt từng service như bước 7 |
 
@@ -232,7 +227,7 @@ NEW=joyleebook.duckdns.org     # tên miền mới
 getent hosts $NEW api.$NEW
 sed -i "s/$OLD/$NEW/g" docker-compose.vps.yml
 sudo sed -i "s/$OLD/$NEW/g" /etc/caddy/Caddyfile
-grep -E "Origin|PublicUrl" docker-compose.vps.yml; cat /etc/caddy/Caddyfile
+grep Origin docker-compose.vps.yml; cat /etc/caddy/Caddyfile
 docker compose up -d
 sudo systemctl reload caddy
 ```

@@ -14,7 +14,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
-        var gatewayUrl = configuration["Gateway:BaseUrl"] ?? configuration["Gateway:PublicUrl"];
+        var gatewayUrl = configuration["Gateway:BaseUrl"];
         var gatewayAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl);
         services.AddScoped(_ => new HttpClient { BaseAddress = gatewayAddress });
         services.AddHttpClient(AuthRefreshCoordinator.HttpClientName, client =>

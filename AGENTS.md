@@ -9,7 +9,7 @@
 ## Architecture and scope
 
 - Use .NET 8 as pinned by `global.json`: Blazor Web App (Interactive Server) + JavaScript -> YARP -> APIs -> SQL Server.
-- `frontend/JoyleeBook.Web` contains Razor components under `Components` and assets under `wwwroot`. Blazor pages call C# services through `Services/Common/IApiClient`; browser health checks use `wwwroot/js/api-client.js`. All frontend API calls go through the gateway; the frontend never accesses a database directly.
+- `frontend/JoyleeBook.Web` contains Razor components under `Components` and assets under `wwwroot`. Blazor pages call C# services through `Services/Common/IApiClient`. Only the Blazor server calls the gateway; the browser never calls the gateway or receives tokens. The frontend never accesses a database directly. The planned split into Public/Admin apps is described in `docs/Frontend-Architecture.md`.
 - Keep layout components in `Components/Layout`, reusable UI in `Components/Shared`, and page orchestration in `Components/Pages`. Use the shared MudBlazor theme and semantic `--jl-*` tokens; follow `frontend/JoyleeBook.Web/Design-System.md`. Do not duplicate providers or hardcode colors in pages. Prefer native MudBlazor components for controls, navigation, feedback, and containers; shared wrappers should only add reusable product defaults. Use custom Razor/CSS for product-specific composition and responsive layout that MudBlazor parameters do not cover.
 - `gateway/JoyleeBook.Gateway` owns routing, CORS, JWT validation and route authorization; it checks token/account status through the Authentication API over HTTP. It must not contain a `DbContext` or business logic. APIs remain responsible for business authorization and ownership.
 - Keep end-user JWT validation centralized at Gateway for business services; do not add duplicate JWT validation to each business API. Trusted Gateway-to-service identity propagation and API ownership checks are separate requirements. Authentication API's existing JWT handling is unchanged unless explicitly requested.
@@ -53,7 +53,7 @@ Use `services/Joyleebook.SeriesService.Api` for Series instead of the generic pa
 - `/health/live` must not depend on SQL Server. `/health/ready` and the service health API must return HTTP 503 when the database is unavailable, without exposing connection strings or internal exception details.
 - YARP preserves API paths and must match both route roots and child paths. Current primary prefixes are `auth`, `series`, `chapters`, `library`, `comments`, `notifications`, and `profiles`; inspect gateway configuration for additional route groups. Legacy Story routes still exist but have no active backend; do not use them for new integrations.
 - Swagger and `/docs/<service>/swagger/...` routes are enabled only in Development. Remove `/docs/<service>` when proxying, keep the relative JSON path `./v1/swagger.json`, and keep the OpenAPI server URL `/`.
-- `Gateway:PublicUrl` must be reachable by the browser. `Frontend:Origin` must exactly match the frontend origin. Never expose a Docker-only DNS name as a browser JavaScript URL.
+- `Gateway:BaseUrl` must be reachable from the frontend server (`http://gateway:8080` in Docker). `Frontend:Origin` must exactly match the frontend origin.
 
 ## Manual verification
 

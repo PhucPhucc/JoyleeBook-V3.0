@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất. Frontend hiện tại vẫn là một app `frontend/JoyleeBook.Web`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md` và `docker-compose.yml`.
+> Tài liệu đề xuất. Frontend hiện tại vẫn là một app `frontend/JoyleeBook.Web`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -10,7 +10,7 @@ Tách frontend theo **đối tượng người dùng** thành 2 app Blazor, cùn
 |---|---|---|---|
 | `JoyleeBook.Public` | Khách, Reader, Author | Đọc truyện, tài khoản, hồ sơ, bình luận, **Author Studio** | 5080 |
 | `JoyleeBook.Admin` | Admin, Censor | Quản lý user, thể loại, báo cáo vi phạm | 5082 |
-| `JoyleeBook.Web.Shared` | — | Code dùng chung cho hai app | — |
+| `JoyleeBook.Web.Shared` | — | Razor Class Library dùng chung cho hai app | — |
 
 Studio ở lại Public vì Reader lên Author ngay trong app; tách ra thì phải đăng nhập lại.
 
@@ -21,18 +21,19 @@ Trình duyệt ──▶ Public / Admin (Blazor Server) ──▶ Gateway ──
 
 Quy tắc:
 
-- Chỉ server Blazor gọi Gateway. Trình duyệt không gọi Gateway, token không xuống trình duyệt.
+- Chỉ server Blazor gọi Gateway. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Vì vậy bỏ `api-client.js` và health check từ trình duyệt; Gateway không cần CORS cho frontend nữa.
 - Hai app chỉ tham chiếu `Shared`, không tham chiếu nhau, không tham chiếu project API.
-- Frontend không có database.
+- Frontend không có database. Phiên đăng nhập giữ trong bộ nhớ của từng app (xem mục 4).
 
 ## 2. Cấu trúc thư mục
 
 ```
 frontend/
-├── JoyleeBook.Web.Shared/        # Thư viện dùng chung
+├── JoyleeBook.Web.Shared/        # Razor Class Library (Microsoft.NET.Sdk.Razor)
 │   ├── Clients/                  # Gọi API qua Gateway
-│   ├── Http/                     # ApiClient, gắn token
-│   ├── Auth/                     # Đăng nhập, phân quyền
+│   │   └── Interfaces/
+│   ├── Http/                     # ApiClient, GatewayTokenHandler
+│   ├── Auth/                     # Phiên đăng nhập, endpoint /account/*, policy
 │   ├── Configuration/            # Class cấu hình
 │   ├── Models/                   # DTO request/response
 │   ├── Localization/             # Đa ngôn ngữ
@@ -55,11 +56,13 @@ frontend/
     ├── Components/
     │   ├── App.razor, Routes.razor
     │   ├── Layout/               # AdminLayout
-    │   └── Pages/                # Account, Users, Genres, Reports
+    │   └── Pages/                # Account, Users, Genres, Reports, AccessDenied
     ├── Services/
     ├── ViewModels/
     └── wwwroot/
 ```
+
+Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đổi đưa vào `Components/`.
 
 ## 3. Mỗi thư mục dùng để làm gì
 
@@ -67,15 +70,15 @@ frontend/
 
 | Thư mục | Chức năng | Ví dụ |
 |---|---|---|
-| `Clients/` | Mỗi class gọi một API qua Gateway, trả `ApiResponse<T>`. Page gọi client, không tự viết URL. | `SeriesClient`, `ChapterClient`, `UserClient` |
-| `Http/` | Gửi HTTP, xử lý lỗi, tự gắn Bearer token và refresh khi hết hạn. | `ApiClient`, `GatewayTokenHandler` |
-| `Auth/` | Đăng nhập/đăng xuất, lưu token phía server, cho Blazor biết ai đang đăng nhập và có role gì. | `TokenStore`, `JoyleeAuthenticationStateProvider`, `AuthorizationPolicies` |
+| `Clients/` | Mỗi class gọi một API qua Gateway, trả `ApiResponse<T>`. Page gọi client, không tự viết URL. Interface đặt ở `Clients/Interfaces`. | `SeriesClient`, `ChapterClient`, `UserClient` |
+| `Http/` | Gửi HTTP, xử lý lỗi, tự gắn Bearer token và refresh khi sắp hết hạn. | `ApiClient`, `GatewayTokenHandler` |
+| `Auth/` | Lưu phiên phía server, endpoint đăng nhập/đăng xuất, cho Blazor biết ai đang đăng nhập và có role gì. | `SessionStore`, `LoginCodeStore`, `AccountEndpoints`, `JoyleeAuthenticationStateProvider`, `AccountSessionMonitor`, `AuthorizationPolicies` |
 | `Configuration/` | Class đọc cấu hình từ `appsettings`. | `GatewayOptions`, `AuthOptions` |
 | `Models/` | DTO khớp contract của API. Chỉ chứa dữ liệu, không chứa logic. | `SeriesResponse`, `CreateSeriesRequest` |
-| `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. | `IAppLocalizer`, `translations.json` |
+| `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. `translations.json` là embedded resource. | `IAppLocalizer`, `translations.json` |
 | `Theme/` | Theme MudBlazor và token màu `--jl-*`. | `JoyleeTheme` |
 | `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `AccountMenu`, `ThemePicker` |
-| `wwwroot/` | CSS/JS dùng chung. | `tokens.css`, `theme.js` |
+| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `js/theme.js` |
 
 ### Trong mỗi app (`Public`, `Admin`)
 
@@ -86,25 +89,84 @@ frontend/
 | `Components/Routes.razor` | Định tuyến, chặn trang cần đăng nhập, đặt provider MudBlazor **một lần**. | `AuthorizeRouteView` |
 | `Components/Layout/` | Khung trang: header, menu, footer. **Không kiểm tra quyền.** | `MainLayout`, `AdminLayout` |
 | `Components/Pages/` | Các trang, chia theo tính năng. Trang gọi client và ghép component. | `Series/Detail.razor` |
-| `Services/` | Logic phía giao diện, không gọi HTTP trực tiếp. | `ReaderProgressService` |
+| `Services/` | Logic phía giao diện, không gọi HTTP trực tiếp. | `ReaderProgressService`, `ThemeState` |
 | `ViewModels/` | Model cho form, kèm validate. | `LoginViewModel`, `EditProfileViewModel` |
 | `wwwroot/` | CSS/JS riêng của app. | `reader-progress.js` |
 
 ## 4. Đăng nhập và phân quyền
 
-- Dùng **cookie authentication chuẩn** của ASP.NET Core. Cookie chỉ giữ phiên đăng nhập; token lưu phía server trong `TokenStore`.
-- `GatewayTokenHandler` tự gắn token khi gọi Gateway và tự refresh khi token sắp hết hạn.
-- Chặn trang bằng `[Authorize]`, không tự kiểm tra role trong từng trang:
+### 4.1. Nguyên tắc
+
+Blazor Server chỉ có HTTP request ở lần mở trang đầu; sau đó mọi thao tác chạy qua WebSocket (circuit). Cookie chỉ ghi được bằng `Set-Cookie` của một HTTP response, nên **code trong circuit không ghi được cookie**. Thiết kế dưới đây chỉ cần HTTP request khi đăng nhập và đăng xuất; mọi thay đổi khác trong phiên được cập nhật ở server.
+
+- Dùng **cookie authentication chuẩn** của ASP.NET Core với `SessionStore` (`ITicketStore`). Cookie chỉ chứa **khóa phiên** đã mã hóa.
+- Phiên (claims, access token, refresh token, thời hạn) nằm trong `SessionStore` **in-memory** của từng app.
+- Circuit đổi token hoặc role thì chỉ cập nhật `SessionStore` và báo cho Blazor, không cần ghi lại cookie.
+
+### 4.2. Thành phần
+
+| Thành phần | Nhiệm vụ |
+|---|---|
+| `SessionStore` | Implement `ITicketStore` trên `IMemoryCache`. Khóa = session id (claim `jl:sid`). Hết hạn cùng refresh token. Khóa refresh theo từng phiên để nhiều tab không refresh trùng. |
+| `LoginCodeStore` | Mã ngẫu nhiên dùng **một lần**, sống **30 giây**, trỏ tới kết quả đăng nhập vừa lấy từ Gateway. |
+| `AccountEndpoints` | Minimal API: `GET /account/complete?code=&returnUrl=` và `POST /account/logout`. Hai app gọi `app.MapAccountEndpoints()`. |
+| `JoyleeAuthenticationStateProvider` | Kế thừa `RevalidatingServerAuthenticationStateProvider`. Đọc claims từ `SessionStore`, gọi `SetAuthenticationState` khi phiên thay đổi, kiểm tra lại mỗi phút: phiên không còn thì coi như đăng xuất. |
+| `GatewayTokenHandler` | `DelegatingHandler` gắn Bearer token và refresh khi token còn dưới 1 phút. Handler chạy trong DI scope riêng của `IHttpClientFactory`, nên lấy phiên qua `CircuitServicesAccessor` (trong circuit) hoặc `HttpContext.User` (khi prerender). |
+| `AccountSessionMonitor` | Giữ như hiện tại: nghe `hubs/account` của Authentication API; khi bị khóa/xóa thì xóa phiên trong `SessionStore`. |
+
+Component và page **không dùng `HttpContext`**; chỉ dùng `AuthenticationStateProvider` và client.
+
+### 4.3. Các luồng
+
+**Đăng nhập (mật khẩu hoặc Google):**
+
+```
+Trang Login (MudBlazor, interactive)
+  → circuit gọi Gateway /api/auth/sign-in (hoặc /api/auth/google)
+  → LoginCodeStore.Create(kết quả) → code
+  → NavigateTo("/account/complete?code=...&returnUrl=...", forceLoad: true)
+GET /account/complete  (HTTP request thật)
+  → LoginCodeStore.Take(code) → tạo phiên trong SessionStore
+  → SignInAsync(cookie chứa khóa phiên) → redirect returnUrl
+```
+
+`returnUrl` chỉ nhận đường dẫn nội bộ (giữ kiểm tra `IsLocalReturnUrl` hiện có). Trang reload một lần sau khi đăng nhập là chấp nhận được.
+
+**Refresh token:** `GatewayTokenHandler` gọi `/api/auth/refresh`, ghi cặp token mới vào `SessionStore`. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id).
+
+**Reader lên Author:** `POST /api/auth/me/become-author` đã trả cặp token mới có role Author và thu hồi phiên cũ. Circuit thay token và claims trong `SessionStore`, rồi `SetAuthenticationState`. Studio mở ngay, không reload, không đăng nhập lại.
+
+**Đăng xuất:** `AccountMenu` dùng `<form method="post" action="/account/logout">` kèm `<AntiforgeryToken />`. Endpoint gọi Gateway `/api/auth/sign-out` để thu hồi refresh token, xóa phiên trong `SessionStore`, `SignOutAsync`, rồi redirect. Các tab khác mất phiên ở lần kiểm tra lại kế tiếp.
+
+**Bị khóa/xóa tài khoản:** `AccountSessionMonitor` nhận sự kiện, xóa phiên trong `SessionStore`, hiện thông báo và chuyển về trang đăng nhập. Cookie còn lại trỏ tới phiên không tồn tại nên request sau coi như chưa đăng nhập.
+
+### 4.4. Phân quyền
+
+Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm tra role trong từng trang hay layout:
 
 | Policy | Role | Dùng cho |
 |---|---|---|
 | `CanManageSeries` | Admin, Author | `Public/Pages/Studio` |
-| `CanModerate` | Admin, Censor | Toàn bộ app Admin |
+| `CanModerate` | Admin, Censor | Toàn bộ app Admin; trang mặc định của Censor là `Reports` |
 | `CanManageUsers` | Admin | `Admin/Pages/Users`, `Genres` |
 
-- Hai app chạy cùng `localhost` nên phải dùng **tên cookie khác nhau**.
+- Reader/Author đăng nhập vào app Admin thấy trang `AccessDenied`, không bị redirect vòng.
+- Policy ở frontend chỉ để ẩn/chặn giao diện. Quyền thật vẫn do Gateway (route policy) và API (nghiệp vụ, quyền sở hữu) quyết định.
 
-Cách này thay cho cơ chế hiện tại (`AuthTicketStore`, `/auth/session*`, `auth-session.js`).
+### 4.5. Hai app chạy song song
+
+- Cookie không phân biệt port, nên mỗi app dùng **tên cookie auth riêng**: `JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`. Cookie ngôn ngữ `.AspNetCore.Culture` dùng chung là chấp nhận được.
+- Cookie auth: `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS (qua `X-Forwarded-Proto` sau reverse proxy), hết hạn cùng refresh token, không sliding.
+- Nếu Admin đăng nhập bằng Google, thêm `http://localhost:5082` (và domain thật) vào **Authorized JavaScript origins** của Google Client ID.
+
+### 4.6. Giới hạn đã chấp nhận
+
+- **Restart app thì mất phiên**, người dùng đăng nhập lại. App chỉ restart khi deploy/rebuild.
+- Mỗi app chỉ chạy **một instance** vì `SessionStore` và `LoginCodeStore` nằm trong bộ nhớ.
+- Không giữ refresh token trong cookie làm dự phòng: token bị xoay vòng trong circuit nên bản trong cookie sẽ cũ, dùng lại sẽ khiến API thu hồi cả phiên.
+- Nếu sau này cần giữ phiên qua restart hoặc chạy nhiều instance: thay `IMemoryCache` bằng `IDistributedCache` (Redis). Redis chỉ chứa phiên, không chứa dữ liệu nghiệp vụ.
+
+Cách này thay cho cơ chế hiện tại (`AuthTicketStore`, `CookieAuthSessionStore`, `AuthCookies`, `/auth/session*`, `auth-session.js`).
 
 ## 5. Quy tắc viết code
 
@@ -115,9 +177,12 @@ Cách này thay cho cơ chế hiện tại (`AuthTicketStore`, `/auth/session*`,
 
 ## 6. Các bước chuyển đổi
 
-1. **Dọn dẹp app hiện tại:** thêm trang `Error`, đưa provider lên `Routes.razor`, xóa file rỗng và `api-client.js`.
-2. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models`, `Localization`, `Theme`, component dùng chung; đổi `Services/*Service` thành `Clients/*Client`.
-3. **Chuẩn hóa đăng nhập:** cookie auth + `TokenStore` + `[Authorize]`; bỏ cơ chế ticket.
-4. **Đổi tên app hiện tại thành `JoyleeBook.Public`.**
-5. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm service Docker port 5082.
-6. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`.
+Mỗi bước là một PR riêng, build và chạy được trước khi sang bước sau.
+
+1. **Dọn dẹp app hiện tại:** thêm trang `Error`, đưa provider lên `Routes.razor`, xóa file rỗng, `api-client.js` và health check trên `Home.razor`.
+2. **Đổi tên app hiện tại thành `JoyleeBook.Public`:** project, namespace, Dockerfile, `docker-compose.yml`, `JoyleeBook.sln`. Làm sớm để các bước sau không phải đổi namespace hai lần.
+3. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models` (tách các `*ViewModel` sang `ViewModels/` của app), `Localization`, `Theme`, component và CSS/JS dùng chung; sửa đường dẫn asset sang `_content/JoyleeBook.Web.Shared/...`.
+4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`.
+5. **Chuẩn hóa đăng nhập theo mục 4:** `SessionStore`, `LoginCodeStore`, `/account/*`, `GatewayTokenHandler`, `[Authorize]`; bỏ cơ chế ticket.
+6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
+7. **Cập nhật tài liệu:** `AGENTS.md` (đường dẫn frontend, bỏ quy tắc health check bằng `api-client.js`), `Architecture.md`, `README.md`, `Design-System.md`.

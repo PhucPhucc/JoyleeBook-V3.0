@@ -24,15 +24,12 @@ Component → service C# → `Services/Common/IApiClient` → Gateway. Layout �
 
 Dùng theme MudBlazor chung và semantic tokens theo Design System; không thêm provider trùng hoặc hardcode màu trong page. Không có npm/Vite; assets ở wwwroot. FE không nhận SQL credentials hoặc truy cập database.
 
-Health JavaScript dùng `wwwroot/js/api-client.js` và URL Gateway công khai. Nhóm demo Teacher và route /readingbooks đã được gỡ; không còn API mẫu ngoài Gateway trong nhóm này.
+Trình duyệt không gọi Gateway; mọi request API đi từ Blazor server nên token không xuống trình duyệt. Trang `/` là danh sách truyện. Nhóm demo Teacher và route /readingbooks đã được gỡ; không còn API mẫu ngoài Gateway trong nhóm này.
 
-## Hai URL Gateway
+## URL Gateway
 
 - `Gateway:BaseUrl`: HttpClient trên Blazor server; local `http://localhost:5081`, Docker `http://gateway:8080`.
-- `Gateway:PublicUrl`: JavaScript trong trình duyệt; local/Docker demo đều `http://localhost:5081`.
 - `Frontend:Origin` trên Gateway: origin trình duyệt chính xác, mặc định `http://localhost:5080`.
-
-Nếu đổi cổng/host, đổi cả các giá trị liên quan; thay riêng PublicUrl không đổi địa chỉ C# client khi BaseUrl đã có. Không đưa DNS gateway:8080 vào URL cho trình duyệt host.
 
 ## Kiểm tra
 
@@ -42,6 +39,6 @@ curl -i http://localhost:5080/health/live
 curl -i http://localhost:5080/
 ```
 
-Kiểm tra trình duyệt: health, public Series, đăng nhập, Author Studio và quyền truy cập. `/health/live` của FE không kiểm tra các API. Lưu ý request C# từ Blazor server không xuất hiện như fetch đến Gateway trong browser Network.
+Kiểm tra trình duyệt: public Series, đăng nhập, Author Studio và quyền truy cập. `/health/live` của FE không kiểm tra các API. Lưu ý request C# từ Blazor server không xuất hiện như fetch đến Gateway trong browser Network.
 
 Xem [bảo trì](../../README.md#maintenance) để rebuild hoặc chuyển chế độ, [giới hạn môi trường](../../README.md#production) trước khi triển khai.
