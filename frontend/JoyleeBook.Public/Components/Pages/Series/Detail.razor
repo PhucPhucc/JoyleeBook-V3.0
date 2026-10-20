@@ -196,6 +196,7 @@ else if (_series is not null)
             <div class="cl-toolbar" role="search">
                 <JoyleeSearchField Value="@_searchQuery"
                                    ValueChanged="OnSearchChanged"
+                                   DebounceInterval="300"
                                    Label="@T["Chapter.Search"]"
                                    Class="cl-search" />
                 <div class="cl-sort-group">
@@ -267,7 +268,7 @@ else if (_series is not null)
                     </div>
 
                     @* Footer *@
-                    @if (_hasMoreChapters)
+                    @if (CanLoadMoreChapters)
                     {
                         <div class="cl-footer">
                             <span class="cl-footer-info">
@@ -320,8 +321,16 @@ else if (_series is not null)
         new(T["Common.ViewDetails"], href: "#", true)
     ];
 
+    private Guid? _loadedSeriesId;
+
     protected override async Task OnParametersSetAsync()
     {
+        if (_loadedSeriesId != Id)
+        {
+            _loadedSeriesId = Id;
+            ResetSeriesState();
+        }
+
         await LoadData();
         if (_authInitialized)
         {
@@ -344,6 +353,24 @@ else if (_series is not null)
         {
             StateHasChanged();
         }
+    }
+
+    // Trang được tái sử dụng khi đi từ truyện này sang truyện khác: xoá trạng thái của truyện cũ.
+    private void ResetSeriesState()
+    {
+        _chaptersCts?.Cancel();
+        _chapters.Clear();
+        _chaptersTotalCount = 0;
+        _currentPage = 1;
+        _firstPublishedChapter = null;
+        _searchQuery = null;
+        _sortOldest = true;
+        _filterOnlyNew = false;
+        _showCommunity = false;
+        _commentCount = 0;
+        _ratingSummary = null;
+        _readingProgress = null;
+        _completedChapterIds.Clear();
     }
 
     private async Task LoadData()
@@ -373,7 +400,7 @@ else if (_series is not null)
                 if (_series is not null)
                 {
                     await LoadChapters();
-                    await LoadRatingAsync();
+                    await LoadRatingAsync(request.Token);
                 }
             }
         }
@@ -442,6 +469,8 @@ else if (_series is not null)
         _load?.Dispose();
         _progressLoad?.Cancel();
         _progressLoad?.Dispose();
+        _chaptersCts?.Cancel();
+        _chaptersCts?.Dispose();
     }
 
     // ── Chapters ─────────────────────────────────────────────────────────────
@@ -455,6 +484,11 @@ else if (_series is not null)
     private string? _chaptersError;
     private int _chaptersTotalCount;
     private bool _hasMoreChapters => _chapters.Count < _chaptersTotalCount;
+    // Khi lọc "Mới" danh sách xếp mới nhất trước, nên gặp chương cũ là hết chương mới để tải thêm.
+    private bool CanLoadMoreChapters => _hasMoreChapters
+        && !(_filterOnlyNew && _chapters.Count > 0 && !IsNewChapter(_chapters[^1]));
+    // Mọi lần tải danh sách dùng chung một token; đổi tìm kiếm/sắp xếp sẽ huỷ yêu cầu cũ.
+    private CancellationTokenSource? _chaptersCts;
     private ChapterSummaryResponse? _firstPublishedChapter;
     private ChapterSummaryResponse? FirstPublishedChapter => _firstPublishedChapter;
     private string? FirstChapterHref => FirstPublishedChapter is null
@@ -476,6 +510,11 @@ else if (_series is not null)
     private async Task ToggleSort()
     {
         _sortOldest = !_sortOldest;
+        if (_sortOldest)
+        {
+            _filterOnlyNew = false;
+        }
+
         await LoadChapters();
     }
 
@@ -485,9 +524,16 @@ else if (_series is not null)
         await LoadChapters();
     }
 
-    private void ToggleFilter()
+    private async Task ToggleFilter()
     {
         _filterOnlyNew = !_filterOnlyNew;
+
+        // Chương mới nằm cuối khi xếp cũ nhất trước; đảo thứ tự để chúng có ở trang đầu.
+        if (_filterOnlyNew && _sortOldest)
+        {
+            _sortOldest = false;
+            await LoadChapters();
+        }
     }
 
     private IEnumerable<ChapterSummaryResponse> FilteredChapters =>
@@ -513,7 +559,13 @@ else if (_series is not null)
     private async Task LoadChapters()
     {
         if (_disposed) return;
+        _chaptersCts?.Cancel();
+        _chaptersCts?.Dispose();
+        var request = _chaptersCts = new CancellationTokenSource();
+        var seriesId = Id;
+
         _chaptersLoading = true;
+        _chaptersLoadingMore = false;
         _chaptersError = null;
         _currentPage = 1;
         _chapters.Clear();
@@ -522,13 +574,14 @@ else if (_series is not null)
         try
         {
             var response = await ChapterClient.GetPublishedPageBySeriesAsync(
-                Id,
+                seriesId,
                 search: _searchQuery,
                 sortDescending: !_sortOldest,
                 page: 1,
-                pageSize: _pageSize);
+                pageSize: _pageSize,
+                cancellationToken: request.Token);
 
-            if (_disposed) return;
+            if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess && response.Data is not null)
             {
@@ -546,14 +599,15 @@ else if (_series is not null)
                 _chaptersError = response.ErrorMessage ?? T["Chapter.LoadError"];
             }
         }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception)
         {
-            if (!_disposed)
+            if (!_disposed && !request.IsCancellationRequested)
                 _chaptersError = T["Api.ConnectionError"];
         }
         finally
         {
-            if (!_disposed)
+            if (!_disposed && !request.IsCancellationRequested)
             {
                 _chaptersLoading = false;
                 StateHasChanged();
@@ -566,40 +620,37 @@ else if (_series is not null)
     /// </summary>
     private async Task LoadMoreChapters()
     {
-        if (_disposed || _chaptersLoadingMore || !_hasMoreChapters) return;
+        if (_disposed || _chaptersLoading || _chaptersLoadingMore || !_hasMoreChapters
+            || _chaptersCts is not { } request) return;
         _chaptersLoadingMore = true;
         StateHasChanged();
 
+        var page = _currentPage + 1;
         try
         {
-            _currentPage++;
             var response = await ChapterClient.GetPublishedPageBySeriesAsync(
                 Id,
                 search: _searchQuery,
                 sortDescending: !_sortOldest,
-                page: _currentPage,
-                pageSize: _pageSize);
+                page: page,
+                pageSize: _pageSize,
+                cancellationToken: request.Token);
 
-            if (_disposed) return;
+            // Danh sách đã được tải lại theo truy vấn khác: bỏ trang cũ này.
+            if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess && response.Data is not null)
             {
+                _currentPage = page;
                 _chapters.AddRange(response.Data.Items);
                 _chaptersTotalCount = response.Data.TotalCount;
             }
-            else
-            {
-                // Rollback page nếu thất bại để không bị lệch
-                _currentPage--;
-            }
         }
-        catch (Exception)
-        {
-            if (!_disposed) _currentPage--;
-        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception) { }
         finally
         {
-            if (!_disposed)
+            if (!_disposed && !request.IsCancellationRequested)
             {
                 _chaptersLoadingMore = false;
                 StateHasChanged();
@@ -614,18 +665,22 @@ else if (_series is not null)
         ? (int)Math.Round(_ratingSummary.AverageRating)
         : 0;
 
-    private async Task LoadRatingAsync()
+    // Gọi lại từ SeriesCommunityPanel sau khi người đọc chấm điểm hoặc bình luận.
+    private Task LoadRatingAsync() => LoadRatingAsync(CancellationToken.None);
+
+    private async Task LoadRatingAsync(CancellationToken cancellationToken)
     {
+        var seriesId = Id;
         try
         {
-            var summaryRes = await RatingClient.GetSeriesRatingSummaryAsync(Id);
-            if (summaryRes.IsSuccess && summaryRes.Data is not null)
+            var summaryRes = await RatingClient.GetSeriesRatingSummaryAsync(seriesId, cancellationToken);
+            if (seriesId == Id && summaryRes.IsSuccess && summaryRes.Data is not null)
             {
                 _ratingSummary = summaryRes.Data;
             }
 
-            var commentsRes = await CommentClient.GetBySeriesAsync(Id, 1, 1);
-            if (commentsRes.IsSuccess && commentsRes.Data is not null)
+            var commentsRes = await CommentClient.GetBySeriesAsync(seriesId, 1, 1, cancellationToken);
+            if (seriesId == Id && commentsRes.IsSuccess && commentsRes.Data is not null)
             {
                 _commentCount = commentsRes.Data.TotalCount;
             }

@@ -1,6 +1,6 @@
 <MudTextField T="string" Value="@Value" ValueChanged="ValueChanged" Label="@ResolvedLabel"
               Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-              Immediate="true" Clearable="true" Class="@($"jl-search {Class}")"
+              Immediate="true" DebounceInterval="DebounceInterval" Clearable="true" Class="@($"jl-search {Class}")"
               @attributes="AdditionalAttributes" />
 
 @code {
@@ -8,6 +8,8 @@
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public string? Label { get; set; }
     [Parameter] public string? Class { get; set; }
+    /// <summary>Số mili giây chờ sau lần gõ cuối trước khi báo ValueChanged; 0 là báo ngay.</summary>
+    [Parameter] public double DebounceInterval { get; set; }
     [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
     private string ResolvedLabel => Label ?? T["Search.ByTitle"];
 }
