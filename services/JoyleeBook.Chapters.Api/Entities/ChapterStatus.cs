@@ -4,5 +4,6 @@ public enum ChapterStatus
 {
     Draft,
     Pending,
-    Published
+    Published,
+    Locked
 }

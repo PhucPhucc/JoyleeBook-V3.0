@@ -192,6 +192,36 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpPut("{chapterId:guid}/lock")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Lock(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
+        var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
+        var result = await chapterService.LockAsync(chapterId, currentUserId, isModerator, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/unlock")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Unlock(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
+        var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
+        var result = await chapterService.UnlockAsync(chapterId, currentUserId, isModerator, cancellationToken);
+        return HandleResult(result);
+    }
+
     private bool TryGetCurrentUserId(out Guid currentUserId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

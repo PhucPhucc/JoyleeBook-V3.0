@@ -70,6 +70,8 @@ public interface IChapterService
 
     Task<ApiResponse<bool>> PublishAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> UnpublishAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ApiResponse<bool>> LockAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ApiResponse<bool>> UnlockAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Lấy chi tiết nội dung một chương để đọc.

@@ -82,6 +82,20 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         return await apiClient.PutNoContentAsync($"/api/chapters/{id}/unpublish", new { }, cancellationToken);
     }
 
+    public async Task<ApiResponse<bool>> LockAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/lock", new { }, cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> UnlockAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/unlock", new { }, cancellationToken);
+    }
+
     public async Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)

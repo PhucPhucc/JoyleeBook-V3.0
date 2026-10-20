@@ -28,12 +28,20 @@
                 </MudAlert>
             }
 
+            @if (isLocked)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-4" Icon="@Icons.Material.Filled.Lock">
+                    Chương này hiện đang bị khóa. Bạn không thể chỉnh sửa hoặc lưu các thay đổi cho chương này cho đến khi được mở khóa.
+                </MudAlert>
+            }
+
             <MudGrid>
                 <MudItem xs="12">
                     <MudTextField @bind-Value="request.Title"
                                    Label="Tiêu đề chương *"
                                    For="@(() => request.Title)"
                                    Variant="Variant.Outlined"
+                                   Disabled="@isLocked"
                                    Adornment="Adornment.Start"
                                    AdornmentIcon="@Icons.Material.Filled.Title" />
                 </MudItem>
@@ -43,6 +51,7 @@
                                      Label="Thứ tự chương (Sort Order)"
                                      For="@(() => request.SortOrder)"
                                      Variant="Variant.Outlined"
+                                     Disabled="@isLocked"
                                      Min="1" />
                 </MudItem>
 
@@ -51,6 +60,7 @@
                                    Label="Nội dung chương *"
                                    For="@(() => request.Content)"
                                    Variant="Variant.Outlined"
+                                   Disabled="@isLocked"
                                    Lines="12"
                                    Placeholder="Nhập nội dung chương truyện tại đây..." />
                 </MudItem>
@@ -60,7 +70,7 @@
                     <div class="d-flex gap-3 mt-4">
                         <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
                                    Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                                   Disabled="@isSaving" Class="rounded-pill">
+                                   Disabled="@(isSaving || isLocked)" Class="rounded-pill">
                             @(isSaving ? "Đang lưu..." : "Lưu chương")
                         </MudButton>
                         <MudButton Variant="Variant.Filled" Color="Color.Default"
@@ -84,6 +94,7 @@
 
     private UpdateChapterRequest request = new();
     private bool isSaving = false;
+    private bool isLocked = false;
     private bool sessionReady;
     private string? errorMessage;
 
@@ -112,6 +123,7 @@
             request.Content = response.Data.Content ?? string.Empty;
             request.SortOrder = response.Data.SortOrder;
             request.PublishedAt = response.Data.PublishedAt;
+            isLocked = response.Data.Status == ChapterStatus.Locked;
         }
         else
         {
