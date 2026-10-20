@@ -11,7 +11,7 @@ docker compose up -d --build sqlserver
 [ -f services/Joyleebook.SeriesService.Api/appsettings.Local.json ] || cp services/Joyleebook.SeriesService.Api/appsettings.Local.example.json services/Joyleebook.SeriesService.Api/appsettings.Local.json
 ```
 
-Điền mật khẩu service đúng trong file local; connection string phải trỏ SeriesDb, login joyleebook_series, host localhost/127.0.0.1 và port 14333. Sau đó:
+Điền mật khẩu service đúng trong file local; connection string phải trỏ SeriesDb, login joyleebook_series, host localhost/127.0.0.1 và port 14333. Điền `GatewayTrust:Key` cùng giá trị với Gateway; thiếu khóa hoặc khóa ngắn hơn 32 UTF-8 byte thì API không khởi động. Sau đó:
 
 ```bash
 dotnet watch --project services/Joyleebook.SeriesService.Api run --launch-profile http
@@ -46,7 +46,9 @@ Controller → ISeriesService/SeriesService → ISeriesRepository/SeriesReposito
 - POST /api/series: Author/Admin; controller lấy AuthorId từ danh tính, không tin AuthorId client.
 - PUT/DELETE /api/series/{id}: Author/Admin; service kiểm tra owner hoặc Admin. Delete là soft delete.
 
-Series nhận X-User-* từ Gateway, dùng role policy và ownership. Handler hiện không xác minh request thực sự đến từ Gateway; gọi trực tiếp API với header giả có thể mạo danh. Không dùng header tự nhập trong Swagger làm bằng chứng xác thực an toàn. Xem [review](../../docs/Project-Review.md).
+Gateway xác thực JWT, xóa `X-User-*`/`X-Gateway-Key` do caller gửi, rồi gắn `X-Gateway-Key` (cluster `series` có metadata `ForwardGatewayTrust`) cùng `X-User-Id`, `X-User-Role`, `X-User-Name`. Series so khóa với `GatewayTrust:Key` (constant-time) trước khi tạo claims, rồi dùng role policy và ownership. Request trực tiếp chỉ có `X-User-*` bị 401; endpoint public vẫn đọc được khi ẩn danh. `GatewayTrust:Key` cùng giá trị `GATEWAY_TRUST_KEY` của Gateway, ít nhất 32 UTF-8 byte; local đặt trong `appsettings.Local.json` (xem file mẫu).
+
+Swagger dùng scheme `Bearer`: mở `/docs/series/swagger/index.html` qua Gateway, bấm Authorize và chỉ nhập accessToken (không thêm tiền tố `Bearer`). Swagger trực tiếp ở cổng 5107 không xác thực được request cần đăng nhập.
 
 Alias /api/authors/{authorId}/series còn trong controller nhưng Gateway đang đưa /api/authors sang cluster Story cũ. FE dùng các route /api/series chuẩn.
 
