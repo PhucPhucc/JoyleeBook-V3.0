@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.User;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IUserService
+public interface IUserClient
 {
     Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<ODataPage<UserResponse>>> QueryAsync(UserQuery query, CancellationToken cancellationToken = default);

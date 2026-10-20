@@ -1,11 +1,11 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.User;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class UserService(IApiClient apiClient) : IUserService
+public sealed class UserClient(IApiClient apiClient) : IUserClient
 {
     public Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default) =>
         apiClient.GetAuthorizedAsync<UserStatsResponse>("/api/users/stats", cancellationToken);

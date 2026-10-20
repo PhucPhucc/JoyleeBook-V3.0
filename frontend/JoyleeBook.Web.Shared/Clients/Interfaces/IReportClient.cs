@@ -2,9 +2,9 @@ using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Comment;
 using JoyleeBook.Web.Shared.Models.Report;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IReportService
+public interface IReportClient
 {
     Task<ApiResponse<ContentReportResponse>> SubmitAsync(ReportTargetType type, Guid targetId, string reason,
         CancellationToken cancellationToken = default);

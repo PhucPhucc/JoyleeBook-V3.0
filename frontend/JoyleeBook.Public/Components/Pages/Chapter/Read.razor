@@ -2,9 +2,9 @@
 @page "/chapters/{ChapterId:guid}"
 @layout ReaderLayout
 @implements IAsyncDisposable
-@inject IChapterService ChapterService
-@inject ISeriesService SeriesService
-@inject ILibraryService LibraryService
+@inject IChapterClient ChapterClient
+@inject ISeriesClient SeriesClient
+@inject ILibraryClient LibraryClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -302,7 +302,7 @@
 
         try
         {
-            var response = await ChapterService.GetChapterDetailByIdAsync(ChapterId, request.Token);
+            var response = await ChapterClient.GetChapterDetailByIdAsync(ChapterId, request.Token);
             if (request.IsCancellationRequested || _disposed) return;
 
             if (response.IsSuccess && response.Data is not null)
@@ -312,7 +312,7 @@
                 // Tải thông tin Series nếu chưa có
                 if (_series is null && _chapter.SeriesId != Guid.Empty)
                 {
-                    var seriesResponse = await SeriesService.GetByIdAsync(_chapter.SeriesId, request.Token);
+                    var seriesResponse = await SeriesClient.GetByIdAsync(_chapter.SeriesId, request.Token);
                     if (seriesResponse.IsSuccess && seriesResponse.Data is not null)
                     {
                         _series = seriesResponse.Data;
@@ -357,7 +357,7 @@
         if (sId == Guid.Empty) return;
         try
         {
-            var chaptersResponse = await ChapterService.GetPublishedPageBySeriesAsync(
+            var chaptersResponse = await ChapterClient.GetPublishedPageBySeriesAsync(
                 sId, page: 1, pageSize: 100, cancellationToken: token);
 
             if (chaptersResponse.IsSuccess && chaptersResponse.Data is not null)
@@ -409,7 +409,7 @@
         _scrollPercentage = 0;
         if (AuthenticationService.IsSignedIn && _chapter is not null)
         {
-            var response = await LibraryService.GetProgressAsync(_chapter.SeriesId, cancellationToken);
+            var response = await LibraryClient.GetProgressAsync(_chapter.SeriesId, cancellationToken);
             if (response.IsSuccess && response.Data?.ChapterId == _chapter.Id)
             {
                 _scrollPercentage = Math.Clamp(response.Data.ScrollPercentage, 0f, 100f);
@@ -460,7 +460,7 @@
                     pending.Percentage,
                     pending.Completed,
                     pending.ReadAtUtc);
-                var response = await LibraryService.UpsertProgressAsync(request);
+                var response = await LibraryClient.UpsertProgressAsync(request);
                 if (!response.IsSuccess && !_saveErrorShown)
                 {
                     _saveErrorShown = true;

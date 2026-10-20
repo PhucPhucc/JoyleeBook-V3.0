@@ -2,9 +2,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Media;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IMediaService
+public interface IMediaClient
 {
     /// <summary>Tải ảnh bìa truyện lên qua Media API</summary>
     Task<ApiResponse<UploadMediaResponse>> UploadCoverAsync(

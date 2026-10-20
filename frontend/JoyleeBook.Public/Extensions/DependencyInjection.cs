@@ -1,7 +1,7 @@
 using JoyleeBook.Public.Interfaces;
-using JoyleeBook.Public.Services;
 using JoyleeBook.Public.Services.Authentication;
 using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -33,17 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
 
-        services.AddScoped<ISeriesService, SeriesService>();
-        services.AddScoped<IChapterService, ChapterService>();
-        services.AddScoped<IRatingService, RatingService>();
-        services.AddScoped<ICommentService, CommentService>();
-        services.AddScoped<IReportService, ReportService>();
-        services.AddScoped<IGenreService, GenreService>();
-        services.AddScoped<ILibraryService, LibraryService>();
-        services.AddScoped<IUserService, UserService>();
-        services.AddScoped<IMediaService, MediaService>();
-        services.AddScoped<IProfileService, ProfileService>();
-        services.AddScoped<INotificationService, NotificationService>();
+        services.AddJoyleeClients();
 
         return services;
     }

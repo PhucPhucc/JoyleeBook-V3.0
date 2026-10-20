@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Library;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface ILibraryService
+public interface ILibraryClient
 {
     Task<ApiResponse<ReadingProgressResponse>> GetProgressAsync(
         Guid seriesId,

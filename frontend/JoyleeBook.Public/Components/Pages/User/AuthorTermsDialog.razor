@@ -1,4 +1,4 @@
-@inject IProfileService ProfileService
+@inject IProfileClient ProfileClient
 @inject IAuthenticationService AuthenticationService
 @using JoyleeBook.Web.Shared.Models.Profile
 
@@ -57,7 +57,7 @@
         _error = null;
         try
         {
-            var response = await ProfileService.BecomeAuthorAsync(new BecomeAuthorRequest(true, AuthorTerms.CurrentVersion));
+            var response = await ProfileClient.BecomeAuthorAsync(new BecomeAuthorRequest(true, AuthorTerms.CurrentVersion));
             if (response.IsSuccess && response.Data is not null)
             {
                 // API đã thu hồi token Reader; dùng ngay token mới mang role Author.

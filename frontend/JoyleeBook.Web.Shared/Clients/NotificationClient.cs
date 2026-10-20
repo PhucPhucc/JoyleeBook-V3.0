@@ -1,11 +1,11 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Notification;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class NotificationService(IApiClient apiClient) : INotificationService
+public sealed class NotificationClient(IApiClient apiClient) : INotificationClient
 {
     // API chỉ cho phép userId trùng người gọi; truyền Id của phiên hiện tại.
     public Task<ApiResponse<PagedNotificationsResponse>> GetMineAsync(

@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Comment;
 using JoyleeBook.Web.Shared.Models.Common;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface ICommentService
+public interface ICommentClient
 {
     Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(Guid seriesId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);
     Task<ApiResponse<PagedResponse<CommentResponse>>> GetByChapterAsync(Guid chapterId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default);

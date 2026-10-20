@@ -1,12 +1,12 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Rating;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
 // Gọi API đánh giá qua Gateway; ApiClient tự gắn Bearer token khi đã đăng nhập
-public class RatingService(IApiClient apiClient) : IRatingService
+public class RatingClient(IApiClient apiClient) : IRatingClient
 {
     // Thống kê đánh giá (không cần đăng nhập)
     public async Task<ApiResponse<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(

@@ -1,5 +1,5 @@
 @page "/studio/series/{SeriesId:guid}/chapters/{ChapterId:guid}/update"
-@inject IChapterService ChapterService
+@inject IChapterClient ChapterClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Shared.Models.Chapter
@@ -105,7 +105,7 @@
 
     private async Task LoadChapterDataAsync()
     {
-        var response = await ChapterService.GetByIdAsync(ChapterId);
+        var response = await ChapterClient.GetByIdAsync(ChapterId);
         if (response.IsSuccess && response.Data != null)
         {
             request.Title = response.Data.Title;
@@ -124,7 +124,7 @@
         isSaving = true;
         errorMessage = null;
 
-        var response = await ChapterService.UpdateAsync(ChapterId, request);
+        var response = await ChapterClient.UpdateAsync(ChapterId, request);
 
         if (response.IsSuccess)
         {

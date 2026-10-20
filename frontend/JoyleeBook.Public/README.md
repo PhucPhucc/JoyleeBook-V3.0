@@ -20,7 +20,7 @@ Sửa Razor/CSS/JS rồi kiểm tra lại trình duyệt; nếu cache giữ CSS 
 
 ## Luồng và vị trí code
 
-Component → service C# → `Services/Common/IApiClient` → Gateway. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`, model cho form ở `ViewModels`. `App.razor` là shell, `Routes.razor` chứa router/providers.
+Component → client C# (`ISeriesClient`, `IChapterClient`… trong `JoyleeBook.Web.Shared/Clients`) → `IApiClient` → Gateway. Phần cài đặt `ApiClient` (gắn token, refresh) tạm nằm ở `Services/Common` tới khi đăng nhập được chuẩn hóa. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`, model cho form ở `ViewModels`. `App.razor` là shell, `Routes.razor` chứa router/providers.
 
 DTO (`Models`), đa ngôn ngữ (`translations.json` nhúng trong assembly), theme, component `Joylee*`, `ThemePicker`, `LanguagePicker` và CSS/JS chung nằm ở [`JoyleeBook.Web.Shared`](../JoyleeBook.Web.Shared); app nạp asset qua `_content/JoyleeBook.Web.Shared/...` và đăng ký bằng `AddJoyleeWebShared()`/`MapCultureEndpoint()`.
 

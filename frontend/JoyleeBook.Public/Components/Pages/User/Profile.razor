@@ -1,8 +1,8 @@
 @page "/profile"
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject IProfileService ProfileService
-@inject ILibraryService LibraryService
+@inject IProfileClient ProfileClient
+@inject ILibraryClient LibraryClient
 @inject IDialogService DialogService
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
@@ -236,8 +236,8 @@
         {
             _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
             // Hồ sơ (User API) và tài khoản (Authentication) là hai service; frontend gọi song song qua Gateway.
-            var profileTask = ProfileService.GetAsync(request.Token);
-            var accountTask = ProfileService.GetAccountAsync(request.Token);
+            var profileTask = ProfileClient.GetAsync(request.Token);
+            var accountTask = ProfileClient.GetAccountAsync(request.Token);
             await Task.WhenAll(profileTask, accountTask);
             var profileResponse = profileTask.Result;
             var accountResponse = accountTask.Result;
@@ -281,7 +281,7 @@
         _statistics = null;
         StateHasChanged();
 
-        var response = await LibraryService.GetStatisticsAsync(30, _utcOffsetMinutes);
+        var response = await LibraryClient.GetStatisticsAsync(30, _utcOffsetMinutes);
         if (_disposed)
         {
             return;

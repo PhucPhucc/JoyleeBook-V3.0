@@ -1,6 +1,6 @@
 @page "/admin/users"
 @implements IDisposable
-@inject IUserService UserService
+@inject IUserClient UserClient
 @inject IAuthenticationService AuthenticationService
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
@@ -209,7 +209,7 @@ else
 
         try
         {
-            var response = await UserService.GetStatsAsync(request.Token);
+            var response = await UserClient.GetStatsAsync(request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess && response.Data is not null)
@@ -261,7 +261,7 @@ else
 
         try
         {
-            var response = await UserService.QueryAsync(query, cancellationToken);
+            var response = await UserClient.QueryAsync(query, cancellationToken);
             if (response.IsSuccess && response.Data is not null)
             {
                 _matchCount = response.Data.Count ?? response.Data.Value.Count;
@@ -377,7 +377,7 @@ else
         _busyUserId = user.Id;
         try
         {
-            var response = await UserService.SetStatusAsync(user.Id, !user.IsActive);
+            var response = await UserClient.SetStatusAsync(user.Id, !user.IsActive);
             if (response.IsSuccess && response.Data is not null)
             {
                 Snackbar.Add(T.Format("Admin.User.StatusChanged", action, user.Username), Severity.Success);
@@ -409,7 +409,7 @@ else
         _busyUserId = user.Id;
         try
         {
-            var response = await UserService.DeleteAsync(user.Id);
+            var response = await UserClient.DeleteAsync(user.Id);
             if (response.IsSuccess)
             {
                 Snackbar.Add(T.Format("Admin.User.Deleted", user.Username), Severity.Success);

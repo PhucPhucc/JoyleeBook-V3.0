@@ -1,15 +1,15 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Genre;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public class GenreService : IGenreService
+public class GenreClient : IGenreClient
 {
     private readonly IApiClient _apiClient;
 
-    public GenreService(IApiClient apiClient)
+    public GenreClient(IApiClient apiClient)
     {
         _apiClient = apiClient;
     }

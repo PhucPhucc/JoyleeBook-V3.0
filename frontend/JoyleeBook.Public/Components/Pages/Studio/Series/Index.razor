@@ -1,6 +1,6 @@
 @page "/studio/series"
 @implements IDisposable
-@inject ISeriesService SeriesService
+@inject ISeriesClient SeriesClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
@@ -159,8 +159,8 @@ else
         try
         {
             var response = AuthenticationService.Role == UserRoles.Admin
-                ? await SeriesService.GetAllManagedAsync(request.Token)
-                : await SeriesService.GetMySeriesAsync(authorId, request.Token);
+                ? await SeriesClient.GetAllManagedAsync(request.Token)
+                : await SeriesClient.GetMySeriesAsync(authorId, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess)

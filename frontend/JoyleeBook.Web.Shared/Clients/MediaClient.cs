@@ -1,17 +1,17 @@
 ﻿using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components.Forms;
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Media;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public class MediaService : IMediaService
+public class MediaClient : IMediaClient
 {
     private readonly IApiClient _apiClient;
 
-    public MediaService(IApiClient apiClient)
+    public MediaClient(IApiClient apiClient)
     {
         _apiClient = apiClient;
     }

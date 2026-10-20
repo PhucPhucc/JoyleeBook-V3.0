@@ -1,7 +1,7 @@
 @page "/studio/series/{SeriesId:guid}/chapters"
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject IChapterService ChapterService
+@inject IChapterClient ChapterClient
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -245,7 +245,7 @@
             int totalPages;
             do
             {
-                var response = await ChapterService.GetAuthorPageBySeriesAsync(
+                var response = await ChapterClient.GetAuthorPageBySeriesAsync(
                     SeriesId, page: page, pageSize: LoadPageSize, cancellationToken: request.Token);
                 if (_disposed || request.IsCancellationRequested) return;
 
@@ -381,7 +381,7 @@
                 _items.Select(x => new ReorderChapterItem(x.Id, x.SortOrder)).ToList()
             );
 
-            var response = await ChapterService.ReorderAsync(request);
+            var response = await ChapterClient.ReorderAsync(request);
             if (response.IsSuccess)
             {
                 Snackbar.Add("Đã lưu thứ tự chương thành công.", Severity.Success);
@@ -413,7 +413,7 @@
 
     private async Task PublishChapter(ChapterSummaryResponse chapter)
     {
-        var response = await ChapterService.PublishAsync(chapter.Id);
+        var response = await ChapterClient.PublishAsync(chapter.Id);
         if (response.IsSuccess)
         {
             Snackbar.Add("Đã gửi yêu cầu xuất bản chương.", Severity.Success);
@@ -427,7 +427,7 @@
 
     private async Task UnpublishChapter(ChapterSummaryResponse chapter)
     {
-        var response = await ChapterService.UnpublishAsync(chapter.Id);
+        var response = await ChapterClient.UnpublishAsync(chapter.Id);
         if (response.IsSuccess)
         {
             Snackbar.Add("Đã hủy xuất bản chương thành công.", Severity.Success);
@@ -448,7 +448,7 @@
 
         if (result == true)
         {
-            var response = await ChapterService.DeleteAsync(chapter.Id);
+            var response = await ChapterClient.DeleteAsync(chapter.Id);
             if (response.IsSuccess)
             {
                 Snackbar.Add("Xóa chương thành công.", Severity.Success);

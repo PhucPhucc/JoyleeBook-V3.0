@@ -1,6 +1,6 @@
 @page "/admin/users/{Id:guid}"
 @implements IDisposable
-@inject IUserService UserService
+@inject IUserClient UserClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 
@@ -107,7 +107,7 @@ else if (_user is not null)
 
         try
         {
-            var response = await UserService.GetByIdAsync(id, request.Token);
+            var response = await UserClient.GetByIdAsync(id, request.Token);
             if (_disposed || request.IsCancellationRequested) return;
 
             if (response.IsSuccess && response.Data is not null)

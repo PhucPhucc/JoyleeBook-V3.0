@@ -1,6 +1,6 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject INotificationService NotificationService
+@inject INotificationClient NotificationClient
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @using JoyleeBook.Web.Shared.Models.Notification
@@ -239,7 +239,7 @@
 
         try
         {
-            var response = await NotificationService.GetMineAsync(userId, page, PageSize, request.Token);
+            var response = await NotificationClient.GetMineAsync(userId, page, PageSize, request.Token);
             if (request.IsCancellationRequested || _disposed)
             {
                 return;
@@ -287,7 +287,7 @@
 
         try
         {
-            var response = await NotificationService.MarkSeenAsync(item.Id);
+            var response = await NotificationClient.MarkSeenAsync(item.Id);
             if (_disposed)
             {
                 return;

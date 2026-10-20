@@ -3,8 +3,8 @@
 @using JoyleeBook.Web.Shared.Models.Report
 @using JoyleeBook.Web.Shared.Models.Comment
 @implements IDisposable
-@inject IReportService ReportService
-@inject IUserService UserService
+@inject IReportClient ReportClient
+@inject IUserClient UserClient
 @inject IAuthenticationService AuthenticationService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -179,7 +179,7 @@
         {
             if (_tab == 0)
             {
-                var result = await ReportService.GetCommentsAsync(_status, _page, cts.Token);
+                var result = await ReportClient.GetCommentsAsync(_status, _page, cts.Token);
                 if (cts.IsCancellationRequested || _disposed || !CanView) return;
                 if (result.Data is { } data && result.IsSuccess)
                 {
@@ -192,7 +192,7 @@
             }
             else
             {
-                var result = await ReportService.GetContentAsync(_tab == 1 ? ReportTargetType.Series : ReportTargetType.Chapter, _status, _page, cts.Token);
+                var result = await ReportClient.GetContentAsync(_tab == 1 ? ReportTargetType.Series : ReportTargetType.Chapter, _status, _page, cts.Token);
                 if (cts.IsCancellationRequested || _disposed || !CanView) return;
                 if (result.Data is { } data && result.IsSuccess)
                 {
@@ -227,7 +227,7 @@
             .ToList();
         if (missing.Count == 0) return;
 
-        var result = await UserService.LookupAsync(missing, cancellationToken);
+        var result = await UserClient.LookupAsync(missing, cancellationToken);
         if (cancellationToken.IsCancellationRequested || _disposed) return;
         if (result is { IsSuccess: true, Data: { } users })
         {

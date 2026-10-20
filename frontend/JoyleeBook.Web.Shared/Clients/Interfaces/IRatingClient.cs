@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Rating;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IRatingService
+public interface IRatingClient
 {
     Task<ApiResponse<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task<ApiResponse<RatingResponse>> GetMyRatingAsync(Guid seriesId, CancellationToken cancellationToken = default);

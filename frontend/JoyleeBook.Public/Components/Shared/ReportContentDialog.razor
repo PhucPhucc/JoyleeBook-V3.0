@@ -1,6 +1,6 @@
 @using JoyleeBook.Web.Shared.Models.Report
 @implements IDisposable
-@inject IReportService ReportService
+@inject IReportClient ReportClient
 
 <MudDialog>
     <DialogContent>
@@ -45,7 +45,7 @@
         _error = null;
         try
         {
-            var result = await ReportService.SubmitAsync(TargetType, TargetId, reason, _cts.Token);
+            var result = await ReportClient.SubmitAsync(TargetType, TargetId, reason, _cts.Token);
             if (_cts.IsCancellationRequested) return;
             if (result.IsSuccess) MudDialog.Close(DialogResult.Ok(true));
             else _error = result.StatusCode switch

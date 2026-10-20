@@ -1,7 +1,7 @@
 @page "/series"
 @page "/"
 @implements IDisposable
-@inject ISeriesService SeriesService
+@inject ISeriesClient SeriesClient
 
 <PageTitle>@T["Series.Index.Title"]</PageTitle>
 
@@ -83,7 +83,7 @@ else
         _error = null;
         try
         {
-            var response = await SeriesService.GetAllAsync(request.Token);
+            var response = await SeriesClient.GetAllAsync(request.Token);
             if (request.IsCancellationRequested || _disposed) return;
             if (response.IsSuccess)
             {

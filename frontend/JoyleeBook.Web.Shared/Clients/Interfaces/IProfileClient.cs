@@ -2,9 +2,9 @@ using JoyleeBook.Web.Shared.Models.Authentication;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Profile;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IProfileService
+public interface IProfileClient
 {
     Task<ApiResponse<ProfileResponse>> GetAsync(CancellationToken cancellationToken = default);
 

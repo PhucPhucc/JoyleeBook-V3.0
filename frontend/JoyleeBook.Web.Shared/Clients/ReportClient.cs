@@ -1,16 +1,17 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Comment;
 using JoyleeBook.Web.Shared.Models.Report;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
+using Microsoft.AspNetCore.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class ReportService(
+public sealed class ReportClient(
     IApiClient apiClient,
-    ISeriesService seriesService,
-    IChapterService chapterService,
-    IAppLocalizer text) : IReportService
+    ISeriesClient seriesClient,
+    IChapterClient chapterClient,
+    IAppLocalizer text) : IReportClient
 {
     // Frontend điều phối: đọc đối tượng từ Series/Chapters qua Gateway rồi gửi snapshot cho Community,
     // vì các API không gọi lẫn nhau. Community chỉ lưu những gì frontend gửi.
@@ -35,7 +36,7 @@ public sealed class ReportService(
     private async Task<ApiResponse<ReportTargetSnapshot>> ResolveSeriesAsync(Guid seriesId,
         CancellationToken cancellationToken)
     {
-        var series = await seriesService.GetByIdAsync(seriesId, cancellationToken);
+        var series = await seriesClient.GetByIdAsync(seriesId, cancellationToken);
         if (series.StatusCode == StatusCodes.Status404NotFound
             || series is { IsSuccess: true, Data: { IsPublish: false } or { IsDeleted: true } })
             return TargetMissing();
@@ -48,7 +49,7 @@ public sealed class ReportService(
     private async Task<ApiResponse<ReportTargetSnapshot>> ResolveChapterAsync(Guid chapterId,
         CancellationToken cancellationToken)
     {
-        var chapter = await chapterService.GetChapterDetailByIdAsync(chapterId, cancellationToken);
+        var chapter = await chapterClient.GetChapterDetailByIdAsync(chapterId, cancellationToken);
         if (chapter.StatusCode == StatusCodes.Status404NotFound
             || chapter is { IsSuccess: true, Data.PublishedAt: null })
             return TargetMissing();

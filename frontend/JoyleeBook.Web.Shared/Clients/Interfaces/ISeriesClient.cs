@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Series;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface ISeriesService
+public interface ISeriesClient
 {
     Task<ApiResponse<List<SeriesResponse>>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<List<SeriesResponse>>> GetAllManagedAsync(CancellationToken cancellationToken = default);

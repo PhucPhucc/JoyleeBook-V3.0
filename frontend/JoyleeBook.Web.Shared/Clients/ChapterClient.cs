@@ -1,11 +1,11 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Chapter;
 using JoyleeBook.Web.Shared.Models.Common;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public class ChapterService(IApiClient apiClient) : IChapterService
+public class ChapterClient(IApiClient apiClient) : IChapterClient
 {
     public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
         Guid seriesId,

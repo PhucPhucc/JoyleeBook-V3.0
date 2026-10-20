@@ -1,5 +1,5 @@
 @page "/studio/series/{SeriesId:guid}/chapters/create"
-@inject IChapterService ChapterService
+@inject IChapterClient ChapterClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Shared.Models.Chapter
@@ -91,7 +91,7 @@
 
         try
         {
-            var chaptersResult = await ChapterService.GetAuthorPageBySeriesAsync(SeriesId, pageSize: 1, sortDescending: true);
+            var chaptersResult = await ChapterClient.GetAuthorPageBySeriesAsync(SeriesId, pageSize: 1, sortDescending: true);
             if (chaptersResult.IsSuccess && chaptersResult.Data != null)
             {
                 var latestSortOrder = chaptersResult.Data.Items.FirstOrDefault()?.SortOrder ?? 0;
@@ -116,7 +116,7 @@
         isSaving = true;
         errorMessage = null;
 
-        var response = await ChapterService.CreateAsync(request);
+        var response = await ChapterClient.CreateAsync(request);
 
         if (response.IsSuccess)
         {

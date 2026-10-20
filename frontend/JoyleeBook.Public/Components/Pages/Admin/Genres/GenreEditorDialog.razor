@@ -1,7 +1,7 @@
 @using System.ComponentModel.DataAnnotations
 @using JoyleeBook.Public.Interfaces
 @using JoyleeBook.Web.Shared.Models.Genre
-@inject IGenreService GenreService
+@inject IGenreClient GenreClient
 
 <EditForm Model="_model" OnValidSubmit="SaveAsync">
     <DataAnnotationsValidator />
@@ -94,7 +94,7 @@
                     Description = string.IsNullOrWhiteSpace(_model.Description) ? null : _model.Description.Trim()
                 };
 
-                var response = await GenreService.UpdateAsync(Genre!.Id, request);
+                var response = await GenreClient.UpdateAsync(Genre!.Id, request);
                 if (response.IsSuccess && response.Data is not null)
                 {
                     MudDialog.Close(DialogResult.Ok(response.Data));
@@ -112,7 +112,7 @@
                     Description = string.IsNullOrWhiteSpace(_model.Description) ? null : _model.Description.Trim()
                 };
 
-                var response = await GenreService.CreateAsync(request);
+                var response = await GenreClient.CreateAsync(request);
                 if (response.IsSuccess && response.Data is not null)
                 {
                     MudDialog.Close(DialogResult.Ok(response.Data));

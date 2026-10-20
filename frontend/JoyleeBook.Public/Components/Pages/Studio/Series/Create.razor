@@ -1,8 +1,8 @@
 @page "/studio/series/create"
-@inject ISeriesService SeriesService
-@inject IGenreService GenreService
+@inject ISeriesClient SeriesClient
+@inject IGenreClient GenreClient
 @inject IAuthenticationService AuthenticationService
-@inject IMediaService MediaService
+@inject IMediaClient MediaClient
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @using JoyleeBook.Public.Interfaces
@@ -237,7 +237,7 @@
         request.CoverImageUrl = "https://res.cloudinary.com/pending-upload";
     }
 
-    // 2. Khi bấm "Lưu lại": Mới gọi MediaService tải lên Cloudinary rồi gọi SeriesService
+    // 2. Khi bấm "Lưu lại": Mới gọi MediaClient tải lên Cloudinary rồi gọi SeriesClient
     private async Task HandleSubmit()
     {
         if (isSaving) return;
@@ -259,7 +259,7 @@
                 saveStatusText = T["Studio.SeriesForm.UploadingCover"];
                 StateHasChanged();
 
-                var uploadResponse = await MediaService.UploadCoverAsync(selectedCoverFile);
+                var uploadResponse = await MediaClient.UploadCoverAsync(selectedCoverFile);
                 if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
                 {
                     errorMessage = uploadResponse.ErrorMessage ?? T["Studio.SeriesForm.UploadCoverError"];
@@ -274,12 +274,12 @@
                 selectedCoverFile = null;
             }
 
-            // Bước 2: Tạo bộ truyện trong SeriesService
+            // Bước 2: Tạo bộ truyện trong SeriesClient
             saveStatusText = T["Studio.SeriesForm.SavingCreate"];
             StateHasChanged();
 
             request.GenreIds = selectedGenreIds.ToList();
-            var response = await SeriesService.CreateAsync(request);
+            var response = await SeriesClient.CreateAsync(request);
             if (response.IsSuccess)
             {
                 Snackbar.Add(T["Studio.SeriesForm.Created"], Severity.Success);
@@ -309,7 +309,7 @@
         genresLoading = true;
         try
         {
-            var genreResponse = await GenreService.GetAllAsync();
+            var genreResponse = await GenreClient.GetAllAsync();
             genresLoadFailed = !genreResponse.IsSuccess || genreResponse.Data is null;
             if (!genresLoadFailed)
             {

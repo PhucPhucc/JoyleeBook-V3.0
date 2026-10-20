@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Chapter;
 using JoyleeBook.Web.Shared.Models.Common;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IChapterService
+public interface IChapterClient
 {
     /// <summary>
     /// Lấy danh sách chương đã xuất bản của một bộ truyện, có tìm kiếm, sắp xếp và phân trang.

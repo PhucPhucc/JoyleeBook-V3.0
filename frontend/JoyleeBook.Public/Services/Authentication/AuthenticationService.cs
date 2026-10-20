@@ -1,7 +1,7 @@
 using JoyleeBook.Public.Interfaces;
 using JoyleeBook.Web.Shared.Models.Authentication;
 using JoyleeBook.Web.Shared.Models.Common;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Public.Services.Authentication;
 

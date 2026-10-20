@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–3). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–4). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -185,7 +185,7 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 1. **Dọn dẹp app hiện tại:** thêm trang `Error`, đưa provider lên `Routes.razor`, xóa file rỗng, `api-client.js` và health check trên `Home.razor`.
 2. **Đổi tên app hiện tại thành `JoyleeBook.Public`:** project, namespace, Dockerfile, `docker-compose.yml`, `JoyleeBook.sln`. Làm sớm để các bước sau không phải đổi namespace hai lần.
 3. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models` (tách các `*ViewModel` sang `ViewModels/` của app), `Localization`, `Theme`, component design system `Joylee*`, `ThemePicker`, `LanguagePicker` và CSS/JS dùng chung; sửa đường dẫn asset sang `_content/JoyleeBook.Web.Shared/...`. Component còn phụ thuộc `IAuthenticationService` (`AccountMenu`, `AccountSessionWatcher`) ở lại Public tới bước 5.
-4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`.
+4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`, cùng `Http/IApiClient` và `AddJoyleeClients()`. Phần cài đặt `ApiClient` còn dùng cơ chế ticket nên ở lại Public tới bước 5.
 5. **Chuẩn hóa đăng nhập theo mục 4:** `SessionStore`, `LoginCodeStore`, `/account/*`, `GatewayTokenHandler`, `[Authorize]`; bỏ cơ chế ticket.
 6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
 7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Design-System.md` theo cấu trúc hai app và `Web.Shared`.

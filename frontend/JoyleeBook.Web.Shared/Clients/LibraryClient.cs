@@ -1,11 +1,11 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Library;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class LibraryService(IApiClient apiClient) : ILibraryService
+public sealed class LibraryClient(IApiClient apiClient) : ILibraryClient
 {
     public Task<ApiResponse<ReadingProgressResponse>> GetProgressAsync(
         Guid seriesId,

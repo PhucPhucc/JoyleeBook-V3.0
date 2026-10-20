@@ -1,12 +1,12 @@
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Comment;
 using JoyleeBook.Web.Shared.Models.Common;
-using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Web.Shared.Http;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
 // Gọi API bình luận qua Gateway; ApiClient tự gắn Bearer token khi đã đăng nhập
-public class CommentService(IApiClient apiClient) : ICommentService
+public class CommentClient(IApiClient apiClient) : ICommentClient
 {
     // Bình luận của cả bộ truyện (tab Thảo luận & Đánh giá)
     public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(

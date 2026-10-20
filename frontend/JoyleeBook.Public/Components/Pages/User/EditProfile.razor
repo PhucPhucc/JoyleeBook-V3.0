@@ -1,8 +1,8 @@
 @page "/profile/edit"
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject IProfileService ProfileService
-@inject IMediaService MediaService
+@inject IProfileClient ProfileClient
+@inject IMediaClient MediaClient
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -255,7 +255,7 @@
 
         try
         {
-            var response = await ProfileService.GetAsync();
+            var response = await ProfileClient.GetAsync();
             if (_disposed)
             {
                 return;
@@ -340,7 +340,7 @@
             var avatarUrl = _avatarUrl;
             if (_selectedAvatar is not null)
             {
-                var upload = await MediaService.UploadAvatarAsync(_selectedAvatar);
+                var upload = await MediaClient.UploadAvatarAsync(_selectedAvatar);
                 if (!upload.IsSuccess || upload.Data is null)
                 {
                     _profileError = upload.ErrorMessage ?? T["EditProfile.AvatarUploadError"];
@@ -350,7 +350,7 @@
                 avatarUrl = upload.Data.Url;
             }
 
-            var response = await ProfileService.UpdateAsync(new UpdateProfileRequest(
+            var response = await ProfileClient.UpdateAsync(new UpdateProfileRequest(
                 Clean(_model.DisplayName),
                 Clean(_model.Bio),
                 avatarUrl,
@@ -406,7 +406,7 @@
         _passwordError = null;
         try
         {
-            var response = await ProfileService.ChangePasswordAsync(new ChangePasswordRequest(
+            var response = await ProfileClient.ChangePasswordAsync(new ChangePasswordRequest(
                 _passwordModel.CurrentPassword,
                 _passwordModel.NewPassword,
                 _passwordModel.ConfirmNewPassword));

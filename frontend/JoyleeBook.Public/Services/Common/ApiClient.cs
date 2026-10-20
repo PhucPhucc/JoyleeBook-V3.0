@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Http;
 using JoyleeBook.Web.Shared.Models.Authentication;
 using JoyleeBook.Web.Shared.Models.Common;
 using MudBlazor;

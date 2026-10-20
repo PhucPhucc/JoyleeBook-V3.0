@@ -1,6 +1,6 @@
 ﻿using JoyleeBook.Web.Shared.Models.Common;
 
-namespace JoyleeBook.Public.Services.Common;
+namespace JoyleeBook.Web.Shared.Http;
 
 public interface IApiClient
 {

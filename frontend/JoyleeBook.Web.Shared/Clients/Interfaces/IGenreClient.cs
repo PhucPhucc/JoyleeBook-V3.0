@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Genre;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface IGenreService
+public interface IGenreClient
 {
     Task<ApiResponse<List<GenreResponse>>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<GenreResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

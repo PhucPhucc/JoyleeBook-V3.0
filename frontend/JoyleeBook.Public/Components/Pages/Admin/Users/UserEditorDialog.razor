@@ -1,4 +1,4 @@
-@inject IUserService UserService
+@inject IUserClient UserClient
 
 <EditForm Model="_model" OnValidSubmit="SaveAsync">
     <DataAnnotationsValidator />
@@ -104,12 +104,12 @@
         try
         {
             var response = User is null
-                ? await UserService.CreateAsync(new CreateUserRequest(
+                ? await UserClient.CreateAsync(new CreateUserRequest(
                     _model.Username.Trim(),
                     _model.Password!,
                     _model.ConfirmPassword!,
                     _model.Role))
-                : await UserService.UpdateAsync(User.Id, new UpdateUserRequest(
+                : await UserClient.UpdateAsync(User.Id, new UpdateUserRequest(
                     _model.Username.Trim(),
                     _model.Role,
                     string.IsNullOrWhiteSpace(_model.Password) ? null : _model.Password,

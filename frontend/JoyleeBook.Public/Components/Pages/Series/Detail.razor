@@ -1,10 +1,10 @@
 @page "/series/{Id:guid}"
 @implements IDisposable
-@inject ISeriesService SeriesService
-@inject IChapterService ChapterService
-@inject IRatingService RatingService
-@inject ICommentService CommentService
-@inject ILibraryService LibraryService
+@inject ISeriesClient SeriesClient
+@inject IChapterClient ChapterClient
+@inject IRatingClient RatingClient
+@inject ICommentClient CommentClient
+@inject ILibraryClient LibraryClient
 @inject IAuthenticationService AuthenticationService
 @using JoyleeBook.Web.Shared.Models.Chapter
 @using JoyleeBook.Web.Shared.Models.Library
@@ -358,7 +358,7 @@ else if (_series is not null)
         _notFound = false;
         try
         {
-            var response = await SeriesService.GetByIdAsync(Id, request.Token);
+            var response = await SeriesClient.GetByIdAsync(Id, request.Token);
             if (request.IsCancellationRequested || _disposed) return;
             if (response.IsSuccess && response.Data is not null) _series = response.Data;
             else if (response.StatusCode == 404) _notFound = true;
@@ -407,8 +407,8 @@ else if (_series is not null)
         _progressLoading = true;
         try
         {
-            var progressTask = LibraryService.GetProgressAsync(Id, request.Token);
-            var completedTask = LibraryService.GetCompletedChaptersAsync(Id, request.Token);
+            var progressTask = LibraryClient.GetProgressAsync(Id, request.Token);
+            var completedTask = LibraryClient.GetCompletedChaptersAsync(Id, request.Token);
             await Task.WhenAll(progressTask, completedTask);
 
             var response = await progressTask;
@@ -522,7 +522,7 @@ else if (_series is not null)
 
         try
         {
-            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+            var response = await ChapterClient.GetPublishedPageBySeriesAsync(
                 Id,
                 search: _searchQuery,
                 sortDescending: !_sortOldest,
@@ -574,7 +574,7 @@ else if (_series is not null)
         try
         {
             _currentPage++;
-            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+            var response = await ChapterClient.GetPublishedPageBySeriesAsync(
                 Id,
                 search: _searchQuery,
                 sortDescending: !_sortOldest,
@@ -619,13 +619,13 @@ else if (_series is not null)
     {
         try
         {
-            var summaryRes = await RatingService.GetSeriesRatingSummaryAsync(Id);
+            var summaryRes = await RatingClient.GetSeriesRatingSummaryAsync(Id);
             if (summaryRes.IsSuccess && summaryRes.Data is not null)
             {
                 _ratingSummary = summaryRes.Data;
             }
 
-            var commentsRes = await CommentService.GetBySeriesAsync(Id, 1, 1);
+            var commentsRes = await CommentClient.GetBySeriesAsync(Id, 1, 1);
             if (commentsRes.IsSuccess && commentsRes.Data is not null)
             {
                 _commentCount = commentsRes.Data.TotalCount;

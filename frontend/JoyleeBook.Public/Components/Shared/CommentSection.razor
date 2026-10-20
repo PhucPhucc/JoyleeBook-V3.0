@@ -1,6 +1,6 @@
 @implements IDisposable
-@inject ICommentService CommentService
-@inject IChapterService ChapterService
+@inject ICommentClient CommentClient
+@inject IChapterClient ChapterClient
 @inject IAuthenticationService AuthenticationService
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
@@ -263,7 +263,7 @@
         _chapterOptions.Clear();
         _chapterTitles.Clear();
 
-        var response = await ChapterService.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
+        var response = await ChapterClient.GetPublishedPageBySeriesAsync(SeriesId, page: 1, pageSize: 100);
         if (response.IsSuccess && response.Data is not null)
         {
             foreach (var chapter in response.Data.Items.OrderBy(c => c.SortOrder))
@@ -294,8 +294,8 @@
 
         var nextPage = _page + 1;
         var response = ChapterId is { } chapterId
-            ? await CommentService.GetByChapterAsync(chapterId, nextPage, PageSize)
-            : await CommentService.GetBySeriesAsync(SeriesId, nextPage, PageSize);
+            ? await CommentClient.GetByChapterAsync(chapterId, nextPage, PageSize)
+            : await CommentClient.GetBySeriesAsync(SeriesId, nextPage, PageSize);
 
         if (response.IsSuccess && response.Data is not null)
         {
@@ -320,7 +320,7 @@
         if (string.IsNullOrEmpty(content) || TargetChapterId == Guid.Empty) return;
 
         _submitting = true;
-        var response = await CommentService.CreateAsync(SeriesId, TargetChapterId, content);
+        var response = await CommentClient.CreateAsync(SeriesId, TargetChapterId, content);
         _submitting = false;
 
         if (response.IsSuccess && response.Data is not null)
@@ -357,7 +357,7 @@
         if (string.IsNullOrEmpty(content)) return;
 
         _submitting = true;
-        var response = await CommentService.UpdateAsync(comment.Id, content);
+        var response = await CommentClient.UpdateAsync(comment.Id, content);
         _submitting = false;
 
         if (response.IsSuccess && response.Data is not null)
@@ -389,7 +389,7 @@
         var result = await dialog.Result;
         if (result is null || result.Canceled) return;
 
-        var response = await CommentService.DeleteAsync(comment.Id);
+        var response = await CommentClient.DeleteAsync(comment.Id);
         if (response.IsSuccess)
         {
             _comments.RemoveAll(c => c.Id == comment.Id);
@@ -423,7 +423,7 @@
         if (string.IsNullOrEmpty(reason)) return;
 
         _submitting = true;
-        var response = await CommentService.ReportAsync(comment.Id, reason);
+        var response = await CommentClient.ReportAsync(comment.Id, reason);
         _submitting = false;
 
         if (response.IsSuccess)

@@ -1,15 +1,15 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Series;
-using JoyleeBook.Public.Services.Common;
-using JoyleeBook.Public.Interfaces;
+using JoyleeBook.Web.Shared.Http;
+using JoyleeBook.Web.Shared.Clients.Interfaces;
 
-namespace JoyleeBook.Public.Services;
+namespace JoyleeBook.Web.Shared.Clients;
 
-public class SeriesService : ISeriesService
+public class SeriesClient : ISeriesClient
 {
     private readonly IApiClient _apiClient;
 
-    public SeriesService(IApiClient apiClient)
+    public SeriesClient(IApiClient apiClient)
     {
         _apiClient = apiClient;
     }

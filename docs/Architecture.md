@@ -4,7 +4,7 @@
 
 Solution .NET 8 có tám ứng dụng: một Blazor Web App Interactive Server, một YARP Gateway và bảy API: Authentication, Series, Chapters, Library, Community, Notification, User. Tên Series thay cho các tham chiếu Story cũ trong tài liệu; không có Story API hoạt động trong solution hiện tại.
 
-Blazor component → service C# → `IApiClient` → Gateway → controller → service nghiệp vụ → repository → DbContext → database của API. JavaScript trên trang health gọi Gateway qua URL công khai. FE không có DbContext hoặc SQL credentials.
+Blazor component → client C# (`JoyleeBook.Web.Shared/Clients`) → `IApiClient` → Gateway → controller → service nghiệp vụ → repository → DbContext → database của API. Trình duyệt không gọi Gateway. FE không có DbContext hoặc SQL credentials.
 
 Nhóm demo Teacher/ReadingBook gọi API ngoài Gateway đã được gỡ. Các tích hợp nghiệp vụ tiếp tục dùng IApiClient qua Gateway.
 

@@ -1,8 +1,8 @@
 @page "/profile/stats"
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject ILibraryService LibraryService
-@inject ISeriesService SeriesService
+@inject ILibraryClient LibraryClient
+@inject ISeriesClient SeriesClient
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -256,7 +256,7 @@
         try
         {
             _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
-            var response = await LibraryService.GetStatisticsAsync(_days, _utcOffsetMinutes, request.Token);
+            var response = await LibraryClient.GetStatisticsAsync(_days, _utcOffsetMinutes, request.Token);
             if (request.IsCancellationRequested || _disposed)
             {
                 return;
@@ -296,7 +296,7 @@
     {
         // Tối đa 5 series nên gọi song song từng bộ thay vì tải toàn bộ danh mục.
         var lookups = summaries
-            .Select(summary => (Summary: summary, Task: SeriesService.GetByIdAsync(summary.SeriesId, cancellationToken)))
+            .Select(summary => (Summary: summary, Task: SeriesClient.GetByIdAsync(summary.SeriesId, cancellationToken)))
             .ToList();
         await Task.WhenAll(lookups.Select(lookup => lookup.Task));
 

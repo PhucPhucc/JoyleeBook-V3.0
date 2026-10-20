@@ -1,9 +1,9 @@
 @page "/history"
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
-@inject ILibraryService LibraryService
-@inject ISeriesService SeriesService
-@inject IChapterService ChapterService
+@inject ILibraryClient LibraryClient
+@inject ISeriesClient SeriesClient
+@inject IChapterClient ChapterClient
 @inject NavigationManager NavigationManager
 @using JoyleeBook.Web.Shared.Models.Library
 @using JoyleeBook.Web.Shared.Models.Series
@@ -207,7 +207,7 @@
         _loading = true;
         try
         {
-            var response = await LibraryService.GetHistoryAsync(request.Token);
+            var response = await LibraryClient.GetHistoryAsync(request.Token);
             if (!response.IsSuccess || response.Data is null)
             {
                 _error = response.ErrorMessage ?? T["History.LoadError"];
@@ -216,8 +216,8 @@
 
             foreach (var progress in response.Data.OrderByDescending(item => item.LastReadAtUtc))
             {
-                var seriesTask = SeriesService.GetByIdAsync(progress.SeriesId, request.Token);
-                var chapterTask = ChapterService.GetChapterDetailByIdAsync(progress.ChapterId, request.Token);
+                var seriesTask = SeriesClient.GetByIdAsync(progress.SeriesId, request.Token);
+                var chapterTask = ChapterClient.GetChapterDetailByIdAsync(progress.ChapterId, request.Token);
                 await Task.WhenAll(seriesTask, chapterTask);
 
                 if (request.IsCancellationRequested || _disposed)

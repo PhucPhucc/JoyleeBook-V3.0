@@ -1,9 +1,9 @@
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Notification;
 
-namespace JoyleeBook.Public.Interfaces;
+namespace JoyleeBook.Web.Shared.Clients.Interfaces;
 
-public interface INotificationService
+public interface INotificationClient
 {
     Task<ApiResponse<PagedNotificationsResponse>> GetMineAsync(
         Guid userId,
