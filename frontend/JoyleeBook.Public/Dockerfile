@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 COPY global.json ./
+COPY frontend/JoyleeBook.Web.Shared/ frontend/JoyleeBook.Web.Shared/
 COPY frontend/JoyleeBook.Public/ frontend/JoyleeBook.Public/
 RUN dotnet publish frontend/JoyleeBook.Public/JoyleeBook.Public.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:8.0

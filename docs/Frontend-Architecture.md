@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–2). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–3). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -35,9 +35,11 @@ frontend/
 │   ├── Http/                     # ApiClient, GatewayTokenHandler
 │   ├── Auth/                     # Phiên đăng nhập, endpoint /account/*, policy
 │   ├── Configuration/            # Class cấu hình
+│   ├── Extensions/               # AddJoyleeWebShared(), MapCultureEndpoint()
 │   ├── Models/                   # DTO request/response
 │   ├── Localization/             # Đa ngôn ngữ
-│   ├── Theme/                    # Theme MudBlazor
+│   ├── Resources/                # translations.json (embedded resource)
+│   ├── Theme/                    # Theme MudBlazor, ThemeState
 │   ├── Components/               # UI dùng chung
 │   └── wwwroot/                  # CSS/JS dùng chung
 │
@@ -74,11 +76,12 @@ Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đ�
 | `Http/` | Gửi HTTP, xử lý lỗi, tự gắn Bearer token và refresh khi sắp hết hạn. | `ApiClient`, `GatewayTokenHandler` |
 | `Auth/` | Lưu phiên phía server, endpoint đăng nhập/đăng xuất, cho Blazor biết ai đang đăng nhập và có role gì. | `SessionStore`, `LoginCodeStore`, `AccountEndpoints`, `JoyleeAuthenticationStateProvider`, `AccountSessionMonitor`, `AuthorizationPolicies` |
 | `Configuration/` | Class đọc cấu hình từ `appsettings`. | `GatewayOptions`, `AuthOptions` |
+| `Extensions/` | Đăng ký service và endpoint dùng chung, gọi từ `Program.cs` của từng app. | `AddJoyleeWebShared()`, `MapCultureEndpoint()` |
 | `Models/` | DTO khớp contract của API. Chỉ chứa dữ liệu, không chứa logic. | `SeriesResponse`, `CreateSeriesRequest` |
 | `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. `translations.json` là embedded resource. | `IAppLocalizer`, `translations.json` |
-| `Theme/` | Theme MudBlazor và token màu `--jl-*`. | `JoyleeTheme` |
-| `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `AccountMenu`, `ThemePicker` |
-| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `js/theme.js` |
+| `Theme/` | Theme MudBlazor, palette và trạng thái sáng/tối. Token `--jl-*` ở `wwwroot/css/tokens.css`. | `JoyleeTheme`, `ThemeState` |
+| `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `ThemePicker`, `LanguagePicker`; `AccountMenu` sau bước 5 |
+| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/base.css`, `js/theme.js`, `js/time-zone.js` |
 
 ### Trong mỗi app (`Public`, `Admin`)
 
@@ -89,7 +92,7 @@ Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đ�
 | `Components/Routes.razor` | Định tuyến, chặn trang cần đăng nhập, đặt provider MudBlazor **một lần**. | `AuthorizeRouteView` |
 | `Components/Layout/` | Khung trang: header, menu, footer. **Không kiểm tra quyền.** | `MainLayout`, `AdminLayout` |
 | `Components/Pages/` | Các trang, chia theo tính năng. Trang gọi client và ghép component. | `Series/Detail.razor` |
-| `Services/` | Logic phía giao diện, không gọi HTTP trực tiếp. | `ReaderProgressService`, `ThemeState` |
+| `Services/` | Logic phía giao diện, không gọi HTTP trực tiếp. | `ReaderProgressService` |
 | `ViewModels/` | Model cho form, kèm validate. | `LoginViewModel`, `EditProfileViewModel` |
 | `wwwroot/` | CSS/JS riêng của app. | `reader-progress.js` |
 
@@ -181,7 +184,7 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 
 1. **Dọn dẹp app hiện tại:** thêm trang `Error`, đưa provider lên `Routes.razor`, xóa file rỗng, `api-client.js` và health check trên `Home.razor`.
 2. **Đổi tên app hiện tại thành `JoyleeBook.Public`:** project, namespace, Dockerfile, `docker-compose.yml`, `JoyleeBook.sln`. Làm sớm để các bước sau không phải đổi namespace hai lần.
-3. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models` (tách các `*ViewModel` sang `ViewModels/` của app), `Localization`, `Theme`, component và CSS/JS dùng chung; sửa đường dẫn asset sang `_content/JoyleeBook.Web.Shared/...`.
+3. **Tạo `JoyleeBook.Web.Shared`:** chuyển `Models` (tách các `*ViewModel` sang `ViewModels/` của app), `Localization`, `Theme`, component design system `Joylee*`, `ThemePicker`, `LanguagePicker` và CSS/JS dùng chung; sửa đường dẫn asset sang `_content/JoyleeBook.Web.Shared/...`. Component còn phụ thuộc `IAuthenticationService` (`AccountMenu`, `AccountSessionWatcher`) ở lại Public tới bước 5.
 4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`.
 5. **Chuẩn hóa đăng nhập theo mục 4:** `SessionStore`, `LoginCodeStore`, `/account/*`, `GatewayTokenHandler`, `[Authorize]`; bỏ cơ chế ticket.
 6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.

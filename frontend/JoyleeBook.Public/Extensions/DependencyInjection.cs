@@ -2,7 +2,6 @@ using JoyleeBook.Public.Interfaces;
 using JoyleeBook.Public.Services;
 using JoyleeBook.Public.Services.Authentication;
 using JoyleeBook.Public.Services.Common;
-using JoyleeBook.Public.Localization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 
 namespace Microsoft.Extensions.DependencyInjection;
@@ -13,7 +12,6 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
         var gatewayUrl = configuration["Gateway:BaseUrl"];
         var gatewayAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl);
         services.AddScoped(_ => new HttpClient { BaseAddress = gatewayAddress });

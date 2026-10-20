@@ -1,6 +1,6 @@
 using JoyleeBook.Public.Interfaces;
-using JoyleeBook.Public.Models.Common;
-using JoyleeBook.Public.Models.Genre;
+using JoyleeBook.Web.Shared.Models.Common;
+using JoyleeBook.Web.Shared.Models.Genre;
 using JoyleeBook.Public.Services.Common;
 
 namespace JoyleeBook.Public.Services;

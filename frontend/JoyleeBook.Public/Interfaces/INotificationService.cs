@@ -1,5 +1,5 @@
-using JoyleeBook.Public.Models.Common;
-using JoyleeBook.Public.Models.Notification;
+using JoyleeBook.Web.Shared.Models.Common;
+using JoyleeBook.Web.Shared.Models.Notification;
 
 namespace JoyleeBook.Public.Interfaces;
 

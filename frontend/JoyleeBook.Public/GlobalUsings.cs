@@ -1,1 +1,1 @@
-global using JoyleeBook.Public.Localization;
+global using JoyleeBook.Web.Shared.Localization;

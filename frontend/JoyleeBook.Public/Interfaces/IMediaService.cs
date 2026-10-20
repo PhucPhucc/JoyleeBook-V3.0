@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components.Forms;
-using JoyleeBook.Public.Models.Common;
-using JoyleeBook.Public.Models.Media;
+using JoyleeBook.Web.Shared.Models.Common;
+using JoyleeBook.Web.Shared.Models.Media;
 
 namespace JoyleeBook.Public.Interfaces;
 

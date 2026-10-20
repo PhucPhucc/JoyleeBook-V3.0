@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using JoyleeBook.Public.Models.Authentication;
+using JoyleeBook.Web.Shared.Models.Authentication;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace JoyleeBook.Public.Services.Authentication;

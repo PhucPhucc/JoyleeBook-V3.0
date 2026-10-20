@@ -1,8 +1,8 @@
 # JoyleeBook.Public — Blazor Web App
 
-Frontend .NET 8 dùng Blazor Interactive Server và MudBlazor. `/series`, `/series/{Id}` và `/studio/series` dùng dữ liệu Series qua Gateway; `/` là trang kiểm tra kết nối. Đăng ký/đăng nhập và màn hình quản trị tài khoản đã có; chưa có đầy đủ luồng đọc chương/tủ sách.
+Frontend .NET 8 dùng Blazor Interactive Server và MudBlazor. `/` (cũng là `/series`), `/series/{Id}` và `/studio/series` dùng dữ liệu Series qua Gateway. Đăng ký/đăng nhập và màn hình quản trị tài khoản đã có; chưa có đầy đủ luồng đọc chương/tủ sách.
 
-Xem [README tổng](../../README.md), [Design System](Design-System.md) và [kiến trúc](../../docs/Architecture.md).
+Xem [README tổng](../../README.md), [Design System](../JoyleeBook.Web.Shared/Design-System.md) và [kiến trúc](../../docs/Architecture.md).
 
 ## Chạy và debug
 
@@ -14,13 +14,15 @@ Phát triển: chạy `docker compose up -d --build sqlserver`, cấu hình và 
 dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
 ```
 
-Hoặc chạy project trong IDE với profile http. Frontend dùng 5080, Gateway 5081. Kiểm tra Author Studio cần Authentication và Series; muốn cả sáu health Healthy thì chạy đủ API. Nếu chỉ sửa bố cục, FE có thể chạy nhưng API sẽ báo không sẵn sàng.
+Hoặc chạy project trong IDE với profile http. Frontend dùng 5080, Gateway 5081. Kiểm tra Author Studio cần Authentication và Series. Nếu chỉ sửa bố cục, FE vẫn chạy nhưng các trang cần API sẽ báo lỗi tải dữ liệu.
 
 Sửa Razor/CSS/JS rồi kiểm tra lại trình duyệt; nếu cache giữ CSS cũ, hard reload. Build/HTTP không thay cho kiểm thử tương tác browser.
 
 ## Luồng và vị trí code
 
-Component → service C# → `Services/Common/IApiClient` → Gateway. Layout ở `Components/Layout`, UI dùng lại ở `Components/Shared`, page orchestration ở `Components/Pages`. `App.razor` là shell, `Routes.razor` chứa router/providers.
+Component → service C# → `Services/Common/IApiClient` → Gateway. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`, model cho form ở `ViewModels`. `App.razor` là shell, `Routes.razor` chứa router/providers.
+
+DTO (`Models`), đa ngôn ngữ (`translations.json` nhúng trong assembly), theme, component `Joylee*`, `ThemePicker`, `LanguagePicker` và CSS/JS chung nằm ở [`JoyleeBook.Web.Shared`](../JoyleeBook.Web.Shared); app nạp asset qua `_content/JoyleeBook.Web.Shared/...` và đăng ký bằng `AddJoyleeWebShared()`/`MapCultureEndpoint()`.
 
 Dùng theme MudBlazor chung và semantic tokens theo Design System; không thêm provider trùng hoặc hardcode màu trong page. Không có npm/Vite; assets ở wwwroot. FE không nhận SQL credentials hoặc truy cập database.
 

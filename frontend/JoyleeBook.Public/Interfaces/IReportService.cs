@@ -1,6 +1,6 @@
-using JoyleeBook.Public.Models.Common;
-using JoyleeBook.Public.Models.Comment;
-using JoyleeBook.Public.Models.Report;
+using JoyleeBook.Web.Shared.Models.Common;
+using JoyleeBook.Web.Shared.Models.Comment;
+using JoyleeBook.Web.Shared.Models.Report;
 
 namespace JoyleeBook.Public.Interfaces;
 

@@ -1,4 +1,4 @@
-using JoyleeBook.Public.Models.Authentication;
+using JoyleeBook.Web.Shared.Models.Authentication;
 
 namespace JoyleeBook.Public.Interfaces;
 

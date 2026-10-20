@@ -1,5 +1,5 @@
-using JoyleeBook.Public.Models.Comment;
-using JoyleeBook.Public.Models.Common;
+using JoyleeBook.Web.Shared.Models.Comment;
+using JoyleeBook.Web.Shared.Models.Common;
 
 namespace JoyleeBook.Public.Interfaces;
 

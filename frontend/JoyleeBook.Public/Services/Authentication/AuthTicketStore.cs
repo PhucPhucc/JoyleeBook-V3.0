@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using JoyleeBook.Public.Models.Authentication;
+using JoyleeBook.Web.Shared.Models.Authentication;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace JoyleeBook.Public.Services.Authentication;

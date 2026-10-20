@@ -228,7 +228,7 @@ docker compose config --quiet
 Build thành công không chứng minh migrations đã apply hoặc HTTP/browser đã hoạt động. [Verification.md](docs/Verification.md) ghi từng lần kiểm chứng, không thay cho kiểm tra thay đổi mới.
 
 - [Kiến trúc hiện tại](docs/Architecture.md) · [Review/phần có thể bỏ](docs/Project-Review.md).
-- [Frontend](frontend/JoyleeBook.Public/README.md) · [Design System](frontend/JoyleeBook.Public/Design-System.md).
+- [Frontend](frontend/JoyleeBook.Public/README.md) · [Design System](frontend/JoyleeBook.Web.Shared/Design-System.md).
 - [Gateway](gateway/JoyleeBook.Gateway/README.md) · [SQL initialization và seed](infrastructure/sqlserver/README.md).
 - [Phát triển service](services/Guide.md) · [Series](services/Joyleebook.SeriesService.Api/Guide.md).
 - [Quy ước repository](AGENTS.md).

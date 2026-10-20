@@ -1,5 +1,5 @@
 using JoyleeBook.Public.Interfaces;
-using JoyleeBook.Public.Models.Authentication;
+using JoyleeBook.Web.Shared.Models.Authentication;
 using Microsoft.JSInterop;
 
 namespace JoyleeBook.Public.Services.Authentication;

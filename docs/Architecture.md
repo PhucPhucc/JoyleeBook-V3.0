@@ -12,7 +12,7 @@ Các ứng dụng không tham chiếu project của nhau. Giao tiếp xuyên ser
 
 ## 2. FE và Gateway
 
-FE nằm trong `frontend/JoyleeBook.Public`. Layout ở `Components/Layout`, UI dùng lại ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Public/Design-System.md).
+FE nằm trong `frontend/JoyleeBook.Public`; phần dùng chung giữa các app frontend (DTO, đa ngôn ngữ, theme, component design system, CSS/JS) nằm trong Razor Class Library `frontend/JoyleeBook.Web.Shared`. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web.Shared/Design-System.md).
 
 `Gateway:BaseUrl` dành cho HttpClient trên Blazor server: Docker `http://gateway:8080`, local `http://localhost:5081`. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Kế hoạch tách frontend thành app Public/Admin ở [Frontend-Architecture](Frontend-Architecture.md).
 

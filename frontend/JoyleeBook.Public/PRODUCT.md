@@ -9,7 +9,7 @@
 ## Cam kết trải nghiệm
 
 - Ngôn ngữ giao diện: tiếng Việt; giữ nguyên tên API, route và field kỹ thuật.
-- Phong cách hình ảnh: **Warm Editorial** theo `Design-System.md` — nền giấy ấm, mực đậm, plum làm màu thương hiệu, amber làm điểm nhấn.
+- Phong cách hình ảnh: **Warm Editorial** theo `../JoyleeBook.Web.Shared/Design-System.md` — nền giấy ấm, mực đậm, plum làm màu thương hiệu, amber làm điểm nhấn.
 - Nội dung và khả năng đọc được ưu tiên hơn trang trí; chuyển động nhẹ và có hỗ trợ `prefers-reduced-motion`.
 - Form luôn có label, trạng thái focus rõ, vùng bấm tối thiểu 44px và thông báo lỗi gần nơi người dùng thao tác.
 
@@ -24,4 +24,4 @@
 
 - `README.md`
 - `../../docs/Architecture.md`
-- `Design-System.md`
+- `../JoyleeBook.Web.Shared/Design-System.md`
