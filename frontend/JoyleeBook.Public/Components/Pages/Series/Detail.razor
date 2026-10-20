@@ -1,0 +1,638 @@
+@page "/series/{Id:guid}"
+@implements IDisposable
+@inject ISeriesService SeriesService
+@inject IChapterService ChapterService
+@inject IRatingService RatingService
+@inject ICommentService CommentService
+@inject ILibraryService LibraryService
+@inject IAuthenticationService AuthenticationService
+@using JoyleeBook.Public.Models.Chapter
+@using JoyleeBook.Public.Models.Library
+@using JoyleeBook.Public.Models.Report
+@using JoyleeBook.Public.Models.Rating
+@using JoyleeBook.Public.Interfaces
+
+<PageTitle>@(_series is null ? T["Series.Detail.Title"] : _series.Title) — JoyleeBook</PageTitle>
+
+<MudBreadcrumbs Items="BreadcrumbItems"></MudBreadcrumbs>
+
+@if (_loading)
+{
+    <SeriesSkeleton Detail="true" />
+}
+else if (_notFound)
+{
+    <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.Detail.NotFoundDescription"]">
+        <JoyleeButton Href="/series" Variant="Variant.Outlined">@T["Series.BackToList"]</JoyleeButton>
+    </JoyleeFeedback>
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="@T["Series.Detail.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+}
+else if (_series is not null)
+{
+    <article>
+        <section class="series-hero" aria-labelledby="series-title">
+            <div class="detail-cover"><JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" /></div>
+            <div class="hero-content">
+                <p class="jl-eyebrow">@T["Series.Detail.Eyebrow"]</p>
+                <h1 id="series-title">@_series.Title</h1>
+                <div class="jl-badges">
+                    <JoyleeStatusBadge Tone="@(_series.Status == 0 ? "success" : "brand")">@_series.StatusLabel</JoyleeStatusBadge>
+                    <JoyleeStatusBadge Tone="@(_series.IsPublish ? "neutral" : "warning")">@(_series.IsPublish ? T["Series.Published"] : T["Series.Unpublished"])</JoyleeStatusBadge>
+                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    {
+                        @foreach (var genre in _series.Genres)
+                        {
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
+                        }
+                    }
+                </div>
+
+                <div class="d-flex flex-column gap-1 my-3">
+                    <div class="d-flex align-center gap-2">
+                        <MudRating SelectedValue="@_ratingDisplayValue" ReadOnly="true" MaxValue="5" Size="Size.Small" Color="Color.Warning" />
+                        <span class="rating-value">
+                            @(_ratingSummary?.AverageRating > 0 ? _ratingSummary.AverageRating.ToString("0.0") : T["Rating.None"])
+                        </span>
+                        @if (_ratingSummary?.TotalRatings > 0)
+                        {
+                            <span class="text-caption rating-count">(@T.Format("Rating.Count", _ratingSummary.TotalRatings))</span>
+                        }
+                    </div>
+                </div>
+                <dl class="dates">
+                    <div><dt>@T["Series.CreatedDate"]</dt><dd>@_series.CreatedAt.ToString("g")</dd></div>
+                    <div><dt>@T["Series.LastUpdated"]</dt><dd>@_series.UpdatedAt.ToString("g")</dd></div>
+                </dl>
+
+                <div class="reading-actions" aria-label="@T["Series.Detail.ReadingActions"]">
+                    <JoyleeButton Href="@FirstChapterHref"
+                                  Disabled="@(FirstPublishedChapter is null)"
+                                  StartIcon="@Icons.Material.Outlined.MenuBook"
+                                  Class="start-reading-button">
+                        @(FirstPublishedChapter is null ? T["Series.Detail.NoChapterToRead"] : T.Format("Series.Detail.ReadFromStart", FirstPublishedChapter.SortOrder))
+                    </JoyleeButton>
+
+                    @if (!_authInitialized || _progressLoading)
+                    {
+                        <div class="continue-reading-card is-loading" aria-label="@T["Series.Detail.CheckingProgress"]">
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-hidden="true" />
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.CheckingProgressShort"]</strong></span>
+                        </div>
+                    }
+                    else if (_readingProgress is not null)
+                    {
+                        <a class="continue-reading-card is-active"
+                           href="@ContinueReadingHref"
+                           aria-label="@ContinueReadingLabel">
+                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
+                            <span>
+                                <small>@T["Series.Detail.ContinueReading"]</small>
+                                <strong>@ContinueReadingLabel</strong>
+                            </span>
+                        </a>
+                    }
+                    else if (AuthenticationService.IsSignedIn)
+                    {
+                        <button type="button" class="continue-reading-card" disabled
+                                aria-label="@T["Series.Detail.NoProgressToContinue"]">
+                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.NoProgress"]</strong></span>
+                        </button>
+                    }
+                    else
+                    {
+                        <a class="continue-reading-card is-active"
+                           href="@LoginHref"
+                           aria-label="@T["Series.Detail.SignInToContinue"]">
+                            <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
+                            <span><small>@T["Series.Detail.ContinueReading"]</small><strong>@T["Series.Detail.SignInToRestore"]</strong></span>
+                        </a>
+                    }
+
+                    <JoyleeButton Variant="Variant.Outlined"
+                                  StartIcon="@Icons.Material.Outlined.BookmarkBorder"
+                                  Disabled="true"
+                                  Class="library-action-button">
+                        @T["Series.Detail.AddToLibrary"]
+                    </JoyleeButton>
+                </div>
+
+                <div class="secondary-actions" aria-label="@T["Series.Detail.SecondaryActions"]">
+                    <MudIconButton Icon="@Icons.Material.Outlined.ChatBubbleOutline"
+                                   Variant="Variant.Outlined"
+                                   OnClick="() => _showCommunity = true"
+                                   aria-label="@T["Series.Detail.OpenCommunity"]" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Share"
+                                   Variant="Variant.Outlined"
+                                   Disabled="true"
+                                   aria-label="@T["Series.Detail.ShareComingSoon"]" />
+                    @if (_series.IsPublish && !_series.IsDeleted)
+                    {
+                        <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
+                                             AuthorId="_series.AuthorId" TargetTitle="@_series.Title" @key="_series.Id" />
+                    }
+                    <JoyleeButton Href="/series"
+                                  Variant="Variant.Text"
+                                  StartIcon="@Icons.Material.Filled.ArrowBack"
+                                  Class="back-to-series-button">
+                        @T["Series.Detail.BackShort"]
+                    </JoyleeButton>
+                </div>
+            </div>
+        </section>
+        <section class="introduction" aria-labelledby="introduction-title">
+            <p class="jl-eyebrow">@T["Series.Detail.About"]</p>
+            <h2 id="introduction-title">@T["Series.Detail.Introduction"]</h2>
+            <div class="description">@(string.IsNullOrWhiteSpace(_series.Description) ? T["Series.NoDescription"] : _series.Description)</div>
+        </section>
+        <details class="extra-info">
+            <summary>@T["Series.Detail.AdditionalInfo"]</summary>
+            <dl>
+                <div><dt>@T["Series.Detail.SeriesId"]</dt><dd>@_series.Id</dd></div>
+                <div><dt>@T["Series.Detail.AuthorId"]</dt><dd>@_series.AuthorId</dd></div>
+                <div><dt>@T["Series.Detail.Deleted"]</dt><dd>@(_series.IsDeleted ? T["Common.Yes"] : T["Common.No"])</dd></div>
+            </dl>
+        </details>
+
+        @* ── Danh sách chương ─────────────────────────────── *@
+        <section class="chapter-list-section" aria-labelledby="chapter-list-title">
+
+            @* Tab bar *@
+            <div class="cl-tabs" role="tablist">
+                <button role="tab" aria-selected="@(!_showCommunity)" class="@($"cl-tab {(_showCommunity ? "" : "is-active")}")"
+                        aria-controls="panel-chapters"
+                        @onclick="() => _showCommunity = false">
+                    <MudIcon Icon="@Icons.Material.Filled.FormatListBulleted" Size="Size.Small" aria-hidden="true" />
+                    @T["Chapter.List"]
+                    <span class="cl-tab-count">@(_chaptersTotalCount > 0 ? _chaptersTotalCount.ToString() : "—")</span>
+                </button>
+                <button role="tab" aria-selected="@_showCommunity" class="@($"cl-tab {(_showCommunity ? "is-active" : "")}")"
+                        aria-controls="panel-community"
+                        @onclick="() => _showCommunity = true">
+                    <MudIcon Icon="@Icons.Material.Filled.ChatBubbleOutline" Size="Size.Small" aria-hidden="true" />
+                    @T["Series.Detail.CommunityTab"]
+                    <span class="cl-tab-count">@(_commentCount > 0 ? _commentCount.ToString() : "—")</span>
+                </button>
+            </div>
+
+            @if (_showCommunity)
+            {
+                <div id="panel-community" role="tabpanel">
+                    <SeriesCommunityPanel SeriesId="Id" OnRatingChanged="LoadRatingAsync" OnCommentCountChanged="count => _commentCount = count" />
+                </div>
+            }
+            else
+            {
+
+            @* Toolbar: Search + Sort + Filter (Server-Side) *@
+            <div class="cl-toolbar" role="search">
+                <JoyleeSearchField Value="@_searchQuery"
+                                   ValueChanged="OnSearchChanged"
+                                   Label="@T["Chapter.Search"]"
+                                   Class="cl-search" />
+                <div class="cl-sort-group">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.SwapVert"
+                               OnClick="ToggleSort"
+                               aria-label="@T["Chapter.Sort"]">
+                        @(_sortOldest ? T["Chapter.OldestFirst"] : T["Chapter.NewestFirst"])
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.FilterList"
+                               OnClick="@ToggleFilter"
+                               aria-label="@T["Chapter.Filter"]">
+                        @(_filterOnlyNew ? T["Chapter.New"] : T["Common.All"])
+                    </MudButton>
+                </div>
+            </div>
+
+            @* Nội dung tab chương *@
+            <div id="panel-chapters" role="tabpanel">
+                @if (_chaptersLoading)
+                {
+                    @* Skeleton giữ đúng layout chapter row *@
+                    @for (var i = 0; i < 5; i++)
+                    {
+                        <div class="chapter-row-skeleton" aria-hidden="true">
+                            <MudSkeleton Width="2rem" Height="1rem" />
+                            <div class="ch-skeleton-body">
+                                <MudSkeleton Width="55%" Height="0.9rem" />
+                                <MudSkeleton Width="35%" Height="0.75rem" />
+                            </div>
+                            <MudSkeleton Width="3.5rem" Height="0.75rem" />
+                        </div>
+                    }
+                }
+                else if (_chaptersError is not null)
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Error="true"
+                                        Title="@T["Chapter.LoadErrorTitle"]"
+                                        Description="@_chaptersError"
+                                        OnRetry="LoadChapters" />
+                    </div>
+                }
+                else if (_chapters.Count == 0)
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Title="@T["Chapter.EmptyTitle"]"
+                                        Description="@T["Chapter.EmptyDescription"]" />
+                    </div>
+                }
+                else if (!FilteredChapters.Any())
+                {
+                    <div style="padding: var(--jl-space-8)">
+                        <JoyleeFeedback Title="@T["Chapter.NotFoundTitle"]"
+                                        Description="@T["Chapter.NotFoundDescription"]" />
+                    </div>
+                }
+                else
+                {
+                    <div role="list">
+                        @foreach (var ch in FilteredChapters)
+                        {
+                            <ChapterItem Chapter="ch"
+                                         SeriesId="Id"
+                                         ReadStatus="@GetReadStatus(ch)"
+                                         IsNew="@IsNewChapter(ch)" />
+                        }
+                    </div>
+
+                    @* Footer *@
+                    @if (_hasMoreChapters)
+                    {
+                        <div class="cl-footer">
+                            <span class="cl-footer-info">
+                                @T.Format("Chapter.Showing", _chapters.Count, _chaptersTotalCount)
+                            </span>
+                            <JoyleeButton Variant="Variant.Outlined"
+                                          Size="Size.Small"
+                                          EndIcon="@Icons.Material.Filled.KeyboardArrowDown"
+                                          OnClick="LoadMoreChapters"
+                                          Loading="_chaptersLoadingMore">
+                                @T.Format("Chapter.LoadMore", Math.Min(_chaptersTotalCount - _chapters.Count, _pageSize))
+                            </JoyleeButton>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="cl-footer">
+                            <span class="cl-footer-info">
+                                @T.Format("Chapter.Showing", _chapters.Count, _chaptersTotalCount)
+                            </span>
+                        </div>
+                    }
+                }
+            </div>
+            }
+
+        </section>
+    </article>
+}
+
+@code {
+
+    // ── Series ──────────────────────────────────────────────────────────────
+    [Parameter] public Guid Id { get; set; }
+    private SeriesResponse? _series;
+    private bool _loading = true;
+    private bool _notFound;
+    private bool _disposed;
+    private bool _authInitialized;
+    private bool _progressLoading;
+    private string? _error;
+    private CancellationTokenSource? _load;
+    private CancellationTokenSource? _progressLoad;
+    private ReadingProgressResponse? _readingProgress;
+    private readonly HashSet<Guid> _completedChapterIds = [];
+
+    private IReadOnlyList<BreadcrumbItem> BreadcrumbItems =>
+    [
+        new(T["Navigation.Series"], href: "series"),
+        new(T["Common.ViewDetails"], href: "#", true)
+    ];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadData();
+        if (_authInitialized)
+        {
+            await LoadReadingProgressAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+        _authInitialized = true;
+        await LoadReadingProgressAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadData()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _series = null;
+        _error = null;
+        _notFound = false;
+        try
+        {
+            var response = await SeriesService.GetByIdAsync(Id, request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            if (response.IsSuccess && response.Data is not null) _series = response.Data;
+            else if (response.StatusCode == 404) _notFound = true;
+            else _error = response.ErrorMessage ?? T["Series.Detail.MissingResponse"];
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                StateHasChanged();
+                if (_series is not null)
+                {
+                    await LoadChapters();
+                    await LoadRatingAsync();
+                }
+            }
+        }
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        _authInitialized = true;
+        await LoadReadingProgressAsync();
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private async Task LoadReadingProgressAsync()
+    {
+        _progressLoad?.Cancel();
+        _progressLoad?.Dispose();
+        var request = _progressLoad = new CancellationTokenSource();
+        _readingProgress = null;
+        _completedChapterIds.Clear();
+
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _progressLoading = false;
+            return;
+        }
+
+        _progressLoading = true;
+        try
+        {
+            var progressTask = LibraryService.GetProgressAsync(Id, request.Token);
+            var completedTask = LibraryService.GetCompletedChaptersAsync(Id, request.Token);
+            await Task.WhenAll(progressTask, completedTask);
+
+            var response = await progressTask;
+            if (!request.IsCancellationRequested && !_disposed && response.IsSuccess)
+            {
+                _readingProgress = response.Data;
+            }
+
+            var completedResponse = await completedTask;
+            if (!request.IsCancellationRequested && !_disposed
+                && completedResponse.IsSuccess && completedResponse.Data is not null)
+            {
+                _completedChapterIds.UnionWith(
+                    completedResponse.Data.Select(chapter => chapter.ChapterId));
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _progressLoading = false;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+        _progressLoad?.Cancel();
+        _progressLoad?.Dispose();
+    }
+
+    // ── Chapters ─────────────────────────────────────────────────────────────
+
+    private const int _pageSize = 5;
+    private int _currentPage = 1;
+
+    private readonly List<ChapterSummaryResponse> _chapters = [];
+    private bool _chaptersLoading = true;
+    private bool _chaptersLoadingMore;
+    private string? _chaptersError;
+    private int _chaptersTotalCount;
+    private bool _hasMoreChapters => _chapters.Count < _chaptersTotalCount;
+    private ChapterSummaryResponse? _firstPublishedChapter;
+    private ChapterSummaryResponse? FirstPublishedChapter => _firstPublishedChapter;
+    private string? FirstChapterHref => FirstPublishedChapter is null
+        ? null
+        : $"/series/{Id}/chapters/{FirstPublishedChapter.Id}";
+    private string? ContinueReadingHref => _readingProgress is null
+        ? null
+        : $"/series/{Id}/chapters/{_readingProgress.ChapterId}";
+    private string ContinueReadingLabel => _readingProgress is null
+        ? T["Series.Detail.NoProgress"]
+        : T.Format("Series.Detail.ContinueLabel", _readingProgress.ChapterSortOrder, Math.Round(_readingProgress.ScrollPercentage));
+    private string LoginHref => $"/login?returnUrl={Uri.EscapeDataString($"/series/{Id}")}";
+
+    // Filter / sort state
+    private string? _searchQuery;
+    private bool _sortOldest = true;
+    private bool _filterOnlyNew;
+
+    private async Task ToggleSort()
+    {
+        _sortOldest = !_sortOldest;
+        await LoadChapters();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _searchQuery = value;
+        await LoadChapters();
+    }
+
+    private void ToggleFilter()
+    {
+        _filterOnlyNew = !_filterOnlyNew;
+    }
+
+    private IEnumerable<ChapterSummaryResponse> FilteredChapters =>
+        _filterOnlyNew ? _chapters.Where(IsNewChapter) : _chapters;
+
+    private static bool IsNewChapter(ChapterSummaryResponse ch) =>
+        ch.PublishedAt.HasValue &&
+        (DateTime.UtcNow - ch.PublishedAt.Value).TotalHours <= 72;
+
+    private string GetReadStatus(ChapterSummaryResponse chapter)
+    {
+        if (_readingProgress?.ChapterId == chapter.Id && !_readingProgress.IsCompleted)
+        {
+            return "current";
+        }
+
+        return _completedChapterIds.Contains(chapter.Id) ? "read" : "unread";
+    }
+
+    /// <summary>
+    /// Tải trang đầu tiên của danh sách chương từ Server (kèm search & sort).
+    /// </summary>
+    private async Task LoadChapters()
+    {
+        if (_disposed) return;
+        _chaptersLoading = true;
+        _chaptersError = null;
+        _currentPage = 1;
+        _chapters.Clear();
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: 1,
+                pageSize: _pageSize);
+
+            if (_disposed) return;
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapters.AddRange(response.Data.Items);
+                _chaptersTotalCount = response.Data.TotalCount;
+                if (_firstPublishedChapter is null && string.IsNullOrWhiteSpace(_searchQuery) && _sortOldest)
+                {
+                    _firstPublishedChapter = response.Data.Items
+                        .OrderBy(chapter => chapter.SortOrder)
+                        .FirstOrDefault();
+                }
+            }
+            else
+            {
+                _chaptersError = response.ErrorMessage ?? T["Chapter.LoadError"];
+            }
+        }
+        catch (Exception)
+        {
+            if (!_disposed)
+                _chaptersError = T["Api.ConnectionError"];
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _chaptersLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tải thêm trang kế tiếp từ Server, append vào danh sách hiện có.
+    /// </summary>
+    private async Task LoadMoreChapters()
+    {
+        if (_disposed || _chaptersLoadingMore || !_hasMoreChapters) return;
+        _chaptersLoadingMore = true;
+        StateHasChanged();
+
+        try
+        {
+            _currentPage++;
+            var response = await ChapterService.GetPublishedPageBySeriesAsync(
+                Id,
+                search: _searchQuery,
+                sortDescending: !_sortOldest,
+                page: _currentPage,
+                pageSize: _pageSize);
+
+            if (_disposed) return;
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapters.AddRange(response.Data.Items);
+                _chaptersTotalCount = response.Data.TotalCount;
+            }
+            else
+            {
+                // Rollback page nếu thất bại để không bị lệch
+                _currentPage--;
+            }
+        }
+        catch (Exception)
+        {
+            if (!_disposed) _currentPage--;
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _chaptersLoadingMore = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private SeriesRatingSummaryResponse? _ratingSummary;
+    private bool _showCommunity;
+    private int _commentCount;
+    private int _ratingDisplayValue => _ratingSummary is not null && _ratingSummary.AverageRating > 0
+        ? (int)Math.Round(_ratingSummary.AverageRating)
+        : 0;
+
+    private async Task LoadRatingAsync()
+    {
+        try
+        {
+            var summaryRes = await RatingService.GetSeriesRatingSummaryAsync(Id);
+            if (summaryRes.IsSuccess && summaryRes.Data is not null)
+            {
+                _ratingSummary = summaryRes.Data;
+            }
+
+            var commentsRes = await CommentService.GetBySeriesAsync(Id, 1, 1);
+            if (commentsRes.IsSuccess && commentsRes.Data is not null)
+            {
+                _commentCount = commentsRes.Data.TotalCount;
+            }
+        }
+        catch (Exception)
+        {
+        }
+    }
+}

@@ -1,0 +1,28 @@
+using System.ComponentModel.DataAnnotations;
+
+using System.Globalization;
+
+namespace JoyleeBook.Public.Models.Series;
+
+public class SeriesResponse
+{
+    public Guid Id { get; set; }
+    public Guid AuthorId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string CoverImageUrl { get; set; } = string.Empty;
+    public int Status { get; set; }
+    public bool IsPublish { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+
+    public string StatusLabel => Status switch
+    {
+        0 => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Completed"),
+        1 => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Ongoing"),
+        _ => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "Series.Status.Unknown")
+    };
+
+    public List<JoyleeBook.Public.Models.Genre.GenreResponse> Genres { get; set; } = new();
+}

@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất. Frontend hiện tại vẫn là một app `frontend/JoyleeBook.Web`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–2). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -185,4 +185,4 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`.
 5. **Chuẩn hóa đăng nhập theo mục 4:** `SessionStore`, `LoginCodeStore`, `/account/*`, `GatewayTokenHandler`, `[Authorize]`; bỏ cơ chế ticket.
 6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
-7. **Cập nhật tài liệu:** `AGENTS.md` (đường dẫn frontend, bỏ quy tắc health check bằng `api-client.js`), `Architecture.md`, `README.md`, `Design-System.md`.
+7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Design-System.md` theo cấu trúc hai app và `Web.Shared`.

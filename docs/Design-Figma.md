@@ -1,6 +1,6 @@
 # Joyleebook Design System — Figma
 
-> Phần thao tác Figma tách ra từ [Design-System.md](../frontend/JoyleeBook.Web/Design-System.md). Spec token/component nằm ở file đó; file này chỉ ghi cấu trúc file Figma và tiến độ dựng thư viện.
+> Phần thao tác Figma tách ra từ [Design-System.md](../frontend/JoyleeBook.Public/Design-System.md). Spec token/component nằm ở file đó; file này chỉ ghi cấu trúc file Figma và tiến độ dựng thư viện.
 
 Stitch AI: https://stitch.withgoogle.com/projects/18202587658350678725
 

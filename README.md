@@ -130,7 +130,7 @@ dotnet watch --project services/JoyleeBook.Community.Api run --launch-profile ht
 dotnet watch --project services/JoyleeBook.Notifications.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.UserService.Api run --launch-profile http
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
-dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
 ```
 
 Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE 5080. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
@@ -228,7 +228,7 @@ docker compose config --quiet
 Build thành công không chứng minh migrations đã apply hoặc HTTP/browser đã hoạt động. [Verification.md](docs/Verification.md) ghi từng lần kiểm chứng, không thay cho kiểm tra thay đổi mới.
 
 - [Kiến trúc hiện tại](docs/Architecture.md) · [Review/phần có thể bỏ](docs/Project-Review.md).
-- [Frontend](frontend/JoyleeBook.Web/README.md) · [Design System](frontend/JoyleeBook.Web/Design-System.md).
+- [Frontend](frontend/JoyleeBook.Public/README.md) · [Design System](frontend/JoyleeBook.Public/Design-System.md).
 - [Gateway](gateway/JoyleeBook.Gateway/README.md) · [SQL initialization và seed](infrastructure/sqlserver/README.md).
 - [Phát triển service](services/Guide.md) · [Series](services/Joyleebook.SeriesService.Api/Guide.md).
 - [Quy ước repository](AGENTS.md).

@@ -1,0 +1,73 @@
+using JoyleeBook.Public.Models.Common;
+using JoyleeBook.Public.Models.Series;
+using JoyleeBook.Public.Services.Common;
+using JoyleeBook.Public.Interfaces;
+
+namespace JoyleeBook.Public.Services;
+
+public class SeriesService : ISeriesService
+{
+    private readonly IApiClient _apiClient;
+
+    public SeriesService(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
+    public async Task<ApiResponse<List<SeriesResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<List<SeriesResponse>>("/api/series", cancellationToken);
+    }
+
+    public async Task<ApiResponse<List<SeriesResponse>>> GetAllManagedAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<List<SeriesResponse>>("/api/series", cancellationToken);
+    }
+
+    public async Task<ApiResponse<List<SeriesResponse>>> GetMySeriesAsync(
+        Guid authorId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<List<SeriesResponse>>(
+            $"/api/series/author/{authorId}",
+            cancellationToken);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> GetManagedByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> GetMySeriesDetailAsync(
+        Guid id,
+        Guid authorId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAuthorizedAsync<SeriesResponse>(
+            $"/api/series/{id}/author/{authorId}",
+            cancellationToken);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request)
+    {
+        return await _apiClient.PostAsync<SeriesResponse>("/api/series", request);
+    }
+
+    public async Task<ApiResponse<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request)
+    {
+        return await _apiClient.PutAsync<SeriesResponse>($"/api/series/{id}", request);
+    }
+
+    public async Task<ApiResponse<bool>> DeleteAsync(Guid id)
+    {
+        return await _apiClient.DeleteAsync($"/api/series/{id}");
+    }
+}
