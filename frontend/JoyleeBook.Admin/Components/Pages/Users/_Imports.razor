@@ -1,4 +1,4 @@
 @using JoyleeBook.Web.Shared.Models.User
 @layout AdminLayout
-@* Users/Genres thêm CanManageUsers; các attribute cộng dồn (AND) nên Censor chỉ vào được Reports. *@
 @attribute [Authorize(Policy = AuthorizationPolicies.CanModerate)]
+@attribute [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]

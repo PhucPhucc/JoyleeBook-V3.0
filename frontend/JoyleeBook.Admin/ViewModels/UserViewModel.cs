@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using JoyleeBook.Web.Shared.Models.Authentication;
 
-namespace JoyleeBook.Public.ViewModels;
+namespace JoyleeBook.Admin.ViewModels;
 
 public sealed class UserViewModel : IValidatableObject
 {

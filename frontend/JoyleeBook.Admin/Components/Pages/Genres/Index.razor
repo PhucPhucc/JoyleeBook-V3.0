@@ -1,7 +1,4 @@
-@page "/admin/genres"
-@attribute [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
-@layout AdminLayout
-@using JoyleeBook.Public.Components.Shared
+@page "/genres"
 @using JoyleeBook.Web.Shared.Models.Authentication
 @using JoyleeBook.Web.Shared.Models.Genre
 @implements IDisposable
@@ -172,29 +169,12 @@ else
         }
     }
 
-    protected override void OnInitialized()
-    {
-        AuthenticationService.SessionChanged += HandleSessionChanged;
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
         await AuthenticationService.InitializeAsync();
         if (_disposed) return;
-
-        if (!AuthenticationService.IsSignedIn || AuthenticationService.UserId is null)
-        {
-            await NavigateToLoginAsync();
-            return;
-        }
-
-        if (!AuthenticationService.CanManageUsers)
-        {
-            Navigation.NavigateTo("/series", replace: true);
-            return;
-        }
 
         await LoadGenresAsync();
     }
@@ -224,7 +204,7 @@ else
             }
             else if (response.StatusCode == 403)
             {
-                Navigation.NavigateTo("/series", replace: true);
+                Navigation.NavigateTo("/access-denied", replace: true);
             }
             else
             {
@@ -343,25 +323,13 @@ else
     private async Task NavigateToLoginAsync()
     {
         await AuthenticationService.ClearSessionAsync();
-        Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fgenres", replace: true);
+        Navigation.NavigateTo("/login?returnUrl=%2Fgenres", replace: true);
     }
 
-    private void HandleSessionChanged()
-    {
-        if (_disposed) return;
-        _ = InvokeAsync(async () =>
-        {
-            if (!AuthenticationService.IsSignedIn || !AuthenticationService.CanManageUsers)
-            {
-                await NavigateToLoginAsync();
-            }
-        });
-    }
 
     public void Dispose()
     {
         _disposed = true;
-        AuthenticationService.SessionChanged -= HandleSessionChanged;
         _load?.Cancel();
         _load?.Dispose();
     }

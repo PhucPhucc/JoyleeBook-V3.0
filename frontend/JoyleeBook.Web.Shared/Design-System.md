@@ -283,7 +283,7 @@ Breakpoint CSS sản phẩm 600/1024/1440 độc lập với breakpoint có sẵ
 | 5.6 Story Card | `Public/Components/Shared/Series/SeriesCard`, `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List/Compact, rating, bookmark |
 | 5.7 Chapter Row | `Public/Components/Shared/ChapterItem` | Partial | Author mode (drag handle, publish status) |
 | 5.8 Reader Toolbar | `Public/Components/Pages/Chapter/Read` | Partial | Settings bottom sheet, auto-hide mobile |
-| 5.9 Navigation | `Public/Components/Layout/Header`, `NavMenu`, `AdminLayout`, `AuthorStudioLayout` | Partial | Bottom navigation mobile |
+| 5.9 Navigation | `Public/Components/Layout/Header`, `NavMenu`, `AuthorStudioLayout`, `Admin/Components/Layout/AdminLayout` | Partial | Bottom navigation mobile |
 | 5.10 Feedback | `Web.Shared/Components/JoyleeFeedback`, `JoyleeDialog` | Partial | Toast pattern, report flow |
 | Stat Card (mở rộng) | `Web.Shared/Components/JoyleeStatCard` (Profile, Thống kê đọc) | Implemented | Thay tile `user-stat` ở Admin Users |
 

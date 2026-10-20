@@ -2,6 +2,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
+@inject IOptions<AppLinksOptions> Apps
 
 <MudLayout Class="admin-layout">
     <MudAppBar Elevation="0" Class="admin-appbar">
@@ -10,16 +11,16 @@
                        Color="Color.Inherit"
                        OnClick="ToggleDrawer"
                        aria-label="@T["Admin.OpenNavigation"]" />
-        <a class="admin-wordmark" href="@(AuthenticationService.CanManageUsers ? "/admin/users" : "/admin/reports")" aria-label="@T["Brand.AdminLabel"]">
+        <a class="admin-wordmark" href="/" aria-label="@T["Brand.AdminLabel"]">
             <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
             <span>Joyleebook</span>
             <small>@T["Brand.Admin"]</small>
         </a>
         <MudSpacer />
-        <a class="admin-public-link" href="/series">@T["Navigation.Reader"]</a>
+        <a class="admin-public-link" href="@Apps.Value.Public("/series")">@T["Navigation.Reader"]</a>
         <ThemePicker />
         <LanguagePicker />
-        <AccountMenu />
+        <AccountMenu ProfileHref="@Apps.Value.Public("/profile")" />
     </MudAppBar>
 
     <MudDrawer @bind-Open="_drawerOpen"
@@ -39,12 +40,12 @@
             <p>@T["Admin.PlatformManagement"]</p>
             @if (AuthenticationService.CanManageUsers)
             {
-                <MudNavLink Href="/admin/users"
+                <MudNavLink Href="/users"
                             Match="NavLinkMatch.Prefix"
                             Icon="@Icons.Material.Outlined.ManageAccounts">
                     @T["Admin.Users"]
                 </MudNavLink>
-                <MudNavLink Href="/admin/genres"
+                <MudNavLink Href="/genres"
                             Match="NavLinkMatch.Prefix"
                             Icon="@Icons.Material.Outlined.Category">
                     @T["Admin.Genres"]
@@ -56,7 +57,7 @@
             </div>
 
             <p>@T["Admin.Moderation"]</p>
-            <MudNavLink Href="/admin/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
+            <MudNavLink Href="/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
                 @T["Admin.ViolationReports"]
             </MudNavLink>
         </nav>

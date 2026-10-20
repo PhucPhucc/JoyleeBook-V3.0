@@ -1,4 +1,5 @@
 @implements IDisposable
+@using JoyleeBook.Web.Shared.Models.Authentication
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
@@ -19,10 +20,13 @@
             </div>
         </div>
         <MudDivider />
-        <MudMenuItem Href="/profile" Icon="@Icons.Material.Outlined.Person">
-            @T["Profile.Heading"]
-        </MudMenuItem>
-        <MudDivider />
+        @if (ProfileHref is not null)
+        {
+            <MudMenuItem Href="@ProfileHref" Icon="@Icons.Material.Outlined.Person">
+                @T["Profile.Heading"]
+            </MudMenuItem>
+            <MudDivider />
+        }
         <MudMenuItem OnClick="SignOutAsync"
                      Disabled="_signingOut"
                      Icon="@Icons.Material.Outlined.Logout">
@@ -33,6 +37,10 @@
 
 @code {
     private bool _signingOut;
+
+    /// <summary>Link hồ sơ; app quản trị trỏ sang app Public hoặc để null để ẩn.</summary>
+    [Parameter]
+    public string? ProfileHref { get; set; }
 
     private string RoleLabel => AuthenticationService.Role switch
     {

@@ -48,7 +48,8 @@ Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo d
 
 `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
 
-- FE: http://localhost:5080 — danh sách truyện (cũng ở `/series`).
+- FE Public: http://localhost:5080 — danh sách truyện (cũng ở `/series`).
+- FE Admin: http://localhost:5082 — quản lý người dùng, thể loại, báo cáo vi phạm (Admin, Censor).
 - Gateway: http://localhost:5081.
 - SQL từ host: `localhost,14333`; từ container: `sqlserver-db,1433`.
 - API không publish cổng ra host trong Compose gốc.
@@ -131,9 +132,10 @@ dotnet watch --project services/JoyleeBook.Notifications.Api run --launch-profil
 dotnet watch --project services/JoyleeBook.UserService.Api run --launch-profile http
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Admin run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE 5080. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
 
 Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Frontend nghiệp vụ dùng Gateway.
 
@@ -201,7 +203,7 @@ Các lệnh dưới đây phục vụ cập nhật/chuyển chế độ, không 
 
 - **Pull code mới nhưng Docker vẫn bản cũ:** `docker compose up --build` để rebuild full stack. `up` thông thường chỉ build image còn thiếu.
 - **Chuyển Docker đầy đủ sang local:** `docker compose down` rồi `docker compose up -d --build sqlserver`. Giữ nguyên tên project và volume; không thêm `-v`.
-- **Chuyển local sang Docker:** dừng các tiến trình dotnet đang giữ 5080/5081, rồi `docker compose up`.
+- **Chuyển local sang Docker:** dừng các tiến trình dotnet đang giữ 5080/5081/5082, rồi `docker compose up`.
 - **Dừng tạm:** `docker compose stop`; chạy lại với luồng đã chọn. Không xóa database hoặc volume để chữa lỗi.
 - **Khởi tạo từ cấu hình cũ tên engine `sqlserver`:** down không `-v` một lần rồi up cấu hình mới; giữ tên project để giữ volume.
 - **Thiếu connection string/JWT:** kiểm tra file local đúng project, thay hết placeholder; .env không tự truyền sang dotnet.
@@ -228,7 +230,7 @@ docker compose config --quiet
 Build thành công không chứng minh migrations đã apply hoặc HTTP/browser đã hoạt động. [Verification.md](docs/Verification.md) ghi từng lần kiểm chứng, không thay cho kiểm tra thay đổi mới.
 
 - [Kiến trúc hiện tại](docs/Architecture.md) · [Review/phần có thể bỏ](docs/Project-Review.md).
-- [Frontend](frontend/JoyleeBook.Public/README.md) · [Design System](frontend/JoyleeBook.Web.Shared/Design-System.md).
+- [Frontend Public](frontend/JoyleeBook.Public/README.md) · [Frontend Admin](frontend/JoyleeBook.Admin/README.md) · [Kiến trúc frontend](docs/Frontend-Architecture.md) · [Design System](frontend/JoyleeBook.Web.Shared/Design-System.md).
 - [Gateway](gateway/JoyleeBook.Gateway/README.md) · [SQL initialization và seed](infrastructure/sqlserver/README.md).
 - [Phát triển service](services/Guide.md) · [Series](services/Joyleebook.SeriesService.Api/Guide.md).
 - [Quy ước repository](AGENTS.md).

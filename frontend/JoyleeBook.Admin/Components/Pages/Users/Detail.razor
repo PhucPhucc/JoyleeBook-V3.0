@@ -1,5 +1,4 @@
-@page "/admin/users/{Id:guid}"
-@attribute [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+@page "/users/{Id:guid}"
 @implements IDisposable
 @inject IUserClient UserClient
 @inject IAuthenticationService AuthenticationService
@@ -13,7 +12,7 @@
         <h1>@T["Admin.User.DetailHeading"]</h1>
         <p>@T["Admin.User.DetailDescription"]</p>
     </div>
-    <JoyleeButton Href="/admin/users" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">
+    <JoyleeButton Href="/users" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">
         @T["Admin.User.BackToList"]
     </JoyleeButton>
 </header>
@@ -26,7 +25,7 @@ else if (_notFound)
 {
     <JoyleeFeedback Title="@T["Admin.User.NotFound"]"
                     Description="@T["Admin.User.NotFoundDescription"]">
-        <JoyleeButton Href="/admin/users" Variant="Variant.Outlined">@T["Admin.User.BackToList"]</JoyleeButton>
+        <JoyleeButton Href="/users" Variant="Variant.Outlined">@T["Admin.User.BackToList"]</JoyleeButton>
     </JoyleeFeedback>
 }
 else if (_error is not null)
@@ -87,7 +86,7 @@ else if (_user is not null)
             _ready = true;
         }
 
-        if (_ready && AuthenticationService.CanManageUsers && _loadedId != Id)
+        if (_ready && _loadedId != Id)
         {
             await LoadUserAsync();
         }
@@ -122,11 +121,11 @@ else if (_user is not null)
             else if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await AuthenticationService.ClearSessionAsync();
-                Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString($"/admin/users/{id}")}", replace: true);
+                Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString($"/users/{id}")}", replace: true);
             }
             else if (response.StatusCode == StatusCodes.Status403Forbidden)
             {
-                Navigation.NavigateTo("/series", replace: true);
+                Navigation.NavigateTo("/access-denied", replace: true);
             }
             else
             {

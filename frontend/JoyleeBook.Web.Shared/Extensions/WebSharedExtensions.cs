@@ -1,4 +1,5 @@
 using System.Globalization;
+using JoyleeBook.Web.Shared.Configuration;
 using JoyleeBook.Web.Shared.Http;
 using JoyleeBook.Web.Shared.Localization;
 using JoyleeBook.Web.Shared.Theme;
@@ -6,17 +7,19 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using MudBlazor.Services;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
-/// <summary>Đăng ký và endpoint mà mọi app frontend đều cần: MudBlazor, theme và đa ngôn ngữ.</summary>
+/// <summary>Đăng ký và endpoint mà mọi app frontend đều cần: MudBlazor, theme, đa ngôn ngữ và link giữa các app.</summary>
 public static class WebSharedExtensions
 {
     private static readonly CultureInfo[] SupportedCultures = [new("vi"), new("en")];
 
-    public static IServiceCollection AddJoyleeWebShared(this IServiceCollection services)
+    public static IServiceCollection AddJoyleeWebShared(this IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<AppLinksOptions>(configuration.GetSection(AppLinksOptions.SectionName));
         services.AddMudServices();
         services.AddScoped<ThemeState>();
         services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();

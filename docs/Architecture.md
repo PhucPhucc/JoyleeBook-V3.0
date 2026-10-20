@@ -12,7 +12,7 @@ Các ứng dụng không tham chiếu project của nhau. Giao tiếp xuyên ser
 
 ## 2. FE và Gateway
 
-FE nằm trong `frontend/JoyleeBook.Public`; phần dùng chung giữa các app frontend (DTO, đa ngôn ngữ, theme, component design system, CSS/JS) nằm trong Razor Class Library `frontend/JoyleeBook.Web.Shared`. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web.Shared/Design-System.md).
+FE gồm hai app Blazor tách theo đối tượng: `frontend/JoyleeBook.Public` (khách, Reader, Author, Author Studio) và `frontend/JoyleeBook.Admin` (Admin, Censor); phần dùng chung giữa hai app (DTO, đa ngôn ngữ, theme, component design system, CSS/JS) nằm trong Razor Class Library `frontend/JoyleeBook.Web.Shared`. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web.Shared/Design-System.md).
 
 `Gateway:BaseUrl` dành cho HttpClient trên Blazor server: Docker `http://gateway:8080`, local `http://localhost:5081`. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Kế hoạch tách frontend thành app Public/Admin ở [Frontend-Architecture](Frontend-Architecture.md).
 
@@ -75,7 +75,7 @@ Chuỗi startup: sqlserver-db healthy → `sql-init` chạy lại `init.sql` (id
 
 Full stack có các container chạy lâu dài (SQL, các API, Gateway, FE) và các job chạy một lần (`sql-init`, bảy migration jobs và coordinator). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
-Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Container ứng dụng nghe 8080; Compose không publish port API.
+Cổng local: FE Public 5080, FE Admin 5082, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Container ứng dụng nghe 8080; Compose không publish port API.
 
 `/health/live` độc lập SQL; readiness và health API trả 503 khi database không truy cập được, không lộ chi tiết lỗi. Kiểm tra kết nối thành công không xác nhận đủ bảng.
 
@@ -91,4 +91,4 @@ Cách chạy và thêm service nằm trong [README](../README.md#new-service); b
 
 Community sở hữu báo cáo; Series/Chapters vẫn sở hữu nội dung. Community không gọi API khác: frontend đọc Series/Chapter qua Gateway, kiểm tra nội dung còn công khai, rồi gửi `storyId`/`title`/`authorId` kèm lý do. Đây là dữ liệu client khai báo nên kiểm duyệt viên đối chiếu nội dung thật trước khi kết luận. `ContentReports` lưu StoryId tham chiếu Series.Id và snapshot tiêu đề/tác giả; không có FK hay truy vấn xuyên database. Unique index chặn báo cáo trùng cả khi request đồng thời. Danh sách không phụ thuộc service đích đang online.
 
-Frontend gửi report tại trang Series/Chapter và xem ba tab ở `/admin/reports` qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú); tên người dùng được frontend tra qua `GET /api/users/lookup`. Chưa có thao tác ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).
+Frontend gửi report tại trang Series/Chapter và xem ba tab ở trang `/reports` của app Admin qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú); tên người dùng được frontend tra qua `GET /api/users/lookup`. Chưa có thao tác ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).

@@ -1,0 +1,11 @@
+@page "/login"
+
+<PageTitle>@T["Auth.Login.Title"]</PageTitle>
+
+@* Tài khoản quản trị được cấp bằng username/mật khẩu nên không có đăng nhập Google hay đăng ký. *@
+<LoginPanel ReturnUrl="@ReturnUrl" DefaultReturnUrl="/" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+}

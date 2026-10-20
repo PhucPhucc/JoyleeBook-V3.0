@@ -7,7 +7,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 // MudBlazor, theme và đa ngôn ngữ dùng chung với các app frontend khác
-builder.Services.AddJoyleeWebShared();
+builder.Services.AddJoyleeWebShared(builder.Configuration);
 
 // Client gọi API qua Gateway và đăng nhập bằng cookie + phiên phía server
 builder.Services.AddJoyleeGateway(builder.Configuration);
@@ -60,7 +60,7 @@ app.MapCultureEndpoint(fallbackUrl: "/series");
 app.MapAccountEndpoints(loginPath: "/login");
 
 // Map các components của Blazor với App làm Root Component
-app.MapRazorComponents<JoyleeBook.Public.App>()
+app.MapRazorComponents<JoyleeBook.Public.Components.App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();

@@ -1,6 +1,6 @@
-# Kiến trúc Frontend (đề xuất)
+# Kiến trúc Frontend
 
-> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–5). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Đã triển khai theo mục 6. Khi đổi cấu trúc frontend, cập nhật cùng lúc `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -9,7 +9,7 @@ Tách frontend theo **đối tượng người dùng** thành 2 app Blazor, cùn
 | Project | Người dùng | Chức năng | Port |
 |---|---|---|---|
 | `JoyleeBook.Public` | Khách, Reader, Author | Đọc truyện, tài khoản, hồ sơ, bình luận, **Author Studio** | 5080 |
-| `JoyleeBook.Admin` | Admin, Censor | Quản lý user, thể loại, báo cáo vi phạm | 5082 |
+| `JoyleeBook.Admin` | Admin, Censor | Quản lý user (`/users`), thể loại (`/genres`), báo cáo vi phạm (`/reports`) | 5082 |
 | `JoyleeBook.Web.Shared` | — | Razor Class Library dùng chung cho hai app | — |
 
 Studio ở lại Public vì Reader lên Author ngay trong app; tách ra thì phải đăng nhập lại.
@@ -22,7 +22,7 @@ Trình duyệt ──▶ Public / Admin (Blazor Server) ──▶ Gateway ──
 Quy tắc:
 
 - Chỉ server Blazor gọi Gateway. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Vì vậy bỏ `api-client.js` và health check từ trình duyệt; Gateway không cần CORS cho frontend nữa.
-- Hai app chỉ tham chiếu `Shared`, không tham chiếu nhau, không tham chiếu project API.
+- Hai app chỉ tham chiếu `Shared`, không tham chiếu nhau, không tham chiếu project API. Link qua lại giữa hai app dùng URL tuyệt đối từ cấu hình `Apps:PublicUrl`/`Apps:AdminUrl` (`AppLinksOptions`).
 - Frontend không có database. Phiên đăng nhập giữ trong bộ nhớ của từng app (xem mục 4).
 
 ## 2. Cấu trúc thư mục
@@ -30,41 +30,41 @@ Quy tắc:
 ```
 frontend/
 ├── JoyleeBook.Web.Shared/        # Razor Class Library (Microsoft.NET.Sdk.Razor)
+│   ├── Auth/                     # SessionStore, LoginCodeStore, AccountEndpoints, policy, AuthenticationService
 │   ├── Clients/                  # Gọi API qua Gateway
 │   │   └── Interfaces/
-│   ├── Http/                     # ApiClient, GatewayTokenHandler
-│   ├── Auth/                     # Phiên đăng nhập, endpoint /account/*, policy
-│   ├── Configuration/            # Class cấu hình
-│   ├── Extensions/               # AddJoyleeWebShared(), MapCultureEndpoint()
-│   ├── Models/                   # DTO request/response
+│   ├── Components/               # Joylee*, LoginPanel, AccountMenu, AuthRedirect, ThemePicker, LanguagePicker
+│   ├── Configuration/            # GatewayOptions, AppLinksOptions
+│   ├── Extensions/               # AddJoyleeWebShared/Gateway/Authentication/Clients, MapCultureEndpoint
+│   ├── Http/                     # IApiClient, ApiClient, LocalUrl
 │   ├── Localization/             # Đa ngôn ngữ
+│   ├── Models/                   # DTO request/response
 │   ├── Resources/                # translations.json (embedded resource)
 │   ├── Theme/                    # Theme MudBlazor, ThemeState
-│   ├── Components/               # UI dùng chung
-│   └── wwwroot/                  # CSS/JS dùng chung
+│   ├── wwwroot/                  # tokens/base/layout/mud-overrides/auth.css, theme/time-zone/google-sign-in.js
+│   └── Design-System.md
 │
 ├── JoyleeBook.Public/            # App Reader + Studio
 │   ├── Program.cs
 │   ├── Components/
 │   │   ├── App.razor, Routes.razor
-│   │   ├── Layout/               # MainLayout, ReaderLayout, StudioLayout
-│   │   └── Pages/                # Account, Series, Chapters, Me, Studio
-│   ├── Services/                 # Logic UI
+│   │   ├── Layout/               # MainLayout, ReaderLayout, AuthorStudioLayout, Header, NavMenu…
+│   │   ├── Pages/                # Account, Series, Chapter, User, Studio, AccessDenied, Error
+│   │   └── Shared/               # Component chỉ app này dùng (SeriesCard, CommentSection…)
 │   ├── ViewModels/               # Model cho form
-│   └── wwwroot/
+│   └── wwwroot/                  # site.css, reader-progress.js
 │
 └── JoyleeBook.Admin/             # App quản trị
     ├── Program.cs
     ├── Components/
     │   ├── App.razor, Routes.razor
-    │   ├── Layout/               # AdminLayout
-    │   └── Pages/                # Account, Users, Genres, Reports, AccessDenied
-    ├── Services/
+    │   ├── Layout/               # AdminLayout, BlankLayout (login, access denied, lỗi)
+    │   └── Pages/                # Home (/), Account, Users, Genres, Reports, AccessDenied, Error
     ├── ViewModels/
     └── wwwroot/
 ```
 
-Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đổi đưa vào `Components/`.
+Thư mục `Services/` (logic UI không gọi HTTP) tạo khi app cần; hiện chưa app nào có.
 
 ## 3. Mỗi thư mục dùng để làm gì
 
@@ -73,15 +73,15 @@ Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đ�
 | Thư mục | Chức năng | Ví dụ |
 |---|---|---|
 | `Clients/` | Mỗi class gọi một API qua Gateway, trả `ApiResponse<T>`. Page gọi client, không tự viết URL. Interface đặt ở `Clients/Interfaces`. | `SeriesClient`, `ChapterClient`, `UserClient` |
-| `Http/` | Gửi HTTP, xử lý lỗi, tự gắn Bearer token và refresh khi sắp hết hạn. | `ApiClient`, `GatewayTokenHandler` |
-| `Auth/` | Lưu phiên phía server, endpoint đăng nhập/đăng xuất, cho Blazor biết ai đang đăng nhập và có role gì. | `SessionStore`, `LoginCodeStore`, `AccountEndpoints`, `JoyleeAuthenticationStateProvider`, `AccountSessionMonitor`, `AuthorizationPolicies` |
-| `Configuration/` | Class đọc cấu hình từ `appsettings`. | `GatewayOptions`, `AuthOptions` |
-| `Extensions/` | Đăng ký service và endpoint dùng chung, gọi từ `Program.cs` của từng app. | `AddJoyleeWebShared()`, `MapCultureEndpoint()` |
+| `Http/` | Gửi HTTP, xử lý lỗi, tự gắn Bearer token và refresh khi sắp hết hạn. | `ApiClient`, `LocalUrl` |
+| `Auth/` | Lưu phiên phía server, endpoint hoàn tất đăng nhập, cho Blazor biết ai đang đăng nhập và có role gì. | `SessionStore`, `LoginCodeStore`, `AccountEndpoints`, `JoyleeAuthenticationStateProvider`, `UserSession`, `AuthenticationService`, `AccountSessionMonitor`, `AuthorizationPolicies` |
+| `Configuration/` | Class đọc cấu hình từ `appsettings`. | `GatewayOptions` (`Gateway`), `AppLinksOptions` (`Apps`) |
+| `Extensions/` | Đăng ký service và endpoint dùng chung, gọi từ `Program.cs` của từng app. | `AddJoyleeWebShared()`, `AddJoyleeGateway()`, `AddJoyleeAuthentication()`, `MapCultureEndpoint()`, `MapAccountEndpoints()` |
 | `Models/` | DTO khớp contract của API. Chỉ chứa dữ liệu, không chứa logic. | `SeriesResponse`, `CreateSeriesRequest` |
 | `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. `translations.json` là embedded resource. | `IAppLocalizer`, `translations.json` |
 | `Theme/` | Theme MudBlazor, palette và trạng thái sáng/tối. Token `--jl-*` ở `wwwroot/css/tokens.css`. | `JoyleeTheme`, `ThemeState` |
-| `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `ThemePicker`, `LanguagePicker`; `AccountMenu` sau bước 5 |
-| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/base.css`, `js/theme.js`, `js/time-zone.js` |
+| `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `LoginPanel`, `AccountMenu`, `AuthRedirect`, `ThemePicker`, `LanguagePicker` |
+| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/layout.css`, `css/auth.css`, `js/theme.js`, `js/google-sign-in.js` |
 
 ### Trong mỗi app (`Public`, `Admin`)
 
@@ -90,10 +90,10 @@ Hiện `App.razor` và `Routes.razor` nằm ở gốc project; khi chuyển đ�
 | `Program.cs` | Đăng ký service và cấu hình app. Không chứa logic. | |
 | `Components/App.razor` | Khung HTML, nạp CSS/JS. | |
 | `Components/Routes.razor` | Định tuyến, chặn trang cần đăng nhập, đặt provider MudBlazor **một lần**. | `AuthorizeRouteView` |
-| `Components/Layout/` | Khung trang: header, menu, footer. **Không kiểm tra quyền.** | `MainLayout`, `AdminLayout` |
+| `Components/Layout/` | Khung trang: header, menu, footer. **Không kiểm tra quyền.** | `MainLayout`, `AdminLayout`, `BlankLayout` |
 | `Components/Pages/` | Các trang, chia theo tính năng. Trang gọi client và ghép component. | `Series/Detail.razor` |
 | `Services/` | Logic phía giao diện, không gọi HTTP trực tiếp. | `ReaderProgressService` |
-| `ViewModels/` | Model cho form, kèm validate. | `LoginViewModel`, `EditProfileViewModel` |
+| `ViewModels/` | Model cho form, kèm validate. | `ProfileViewModel`, `UserViewModel` |
 | `wwwroot/` | CSS/JS riêng của app. | `reader-progress.js` |
 
 ## 4. Đăng nhập và phân quyền
@@ -164,7 +164,7 @@ Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm t
 
 - Cookie không phân biệt port, nên mỗi app dùng **tên cookie auth riêng**: `JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`. Cookie ngôn ngữ `.AspNetCore.Culture` dùng chung là chấp nhận được.
 - Cookie auth: `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS (qua `X-Forwarded-Proto` sau reverse proxy), hết hạn cùng refresh token lúc đăng nhập (phiên tối đa 7 ngày), không sliding.
-- Nếu Admin đăng nhập bằng Google, thêm `http://localhost:5082` (và domain thật) vào **Authorized JavaScript origins** của Google Client ID.
+- App Admin đăng nhập bằng username/mật khẩu, không có Google và đăng ký, nên không cần thêm origin `5082` vào Google Client ID. Muốn bật Google cho Admin thì truyền `GoogleClientId` cho `LoginPanel` và thêm origin vào **Authorized JavaScript origins**.
 
 ### 4.6. Giới hạn đã chấp nhận
 
@@ -193,5 +193,5 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 5. **Chuẩn hóa đăng nhập theo mục 4**, chia hai phần:
    - 5a: `SessionStore`, `LoginCodeStore`, `/account/complete`, `JoyleeAuthenticationStateProvider`, `UserSession`, `ApiClient`/`AuthenticationService`/`AccountSessionMonitor` chuyển sang `Shared`; bỏ cơ chế ticket.
    - 5b: `[Authorize]` + `AuthorizeRouteView` + policy + trang `AccessDenied`; bỏ kiểm tra quyền trong `AdminLayout`, `AuthorStudioLayout` và trang Studio. Kiểm tra role còn sót trong các trang Admin được dọn khi chuyển sang app Admin ở bước 6.
-6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
-7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Design-System.md` theo cấu trúc hai app và `Web.Shared`.
+6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang (route bỏ tiền tố `/admin`: `/users`, `/genres`, `/reports`), dọn kiểm tra role còn sót, thêm `/` chuyển hướng theo role, `BlankLayout`, `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker `admin` port 5082, thêm vào `JoyleeBook.sln`. Form đăng nhập thành `LoginPanel`, `AccountMenu` và CSS auth/layout chuyển sang `Shared`; link chéo giữa hai app qua `Apps:*`.
+7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Deploy.md` (tên miền `admin.<domain>`, Caddy, `Apps__*`), README của từng app, `Design-System.md`.

@@ -1,5 +1,4 @@
-@page "/admin/users"
-@attribute [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]
+@page "/users"
 @implements IDisposable
 @inject IUserClient UserClient
 @inject IAuthenticationService AuthenticationService
@@ -144,7 +143,7 @@ else
                 <MudTd DataLabel="@T["Admin.User.Actions"]" Class="user-actions">
                     <JoyleeIconButton Label="@T.Format("Admin.User.View", user.Username)"
                                       Icon="@Icons.Material.Outlined.Visibility"
-                                      OnClick="@(_ => Navigation.NavigateTo($"/admin/users/{user.Id}"))" />
+                                      OnClick="@(_ => Navigation.NavigateTo($"/users/{user.Id}"))" />
                     <JoyleeIconButton Label="@T.Format("Admin.User.Edit", user.Username)"
                                       Icon="@Icons.Material.Outlined.Edit"
                                       Disabled="@IsBusy(user.Id)"
@@ -192,10 +191,7 @@ else
         if (!firstRender) return;
 
         await AuthenticationService.InitializeAsync();
-        if (AuthenticationService.CanManageUsers)
-        {
-            await LoadOverviewAsync();
-        }
+        await LoadOverviewAsync();
     }
 
     private async Task LoadOverviewAsync()
@@ -223,7 +219,7 @@ else
             }
             else if (response.StatusCode == StatusCodes.Status403Forbidden)
             {
-                Navigation.NavigateTo("/series", replace: true);
+                Navigation.NavigateTo("/access-denied", replace: true);
             }
             else
             {
@@ -452,7 +448,7 @@ else
     private async Task NavigateToLoginAsync()
     {
         await AuthenticationService.ClearSessionAsync();
-        Navigation.NavigateTo("/login?returnUrl=%2Fadmin%2Fusers", replace: true);
+        Navigation.NavigateTo("/login?returnUrl=%2Fusers", replace: true);
     }
     private static string Initial(string username) => string.IsNullOrWhiteSpace(username) ? "?" : username[..1].ToUpperInvariant();
 

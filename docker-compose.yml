@@ -295,6 +295,21 @@ services:
     depends_on:
       gateway:
         condition: service_started
+  admin:
+    build:
+      context: .
+      dockerfile: frontend/JoyleeBook.Admin/Dockerfile
+    ports:
+      - "127.0.0.1:5082:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Gateway__BaseUrl: http://gateway:8080
+    volumes:
+      - admin-data-protection:/home/app/.aspnet/DataProtection-Keys
+    depends_on:
+      gateway:
+        condition: service_started
 volumes:
   sql-data:
   frontend-data-protection:
+  admin-data-protection:

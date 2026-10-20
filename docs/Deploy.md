@@ -2,12 +2,13 @@
 
 ```
 Trình duyệt ──HTTPS──> Caddy (port 80/443 trên VM)
-                         ├─ <domain>      → 127.0.0.1:5080 (frontend - Blazor Server)
-                         └─ api.<domain>  → 127.0.0.1:5081 (gateway - YARP)
+                         ├─ <domain>        → 127.0.0.1:5080 (frontend - Blazor Server, app Public)
+                         ├─ admin.<domain>  → 127.0.0.1:5082 (admin - Blazor Server, app Admin)
+                         └─ api.<domain>    → 127.0.0.1:5081 (gateway - YARP)
                                                   └─> các API ─> SQL Server (container)
 ```
 
-Chỉ Caddy mở ra Internet. Frontend, gateway và SQL Server chỉ bind `127.0.0.1`; các API không publish port, chỉ nằm trong mạng Docker.
+Chỉ Caddy mở ra Internet. Frontend, admin, gateway và SQL Server chỉ bind `127.0.0.1`; các API không publish port, chỉ nằm trong mạng Docker.
 
 ---
 
@@ -62,18 +63,19 @@ Không dùng ký tự `$` trong giá trị `.env` vì Compose hiểu đó là bi
 2. Tạo subdomain, ví dụ `joyleebook` → `joyleebook.duckdns.org`.
 3. Nhập IP tĩnh của VM vào **current ip** → **update ip**.
 
-DuckDNS tự trỏ các tên con (ví dụ `api.joyleebook.duckdns.org`) về cùng IP. IP của VM là IP tĩnh nên không cần script tự cập nhật.
+DuckDNS tự trỏ các tên con (ví dụ `api.joyleebook.duckdns.org`, `admin.joyleebook.duckdns.org`) về cùng IP. IP của VM là IP tĩnh nên không cần script tự cập nhật.
 
-Nếu dùng tên miền riêng, tạo 2 bản ghi **A**: `@` và `api`, cùng trỏ về IP của VM.
+Nếu dùng tên miền riêng, tạo 3 bản ghi **A**: `@`, `api` và `admin`, cùng trỏ về IP của VM.
 
 ```sh
 DOMAIN=joyleebook.duckdns.org
 WEB=$DOMAIN
 API=api.$DOMAIN
-getent hosts $WEB $API
+ADMIN=admin.$DOMAIN
+getent hosts $WEB $API $ADMIN
 ```
 
-Đặt biến cho các bước sau và kiểm tra DNS: cả hai dòng phải ra IP của VM. Biến shell mất khi thoát SSH, cần đặt lại nếu đăng nhập lại.
+Đặt biến cho các bước sau và kiểm tra DNS: cả ba dòng phải ra IP của VM. Biến shell mất khi thoát SSH, cần đặt lại nếu đăng nhập lại.
 
 Chưa có tên miền thì có thể dùng tạm sslip.io (`203.0.113.10` → `203-0-113-10.sslip.io`):
 
@@ -81,6 +83,7 @@ Chưa có tên miền thì có thể dùng tạm sslip.io (`203.0.113.10` → `2
 IP=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)
 WEB=${IP//./-}.sslip.io
 API=api.${IP//./-}.sslip.io
+ADMIN=admin.${IP//./-}.sslip.io
 ```
 
 Lệnh `curl` lấy IP public của VM từ metadata server của GCP.
@@ -110,7 +113,15 @@ services:
     environment:
       <<: *dotnet-env
       Frontend__Origin: https://$WEB
-  frontend:       { environment: *dotnet-env, restart: unless-stopped }
+  frontend:
+    restart: unless-stopped
+    environment: &frontend-env
+      <<: *dotnet-env
+      Apps__PublicUrl: https://$WEB
+      Apps__AdminUrl: https://$ADMIN
+  admin:
+    restart: unless-stopped
+    environment: *frontend-env
 EOF
 docker compose config --quiet && echo "Cấu hình OK"
 ```
@@ -120,7 +131,8 @@ docker compose config --quiet && echo "Cấu hình OK"
 | `DOTNET_gcServer: "0"` | Dùng Workstation GC thay cho Server GC, giảm đáng kể RAM mỗi container .NET. |
 | `restart: unless-stopped` | Container tự khởi động lại khi crash hoặc khi VM reboot. |
 
-Chỉ chạy **một** container `frontend`. Cookie đăng nhập (`JoyleeBook.Public.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
+Chỉ chạy **một** container `frontend` và **một** container `admin`. Cookie đăng nhập (`JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
+| `Apps__PublicUrl`, `Apps__AdminUrl` | URL công khai của app Public và Admin, dùng cho link qua lại giữa hai app (menu Quản trị, link hồ sơ, link nội dung bị báo cáo). |
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
 
@@ -176,6 +188,9 @@ $WEB {
 $API {
     reverse_proxy 127.0.0.1:5081
 }
+$ADMIN {
+    reverse_proxy 127.0.0.1:5082
+}
 EOF
 sudo systemctl reload caddy
 ```
@@ -183,7 +198,7 @@ sudo systemctl reload caddy
 Caddy:
 
 - tự xin và gia hạn chứng chỉ HTTPS miễn phí từ Let's Encrypt cho từng tên miền trong `Caddyfile`;
-- chuyển request tới đúng container theo tên miền: web → frontend (5080), api → gateway (5081);
+- chuyển request tới đúng container theo tên miền: web → frontend (5080), admin → admin (5082), api → gateway (5081);
 - hỗ trợ sẵn WebSocket, cần thiết cho Blazor Server.
 
 `systemctl reload` đọc lại cấu hình mà không ngắt kết nối đang mở. Lần đầu xin chứng chỉ có thể mất 10–30 giây.
@@ -195,6 +210,7 @@ Caddy:
 ```sh
 curl -s https://$API/health/live
 curl -s https://$WEB/health/live
+curl -s https://$ADMIN/health/live
 curl -sI https://$WEB | head -1
 ```
 
