@@ -1,4 +1,6 @@
 using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Requests;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 
 namespace JoyleeBook.Authentication.Api.Services.Interfaces;
 
@@ -24,6 +26,9 @@ public interface IUserManagementService
     Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken);
     Task<SystemUserStatisticsResponse> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken);
     Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<UserSummaryResponse>> GetSummariesAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> CreateAsync(CreateUserRequest request, CancellationToken cancellationToken);
     Task<UserManagementResult<UserResponse>> UpdateAsync(
         Guid id,

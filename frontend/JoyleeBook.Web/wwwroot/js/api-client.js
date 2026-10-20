@@ -13,7 +13,8 @@ const services = [
     { name: "Chapters", path: "chapters" },
     { name: "Library", path: "library" },
     { name: "Community", path: "comments" },
-    { name: "Notification", path: "notifications" }
+    { name: "Notification", path: "notifications" },
+    { name: "User", path: "profiles" }
 ];
 
 async function refresh() {

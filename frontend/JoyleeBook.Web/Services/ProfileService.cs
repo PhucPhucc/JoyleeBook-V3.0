@@ -9,12 +9,15 @@ namespace JoyleeBook.Web.Services;
 public sealed class ProfileService(IApiClient apiClient) : IProfileService
 {
     public Task<ApiResponse<ProfileResponse>> GetAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<ProfileResponse>("/api/auth/me", cancellationToken);
+        apiClient.GetAuthorizedAsync<ProfileResponse>("/api/profiles/me", cancellationToken);
 
     public Task<ApiResponse<ProfileResponse>> UpdateAsync(
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutAsync<ProfileResponse>("/api/auth/me", request, cancellationToken);
+        apiClient.PutAsync<ProfileResponse>("/api/profiles/me", request, cancellationToken);
+
+    public Task<ApiResponse<AccountResponse>> GetAccountAsync(CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<AccountResponse>("/api/auth/me/account", cancellationToken);
 
     public Task<ApiResponse<bool>> ChangePasswordAsync(
         ChangePasswordRequest request,

@@ -1,6 +1,6 @@
 using Microsoft.OData.Edm;
 using Microsoft.OData.ModelBuilder;
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 
 namespace JoyleeBook.Authentication.Api.OData;
 

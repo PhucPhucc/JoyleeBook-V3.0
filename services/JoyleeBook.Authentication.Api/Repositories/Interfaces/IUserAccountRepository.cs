@@ -14,6 +14,10 @@ public interface IUserAccountRepository
 
     Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<UserAccount>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken);
+
     Task<UserAccount?> FindByNormalizedUsernameAsync(
         string normalizedUsername,
         CancellationToken cancellationToken);

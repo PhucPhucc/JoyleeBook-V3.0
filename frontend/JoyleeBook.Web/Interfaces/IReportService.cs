@@ -12,4 +12,6 @@ public interface IReportService
         string? status, int page, CancellationToken cancellationToken = default);
     Task<ApiResponse<PagedResponse<CommentReportResponse>>> GetCommentsAsync(string? status, int page,
         CancellationToken cancellationToken = default);
+    Task<ApiResponse<ContentReportResponse>> HandleContentAsync(Guid reportId, UpdateContentReportStatusRequest request,
+        CancellationToken cancellationToken = default);
 }

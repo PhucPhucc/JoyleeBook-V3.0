@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using JoyleeBook.Authentication.Api.Data;
+using JoyleeBook.Authentication.Api.Data.Seeders;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.HealthChecks;
 using JoyleeBook.Authentication.Api.Hubs;

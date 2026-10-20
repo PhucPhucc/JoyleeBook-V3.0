@@ -31,17 +31,6 @@ builder.Services.AddOptions<GatewayTrustOptions>()
     .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
         "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.")
     .ValidateOnStart();
-builder.Services.AddHttpClient("report-series", client =>
-{
-    client.BaseAddress = new Uri(builder.Configuration["Services:Series:BaseUrl"] ?? "http://localhost:5107/");
-    client.Timeout = TimeSpan.FromSeconds(3);
-});
-builder.Services.AddHttpClient("report-chapters", client =>
-{
-    client.BaseAddress = new Uri(builder.Configuration["Services:Chapters:BaseUrl"] ?? "http://localhost:5103/");
-    client.Timeout = TimeSpan.FromSeconds(3);
-});
-builder.Services.AddScoped<IReportTargetClient, ReportTargetClient>();
 builder.Services.AddScoped<IContentReportRepository, ContentReportRepository>();
 builder.Services.AddScoped<IContentReportService, ContentReportService>();
 

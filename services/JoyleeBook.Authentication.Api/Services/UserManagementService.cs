@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Requests;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Hubs;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -54,6 +56,16 @@ public sealed class UserManagementService(
         var account = await userAccounts.FindByIdAsync(id, cancellationToken);
         return account is null ? null : ToResponse(account);
     }
+
+    // Id không tồn tại (ví dụ tài khoản đã xóa) bị bỏ qua; client tự hiển thị giá trị dự phòng.
+    public async Task<IReadOnlyList<UserSummaryResponse>> GetSummariesAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
+        ids.Count == 0
+            ? []
+            : (await userAccounts.GetByIdsAsync(ids, cancellationToken))
+                .Select(account => new UserSummaryResponse(account.Id, account.Username))
+                .ToList();
 
     public async Task<UserManagementResult<UserResponse>> CreateAsync(
         CreateUserRequest request,

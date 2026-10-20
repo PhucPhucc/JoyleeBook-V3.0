@@ -2,7 +2,7 @@
 
 ## 1. Bắt đầu từ service đang có
 
-Sáu API là Authentication, Series, Chapters, Library, Community và Notification. Series nằm tại `services/Joyleebook.SeriesService.Api`, assembly/project là `JoyleeBook.SeriesService.Api`; không tạo lại project khác chỉ vì khác chữ hoa/thường.
+Các API có database là Authentication, Series, Chapters, Library, Community, Notification và User (xem/sửa hồ sơ cá nhân). Series nằm tại `services/Joyleebook.SeriesService.Api`, assembly/project là `JoyleeBook.SeriesService.Api`; không tạo lại project khác chỉ vì khác chữ hoa/thường.
 
 Đọc [README](../README.md#local), chuẩn bị SQL bằng `docker compose up -d --build sqlserver`, cấu hình file local rồi chạy project bằng dotnet/IDE. Chạy lại lệnh này sau khi nhận migrations mới; không sinh InitialCreate nếu service đã có migration.
 
@@ -72,12 +72,12 @@ Dockerfile lấy solution root làm build context, restore local EF tool, publis
 
 Trong Compose, nối các dependency sau vào cấu hình hiện có:
 
-- Migration job → sqlserver-db với service_healthy.
+- Migration job → sql-init với service_completed_successfully (sql-init chờ sqlserver-db healthy).
 - Coordinator sqlserver → migration job với service_completed_successfully.
 - API → coordinator sqlserver với service_completed_successfully.
 - Gateway → API, đồng thời cấu hình destination Docker và route/policy.
 
-Không để migration job chờ sqlserver coordinator vì sẽ tạo vòng phụ thuộc. Seed Development chạy sau bundle thành công, giữ dữ liệu đã sửa và chỉ truy cập database sở hữu. Sửa init.sql trong lúc SQL đang chạy cần initialization lại như phần bảo trì README; bind mount thay đổi không tự chạy script.
+Không để migration job chờ sqlserver coordinator vì sẽ tạo vòng phụ thuộc. Seed Development chạy sau bundle thành công, giữ dữ liệu đã sửa và chỉ truy cập database sở hữu. `sql-init` chạy lại init.sql ở mọi lần `up`, nên database/login mới đến được volume đang có trước khi migration chạy.
 
 Health live độc lập SQL; ready/service health trả 503 khi mất database. Swagger chỉ Development, API không publish port ra host trong full Docker. Khai báo local profile/cổng không trùng và file cấu hình mẫu không có secrets.
 

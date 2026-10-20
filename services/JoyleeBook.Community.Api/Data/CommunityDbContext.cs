@@ -23,6 +23,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             entity.Property(r => r.Reason).IsRequired().HasMaxLength(500);
             // Không giới hạn theo UI: tiêu đề thuộc service sở hữu, snapshot giữ nguyên.
             entity.Property(r => r.TargetTitleSnapshot).IsRequired();
+            entity.Property(r => r.ModeratorNote).HasMaxLength(500);
             entity.HasIndex(r => new { r.TargetType, r.TargetId, r.ReporterUserId }).IsUnique();
             entity.HasIndex(r => new { r.TargetType, r.Status, r.CreatedAt, r.Id });
             entity.HasIndex(r => new { r.Status, r.CreatedAt, r.Id });

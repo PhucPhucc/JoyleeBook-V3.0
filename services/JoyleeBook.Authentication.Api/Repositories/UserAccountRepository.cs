@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
-using JoyleeBook.Authentication.Api.Authorization;
+using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.Data;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
@@ -50,6 +50,14 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
 
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
         database.UserAccounts.SingleOrDefaultAsync(account => account.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<UserAccount>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
+        await database.UserAccounts
+            .AsNoTracking()
+            .Where(account => ids.Contains(account.Id))
+            .ToListAsync(cancellationToken);
 
     public Task<UserAccount?> FindByNormalizedUsernameAsync(
         string normalizedUsername,

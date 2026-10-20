@@ -1,0 +1,380 @@
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject INotificationService NotificationService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Models.Notification
+
+@if (AuthenticationService.IsSignedIn)
+{
+    <div class="notification-menu">
+        <MudTooltip Text="@T["Navigation.Notifications"]" Disabled="_open">
+            <MudBadge Dot="true" Color="Color.Error" Overlap="true" Bordered="true" Visible="HasUnread">
+                <MudIconButton @ref="_trigger"
+                               Icon="@(_open ? Icons.Material.Filled.Notifications : Icons.Material.Outlined.Notifications)"
+                               Color="Color.Inherit"
+                               Class="jl-icon-button"
+                               OnClick="ToggleAsync"
+                               aria-label="@(HasUnread ? T["Notifications.OpenWithUnread"] : T["Navigation.Notifications"])"
+                               aria-haspopup="dialog"
+                               aria-expanded="@(_open ? "true" : "false")"
+                               aria-controls="@PanelId" />
+            </MudBadge>
+        </MudTooltip>
+
+        <MudPopover Open="_open"
+                    AnchorOrigin="Origin.BottomRight"
+                    TransformOrigin="Origin.TopRight"
+                    Paper="true"
+                    Elevation="8">
+            <section id="@PanelId"
+                     class="notification-panel"
+                     role="dialog"
+                     aria-labelledby="@($"{PanelId}-title")"
+                     @onkeydown="HandleKeyDownAsync">
+                <header class="notification-panel__header">
+                    <h2 id="@($"{PanelId}-title")">@T["Notifications.Heading"]</h2>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                                   Size="Size.Small"
+                                   OnClick="CloseAsync"
+                                   aria-label="@T["Common.Close"]" />
+                </header>
+
+                @* Thông báo cho trình đọc màn hình khi nút đánh dấu biến mất sau thao tác. *@
+                <p class="notification-panel__live" role="status" aria-live="polite">@_announcement</p>
+
+                <div class="notification-panel__body">
+                    @if (_loading && _items.Count == 0)
+                    {
+                        <ul class="notification-list" aria-label="@T["Notifications.Loading"]" aria-busy="true">
+                            @for (var i = 0; i < 3; i++)
+                            {
+                                <li class="notification-item" aria-hidden="true">
+                                    <MudSkeleton SkeletonType="SkeletonType.Circle" Width="32px" Height="32px" />
+                                    <div class="notification-item__body">
+                                        <MudSkeleton Width="45%" Height="16px" />
+                                        <MudSkeleton Width="85%" Height="20px" />
+                                        <MudSkeleton Width="70%" Height="16px" />
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else if (_error is not null && _items.Count == 0)
+                    {
+                        <div class="notification-panel__state" role="alert">
+                            <p>@_error</p>
+                            <JoyleeButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ReloadAsync">
+                                @T["Common.Retry"]
+                            </JoyleeButton>
+                        </div>
+                    }
+                    else if (_items.Count == 0)
+                    {
+                        <div class="notification-panel__state">
+                            <MudIcon Icon="@Icons.Material.Outlined.NotificationsNone" aria-hidden="true" />
+                            <p><strong>@T["Notifications.EmptyTitle"]</strong></p>
+                            <p>@T["Notifications.EmptyDescription"]</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <ul class="notification-list" aria-label="@T["Notifications.ListLabel"]">
+                            @foreach (var item in _items)
+                            {
+                                <li class="notification-item @(item.IsSeen ? null : "notification-item--unread")" @key="item.Id">
+                                    <span class="notification-item__icon" aria-hidden="true">
+                                        <MudIcon Icon="@TypeIcon(item.Type)" Size="Size.Small" />
+                                    </span>
+                                    <div class="notification-item__body">
+                                        <div class="notification-item__meta">
+                                            @if (!item.IsSeen)
+                                            {
+                                                <span class="notification-item__dot" role="img" aria-label="@T["Notifications.Unread"]"></span>
+                                            }
+                                            <span>@TypeLabel(item.Type)</span>
+                                            <span aria-hidden="true">·</span>
+                                            <time datetime="@AsUtc(item.CreatedAt).ToString("O")">@FormatCreated(item.CreatedAt)</time>
+                                        </div>
+                                        <h3 class="notification-item__title">@item.Title</h3>
+                                        <p class="notification-item__message">@item.Message</p>
+                                        @if (!item.IsSeen)
+                                        {
+                                            <JoyleeButton Variant="Variant.Text"
+                                                          Size="Size.Small"
+                                                          Class="notification-item__action"
+                                                          StartIcon="@Icons.Material.Outlined.Done"
+                                                          Loading="@_marking.Contains(item.Id)"
+                                                          OnClick="() => MarkSeenAsync(item)"
+                                                          aria-label="@T.Format("Notifications.MarkSeenAria", item.Title)">
+                                                @T["Notifications.MarkSeen"]
+                                            </JoyleeButton>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                @if (_items.Count > 0 && (HasMore || _error is not null))
+                {
+                    <footer class="notification-panel__footer">
+                        @if (_error is not null)
+                        {
+                            <span class="notification-panel__footer-error" role="alert">@_error</span>
+                        }
+                        <JoyleeButton Variant="Variant.Text"
+                                      Size="Size.Small"
+                                      Loading="_loading"
+                                      OnClick="LoadMoreAsync">
+                            @T["Notifications.LoadMore"]
+                        </JoyleeButton>
+                    </footer>
+                }
+            </section>
+        </MudPopover>
+
+        @* Bấm ra ngoài khung để đóng; class mud-overlay-popover đặt overlay ngay dưới popover như MudMenu. *@
+        <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" Class="mud-overlay-popover" />
+    </div>
+}
+
+@code {
+    private const int PageSize = 10;
+    private const string PanelId = "notification-panel";
+
+    private readonly List<NotificationResponse> _items = [];
+    private readonly HashSet<Guid> _marking = [];
+    private MudIconButton? _trigger;
+    private int _loadedPages;
+    private int _totalCount;
+    private bool _open;
+    private bool _loading;
+    private bool _disposed;
+    private string? _error;
+    private string? _announcement;
+    private CancellationTokenSource? _load;
+
+    // API chưa có endpoint đếm chưa xem; chấm đỏ chỉ phản ánh các thông báo đã tải gần nhất.
+    private bool HasUnread => _items.Any(item => !item.IsSeen);
+    private bool HasMore => _items.Count < _totalCount;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    // Header gọi InitializeAsync trước khi render menu này nên phiên đã sẵn sàng.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AuthenticationService.IsSignedIn)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        CancelLoad();
+        _open = false;
+        _items.Clear();
+        _loadedPages = 0;
+        _totalCount = 0;
+        _error = null;
+        StateHasChanged();
+        if (AuthenticationService.IsSignedIn)
+        {
+            await ReloadAsync();
+        }
+    });
+
+    private async Task ToggleAsync()
+    {
+        if (_open)
+        {
+            await CloseAsync();
+            return;
+        }
+
+        _open = true;
+        _announcement = null;
+        // Mỗi lần mở tải lại trang đầu để thấy thông báo mới.
+        await ReloadAsync();
+    }
+
+    private async Task CloseAsync()
+    {
+        if (!_open) return;
+        _open = false;
+        StateHasChanged();
+        if (_trigger is not null)
+        {
+            await _trigger.FocusAsync();
+        }
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task ReloadAsync() => LoadPageAsync(1);
+
+    private Task LoadMoreAsync() => LoadPageAsync(_loadedPages + 1);
+
+    private async Task LoadPageAsync(int page)
+    {
+        if (AuthenticationService.UserId is not { } userId)
+        {
+            return;
+        }
+
+        CancelLoad();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await NotificationService.GetMineAsync(userId, page, PageSize, request.Token);
+            if (request.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _error = response.ErrorMessage ?? T["Notifications.LoadError"];
+                return;
+            }
+
+            if (page == 1)
+            {
+                _items.Clear();
+            }
+
+            // Thông báo mới có thể đẩy bản ghi sang trang sau; bỏ mục trùng khi tải thêm.
+            _items.AddRange(response.Data.Items.Where(item => _items.All(existing => existing.Id != item.Id)));
+            _loadedPages = page;
+            _totalCount = response.Data.TotalCount;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task MarkSeenAsync(NotificationResponse item)
+    {
+        if (item.IsSeen || !_marking.Add(item.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            var response = await NotificationService.MarkSeenAsync(item.Id);
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Notifications.MarkSeenError"], Severity.Error);
+                return;
+            }
+
+            var index = _items.FindIndex(notification => notification.Id == item.Id);
+            if (index >= 0)
+            {
+                _items[index] = response.Data;
+            }
+
+            _announcement = T.Format("Notifications.MarkedSeen", item.Title);
+        }
+        finally
+        {
+            _marking.Remove(item.Id);
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task HandleExpiredSessionAsync()
+    {
+        _open = false;
+        await AuthenticationService.ClearSessionAsync();
+        Snackbar.Add(T["Profile.SessionExpired"], Severity.Info);
+        var returnUrl = "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(returnUrl)}", replace: true);
+    }
+
+    private void CancelLoad()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        _load = null;
+    }
+
+    private static DateTime AsUtc(DateTime timestamp) => timestamp.Kind switch
+    {
+        DateTimeKind.Utc => timestamp,
+        DateTimeKind.Local => timestamp.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(timestamp, DateTimeKind.Utc)
+    };
+
+    private string FormatCreated(DateTime timestamp)
+    {
+        var utc = AsUtc(timestamp);
+        var elapsed = DateTime.UtcNow - utc;
+        if (elapsed.TotalMinutes < 1) return T["Notifications.JustNow"];
+        if (elapsed.TotalHours < 1) return T.Format("Notifications.MinutesAgo", Math.Max(1, (int)elapsed.TotalMinutes));
+        if (elapsed.TotalDays < 1) return T.Format("Notifications.HoursAgo", (int)elapsed.TotalHours);
+        if (elapsed.TotalDays < 7) return T.Format("Notifications.DaysAgo", (int)elapsed.TotalDays);
+        return T.Format("Notifications.WeeksAgo", (int)(elapsed.TotalDays / 7));
+    }
+
+    private string TypeLabel(NotificationType type) => type switch
+    {
+        NotificationType.SubmissionStatus => T["Notifications.Type.SubmissionStatus"],
+        NotificationType.Moderation => T["Notifications.Type.Moderation"],
+        _ => T["Notifications.Type.System"]
+    };
+
+    private static string TypeIcon(NotificationType type) => type switch
+    {
+        NotificationType.SubmissionStatus => Icons.Material.Outlined.AssignmentTurnedIn,
+        NotificationType.Moderation => Icons.Material.Outlined.Gavel,
+        _ => Icons.Material.Outlined.Campaign
+    };
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        CancelLoad();
+    }
+}

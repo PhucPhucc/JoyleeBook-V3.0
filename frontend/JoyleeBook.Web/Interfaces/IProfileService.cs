@@ -12,6 +12,8 @@ public interface IProfileService
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<ApiResponse<AccountResponse>> GetAccountAsync(CancellationToken cancellationToken = default);
+
     Task<ApiResponse<bool>> ChangePasswordAsync(
         ChangePasswordRequest request,
         CancellationToken cancellationToken = default);

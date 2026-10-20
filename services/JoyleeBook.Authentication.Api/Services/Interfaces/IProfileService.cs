@@ -1,4 +1,5 @@
-using JoyleeBook.Authentication.Api.DTOs;
+using JoyleeBook.Authentication.Api.DTOs.Requests;
+using JoyleeBook.Authentication.Api.DTOs.Responses;
 
 namespace JoyleeBook.Authentication.Api.Services.Interfaces;
 
@@ -21,9 +22,7 @@ public sealed record BecomeAuthorResult(SignInResponse? Token, BecomeAuthorError
 
 public interface IProfileService
 {
-    Task<ProfileResponse?> GetAsync(Guid userId, CancellationToken cancellationToken);
-
-    Task<ProfileResponse?> UpdateAsync(Guid userId, UpdateProfileRequest request, CancellationToken cancellationToken);
+    Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<ChangePasswordError> ChangePasswordAsync(
         Guid userId,

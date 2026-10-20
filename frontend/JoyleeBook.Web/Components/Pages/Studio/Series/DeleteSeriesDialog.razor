@@ -1,0 +1,75 @@
+<MudDialog>
+    <TitleContent>
+        <div class="d-flex align-center gap-2">
+            <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Color="Color.Error" />
+            <MudText Typo="Typo.h6">@T["Studio.SeriesDetail.DeleteConfirmTitle"]</MudText>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <div class="d-flex flex-column align-center text-center gap-2 mb-4">
+            <MudAvatar Color="Color.Error" Variant="Variant.Filled" Size="Size.Large">
+                <MudIcon Icon="@Icons.Material.Outlined.DeleteForever" Size="Size.Medium" />
+            </MudAvatar>
+            <MudText Typo="Typo.subtitle1" Class="fw-bold mt-1">
+                @T.Format("Studio.SeriesDetail.DeleteTargetWarning", SeriesTitle)
+            </MudText>
+        </div>
+
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+            @T["Studio.SeriesDetail.DeleteSeriesInstruction"]
+        </MudAlert>
+
+        <MudText Typo="Typo.body2" Class="mb-2">
+            @T["Studio.SeriesDetail.TypeToConfirmPrompt"]:
+            <strong class="user-select-all" style="color: var(--mud-palette-error);">@ExpectedConfirmation</strong>
+        </MudText>
+
+        <MudTextField T="string"
+                      Value="_input"
+                      ValueChanged="OnInputChanged"
+                      Placeholder="@ExpectedConfirmation"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Immediate="true"
+                      Class="mb-1"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Outlined.Lock" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">
+            @T["Common.Cancel"]
+        </MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Error"
+                   StartIcon="@Icons.Material.Outlined.DeleteForever"
+                   Disabled="@(!IsConfirmed)"
+                   OnClick="Submit">
+            @T["Studio.SeriesDetail.Delete"]
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string SeriesTitle { get; set; } = string.Empty;
+
+    private string ExpectedConfirmation => SeriesTitle?.Trim() ?? string.Empty;
+    private string _input = string.Empty;
+
+    private bool IsConfirmed =>
+        !string.IsNullOrWhiteSpace(ExpectedConfirmation) &&
+        string.Equals(_input?.Trim(), ExpectedConfirmation, StringComparison.OrdinalIgnoreCase);
+
+    private void OnInputChanged(string value) => _input = value;
+
+    private void Submit()
+    {
+        if (IsConfirmed)
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}
