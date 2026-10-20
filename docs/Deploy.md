@@ -108,6 +108,7 @@ services:
   community:      { environment: *dotnet-env, restart: unless-stopped }
   notification:   { environment: *dotnet-env, restart: unless-stopped }
   media:          { environment: *dotnet-env, restart: unless-stopped }
+  user:           { environment: *dotnet-env, restart: unless-stopped }
   gateway:
     restart: unless-stopped
     environment:
@@ -117,6 +118,7 @@ services:
     restart: unless-stopped
     environment: &frontend-env
       <<: *dotnet-env
+      ASPNETCORE_ENVIRONMENT: Production
       Apps__PublicUrl: https://$WEB
       Apps__AdminUrl: https://$ADMIN
   admin:
@@ -130,11 +132,12 @@ docker compose config --quiet && echo "Cấu hình OK"
 |---|---|
 | `DOTNET_gcServer: "0"` | Dùng Workstation GC thay cho Server GC, giảm đáng kể RAM mỗi container .NET. |
 | `restart: unless-stopped` | Container tự khởi động lại khi crash hoặc khi VM reboot. |
-
-Chỉ chạy **một** container `frontend` và **một** container `admin`. Cookie đăng nhập (`JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
+| `ASPNETCORE_ENVIRONMENT: Production` (frontend, admin) | `docker-compose.yml` đặt Development cho máy dev; trên VPS hai frontend public ra Internet nên ghi đè thành Production: lỗi hiện trang `/Error` thay vì stack trace và bật HSTS. |
 | `Apps__PublicUrl`, `Apps__AdminUrl` | URL công khai của app Public và Admin, dùng cho link qua lại giữa hai app (menu Quản trị, link hồ sơ, link nội dung bị báo cáo). |
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
+
+Chỉ chạy **một** container `frontend` và **một** container `admin`. Cookie đăng nhập (`JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
 
 Không đặt tên `docker-compose.override.yml` vì Compose tự nạp file đó cả trên máy dev. Khi `main` thêm service API mới, thêm một dòng tương ứng vào file này.
 
