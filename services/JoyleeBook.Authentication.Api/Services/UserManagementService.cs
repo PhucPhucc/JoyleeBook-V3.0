@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.DTOs;
@@ -15,25 +17,19 @@ public sealed class UserManagementService(
     IPasswordHasher<UserAccount> passwordHasher,
     IAccountSessionNotifier sessionNotifier,
     IRefreshTokenService refreshTokenService,
+    IMapper mapper,
     TimeProvider timeProvider) : IUserManagementService
 {
     public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken cancellationToken) =>
-        (await userAccounts.GetAllAsync(cancellationToken)).Select(ToResponse).ToList();
+        mapper.Map<IReadOnlyList<UserResponse>>(await userAccounts.GetAllAsync(cancellationToken));
 
     public IQueryable<UserQueryItem> Query() =>
-        userAccounts.Query().Select(account => new UserQueryItem
-        {
-            Id = account.Id,
-            Username = account.Username,
-            Role = account.Role,
-            IsActive = account.IsActive,
-            CreatedAtUtc = account.CreatedAtUtc
-        });
+        userAccounts.Query().ProjectTo<UserQueryItem>(mapper.ConfigurationProvider);
 
     public async Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken)
     {
         var stats = await userAccounts.GetStatsAsync(cancellationToken);
-        return new UserStatsResponse(stats.Total, stats.Active, stats.Banned, stats.Admins);
+        return mapper.Map<UserStatsResponse>(stats);
     }
 
     public async Task<SystemUserStatisticsResponse> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken)
@@ -64,9 +60,8 @@ public sealed class UserManagementService(
         CancellationToken cancellationToken) =>
         ids.Count == 0
             ? []
-            : (await userAccounts.GetByIdsAsync(ids, cancellationToken))
-                .Select(account => new UserSummaryResponse(account.Id, account.Username))
-                .ToList();
+            : mapper.Map<IReadOnlyList<UserSummaryResponse>>(
+                await userAccounts.GetByIdsAsync(ids, cancellationToken));
 
     public async Task<UserManagementResult<UserResponse>> CreateAsync(
         CreateUserRequest request,
@@ -211,10 +206,5 @@ public sealed class UserManagementService(
         return UserManagementError.None;
     }
 
-    private static UserResponse ToResponse(UserAccount account) => new(
-        account.Id,
-        account.Username,
-        account.Role,
-        account.IsActive,
-        account.CreatedAtUtc);
+    private UserResponse ToResponse(UserAccount account) => mapper.Map<UserResponse>(account);
 }

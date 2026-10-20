@@ -1,3 +1,4 @@
+using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
@@ -13,14 +14,13 @@ public sealed class ProfileService(
     IPasswordHasher<UserAccount> passwordHasher,
     ITokenRevocationService tokenRevocationService,
     IRefreshTokenService refreshTokenService,
+    IMapper mapper,
     TimeProvider timeProvider) : IProfileService
 {
     public async Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken)
     {
         var account = await userAccounts.FindByIdAsync(userId, cancellationToken);
-        return account is null
-            ? null
-            : new AccountResponse(account.CreatedAtUtc, account.AuthorTermsVersion, account.AuthorTermsAcceptedAtUtc);
+        return account is null ? null : mapper.Map<AccountResponse>(account);
     }
 
     public async Task<ChangePasswordError> ChangePasswordAsync(
