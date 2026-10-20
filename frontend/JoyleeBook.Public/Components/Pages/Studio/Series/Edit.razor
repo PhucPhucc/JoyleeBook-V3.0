@@ -229,12 +229,6 @@ else
             return;
         }
 
-        if (!AuthenticationService.CanManageSeries)
-        {
-            Navigation.NavigateTo("/series", replace: true);
-            return;
-        }
-
         var genreTask = LoadGenresAsync();
         var seriesTask = AuthenticationService.Role == UserRoles.Admin
             ? SeriesClient.GetManagedByIdAsync(Id)

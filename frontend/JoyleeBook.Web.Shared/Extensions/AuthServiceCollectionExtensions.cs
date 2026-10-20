@@ -36,7 +36,8 @@ public static class AuthServiceCollectionExtensions
     public static IServiceCollection AddJoyleeAuthentication(
         this IServiceCollection services,
         string cookieName,
-        string loginPath)
+        string loginPath,
+        string accessDeniedPath)
     {
         services.AddMemoryCache();
         services.TryAddSingleton(TimeProvider.System);
@@ -49,7 +50,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
         services.AddCascadingAuthenticationState();
-        services.AddAuthorization();
+        services.AddAuthorization(AuthorizationPolicies.Configure);
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
@@ -59,6 +60,7 @@ public static class AuthServiceCollectionExtensions
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
                 options.LoginPath = loginPath;
+                options.AccessDeniedPath = accessDeniedPath;
                 options.ReturnUrlParameter = "returnUrl";
                 options.SlidingExpiration = false;
             });

@@ -11,7 +11,10 @@ builder.Services.AddJoyleeWebShared();
 
 // Client gọi API qua Gateway và đăng nhập bằng cookie + phiên phía server
 builder.Services.AddJoyleeGateway(builder.Configuration);
-builder.Services.AddJoyleeAuthentication(cookieName: "JoyleeBook.Public.Session", loginPath: "/login");
+builder.Services.AddJoyleeAuthentication(
+    cookieName: "JoyleeBook.Public.Session",
+    loginPath: "/login",
+    accessDeniedPath: "/access-denied");
 
 var app = builder.Build();
 

@@ -1,6 +1,6 @@
 # Kiến trúc Frontend (đề xuất)
 
-> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–4 và phần hạ tầng phiên của bước 5). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
+> Tài liệu đề xuất, đang triển khai theo mục 6 (đã xong bước 1–5). Frontend hiện vẫn là một app `frontend/JoyleeBook.Public`. Khi chuyển đổi, cập nhật `AGENTS.md`, `docs/Architecture.md`, `README.md`, `docker-compose.yml` và `JoyleeBook.sln`.
 
 ## 1. Ý tưởng chính
 
@@ -149,7 +149,7 @@ GET /account/complete  (HTTP request thật)
 
 ### 4.4. Phân quyền
 
-Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm tra role trong từng trang hay layout:
+Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm tra role trong từng trang hay layout. Policy đặt trong `_Imports.razor` của thư mục khi cả thư mục cùng quyền (Studio, Admin); các attribute cộng dồn theo kiểu AND. Policy khai báo ở `Web.Shared/Auth/AuthorizationPolicies`:
 
 | Policy | Role | Dùng cho |
 |---|---|---|
@@ -157,7 +157,7 @@ Chặn trang bằng `[Authorize]` và `AuthorizeRouteView`, không tự kiểm t
 | `CanModerate` | Admin, Censor | Toàn bộ app Admin; trang mặc định của Censor là `Reports` |
 | `CanManageUsers` | Admin | `Admin/Pages/Users`, `Genres` |
 
-- Reader/Author đăng nhập vào app Admin thấy trang `AccessDenied`, không bị redirect vòng.
+- Chưa đăng nhập thì về `/login?returnUrl=...`; đã đăng nhập nhưng thiếu quyền thì về `/access-denied` (layout chung, không hiện khung của khu vực bị chặn). Request HTTP do cookie handler chuyển hướng (`LoginPath`, `AccessDeniedPath`); điều hướng trong circuit do `AuthRedirect` trong `NotAuthorized` xử lý.
 - Policy ở frontend chỉ để ẩn/chặn giao diện. Quyền thật vẫn do Gateway (route policy) và API (nghiệp vụ, quyền sở hữu) quyết định.
 
 ### 4.5. Hai app chạy song song
@@ -192,6 +192,6 @@ Mỗi bước là một PR riêng, build và chạy được trước khi sang b
 4. **Đổi `Services/*Service` gọi API thành `Clients/*Client`** và chuyển sang `Shared`, cùng `Http/IApiClient` và `AddJoyleeClients()`. Phần cài đặt `ApiClient` còn dùng cơ chế ticket nên ở lại Public tới bước 5.
 5. **Chuẩn hóa đăng nhập theo mục 4**, chia hai phần:
    - 5a: `SessionStore`, `LoginCodeStore`, `/account/complete`, `JoyleeAuthenticationStateProvider`, `UserSession`, `ApiClient`/`AuthenticationService`/`AccountSessionMonitor` chuyển sang `Shared`; bỏ cơ chế ticket.
-   - 5b: `[Authorize]` + `AuthorizeRouteView` + policy; bỏ kiểm tra role thủ công trong layout và trang.
+   - 5b: `[Authorize]` + `AuthorizeRouteView` + policy + trang `AccessDenied`; bỏ kiểm tra quyền trong `AdminLayout`, `AuthorStudioLayout` và trang Studio. Kiểm tra role còn sót trong các trang Admin được dọn khi chuyển sang app Admin ở bước 6.
 6. **Tạo `JoyleeBook.Admin`:** chuyển các trang Admin sang, thêm `AccessDenied`, Dockerfile (build context là solution root, có `/health/live`), service Docker port 5082, thêm vào `JoyleeBook.sln`, thêm origin Google.
 7. **Cập nhật tài liệu:** `AGENTS.md`, `Architecture.md`, `README.md`, `Design-System.md` theo cấu trúc hai app và `Web.Shared`.

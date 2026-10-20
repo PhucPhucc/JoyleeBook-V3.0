@@ -197,12 +197,6 @@
             return;
         }
 
-        if (!AuthenticationService.CanManageSeries)
-        {
-            Navigation.NavigateTo("/series", replace: true);
-            return;
-        }
-
         request.AuthorId = authorId;
 
         await LoadGenresAsync();
