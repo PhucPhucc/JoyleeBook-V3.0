@@ -14,6 +14,7 @@ public sealed class UserManagementService(
     IUserAccountRepository userAccounts,
     IPasswordHasher<UserAccount> passwordHasher,
     IAccountSessionNotifier sessionNotifier,
+    IRefreshTokenService refreshTokenService,
     TimeProvider timeProvider) : IUserManagementService
 {
     public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken cancellationToken) =>
@@ -132,6 +133,7 @@ public sealed class UserManagementService(
         }
 
         var roleChanged = account.Role != role;
+        var passwordChanged = !string.IsNullOrEmpty(request.Password);
         account.Username = username;
         account.NormalizedUsername = normalizedUsername;
         account.Role = role;
@@ -143,6 +145,11 @@ public sealed class UserManagementService(
         if (!await userAccounts.UpdateAsync(account, cancellationToken))
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
+        }
+
+        if (roleChanged || passwordChanged)
+        {
+            await refreshTokenService.RevokeAllForUserAsync(account.Id, cancellationToken);
         }
 
         // Tokens carry the old role and are now rejected by token validation, so end live sessions too.
@@ -176,6 +183,7 @@ public sealed class UserManagementService(
         await userAccounts.UpdateAsync(account, cancellationToken);
         if (banned)
         {
+            await refreshTokenService.RevokeAllForUserAsync(account.Id, cancellationToken);
             await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Banned);
         }
 

@@ -38,6 +38,7 @@ public interface IProfileService
         Guid userId,
         string currentJwtId,
         DateTimeOffset currentTokenExpiresAtUtc,
+        Guid? currentSessionId,
         BecomeAuthorRequest request,
         CancellationToken cancellationToken);
 }

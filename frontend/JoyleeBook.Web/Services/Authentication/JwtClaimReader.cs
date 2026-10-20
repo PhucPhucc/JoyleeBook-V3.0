@@ -62,6 +62,23 @@ internal static class JwtClaimReader
         }
     }
 
+    public static DateTimeOffset? TryReadExpiresAt(string accessToken)
+    {
+        if (!TryReadPayload(accessToken, out var document))
+        {
+            return null;
+        }
+
+        using (document)
+        {
+            return document.RootElement.TryGetProperty("exp", out var expires)
+                && expires.ValueKind == JsonValueKind.Number
+                && expires.TryGetInt64(out var unixSeconds)
+                    ? DateTimeOffset.FromUnixTimeSeconds(unixSeconds)
+                    : null;
+        }
+    }
+
     private static bool TryReadPayload(string accessToken, out JsonDocument document)
     {
         document = null!;

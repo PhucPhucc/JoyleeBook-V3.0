@@ -1,0 +1,55 @@
+.chapter-detail-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.chapter-title {
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0;
+    color: var(--jl-color-text-primary, #1e293b);
+}
+
+.chapter-reading-view {
+    min-height: 400px;
+    background-color: var(--jl-color-bg-surface, #ffffff);
+}
+
+.chapter-content-text {
+    font-size: 1.0625rem;
+    line-height: 1.85;
+    color: var(--jl-color-text-primary, #334155);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: inherit;
+}
+
+.info-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jl-space-3, 12px);
+}
+
+.info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: var(--jl-space-2, 8px);
+    border-bottom: 1px solid var(--jl-color-border-subtle, #f1f5f9);
+    font-size: 0.875rem;
+}
+
+.info-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.info-label {
+    color: var(--jl-color-text-secondary, #64748b);
+}
+
+.info-value {
+    color: var(--jl-color-text-primary, #0f172a);
+    text-align: right;
+}

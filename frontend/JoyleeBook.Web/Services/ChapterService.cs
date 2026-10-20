@@ -89,6 +89,13 @@ public class ChapterService(IApiClient apiClient) : IChapterService
         return await apiClient.GetAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}", cancellationToken);
     }
 
+    public async Task<ApiResponse<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/author", cancellationToken);
+    }
+
     public async Task<ApiResponse<bool>> ReorderAsync(
         ReorderChaptersRequest request,
         CancellationToken cancellationToken = default)

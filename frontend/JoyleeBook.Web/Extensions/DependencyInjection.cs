@@ -3,6 +3,7 @@ using JoyleeBook.Web.Services;
 using JoyleeBook.Web.Services.Authentication;
 using JoyleeBook.Web.Services.Common;
 using JoyleeBook.Web.Localization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -13,18 +14,24 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
-        services.AddScoped(sp =>
+        var gatewayUrl = configuration["Gateway:BaseUrl"] ?? configuration["Gateway:PublicUrl"];
+        var gatewayAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl);
+        services.AddScoped(_ => new HttpClient { BaseAddress = gatewayAddress });
+        services.AddHttpClient(AuthRefreshCoordinator.HttpClientName, client =>
         {
-            var config = sp.GetRequiredService<IConfiguration>();
-            var gatewayUrl = config["Gateway:BaseUrl"] ?? config["Gateway:PublicUrl"];
-            return new HttpClient
-            {
-                BaseAddress = new Uri(string.IsNullOrWhiteSpace(gatewayUrl) ? "http://localhost:5081" : gatewayUrl)
-            };
+            client.BaseAddress = gatewayAddress;
+            client.Timeout = TimeSpan.FromSeconds(15);
         });
 
+        services.AddMemoryCache();
+        services.AddHttpContextAccessor();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<AuthTicketStore>();
+        services.AddSingleton<AuthRefreshCoordinator>();
         services.AddScoped<IApiClient, ApiClient>();
-        services.AddScoped<IAuthSessionStore, BrowserAuthSessionStore>();
+        services.AddScoped<CookieAuthSessionStore>();
+        services.AddScoped<IAuthSessionStore>(sp => sp.GetRequiredService<CookieAuthSessionStore>());
+        services.AddScoped<CircuitHandler, AuthSessionCircuitHandler>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
 

@@ -1,25 +1,31 @@
+// Token nằm trong cookie HttpOnly; script chỉ chuyển ticket do server cấp tới endpoint cùng origin.
+// Xóa phiên cũ từng được lưu trong sessionStorage trước khi chuyển sang cookie.
+window.sessionStorage.removeItem("joyleebook.auth.session");
+
 window.joyleeAuth = {
-    key: "joyleebook.auth.session",
-
-    get() {
-        const value = window.sessionStorage.getItem(this.key);
-        if (!value) {
-            return null;
-        }
-
+    async send(method, path, ticket) {
         try {
-            return JSON.parse(value);
+            const response = await fetch(path, {
+                method,
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-JoyleeBook-Auth": "1" },
+                body: ticket === undefined ? undefined : JSON.stringify({ ticket })
+            });
+            return response.status;
         } catch {
-            window.sessionStorage.removeItem(this.key);
-            return null;
+            return 0;
         }
     },
 
-    set(session) {
-        window.sessionStorage.setItem(this.key, JSON.stringify(session));
+    async persist(ticket) {
+        return await this.send("POST", "/auth/session", ticket) === 204;
     },
 
-    clear() {
-        window.sessionStorage.removeItem(this.key);
+    refresh(ticket) {
+        return this.send("POST", "/auth/session/refresh", ticket);
+    },
+
+    async clear() {
+        return await this.send("DELETE", "/auth/session") === 204;
     }
 };

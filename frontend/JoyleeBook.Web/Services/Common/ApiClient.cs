@@ -1,7 +1,9 @@
-﻿using System.Net.Http.Headers;
+﻿using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using JoyleeBook.Web.Interfaces;
+using JoyleeBook.Web.Models.Authentication;
 using JoyleeBook.Web.Models.Common;
 using MudBlazor;
 
@@ -32,15 +34,14 @@ public sealed class ApiClient(
     {
         try
         {
-            var session = await sessionStore.GetAsync(cancellationToken);
-            if (session is null || session.ExpiresAtUtc <= DateTimeOffset.UtcNow)
+            if (await sessionStore.GetValidAsync(cancellationToken: cancellationToken) is null)
             {
                 return ApiResponse<T>.Fail(text["Api.AuthenticationRequired"], 401);
             }
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, url),
+                cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -53,10 +54,9 @@ public sealed class ApiClient(
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
-            request.Content = JsonContent.Create(payload);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(payload) },
+                cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -90,10 +90,9 @@ public sealed class ApiClient(
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Put, url);
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
-            request.Content = JsonContent.Create(payload);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(payload) },
+                cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -109,10 +108,9 @@ public sealed class ApiClient(
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Put, url);
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
-            request.Content = JsonContent.Create(payload);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Put, url) { Content = JsonContent.Create(payload) },
+                cancellationToken);
             return response.IsSuccessStatusCode
                 ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
                 : await ReadErrorAsync<bool>(response, cancellationToken);
@@ -130,14 +128,12 @@ public sealed class ApiClient(
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Patch, url);
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
-            if (payload is not null)
-            {
-                request.Content = JsonContent.Create(payload);
-            }
-
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Patch, url)
+                {
+                    Content = payload is null ? null : JsonContent.Create(payload)
+                },
+                cancellationToken);
             return await ReadResponseAsync<T>(response, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -150,9 +146,9 @@ public sealed class ApiClient(
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Delete, url);
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Delete, url),
+                cancellationToken);
             return response.IsSuccessStatusCode
                 ? ApiResponse<bool>.Success(true, (int)response.StatusCode)
                 : await ReadErrorAsync<bool>(response, cancellationToken);
@@ -163,13 +159,41 @@ public sealed class ApiClient(
         }
     }
 
-    private async Task AttachAuthorizationHeaderAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendWithAuthorizationAsync(
+        Func<HttpRequestMessage> createRequest,
+        CancellationToken cancellationToken,
+        bool retryOnUnauthorized = true)
     {
-        var session = await sessionStore.GetAsync(cancellationToken);
-        if (session is not null && session.ExpiresAtUtc > DateTimeOffset.UtcNow)
+        var session = await sessionStore.GetValidAsync(cancellationToken: cancellationToken);
+        var response = await SendAsync(createRequest, session, cancellationToken);
+        if (!retryOnUnauthorized || session is null || response.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return response;
+        }
+
+        // Access token có thể vừa bị thu hồi hoặc lệch đồng hồ: làm mới một lần rồi gửi lại.
+        var refreshed = await sessionStore.GetValidAsync(forceRefresh: true, cancellationToken);
+        if (refreshed is null || refreshed.AccessToken == session.AccessToken)
+        {
+            return response;
+        }
+
+        response.Dispose();
+        return await SendAsync(createRequest, refreshed, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(
+        Func<HttpRequestMessage> createRequest,
+        BrowserAuthSession? session,
+        CancellationToken cancellationToken)
+    {
+        using var request = createRequest();
+        if (session is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
         }
+
+        return await httpClient.SendAsync(request, cancellationToken);
     }
 
     private async Task<ApiResponse<T>> ReadResponseAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -236,10 +260,11 @@ public sealed class ApiClient(
     {
        try
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, url);
-        await AttachAuthorizationHeaderAsync(request, cancellationToken);
-        request.Content = content;
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        // Multipart content chỉ đọc được một lần nên không gửi lại sau khi làm mới token.
+        using var response = await SendWithAuthorizationAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, url) { Content = content },
+            cancellationToken,
+            retryOnUnauthorized: false);
         return await ReadResponseAsync<T>(response, cancellationToken);
     }
     catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

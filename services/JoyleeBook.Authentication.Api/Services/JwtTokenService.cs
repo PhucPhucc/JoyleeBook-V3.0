@@ -3,7 +3,6 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Options;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
@@ -14,7 +13,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
 {
     private readonly JwtOptions jwt = options.Value;
 
-    public SignInResponse CreateAccessToken(UserAccount account)
+    public IssuedAccessToken CreateAccessToken(UserAccount account, Guid sessionId)
     {
         var issuedAt = timeProvider.GetUtcNow();
         var expiresAt = issuedAt.AddMinutes(jwt.AccessTokenMinutes);
@@ -28,7 +27,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
             new Claim(JwtRegisteredClaimNames.UniqueName, account.Username),
             new Claim(ClaimTypes.Name, account.Username),
             new Claim(ClaimTypes.Role, account.Role),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString())
         };
         var token = new JwtSecurityToken(
             issuer: jwt.Issuer,
@@ -38,6 +38,6 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
             expires: expiresAt.UtcDateTime,
             signingCredentials: credentials);
 
-        return new SignInResponse(new JwtSecurityTokenHandler().WriteToken(token), "Bearer", expiresAt);
+        return new IssuedAccessToken(new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
 }

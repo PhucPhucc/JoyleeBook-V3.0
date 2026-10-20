@@ -125,7 +125,9 @@
                             <span class="order-badge">@chapter.SortOrder</span>
                         </td>
                         <td>
-                            <MudText Typo="Typo.body2" Class="font-weight-medium">@chapter.Title</MudText>
+                            <MudLink Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}")" Typo="Typo.body2" Class="font-weight-medium text-decoration-none">
+                                @chapter.Title
+                            </MudLink>
                         </td>
                         <td>
                             @if (chapter.Status == ChapterStatus.Draft)
@@ -162,6 +164,11 @@
                                                        OnClick="@(() => UnpublishChapter(chapter))" />
                                     </MudTooltip>
                                 }
+
+                                <MudTooltip Text="Xem chi tiết">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info" Size="Size.Small"
+                                                   Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}")" />
+                                </MudTooltip>
 
                                 <MudTooltip Text="Chỉnh sửa">
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"

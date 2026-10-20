@@ -38,6 +38,14 @@ public interface IChapterService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lấy chi tiết chương dành riêng cho tác giả quản lý.
+    /// GET /api/chapters/{chapterId}/author
+    /// </summary>
+    Task<ApiResponse<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Tạo chương mới (dành cho quản trị viên).
     /// POST /api/chapters
     /// </summary>

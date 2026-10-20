@@ -80,6 +80,8 @@ static bool IsLocalReturnUrl(string? url) =>
     && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'))
     && !url.Any(char.IsControl);
 
+app.MapAuthSessionEndpoints();
+
 // Map các components của Blazor với App làm Root Component
 app.MapRazorComponents<JoyleeBook.Web.App>()
     .AddInteractiveServerRenderMode();

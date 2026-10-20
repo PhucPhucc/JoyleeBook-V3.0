@@ -64,6 +64,25 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpGet("{chapterId:guid}/author")]
+    [Authorize]
+    [ProducesResponseType(typeof(ChapterDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChapterDetailResponse>> GetAuthorDetail(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var isAdmin = User.IsInRole("Admin");
+        var result = await chapterService.GetAuthorChapterDetailAsync(chapterId, currentUserId, isAdmin, cancellationToken);
+
+        return HandleResult(result);
+    }
+
     [HttpPost]
     [Authorize]
     [ProducesResponseType(typeof(ChapterSummaryResponse), StatusCodes.Status201Created)]
