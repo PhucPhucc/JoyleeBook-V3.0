@@ -18,6 +18,8 @@ public static class ClientServiceCollectionExtensions
         services.AddScoped<IUserClient, UserClient>();
         services.AddScoped<IMediaClient, MediaClient>();
         services.AddScoped<IProfileClient, ProfileClient>();
+        services.AddScoped<IPasswordResetClient, PasswordResetClient>();
+        services.AddScoped<ISystemStatisticsClient, SystemStatisticsClient>();
         services.AddScoped<INotificationClient, NotificationClient>();
 
         return services;

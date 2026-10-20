@@ -40,6 +40,11 @@
             <p>@T["Admin.PlatformManagement"]</p>
             @if (AuthenticationService.CanManageUsers)
             {
+                <MudNavLink Href="/statistics"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.Assessment">
+                    @T["Admin.SystemStatistics"]
+                </MudNavLink>
                 <MudNavLink Href="/users"
                             Match="NavLinkMatch.Prefix"
                             Icon="@Icons.Material.Outlined.ManageAccounts">
@@ -51,10 +56,6 @@
                     @T["Admin.Genres"]
                 </MudNavLink>
             }
-            <div class="admin-nav-disabled" aria-disabled="true">
-                <MudIcon Icon="@Icons.Material.Outlined.Assessment" />
-                <span>@T["Admin.SystemStatistics"]</span><small>@T["Common.ComingSoon"]</small>
-            </div>
 
             <p>@T["Admin.Moderation"]</p>
             <MudNavLink Href="/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">

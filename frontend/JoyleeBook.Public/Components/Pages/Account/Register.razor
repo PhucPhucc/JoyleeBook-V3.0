@@ -51,26 +51,44 @@
 
             <div class="form-field">
                 <label for="register-password">@T["Field.Password"]</label>
-                <InputText id="register-password"
-                           class="text-input"
-                           type="password"
-                           @bind-Value="_request.Password"
-                           autocomplete="new-password"
-                           maxlength="128"
-                           aria-describedby="password-help password-error" />
+                <div class="password-input-wrapper">
+                    <InputText id="register-password"
+                               class="text-input"
+                               type="@(_showPassword ? "text" : "password")"
+                               @bind-Value="_request.Password"
+                               autocomplete="new-password"
+                               maxlength="128"
+                               aria-describedby="password-help password-error" />
+                    <button type="button"
+                            class="password-toggle-btn"
+                            @onclick="() => _showPassword = !_showPassword"
+                            aria-label="@(_showPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                            tabindex="-1">
+                        <MudIcon Icon="@(_showPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)" Size="Size.Small" />
+                    </button>
+                </div>
                 <span id="password-help" class="form-help">@T["Auth.Register.PasswordHelp"]</span>
                 <ValidationMessage id="password-error" For="@(() => _request.Password)" />
             </div>
 
             <div class="form-field">
                 <label for="confirm-password">@T["Field.ConfirmPassword"]</label>
-                <InputText id="confirm-password"
-                           class="text-input"
-                           type="password"
-                           @bind-Value="_request.ConfirmPassword"
-                           autocomplete="new-password"
-                           maxlength="128"
-                           aria-describedby="confirm-password-error" />
+                <div class="password-input-wrapper">
+                    <InputText id="confirm-password"
+                               class="text-input"
+                               type="@(_showConfirmPassword ? "text" : "password")"
+                               @bind-Value="_request.ConfirmPassword"
+                               autocomplete="new-password"
+                               maxlength="128"
+                               aria-describedby="confirm-password-error" />
+                    <button type="button"
+                            class="password-toggle-btn"
+                            @onclick="() => _showConfirmPassword = !_showConfirmPassword"
+                            aria-label="@(_showConfirmPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                            tabindex="-1">
+                        <MudIcon Icon="@(_showConfirmPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)" Size="Size.Small" />
+                    </button>
+                </div>
                 <ValidationMessage id="confirm-password-error" For="@(() => _request.ConfirmPassword)" />
             </div>
 
@@ -95,6 +113,8 @@
 @code {
     private readonly SignUpRequest _request = new();
     private bool _submitting;
+    private bool _showPassword;
+    private bool _showConfirmPassword;
     private string? _errorMessage;
     private LoginCompletion? _completion;
 

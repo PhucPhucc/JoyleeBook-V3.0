@@ -115,6 +115,35 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         return Result<ChapterDetailResponse>.Success(response);
     }
 
+    public async Task<Result<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
+        Guid chapterId, Guid authorId, bool isAdmin = false, CancellationToken cancellationToken = default)
+    {
+        if (chapterId == Guid.Empty)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
+        }
+
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (!isAdmin && chapter.AuthorId != authorId)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Forbidden("CHAPTERS_ACCESS_DENIED", "Bạn không có quyền xem chi tiết chương của tác giả khác."));
+        }
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, authorId, cancellationToken);
+
+        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+
+        return Result<ChapterDetailResponse>.Success(response);
+    }
+
     public async Task<Result<ChapterDetailResponse>> UpdateAsync(Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
@@ -301,4 +330,21 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
 
         return Result.Success();
     }
+
+    public async Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await repository.GetStatisticsAsync(fromDate, cancellationToken);
+        return Result<ChapterStatisticsResponse>.Success(stats);
+    }
+
+    private static DateTime? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTime.UtcNow.Date,
+            "7d" => DateTime.UtcNow.AddDays(-7),
+            "30d" => DateTime.UtcNow.AddDays(-30),
+            "90d" => DateTime.UtcNow.AddDays(-90),
+            _ => null
+        };
 }

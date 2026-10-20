@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 
 @code {
-    // Admin mặc định vào quản lý người dùng; Censor chỉ có báo cáo vi phạm.
+    // Admin mặc định vào thống kê hệ thống; Censor chỉ có báo cáo vi phạm.
     protected override void OnInitialized() =>
-        Navigation.NavigateTo(AuthenticationService.CanManageUsers ? "/users" : "/reports", replace: true);
+        Navigation.NavigateTo(AuthenticationService.CanManageUsers ? "/statistics" : "/reports", replace: true);
 }

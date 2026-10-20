@@ -37,13 +37,18 @@ public abstract class BaseApiController : ControllerBase
             _ => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 
+        var isServerError = error.Type == ErrorType.Failure || statusCode >= 500;
+        var detail = isServerError
+            ? "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."
+            : error.Description;
+
         var problemDetails = ProblemDetailsFactory.CreateProblemDetails(
             HttpContext,
             statusCode: statusCode,
             title: title,
-            detail: error.Description);
+            detail: detail);
 
-        problemDetails.Extensions["errorCode"] = error.Code;
+        problemDetails.Extensions["errorCode"] = isServerError ? "Server.InternalError" : error.Code;
 
         return new ObjectResult(problemDetails)
         {

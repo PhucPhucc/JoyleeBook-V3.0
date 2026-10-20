@@ -27,6 +27,18 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Thống kê Series cho Admin.</summary>
+    [HttpGet("statistics")]
+    [Authorize(Roles = SeriesAuthorization.AdminRole)]
+    [ProducesResponseType(typeof(SeriesStatisticsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult> GetStatistics([FromQuery] string? period, CancellationToken cancellationToken)
+    {
+        var result = await _seriesService.GetStatisticsAsync(period, cancellationToken);
+        return HandleResult(result);
+    }
+
     /// <summary>Lấy danh sách tất cả Series của một tác giả.</summary>
     [HttpGet("author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series")]

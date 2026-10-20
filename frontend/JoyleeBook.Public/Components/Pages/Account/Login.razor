@@ -6,7 +6,8 @@
 <LoginPanel ReturnUrl="@ReturnUrl"
             DefaultReturnUrl="/series"
             GoogleClientId="@Configuration["GoogleAuthentication:ClientId"]"
-            RegisterHref="/register" />
+            RegisterHref="/register"
+            ForgotPasswordHref="/forgot-password" />
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]

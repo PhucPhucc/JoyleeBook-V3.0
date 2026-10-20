@@ -163,6 +163,59 @@
     outline: none;
 }
 
+/* Ô mật khẩu có nút ẩn/hiện ở cuối. */
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.password-input-wrapper .text-input {
+    width: 100%;
+    padding-right: 44px;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: color 150ms ease, background-color 150ms ease;
+}
+
+.password-toggle-btn:hover {
+    color: var(--ink);
+    background-color: var(--surface-subtle);
+}
+
+.password-toggle-btn:focus-visible {
+    outline: 2px solid var(--focus);
+}
+
+.password-field__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--jl-space-2);
+    margin-top: var(--jl-space-1);
+}
+
+.password-field__meta > span {
+    color: var(--ink-muted);
+    font-size: 0.75rem;
+}
+
 .validation-message {
     color: var(--danger);
     font-size: 0.78rem;

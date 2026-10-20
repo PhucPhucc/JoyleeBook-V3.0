@@ -1,9 +1,12 @@
 @page "/login"
+@inject IOptions<AppLinksOptions> Apps
 
 <PageTitle>@T["Auth.Login.Title"]</PageTitle>
 
-@* Tài khoản quản trị được cấp bằng username/mật khẩu nên không có đăng nhập Google hay đăng ký. *@
-<LoginPanel ReturnUrl="@ReturnUrl" DefaultReturnUrl="/" />
+@* Tài khoản quản trị được cấp bằng username/mật khẩu nên không có đăng nhập Google hay đăng ký;
+   quên mật khẩu thì đặt lại ở app Public. *@
+<LoginPanel ReturnUrl="@ReturnUrl" DefaultReturnUrl="/"
+            ForgotPasswordHref="@Apps.Value.Public("/forgot-password")" />
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]

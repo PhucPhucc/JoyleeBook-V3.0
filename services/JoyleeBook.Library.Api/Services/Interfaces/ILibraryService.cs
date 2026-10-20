@@ -25,4 +25,6 @@ public interface ILibraryService
         CancellationToken cancellationToken = default);
 
     Task<Result<ReadingProgressResponse>> UpsertProgressAsync(Guid userId, UpsertReadingProgressRequest request, CancellationToken cancellationToken = default);
+
+    Task<Result<SystemReadingStatisticsResponse>> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken = default);
 }

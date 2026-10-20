@@ -8,28 +8,46 @@ public sealed class LibraryDataSeeder(
     IChapterCatalogClient chapterCatalogClient,
     ILogger<LibraryDataSeeder> logger)
 {
-    // Khớp với demo.reader trong Authentication DemoDataSeeder để tài khoản demo thấy lịch sử đọc.
+    // Khớp với các tài khoản trong Authentication DemoDataSeeder để các tài khoản demo đều thấy lịch sử đọc.
     public static readonly Guid DemoReaderId = Guid.Parse("d0000000-0000-4000-8000-000000000001");
+    public static readonly Guid DemoAuthorId = Guid.Parse("d0000000-0000-4000-8000-000000000002");
+    public static readonly Guid DemoAdminId = Guid.Parse("d0000000-0000-4000-8000-000000000003");
+    public static readonly Guid TkToanId = Guid.Parse("d0000000-0000-4000-8000-000000000004");
+    public static readonly Guid ToanTkId = Guid.Parse("d0000000-0000-4000-8000-000000000005");
+    public static readonly Guid AdminId = Guid.Parse("bb0d0f5e-7e83-4dfb-b2c3-d2b948982926");
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid CompletedSeriesId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
+    private static readonly Guid[] DemoUserIds =
+    [
+        DemoReaderId,
+        DemoAuthorId,
+        DemoAdminId,
+        TkToanId,
+        ToanTkId,
+        AdminId
+    ];
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        await SeedSeriesProgressAsync(
-            DemoReaderId,
-            SampleSeriesId,
-            completedChapterCount: 2,
-            currentChapterIndex: 2,
-            currentScrollPercentage: 42f,
-            cancellationToken);
+        foreach (var userId in DemoUserIds)
+        {
+            await SeedSeriesProgressAsync(
+                userId,
+                SampleSeriesId,
+                completedChapterCount: 2,
+                currentChapterIndex: 2,
+                currentScrollPercentage: 42f,
+                cancellationToken);
 
-        await SeedSeriesProgressAsync(
-            DemoReaderId,
-            CompletedSeriesId,
-            completedChapterCount: 5,
-            currentChapterIndex: 4,
-            currentScrollPercentage: 100f,
-            cancellationToken);
+            await SeedSeriesProgressAsync(
+                userId,
+                CompletedSeriesId,
+                completedChapterCount: 5,
+                currentChapterIndex: 4,
+                currentScrollPercentage: 100f,
+                cancellationToken);
+        }
     }
 
     private async Task SeedSeriesProgressAsync(

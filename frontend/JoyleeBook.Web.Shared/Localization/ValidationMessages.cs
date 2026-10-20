@@ -17,6 +17,7 @@ public static class ValidationMessages
     public static string NewPasswordDifferent => Get("Validation.NewPassword.Different");
     public static string DisplayNameLength => Get("Validation.Profile.DisplayNameLength");
     public static string BioLength => Get("Validation.Profile.BioLength");
+    public static string EmailRequired => Get("Validation.Email.Required");
     public static string EmailLength => Get("Validation.Profile.EmailLength");
     public static string EmailInvalid => Get("Validation.Profile.EmailInvalid");
     public static string GenreNameRequired => Get("Validation.Genre.NameRequired");

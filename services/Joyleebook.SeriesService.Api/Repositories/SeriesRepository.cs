@@ -3,6 +3,7 @@ using JoyleeBook.SeriesService.Api.Data;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
+using JoyleeBook.SeriesService.Api.DTOs.Responses;
 
 namespace JoyleeBook.SeriesService.Api.Repositories;
 
@@ -95,6 +96,24 @@ public class SeriesRepository : ISeriesRepository
         }
 
         return series;
+    }
+
+    public async Task<SeriesStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken)
+    {
+        var stats = await _dbContext.Series
+            .Where(s => !s.IsDeleted)
+            .GroupBy(_ => 1)
+            .Select(g => new SeriesStatisticsResponse(
+                g.Count(),
+                g.Count(s => s.IsPublish),
+                g.Count(s => !s.IsPublish),
+                g.Count(s => s.Status == StatusEnum.Completed),
+                g.Count(s => s.Status == StatusEnum.Ongoing),
+                fromDate.HasValue ? g.Count(s => s.CreatedAt >= fromDate.Value) : g.Count()
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return stats ?? new SeriesStatisticsResponse(0, 0, 0, 0, 0, 0);
     }
 
     public async Task DeleteAsync(Series series, CancellationToken cancellationToken)

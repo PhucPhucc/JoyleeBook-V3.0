@@ -151,35 +151,41 @@
                               @bind-Value="_passwordModel.CurrentPassword"
                               For="@(() => _passwordModel.CurrentPassword)"
                               Label="@T["EditProfile.CurrentPassword"]"
-                              InputType="InputType.Password"
+                              InputType="@(_showCurrentPassword ? InputType.Text : InputType.Password)"
                               Variant="Variant.Outlined"
                               Disabled="_savingPassword"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Outlined.Lock"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showCurrentPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showCurrentPassword = !_showCurrentPassword)"
+                              AdornmentAriaLabel="@(_showCurrentPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
                               autocomplete="current-password" />
 
                 <MudTextField T="string"
                               @bind-Value="_passwordModel.NewPassword"
                               For="@(() => _passwordModel.NewPassword)"
                               Label="@T["Admin.User.NewPassword"]"
-                              InputType="InputType.Password"
+                              InputType="@(_showNewPassword ? InputType.Text : InputType.Password)"
                               Variant="Variant.Outlined"
                               Disabled="_savingPassword"
                               Class="mt-4"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Outlined.Key"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showNewPassword = !_showNewPassword)"
+                              AdornmentAriaLabel="@(_showNewPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
                               autocomplete="new-password" />
 
                 <MudTextField T="string"
                               @bind-Value="_passwordModel.ConfirmNewPassword"
                               For="@(() => _passwordModel.ConfirmNewPassword)"
                               Label="@T["Field.ConfirmPassword"]"
-                              InputType="InputType.Password"
+                              InputType="@(_showConfirmNewPassword ? InputType.Text : InputType.Password)"
                               Variant="Variant.Outlined"
                               Disabled="_savingPassword"
                               Class="mt-4"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Outlined.LockReset"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showConfirmNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showConfirmNewPassword = !_showConfirmNewPassword)"
+                              AdornmentAriaLabel="@(_showConfirmNewPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
                               autocomplete="new-password" />
 
                 <div class="edit-panel__actions">
@@ -209,6 +215,9 @@
     private bool _disposed;
     private bool _savingProfile;
     private bool _savingPassword;
+    private bool _showCurrentPassword;
+    private bool _showNewPassword;
+    private bool _showConfirmNewPassword;
     private string? _loadError;
     private string? _profileError;
     private string? _passwordError;
