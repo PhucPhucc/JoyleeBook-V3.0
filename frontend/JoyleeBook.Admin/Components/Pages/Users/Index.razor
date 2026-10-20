@@ -357,6 +357,8 @@ else
 
     private async Task ConfirmStatusChangeAsync(UserResponse user)
     {
+        if (_busyUserId is not null) return;
+
         var action = user.IsActive ? T["Admin.User.LockAction"] : T["Admin.User.UnlockAction"];
         var impact = user.IsActive
             ? T["Admin.User.LockImpact"]
@@ -371,7 +373,11 @@ else
             return;
         }
 
+        if (_busyUserId is not null) return;
+
         _busyUserId = user.Id;
+        // Render ngay để khóa nút trước khi chờ API, tránh gửi yêu cầu lần hai.
+        StateHasChanged();
         try
         {
             var response = await UserClient.SetStatusAsync(user.Id, !user.IsActive);
@@ -393,6 +399,8 @@ else
 
     private async Task ConfirmDeleteAsync(UserResponse user)
     {
+        if (_busyUserId is not null) return;
+
         if (!await ConfirmAsync(
                 T["Admin.User.DeleteTitle"],
                 T.Format("Admin.User.DeleteConfirm", user.Username),
@@ -403,7 +411,11 @@ else
             return;
         }
 
+        if (_busyUserId is not null) return;
+
         _busyUserId = user.Id;
+        // Render ngay để khóa nút trước khi chờ API, tránh gửi yêu cầu lần hai.
+        StateHasChanged();
         try
         {
             var response = await UserClient.DeleteAsync(user.Id);
