@@ -4,13 +4,23 @@ namespace JoyleeBook.Authentication.Api.Repositories.Interfaces;
 
 public sealed record UserAccountStats(int Total, int Active, int Banned, int Admins);
 
+public sealed record UserAccountSystemStats(
+    int TotalUsers,
+    int ActiveUsers,
+    int BannedUsers,
+    int Admins,
+    int Censors,
+    int Authors,
+    int Readers,
+    int NewUsersInPeriod);
+
 public interface IUserAccountRepository
 {
     Task<IReadOnlyList<UserAccount>> GetAllAsync(CancellationToken cancellationToken);
 
     IQueryable<UserAccount> Query();
     Task<UserAccountStats> GetStatsAsync(CancellationToken cancellationToken);
-    Task<DTOs.SystemUserStatisticsResponse> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken);
+    Task<UserAccountSystemStats> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken);
 
     Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 

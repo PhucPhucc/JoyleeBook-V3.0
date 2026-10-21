@@ -36,11 +36,11 @@ public sealed class UserAccountRepository : IUserAccountRepository
             .SingleOrDefaultAsync(cancellationToken)
         ?? new UserAccountStats(0, 0, 0, 0);
 
-    public async Task<DTOs.SystemUserStatisticsResponse> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken)
+    public async Task<UserAccountSystemStats> GetSystemStatisticsAsync(DateTimeOffset? fromDate, CancellationToken cancellationToken)
     {
         var stats = await _database.UserAccounts
             .GroupBy(_ => 1)
-            .Select(accounts => new DTOs.SystemUserStatisticsResponse(
+            .Select(accounts => new UserAccountSystemStats(
                 accounts.Count(),
                 accounts.Count(a => a.IsActive),
                 accounts.Count(a => !a.IsActive),
@@ -52,7 +52,7 @@ public sealed class UserAccountRepository : IUserAccountRepository
             ))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return stats ?? new DTOs.SystemUserStatisticsResponse(0, 0, 0, 0, 0, 0, 0, 0);
+        return stats ?? new UserAccountSystemStats(0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     public Task<UserAccount?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>

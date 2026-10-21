@@ -52,7 +52,8 @@ public sealed class UserManagementService : IUserManagementService
     public async Task<SystemUserStatisticsResponse> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken)
     {
         var fromDate = ParsePeriod(period);
-        return await _userAccounts.GetSystemStatisticsAsync(fromDate, cancellationToken);
+        var stats = await _userAccounts.GetSystemStatisticsAsync(fromDate, cancellationToken);
+        return _mapper.Map<SystemUserStatisticsResponse>(stats);
     }
 
     private static DateTimeOffset? ParsePeriod(string? period) =>
@@ -90,22 +91,13 @@ public sealed class UserManagementService : IUserManagementService
             return UserManagementResult<UserResponse>.Failure(UserManagementError.InvalidRole);
         }
 
-        var username = request.Username.Trim();
-        var normalizedUsername = username.ToUpperInvariant();
-        if (await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+        var account = _mapper.Map<UserAccount>(request);
+        if (await _userAccounts.FindByNormalizedUsernameAsync(account.NormalizedUsername, cancellationToken) is not null)
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
         }
 
-        var account = new UserAccount
-        {
-            Id = Guid.NewGuid(),
-            Username = username,
-            NormalizedUsername = normalizedUsername,
-            Role = role,
-            IsActive = true,
-            CreatedAtUtc = _timeProvider.GetUtcNow()
-        };
+        account.CreatedAtUtc = _timeProvider.GetUtcNow();
         account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);
 
         return await _userAccounts.CreateAsync(account, cancellationToken)
@@ -136,8 +128,7 @@ public sealed class UserManagementService : IUserManagementService
             return UserManagementResult<UserResponse>.Failure(UserManagementError.NotFound);
         }
 
-        var username = request.Username.Trim();
-        var normalizedUsername = username.ToUpperInvariant();
+        var normalizedUsername = request.Username.Trim().ToUpperInvariant();
         var duplicate = await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
         if (duplicate is not null && duplicate.Id != id)
         {
@@ -146,9 +137,7 @@ public sealed class UserManagementService : IUserManagementService
 
         var roleChanged = account.Role != role;
         var passwordChanged = !string.IsNullOrEmpty(request.Password);
-        account.Username = username;
-        account.NormalizedUsername = normalizedUsername;
-        account.Role = role;
+        _mapper.Map(request, account);
         if (!string.IsNullOrEmpty(request.Password))
         {
             account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);

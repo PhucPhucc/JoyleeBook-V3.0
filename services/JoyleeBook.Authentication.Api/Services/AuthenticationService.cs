@@ -1,6 +1,6 @@
 using System.Text;
+using AutoMapper;
 using Microsoft.AspNetCore.Identity;
-using JoyleeBook.Authentication.Api.Constants;
 using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
@@ -25,6 +25,7 @@ public sealed class AuthenticationService : IAuthenticationService
     private readonly AuthenticationDbContext _database;
     private readonly IEmailService _emailService;
     private readonly IConfiguration _configuration;
+    private readonly IMapper _mapper;
 
     public AuthenticationService(
         IUserAccountRepository userAccounts,
@@ -33,7 +34,8 @@ public sealed class AuthenticationService : IAuthenticationService
         IGoogleIdTokenValidator googleIdTokenValidator,
         AuthenticationDbContext database,
         IEmailService emailService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IMapper mapper)
     {
         _userAccounts = userAccounts;
         _passwordHasher = passwordHasher;
@@ -42,28 +44,20 @@ public sealed class AuthenticationService : IAuthenticationService
         _database = database;
         _emailService = emailService;
         _configuration = configuration;
+        _mapper = mapper;
     }
 
     public async Task<SignInResponse?> SignUpAsync(
         SignUpRequest request,
         CancellationToken cancellationToken)
     {
-        var username = request.Username.Trim();
-        var normalizedUsername = username.ToUpperInvariant();
-        if (await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+        var account = _mapper.Map<UserAccount>(request);
+        if (await _userAccounts.FindByNormalizedUsernameAsync(account.NormalizedUsername, cancellationToken) is not null)
         {
             return null;
         }
 
-        var account = new UserAccount
-        {
-            Id = Guid.NewGuid(),
-            Username = username,
-            NormalizedUsername = normalizedUsername,
-            Role = UserRoles.Reader,
-            IsActive = true,
-            CreatedAtUtc = DateTimeOffset.UtcNow
-        };
+        account.CreatedAtUtc = DateTimeOffset.UtcNow;
         account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);
 
         return await _userAccounts.CreateAsync(account, cancellationToken)
@@ -138,17 +132,10 @@ public sealed class AuthenticationService : IAuthenticationService
                 continue;
             }
 
-            var account = new UserAccount
-            {
-                Id = Guid.NewGuid(),
-                Username = username,
-                NormalizedUsername = normalizedUsername,
-                Email = identity.Email,
-                GoogleSubject = identity.Subject,
-                Role = UserRoles.Reader,
-                IsActive = true,
-                CreatedAtUtc = DateTimeOffset.UtcNow
-            };
+            var account = _mapper.Map<UserAccount>(identity);
+            account.Username = username;
+            account.NormalizedUsername = normalizedUsername;
+            account.CreatedAtUtc = DateTimeOffset.UtcNow;
 
             if (await _userAccounts.CreateAsync(account, cancellationToken))
             {
