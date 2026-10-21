@@ -9,16 +9,25 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider) : IJwtTokenService
+public sealed class JwtTokenService : IJwtTokenService
 {
-    private readonly JwtOptions jwt = options.Value;
+    private readonly JwtOptions _jwt;
+    private readonly TimeProvider _timeProvider;
+
+    public JwtTokenService(
+        IOptions<JwtOptions> options,
+        TimeProvider timeProvider)
+    {
+        _timeProvider = timeProvider;
+        _jwt = options.Value;
+    }
 
     public IssuedAccessToken CreateAccessToken(UserAccount account, Guid sessionId)
     {
-        var issuedAt = timeProvider.GetUtcNow();
-        var expiresAt = issuedAt.AddMinutes(jwt.AccessTokenMinutes);
+        var issuedAt = _timeProvider.GetUtcNow();
+        var expiresAt = issuedAt.AddMinutes(_jwt.AccessTokenMinutes);
         var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key)),
             SecurityAlgorithms.HmacSha256);
         var claims = new[]
         {
@@ -31,8 +40,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
             new Claim(JwtRegisteredClaimNames.Sid, sessionId.ToString())
         };
         var token = new JwtSecurityToken(
-            issuer: jwt.Issuer,
-            audience: jwt.Audience,
+            issuer: _jwt.Issuer,
+            audience: _jwt.Audience,
             claims: claims,
             notBefore: issuedAt.UtcDateTime,
             expires: expiresAt.UtcDateTime,

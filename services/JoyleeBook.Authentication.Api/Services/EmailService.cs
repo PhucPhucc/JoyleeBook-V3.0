@@ -8,12 +8,18 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 namespace JoyleeBook.Authentication.Api.Services;
 
 #pragma warning disable SYSLIB0014 // SmtpClient is obsolete recommendation
-public sealed class EmailService(
-    IOptions<SmtpOptions> smtpOptions,
-    ILogger<EmailService> logger) : IEmailService
+public sealed class EmailService : IEmailService
 {
-    private readonly SmtpOptions _options = smtpOptions.Value;
-    private readonly ILogger<EmailService> _logger = logger;
+    private readonly SmtpOptions _options;
+    private readonly ILogger<EmailService> _logger;
+
+    public EmailService(
+        IOptions<SmtpOptions> smtpOptions,
+        ILogger<EmailService> logger)
+    {
+        _options = smtpOptions.Value;
+        _logger = logger;
+    }
 
     public async Task SendPasswordResetEmailAsync(string recipientEmail, string resetUrl, CancellationToken cancellationToken)
     {

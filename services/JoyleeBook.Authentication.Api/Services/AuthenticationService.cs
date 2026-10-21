@@ -12,18 +12,37 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class AuthenticationService(
-    IUserAccountRepository userAccounts,
-    IPasswordHasher<UserAccount> passwordHasher,
-    IRefreshTokenService refreshTokenService,
-    IGoogleIdTokenValidator googleIdTokenValidator,
-    AuthenticationDbContext database,
-    IEmailService emailService,
-    IConfiguration configuration) : IAuthenticationService
+public sealed class AuthenticationService : IAuthenticationService
 {
     private const int MinUsernameLength = 3;
     private const int MaxUsernameLength = 64;
     private const int MaxUsernameAttempts = 20;
+
+    private readonly IUserAccountRepository _userAccounts;
+    private readonly IPasswordHasher<UserAccount> _passwordHasher;
+    private readonly IRefreshTokenService _refreshTokenService;
+    private readonly IGoogleIdTokenValidator _googleIdTokenValidator;
+    private readonly AuthenticationDbContext _database;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
+
+    public AuthenticationService(
+        IUserAccountRepository userAccounts,
+        IPasswordHasher<UserAccount> passwordHasher,
+        IRefreshTokenService refreshTokenService,
+        IGoogleIdTokenValidator googleIdTokenValidator,
+        AuthenticationDbContext database,
+        IEmailService emailService,
+        IConfiguration configuration)
+    {
+        _userAccounts = userAccounts;
+        _passwordHasher = passwordHasher;
+        _refreshTokenService = refreshTokenService;
+        _googleIdTokenValidator = googleIdTokenValidator;
+        _database = database;
+        _emailService = emailService;
+        _configuration = configuration;
+    }
 
     public async Task<SignInResponse?> SignUpAsync(
         SignUpRequest request,
@@ -31,7 +50,7 @@ public sealed class AuthenticationService(
     {
         var username = request.Username.Trim();
         var normalizedUsername = username.ToUpperInvariant();
-        if (await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+        if (await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
         {
             return null;
         }
@@ -45,10 +64,10 @@ public sealed class AuthenticationService(
             IsActive = true,
             CreatedAtUtc = DateTimeOffset.UtcNow
         };
-        account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
+        account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);
 
-        return await userAccounts.CreateAsync(account, cancellationToken)
-            ? await refreshTokenService.IssueAsync(account, cancellationToken)
+        return await _userAccounts.CreateAsync(account, cancellationToken)
+            ? await _refreshTokenService.IssueAsync(account, cancellationToken)
             : null;
     }
 
@@ -56,12 +75,12 @@ public sealed class AuthenticationService(
     {
         var identifier = request.Username.Trim();
         var normalizedUsername = identifier.ToUpperInvariant();
-        var account = await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
+        var account = await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
 
         if (account is null && identifier.Contains('@'))
         {
             var normalizedEmail = identifier.ToLowerInvariant();
-            account = await database.UserAccounts
+            account = await _database.UserAccounts
                 .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
         }
 
@@ -70,7 +89,7 @@ public sealed class AuthenticationService(
             return null;
         }
 
-        var verification = passwordHasher.VerifyHashedPassword(account, account.PasswordHash, request.Password);
+        var verification = _passwordHasher.VerifyHashedPassword(account, account.PasswordHash, request.Password);
         if (verification == PasswordVerificationResult.Failed)
         {
             return null;
@@ -78,30 +97,30 @@ public sealed class AuthenticationService(
 
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
         {
-            await userAccounts.UpdatePasswordHashAsync(
+            await _userAccounts.UpdatePasswordHashAsync(
                 account,
-                passwordHasher.HashPassword(account, request.Password),
+                _passwordHasher.HashPassword(account, request.Password),
                 cancellationToken);
         }
 
-        return await refreshTokenService.IssueAsync(account, cancellationToken);
+        return await _refreshTokenService.IssueAsync(account, cancellationToken);
     }
 
     public async Task<SignInResponse?> SignInWithGoogleAsync(
         GoogleSignInRequest request,
         CancellationToken cancellationToken)
     {
-        var identity = await googleIdTokenValidator.ValidateAsync(request.IdToken, cancellationToken);
+        var identity = await _googleIdTokenValidator.ValidateAsync(request.IdToken, cancellationToken);
         if (identity is null)
         {
             return null;
         }
 
-        var account = await userAccounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken)
+        var account = await _userAccounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken)
             ?? await CreateGoogleAccountAsync(identity, cancellationToken);
 
         return account is { IsActive: true }
-            ? await refreshTokenService.IssueAsync(account, cancellationToken)
+            ? await _refreshTokenService.IssueAsync(account, cancellationToken)
             : null;
     }
 
@@ -114,7 +133,7 @@ public sealed class AuthenticationService(
         {
             var username = AppendSuffix(baseUsername, attempt);
             var normalizedUsername = username.ToUpperInvariant();
-            if (await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+            if (await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
             {
                 continue;
             }
@@ -131,13 +150,13 @@ public sealed class AuthenticationService(
                 CreatedAtUtc = DateTimeOffset.UtcNow
             };
 
-            if (await userAccounts.CreateAsync(account, cancellationToken))
+            if (await _userAccounts.CreateAsync(account, cancellationToken))
             {
                 return account;
             }
 
             // A concurrent request may have created the same Google account first.
-            var existing = await userAccounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
+            var existing = await _userAccounts.FindByGoogleSubjectAsync(identity.Subject, cancellationToken);
             if (existing is not null)
             {
                 return existing;
@@ -194,7 +213,7 @@ public sealed class AuthenticationService(
 
         // Tìm tài khoản theo email                                                             
         var normalizedEmail = email.Trim().ToLowerInvariant();
-        var account = await database.UserAccounts
+        var account = await _database.UserAccounts
             .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
 
         if (account is null)
@@ -205,7 +224,7 @@ public sealed class AuthenticationService(
         var tokenHash = HashToken(token);
 
         // Tìm token trong DB (qua DbContext hoặc Repository)                                   
-        var resetToken = await database.PasswordResetTokens
+        var resetToken = await _database.PasswordResetTokens
             .FirstOrDefaultAsync(t => t.UserId == account.Id && t.TokenHash == tokenHash, cancellationToken);
 
         if (resetToken is null)
@@ -230,7 +249,7 @@ public sealed class AuthenticationService(
         }
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var account = await database.UserAccounts
+        var account = await _database.UserAccounts
             .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
 
         if (account is null)
@@ -239,7 +258,7 @@ public sealed class AuthenticationService(
         }
 
         var tokenHash = HashToken(request.Token);
-        var resetToken = await database.PasswordResetTokens
+        var resetToken = await _database.PasswordResetTokens
             .FirstOrDefaultAsync(t => t.UserId == account.Id && t.TokenHash == tokenHash, cancellationToken);
 
         // Kiểm tra token
@@ -249,13 +268,13 @@ public sealed class AuthenticationService(
         }
 
         // Băm và cập nhật mật khẩu mới
-        account.PasswordHash = passwordHasher.HashPassword(account, request.NewPassword);
+        account.PasswordHash = _passwordHasher.HashPassword(account, request.NewPassword);
         account.UpdatedAtUtc = DateTimeOffset.UtcNow;
 
         // Đánh dấu token này đã được dùng
         resetToken.UsedAtUtc = DateTimeOffset.UtcNow;
 
-        await database.SaveChangesAsync(cancellationToken);
+        await _database.SaveChangesAsync(cancellationToken);
 
         return ResetPasswordResult.Success;
     }
@@ -270,7 +289,7 @@ public sealed class AuthenticationService(
         }
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var account = await database.UserAccounts
+        var account = await _database.UserAccounts
             .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == normalizedEmail && u.IsActive, cancellationToken);
 
         if (account is null || string.IsNullOrWhiteSpace(account.Email))
@@ -279,7 +298,7 @@ public sealed class AuthenticationService(
         }
 
         // Vô hiệu hoá các token đặt lại mật khẩu cũ chưa sử dụng của tài khoản này
-        var activeExistingTokens = await database.PasswordResetTokens
+        var activeExistingTokens = await _database.PasswordResetTokens
             .Where(t => t.UserId == account.Id && t.UsedAtUtc == null && t.ExpiresAtUtc > DateTimeOffset.UtcNow)
             .ToListAsync(cancellationToken);
 
@@ -301,13 +320,13 @@ public sealed class AuthenticationService(
             ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(15)
         };
 
-        database.PasswordResetTokens.Add(resetToken);
-        await database.SaveChangesAsync(cancellationToken);
+        _database.PasswordResetTokens.Add(resetToken);
+        await _database.SaveChangesAsync(cancellationToken);
 
-        var frontendOrigin = configuration["Frontend:Origin"]?.TrimEnd('/') ?? "http://localhost:5080";
+        var frontendOrigin = _configuration["Frontend:Origin"]?.TrimEnd('/') ?? "http://localhost:5080";
         var resetUrl = $"{frontendOrigin}/reset-password?email={Uri.EscapeDataString(account.Email)}&token={Uri.EscapeDataString(rawToken)}";
 
-        await emailService.SendPasswordResetEmailAsync(account.Email, resetUrl, cancellationToken);
+        await _emailService.SendPasswordResetEmailAsync(account.Email, resetUrl, cancellationToken);
     }
 
     private static string HashToken(string token)

@@ -14,8 +14,15 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/auth/me")]
-public sealed class ProfileController(IProfileService profileService) : ControllerBase
+public sealed class ProfileController : ControllerBase
 {
+    private readonly IProfileService _profileService;
+
+    public ProfileController(IProfileService profileService)
+    {
+        _profileService = profileService;
+    }
+
     [HttpGet("account")]
     [ProducesResponseType<AccountResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -26,7 +33,7 @@ public sealed class ProfileController(IProfileService profileService) : Controll
             return Unauthorized();
         }
 
-        var response = await profileService.GetAccountAsync(userId, cancellationToken);
+        var response = await _profileService.GetAccountAsync(userId, cancellationToken);
         return response is null ? Unauthorized() : Ok(response);
     }
 
@@ -47,7 +54,7 @@ public sealed class ProfileController(IProfileService profileService) : Controll
             return Unauthorized();
         }
 
-        return await profileService.ChangePasswordAsync(
+        return await _profileService.ChangePasswordAsync(
             userId,
             jwtId,
             DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
@@ -79,7 +86,7 @@ public sealed class ProfileController(IProfileService profileService) : Controll
             return Unauthorized();
         }
 
-        var result = await profileService.BecomeAuthorAsync(
+        var result = await _profileService.BecomeAuthorAsync(
             userId,
             jwtId,
             DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
