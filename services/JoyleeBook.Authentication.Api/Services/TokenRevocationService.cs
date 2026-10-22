@@ -4,13 +4,21 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class TokenRevocationService(
-    IRevokedAccessTokenRepository revokedTokens,
-    TimeProvider timeProvider)
-    : ITokenRevocationService
+public sealed class TokenRevocationService : ITokenRevocationService
 {
+    private readonly IRevokedAccessTokenRepository _revokedTokens;
+    private readonly TimeProvider _timeProvider;
+
+    public TokenRevocationService(
+        IRevokedAccessTokenRepository revokedTokens,
+        TimeProvider timeProvider)
+    {
+        _revokedTokens = revokedTokens;
+        _timeProvider = timeProvider;
+    }
+
     public Task<bool> IsRevokedAsync(string jwtId, CancellationToken cancellationToken) =>
-        revokedTokens.ExistsAsync(jwtId, cancellationToken);
+        _revokedTokens.ExistsAsync(jwtId, cancellationToken);
 
     public async Task RevokeAsync(
         Guid userAccountId,
@@ -18,17 +26,17 @@ public sealed class TokenRevocationService(
         DateTimeOffset expiresAtUtc,
         CancellationToken cancellationToken)
     {
-        if (await revokedTokens.ExistsAsync(jwtId, cancellationToken))
+        if (await _revokedTokens.ExistsAsync(jwtId, cancellationToken))
         {
             return;
         }
 
-        await revokedTokens.AddAsync(new RevokedAccessToken
+        await _revokedTokens.AddAsync(new RevokedAccessToken
         {
             Id = Guid.NewGuid(),
             JwtId = jwtId,
             UserAccountId = userAccountId,
-            RevokedAtUtc = timeProvider.GetUtcNow(),
+            RevokedAtUtc = _timeProvider.GetUtcNow(),
             ExpiresAtUtc = expiresAtUtc
         }, cancellationToken);
     }

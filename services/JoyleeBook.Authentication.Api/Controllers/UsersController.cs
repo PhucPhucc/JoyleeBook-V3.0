@@ -13,31 +13,38 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [ApiController]
 [Authorize(Roles = UserRoles.Admin)]
 [Route("api/users")]
-public sealed class UsersController(IUserManagementService userManagement) : ControllerBase
+public sealed class UsersController : ControllerBase
 {
+    private readonly IUserManagementService _userManagement;
+
+    public UsersController(IUserManagementService userManagement)
+    {
+        _userManagement = userManagement;
+    }
+
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<UserResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<UserResponse>>> GetAll(CancellationToken cancellationToken) =>
-        Ok(await userManagement.GetAllAsync(cancellationToken));
+        Ok(await _userManagement.GetAllAsync(cancellationToken));
 
     [HttpGet("stats")]
     [ProducesResponseType<UserStatsResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<UserStatsResponse>> GetStats(CancellationToken cancellationToken) =>
-        Ok(await userManagement.GetStatsAsync(cancellationToken));
+        Ok(await _userManagement.GetStatsAsync(cancellationToken));
 
     [HttpGet("statistics")]
     [ProducesResponseType<SystemUserStatisticsResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<SystemUserStatisticsResponse>> GetStatistics(
         [FromQuery] string? period,
         CancellationToken cancellationToken) =>
-        Ok(await userManagement.GetSystemStatisticsAsync(period, cancellationToken));
+        Ok(await _userManagement.GetSystemStatisticsAsync(period, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var response = await userManagement.GetByIdAsync(id, cancellationToken);
+        var response = await _userManagement.GetByIdAsync(id, cancellationToken);
         return response is null
             ? NotFound(new { message = "User was not found." })
             : Ok(response);
@@ -51,7 +58,7 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
         CreateUserRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await userManagement.CreateAsync(request, cancellationToken);
+        var result = await _userManagement.CreateAsync(request, cancellationToken);
         return result.Error switch
         {
             UserManagementError.None => CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value),
@@ -76,7 +83,7 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
             return Unauthorized();
         }
 
-        var result = await userManagement.UpdateAsync(id, currentUserId, request, cancellationToken);
+        var result = await _userManagement.UpdateAsync(id, currentUserId, request, cancellationToken);
         return ToActionResult(result, "An administrator cannot lower their own role.");
     }
 
@@ -94,7 +101,7 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
             return Unauthorized();
         }
 
-        var result = await userManagement.SetStatusAsync(id, currentUserId, request, cancellationToken);
+        var result = await _userManagement.SetStatusAsync(id, currentUserId, request, cancellationToken);
         return ToActionResult(result, "An administrator cannot ban their own account.");
     }
 
@@ -109,7 +116,7 @@ public sealed class UsersController(IUserManagementService userManagement) : Con
             return Unauthorized();
         }
 
-        return await userManagement.DeleteAsync(id, currentUserId, cancellationToken) switch
+        return await _userManagement.DeleteAsync(id, currentUserId, cancellationToken) switch
         {
             UserManagementError.None => NoContent(),
             UserManagementError.NotFound => NotFound(new { message = "User was not found." }),
