@@ -58,7 +58,7 @@ BaseApiController chuyển Result thành HTTP; lỗi NotFound/Validation/Conflic
 
 Truyền CancellationToken từ controller qua service/repository tới EF async. Repository đọc/ghi database; service kiểm tra visibility/quyền và mapping. Khi thêm field, xem đồng thời entity/configuration, migration, request/response, mapping và model FE, không sửa riêng một tầng.
 
-Frontend gọi `ISeriesService → IApiClient → /api/series` qua Gateway; dữ liệu author dùng GetAuthorizedAsync. Không hardcode URL API 5107 trong FE.
+Frontend gọi `ISeriesClient → IApiClient → /api/series` qua Gateway; dữ liệu author dùng GetAuthorizedAsync. Không hardcode URL API 5107 trong FE.
 
 ## 5. Redis và phần chưa triển khai
 

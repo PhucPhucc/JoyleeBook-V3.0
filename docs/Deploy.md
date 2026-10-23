@@ -2,12 +2,13 @@
 
 ```
 Trình duyệt ──HTTPS──> Caddy (port 80/443 trên VM)
-                         ├─ <domain>      → 127.0.0.1:5080 (frontend - Blazor Server)
-                         └─ api.<domain>  → 127.0.0.1:5081 (gateway - YARP)
+                         ├─ <domain>        → 127.0.0.1:5080 (frontend - Blazor Server, app Public)
+                         ├─ admin.<domain>  → 127.0.0.1:5082 (admin - Blazor Server, app Admin)
+                         └─ api.<domain>    → 127.0.0.1:5081 (gateway - YARP)
                                                   └─> các API ─> SQL Server (container)
 ```
 
-Chỉ Caddy mở ra Internet. Frontend, gateway và SQL Server chỉ bind `127.0.0.1`; các API không publish port, chỉ nằm trong mạng Docker.
+Chỉ Caddy mở ra Internet. Frontend, admin, gateway và SQL Server chỉ bind `127.0.0.1`; các API không publish port, chỉ nằm trong mạng Docker.
 
 ---
 
@@ -62,18 +63,19 @@ Không dùng ký tự `$` trong giá trị `.env` vì Compose hiểu đó là bi
 2. Tạo subdomain, ví dụ `joyleebook` → `joyleebook.duckdns.org`.
 3. Nhập IP tĩnh của VM vào **current ip** → **update ip**.
 
-DuckDNS tự trỏ các tên con (ví dụ `api.joyleebook.duckdns.org`) về cùng IP. IP của VM là IP tĩnh nên không cần script tự cập nhật.
+DuckDNS tự trỏ các tên con (ví dụ `api.joyleebook.duckdns.org`, `admin.joyleebook.duckdns.org`) về cùng IP. IP của VM là IP tĩnh nên không cần script tự cập nhật.
 
-Nếu dùng tên miền riêng, tạo 2 bản ghi **A**: `@` và `api`, cùng trỏ về IP của VM.
+Nếu dùng tên miền riêng, tạo 3 bản ghi **A**: `@`, `api` và `admin`, cùng trỏ về IP của VM.
 
 ```sh
 DOMAIN=joyleebook.duckdns.org
 WEB=$DOMAIN
 API=api.$DOMAIN
-getent hosts $WEB $API
+ADMIN=admin.$DOMAIN
+getent hosts $WEB $API $ADMIN
 ```
 
-Đặt biến cho các bước sau và kiểm tra DNS: cả hai dòng phải ra IP của VM. Biến shell mất khi thoát SSH, cần đặt lại nếu đăng nhập lại.
+Đặt biến cho các bước sau và kiểm tra DNS: cả ba dòng phải ra IP của VM. Biến shell mất khi thoát SSH, cần đặt lại nếu đăng nhập lại.
 
 Chưa có tên miền thì có thể dùng tạm sslip.io (`203.0.113.10` → `203-0-113-10.sslip.io`):
 
@@ -81,6 +83,7 @@ Chưa có tên miền thì có thể dùng tạm sslip.io (`203.0.113.10` → `2
 IP=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)
 WEB=${IP//./-}.sslip.io
 API=api.${IP//./-}.sslip.io
+ADMIN=admin.${IP//./-}.sslip.io
 ```
 
 Lệnh `curl` lấy IP public của VM từ metadata server của GCP.
@@ -105,6 +108,7 @@ services:
   community:      { environment: *dotnet-env, restart: unless-stopped }
   notification:   { environment: *dotnet-env, restart: unless-stopped }
   media:          { environment: *dotnet-env, restart: unless-stopped }
+  user:           { environment: *dotnet-env, restart: unless-stopped }
   gateway:
     restart: unless-stopped
     environment:
@@ -112,9 +116,14 @@ services:
       Frontend__Origin: https://$WEB
   frontend:
     restart: unless-stopped
-    environment:
+    environment: &frontend-env
       <<: *dotnet-env
-      Gateway__PublicUrl: https://$API
+      ASPNETCORE_ENVIRONMENT: Production
+      Apps__PublicUrl: https://$WEB
+      Apps__AdminUrl: https://$ADMIN
+  admin:
+    restart: unless-stopped
+    environment: *frontend-env
 EOF
 docker compose config --quiet && echo "Cấu hình OK"
 ```
@@ -123,11 +132,12 @@ docker compose config --quiet && echo "Cấu hình OK"
 |---|---|
 | `DOTNET_gcServer: "0"` | Dùng Workstation GC thay cho Server GC, giảm đáng kể RAM mỗi container .NET. |
 | `restart: unless-stopped` | Container tự khởi động lại khi crash hoặc khi VM reboot. |
-
-Chỉ chạy **một** container `frontend`. Token đăng nhập nằm trong cookie HttpOnly; frontend chuyển token giữa circuit Blazor và endpoint `/auth/session` bằng ticket lưu trong bộ nhớ tiến trình, và gộp các lần refresh trùng giữa nhiều tab cũng trong bộ nhớ. Nếu chạy nhiều bản sau load balancer, request đổi ticket có thể tới bản khác, cookie không được ghi và người dùng bị đăng xuất ngẫu nhiên. Muốn scale ngang phải chuyển `AuthTicketStore` và `AuthRefreshCoordinator` sang bộ nhớ dùng chung (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
+| `ASPNETCORE_ENVIRONMENT: Production` (frontend, admin) | `docker-compose.yml` đặt Development cho máy dev; trên VPS hai frontend public ra Internet nên ghi đè thành Production: lỗi hiện trang `/Error` thay vì stack trace và bật HSTS. |
+| `Apps__PublicUrl`, `Apps__AdminUrl` | URL công khai của app Public và Admin, dùng cho link qua lại giữa hai app (menu Quản trị, link hồ sơ, link nội dung bị báo cáo). |
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
-| `Gateway__PublicUrl` | URL Gateway mà JavaScript trên trình duyệt gọi tới, phải là URL public, không phải `localhost` hay tên DNS nội bộ Docker. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
+
+Chỉ chạy **một** container `frontend` và **một** container `admin`. Cookie đăng nhập (`JoyleeBook.Public.Session`, `JoyleeBook.Admin.Session`) chỉ chứa khóa phiên; token và mã đăng nhập dùng một lần nằm trong bộ nhớ tiến trình (`SessionStore`, `LoginCodeStore`). Restart/redeploy container thì người dùng phải đăng nhập lại; chạy nhiều bản sau load balancer thì request tới bản không có phiên sẽ bị coi là chưa đăng nhập. Muốn scale ngang phải chuyển hai store này sang `IDistributedCache` (ví dụ Redis) trước. Cookie có cờ `Secure` khi request là HTTPS hoặc Caddy gửi `X-Forwarded-Proto: https`.
 
 Không đặt tên `docker-compose.override.yml` vì Compose tự nạp file đó cả trên máy dev. Khi `main` thêm service API mới, thêm một dòng tương ứng vào file này.
 
@@ -181,6 +191,9 @@ $WEB {
 $API {
     reverse_proxy 127.0.0.1:5081
 }
+$ADMIN {
+    reverse_proxy 127.0.0.1:5082
+}
 EOF
 sudo systemctl reload caddy
 ```
@@ -188,7 +201,7 @@ sudo systemctl reload caddy
 Caddy:
 
 - tự xin và gia hạn chứng chỉ HTTPS miễn phí từ Let's Encrypt cho từng tên miền trong `Caddyfile`;
-- chuyển request tới đúng container theo tên miền: web → frontend (5080), api → gateway (5081);
+- chuyển request tới đúng container theo tên miền: web → frontend (5080), admin → admin (5082), api → gateway (5081);
 - hỗ trợ sẵn WebSocket, cần thiết cho Blazor Server.
 
 `systemctl reload` đọc lại cấu hình mà không ngắt kết nối đang mở. Lần đầu xin chứng chỉ có thể mất 10–30 giây.
@@ -200,6 +213,7 @@ Caddy:
 ```sh
 curl -s https://$API/health/live
 curl -s https://$WEB/health/live
+curl -s https://$ADMIN/health/live
 curl -sI https://$WEB | head -1
 ```
 
@@ -220,7 +234,7 @@ Trên trình duyệt:
 |---|---|---|
 | `curl` trả rỗng, trình duyệt báo lỗi kết nối/chứng chỉ | `Caddyfile` không có tên miền đang truy cập, hoặc DNS chưa trỏ đúng | `cat /etc/caddy/Caddyfile`, `getent hosts <domain>`, `sudo journalctl -u caddy --no-pager -n 40` |
 | `502 Bad Gateway` | Container frontend/gateway chưa chạy | `docker compose ps -a`, `docker compose logs frontend gateway --tail 50` |
-| Trang tải được nhưng bấm không phản hồi, lỗi CORS | `Frontend__Origin` hoặc `Gateway__PublicUrl` sai | `docker compose config \| grep -E "Frontend__Origin\|Gateway__PublicUrl"` |
+| Trang tải được nhưng bấm không phản hồi | Frontend không gọi được Gateway (`Gateway__BaseUrl` sai hoặc gateway chưa chạy) | `docker compose logs frontend --tail 50`, `docker compose config \| grep Gateway__BaseUrl` |
 | Job migration `Exited (1)` | Thiếu `ADMIN_PASSWORD`/`DEMO_SEED_PASSWORD`, hoặc password SQL sai định dạng | `docker compose logs <tên-job> --tail 50`, sửa `.env`, chạy lại `docker compose up -d` |
 | Build bị kill | Hết RAM | Kiểm tra swap bằng `free -h`; build lần lượt từng service như bước 7 |
 
@@ -232,7 +246,7 @@ NEW=joyleebook.duckdns.org     # tên miền mới
 getent hosts $NEW api.$NEW
 sed -i "s/$OLD/$NEW/g" docker-compose.vps.yml
 sudo sed -i "s/$OLD/$NEW/g" /etc/caddy/Caddyfile
-grep -E "Origin|PublicUrl" docker-compose.vps.yml; cat /etc/caddy/Caddyfile
+grep Origin docker-compose.vps.yml; cat /etc/caddy/Caddyfile
 docker compose up -d
 sudo systemctl reload caddy
 ```

@@ -4,7 +4,7 @@
 
 Solution .NET 8 có tám ứng dụng: một Blazor Web App Interactive Server, một YARP Gateway và bảy API: Authentication, Series, Chapters, Library, Community, Notification, User. Tên Series thay cho các tham chiếu Story cũ trong tài liệu; không có Story API hoạt động trong solution hiện tại.
 
-Blazor component → service C# → `IApiClient` → Gateway → controller → service nghiệp vụ → repository → DbContext → database của API. JavaScript trên trang health gọi Gateway qua URL công khai. FE không có DbContext hoặc SQL credentials.
+Blazor component → client C# (`JoyleeBook.Web.Shared/Clients`) → `IApiClient` → Gateway → controller → service nghiệp vụ → repository → DbContext → database của API. Trình duyệt không gọi Gateway. FE không có DbContext hoặc SQL credentials.
 
 Nhóm demo Teacher/ReadingBook gọi API ngoài Gateway đã được gỡ. Các tích hợp nghiệp vụ tiếp tục dùng IApiClient qua Gateway.
 
@@ -12,9 +12,9 @@ Các ứng dụng không tham chiếu project của nhau. Giao tiếp xuyên ser
 
 ## 2. FE và Gateway
 
-FE nằm trong `frontend/JoyleeBook.Web`. Layout ở `Components/Layout`, UI dùng lại ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web/Design-System.md).
+FE gồm hai app Blazor tách theo đối tượng: `frontend/JoyleeBook.Public` (khách, Reader, Author, Author Studio) và `frontend/JoyleeBook.Admin` (Admin, Censor); phần dùng chung giữa hai app (DTO, đa ngôn ngữ, theme, component design system, CSS/JS) nằm trong Razor Class Library `frontend/JoyleeBook.Web.Shared`. Layout ở `Components/Layout`, UI dùng lại trong app ở `Components/Shared`, page orchestration ở `Components/Pages`. Dùng MudBlazor và semantic tokens theo [Design System](../frontend/JoyleeBook.Web.Shared/Design-System.md).
 
-`Gateway:BaseUrl` dành cho HttpClient trên Blazor server; `Gateway:PublicUrl` dành cho trình duyệt. Trong Docker, BaseUrl là `http://gateway:8080`, PublicUrl là `http://localhost:5081`. Local cả hai là `http://localhost:5081`.
+`Gateway:BaseUrl` dành cho HttpClient trên Blazor server: Docker `http://gateway:8080`, local `http://localhost:5081`. Trình duyệt không gọi Gateway, token không xuống trình duyệt. Kế hoạch tách frontend thành app Public/Admin ở [Frontend-Architecture](Frontend-Architecture.md).
 
 Gateway quản lý routing, CORS, JWT/policy và kiểm tra token/tài khoản với Authentication qua HTTP; không có DbContext hoặc nghiệp vụ truyện. Gateway xóa X-User-Id/Role/Name từ caller rồi tạo lại từ claims đã xác thực.
 
@@ -38,7 +38,7 @@ Authentication phát JWT, quản lý tài khoản và token bị thu hồi. Gate
 
 Mỗi lần đăng nhập (sign-in, sign-up, Google, become-author) mở một phiên: access token (`Jwt:AccessTokenMinutes`, mặc định 30 phút) mang claim `sid`, kèm refresh token ngẫu nhiên (`Jwt:RefreshTokenDays`, mặc định 7 ngày). AuthenticationDb chỉ lưu SHA-256 của refresh token. `POST /api/auth/refresh` (public) xoay vòng: thu hồi token cũ, cấp cặp token mới cùng `sid`; dùng lại một refresh token đã xoay vòng sẽ thu hồi cả phiên. Sign-out thu hồi access token hiện tại và phiên theo `sid`; đổi mật khẩu, khóa tài khoản, đổi role hoặc Admin đặt lại mật khẩu thu hồi mọi refresh token của tài khoản.
 
-Frontend lưu access token và refresh token trong cookie HttpOnly, SameSite=Strict, Secure khi chạy HTTPS hoặc proxy gửi `X-Forwarded-Proto: https` (`JoyleeBook.AccessToken`, `JoyleeBook.RefreshToken`) của origin frontend; JavaScript không đọc được token. Circuit Blazor đọc cookie từ request mở kết nối SignalR rồi giữ access token trong bộ nhớ server. Vì circuit không tự ghi cookie, trình duyệt gọi các endpoint cùng origin của frontend host: `POST /auth/session` (ghi cookie sau khi đăng nhập), `POST /auth/session/refresh` (host đọc refresh token cookie, gọi Gateway, ghi cookie mới) và `DELETE /auth/session`. Token chuyển giữa circuit và các endpoint bằng ticket ngẫu nhiên, dùng một lần, sống 1 phút trong bộ nhớ, nên frontend hiện chỉ chạy được một instance. Các endpoint này bắt buộc header `X-JoyleeBook-Auth` để request cross-origin bị chặn ở preflight. `ApiClient` làm mới token khi còn dưới 1 phút và thử lại một lần khi Gateway trả 401.
+Frontend dùng cookie authentication của ASP.NET Core với `SessionStore` (`ITicketStore`): cookie HttpOnly, SameSite=Lax (`JoyleeBook.Public.Session`) chỉ chứa khóa phiên; access token, refresh token và claims nằm trong bộ nhớ server, JavaScript và trình duyệt không thấy token. Vì circuit Blazor không ghi được cookie, sau khi gọi API đăng nhập circuit cấp mã dùng một lần (30 giây) rồi render form ẩn `POST /account/complete` kèm antiforgery token; request này tạo phiên và ghi cookie. Refresh, đổi role (become-author) và đăng xuất chỉ cập nhật phiên phía server rồi báo `AuthenticationStateProvider`; mỗi phút circuit kiểm tra lại phiên. `ApiClient` làm mới token khi còn dưới 1 phút (khóa theo phiên để nhiều tab không refresh trùng) và thử lại một lần khi Gateway trả 401. Phiên nằm trong bộ nhớ nên frontend chỉ chạy một instance và restart thì phải đăng nhập lại. Chi tiết ở [Frontend-Architecture](Frontend-Architecture.md#4-đăng-nhập-và-phân-quyền).
 
 Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ của nó; đây là hành vi source đang có, chưa được thay đổi trong đợt dọn tài liệu/demo này.
 
@@ -75,7 +75,7 @@ Chuỗi startup: sqlserver-db healthy → `sql-init` chạy lại `init.sql` (id
 
 Full stack có các container chạy lâu dài (SQL, các API, Gateway, FE) và các job chạy một lần (`sql-init`, bảy migration jobs và coordinator). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
-Cổng local: FE 5080, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Container ứng dụng nghe 8080; Compose không publish port API.
+Cổng local: FE Public 5080, FE Admin 5082, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Container ứng dụng nghe 8080; Compose không publish port API.
 
 `/health/live` độc lập SQL; readiness và health API trả 503 khi database không truy cập được, không lộ chi tiết lỗi. Kiểm tra kết nối thành công không xác nhận đủ bảng.
 
@@ -91,4 +91,4 @@ Cách chạy và thêm service nằm trong [README](../README.md#new-service); b
 
 Community sở hữu báo cáo; Series/Chapters vẫn sở hữu nội dung. Community không gọi API khác: frontend đọc Series/Chapter qua Gateway, kiểm tra nội dung còn công khai, rồi gửi `storyId`/`title`/`authorId` kèm lý do. Đây là dữ liệu client khai báo nên kiểm duyệt viên đối chiếu nội dung thật trước khi kết luận. `ContentReports` lưu StoryId tham chiếu Series.Id và snapshot tiêu đề/tác giả; không có FK hay truy vấn xuyên database. Unique index chặn báo cáo trùng cả khi request đồng thời. Danh sách không phụ thuộc service đích đang online.
 
-Frontend gửi report tại trang Series/Chapter và xem ba tab ở `/admin/reports` qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú); tên người dùng được frontend tra qua `GET /api/users/lookup`. Chưa có thao tác ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).
+Frontend gửi report tại trang Series/Chapter và xem ba tab ở trang `/reports` của app Admin qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú); tên người dùng được frontend tra qua `GET /api/users/lookup`. Chưa có thao tác ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).

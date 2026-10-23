@@ -1,0 +1,104 @@
+@page "/series"
+@page "/"
+@implements IDisposable
+@inject ISeriesClient SeriesClient
+
+<PageTitle>@T["Series.Index.Title"]</PageTitle>
+
+<p class="jl-eyebrow page-eyebrow">@T["Series.Index.Eyebrow"]</p>
+<JoyleePageHeader Title="@T["Series.Index.Heading"]" Subtitle="@T["Series.Index.Subtitle"]" />
+
+<div class="series-toolbar">
+    <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
+    <div class="status-filter">
+        <MudSelect T="int" Value="_status" ValueChanged="StatusChanged" Label="@T["Field.Status"]"
+                   Variant="Variant.Outlined" Class="mt-0">
+            <MudSelectItem Value="-1">@T["Series.AllStatuses"]</MudSelectItem>
+            <MudSelectItem Value="0">@T["Series.Status.Completed"]</MudSelectItem>
+            <MudSelectItem Value="1">@T["Series.Status.Ongoing"]</MudSelectItem>
+        </MudSelect>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <SeriesSkeleton />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+}
+else if (_series.Count == 0)
+{
+    <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
+}
+else
+{
+    var filtered = SeriesListing.Filter(_series, _query, StatusFilter);
+    var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
+    <p class="result-count" role="status">@T.Format("Series.Count", filtered.Count)</p>
+    @if (filtered.Count == 0)
+    {
+        <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.NotFoundDescription"]">
+            <JoyleeButton Variant="Variant.Outlined" OnClick="ResetFilters">@T["Common.ClearFilters"]</JoyleeButton>
+        </JoyleeFeedback>
+    }
+    else
+    {
+        <div class="jl-series-grid">
+            @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
+            {
+                <SeriesCard @key="item.Id" Series="item" />
+            }
+        </div>
+        <nav class="jl-pagination" aria-label="@T["Series.Pagination"]">
+            <span>@T.Format("Series.PageSummary", _page, pageCount, filtered.Count)</span>
+            <div class="page-actions">
+                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page <= 1)" OnClick="() => _page--" aria-label="@T["Pagination.Previous"]">@T["Pagination.Previous"]</JoyleeButton>
+                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page >= pageCount)" OnClick="() => _page++" aria-label="@T["Pagination.Next"]">@T["Pagination.Next"]</JoyleeButton>
+            </div>
+        </nav>
+    }
+}
+
+@code {
+    private List<SeriesResponse> _series = new();
+    private bool _loading = true;
+    private bool _disposed;
+    private string? _error;
+    private string? _query;
+    private int _status = -1;
+    private int _page = 1;
+    private CancellationTokenSource? _load;
+    private int? StatusFilter => _status < 0 ? null : _status;
+
+    protected override Task OnInitializedAsync() => LoadData();
+
+    private async Task LoadData()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        try
+        {
+            var response = await SeriesClient.GetAllAsync(request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            if (response.IsSuccess)
+            {
+                _series = response.Data ?? new();
+                _page = 1;
+            }
+            else _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (!_disposed && !request.IsCancellationRequested) _loading = false; }
+    }
+
+    private void SearchChanged(string value) { _query = value; _page = 1; }
+    private void StatusChanged(int value) { _status = value; _page = 1; }
+    private void ResetFilters() { _query = string.Empty; _status = -1; _page = 1; }
+
+    public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
+}

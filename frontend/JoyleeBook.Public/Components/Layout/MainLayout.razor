@@ -1,0 +1,9 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<div class="jl-shell">
+    <a class="jl-skip-link" href="@($"{new Uri(Navigation.Uri).AbsolutePath}#main-content")">@T["Common.SkipToContent"]</a>
+    <Header />
+    <main id="main-content" class="jl-container jl-main" tabindex="-1">@Body</main>
+    <Footer />
+</div>

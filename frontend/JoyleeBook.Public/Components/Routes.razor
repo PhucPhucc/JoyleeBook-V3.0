@@ -1,0 +1,26 @@
+@* Provider đặt một lần ở đây để không bị tạo lại khi đổi layout. *@
+<JoyleeThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<AccountSessionWatcher />
+
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+            <NotAuthorized>
+                <AuthRedirect LoginPath="/login" AccessDeniedPath="/access-denied" />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>@T["Page.NotFound.Title"]</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <section class="jl-container jl-py-8 text-center" role="alert">
+                <h1>@T["Page.NotFound.Heading"]</h1>
+                <a class="text-link" href="/series">@T["Page.NotFound.BackToSeries"]</a>
+            </section>
+        </LayoutView>
+    </NotFound>
+</Router>

@@ -1,0 +1,27 @@
+@* Nội dung NotAuthorized của AuthorizeRouteView: chưa đăng nhập thì tới trang đăng nhập,
+   đã đăng nhập nhưng thiếu quyền thì tới trang AccessDenied (không hiện khung của khu vực bị chặn). *@
+@inject NavigationManager Navigation
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string LoginPath { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string AccessDeniedPath { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationState;
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            Navigation.NavigateTo(AccessDeniedPath, replace: true);
+            return;
+        }
+
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"{LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}", replace: true);
+    }
+}
