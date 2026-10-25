@@ -1,3 +1,4 @@
+using AutoMapper;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -87,6 +88,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             }
         };
     });
+builder.Services.AddAutoMapper(cfg => cfg.AddMaps(typeof(Program).Assembly));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddScoped<IUserAccountRepository, UserAccountRepository>();
@@ -122,6 +124,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 var app = builder.Build();
+app.Services.GetRequiredService<IMapper>().ConfigurationProvider.AssertConfigurationIsValid();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();

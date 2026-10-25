@@ -8,13 +8,21 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 namespace JoyleeBook.Authentication.Api.Services;
 
 #pragma warning disable SYSLIB0014 // SmtpClient is obsolete recommendation
-public sealed class EmailService(
-    IOptions<SmtpOptions> smtpOptions,
-    IHostEnvironment environment,
-    ILogger<EmailService> logger) : IEmailService
+public sealed class EmailService : IEmailService
 {
-    private readonly SmtpOptions _options = smtpOptions.Value;
-    private readonly ILogger<EmailService> _logger = logger;
+    private readonly SmtpOptions _options;
+    private readonly IHostEnvironment _environment;
+    private readonly ILogger<EmailService> _logger;
+
+    public EmailService(
+        IOptions<SmtpOptions> smtpOptions,
+        IHostEnvironment environment,
+        ILogger<EmailService> logger)
+    {
+        _options = smtpOptions.Value;
+        _environment = environment;
+        _logger = logger;
+    }
 
     public Task SendPasswordResetEmailAsync(string recipientEmail, string resetUrl, CancellationToken cancellationToken) =>
         SendAsync(
@@ -57,7 +65,7 @@ public sealed class EmailService(
     {
         if (!_options.IsConfigured)
         {
-            if (environment.IsDevelopment())
+            if (_environment.IsDevelopment())
                 _logger.LogWarning("SMTP is not configured. {Purpose} link for {Email}: {Link}", purpose, recipientEmail, link);
             else
                 _logger.LogError("SMTP is not configured. {Purpose} email to {Email} was not sent", purpose, recipientEmail);

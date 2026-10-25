@@ -5,15 +5,26 @@ using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data.Seeders;
 
-public sealed class AdminAccountSeeder(
-    AuthenticationDbContext database,
-    IPasswordHasher<UserAccount> passwordHasher,
-    IConfiguration configuration)
+public sealed class AdminAccountSeeder
 {
+    private readonly AuthenticationDbContext _database;
+    private readonly IPasswordHasher<UserAccount> _passwordHasher;
+    private readonly IConfiguration _configuration;
+
+    public AdminAccountSeeder(
+        AuthenticationDbContext database,
+        IPasswordHasher<UserAccount> passwordHasher,
+        IConfiguration configuration)
+    {
+        _database = database;
+        _passwordHasher = passwordHasher;
+        _configuration = configuration;
+    }
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        var username = configuration["AdminSeed:Username"];
-        var password = configuration["AdminSeed:Password"];
+        var username = _configuration["AdminSeed:Username"];
+        var password = _configuration["AdminSeed:Password"];
         if (string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(password))
         {
             return;
@@ -31,7 +42,7 @@ public sealed class AdminAccountSeeder(
         }
 
         var normalizedUsername = username.ToUpperInvariant();
-        if (await database.UserAccounts.AnyAsync(
+        if (await _database.UserAccounts.AnyAsync(
                 account => account.NormalizedUsername == normalizedUsername,
                 cancellationToken))
         {
@@ -47,9 +58,9 @@ public sealed class AdminAccountSeeder(
             IsActive = true,
             CreatedAtUtc = DateTimeOffset.UtcNow
         };
-        account.PasswordHash = passwordHasher.HashPassword(account, password);
+        account.PasswordHash = _passwordHasher.HashPassword(account, password);
 
-        database.UserAccounts.Add(account);
-        await database.SaveChangesAsync(cancellationToken);
+        _database.UserAccounts.Add(account);
+        await _database.SaveChangesAsync(cancellationToken);
     }
 }
