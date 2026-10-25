@@ -1,0 +1,71 @@
+using System.Net.Http.Json;
+using JoyleeBook.Library.Api.Common;
+using JoyleeBook.Library.Api.Services.Interfaces;
+
+namespace JoyleeBook.Library.Api.Services;
+
+// Gọi Series API trực tiếp (ẩn danh) để lấy tiêu đề và ảnh bìa của các Series đã xuất bản.
+public sealed class SeriesCatalogClient(HttpClient httpClient) : ISeriesCatalogClient
+{
+    public async Task<Result<IReadOnlyDictionary<Guid, SeriesSummary>>> GetPublishedSeriesAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (seriesIds.Count == 0)
+        {
+            return Result<IReadOnlyDictionary<Guid, SeriesSummary>>.Success(new Dictionary<Guid, SeriesSummary>());
+        }
+
+        var query = string.Join("&", seriesIds.Distinct().Select(id => $"ids={id}"));
+        HttpResponseMessage response;
+
+        try
+        {
+            response = await httpClient.GetAsync($"api/series/lookup?{query}", cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return SeriesUnavailable();
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                return SeriesUnavailable();
+            }
+
+            try
+            {
+                var items = await response.Content.ReadFromJsonAsync<IReadOnlyList<SeriesContract>>(cancellationToken);
+                if (items is null)
+                {
+                    return SeriesUnavailable();
+                }
+
+                IReadOnlyDictionary<Guid, SeriesSummary> summaries = items
+                    .Where(series => series.Id != Guid.Empty)
+                    .GroupBy(series => series.Id)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => new SeriesSummary(group.Key, group.First().Title, group.First().CoverImageUrl));
+
+                return Result<IReadOnlyDictionary<Guid, SeriesSummary>>.Success(summaries);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return SeriesUnavailable();
+            }
+        }
+    }
+
+    private static Result<IReadOnlyDictionary<Guid, SeriesSummary>> SeriesUnavailable() =>
+        Result<IReadOnlyDictionary<Guid, SeriesSummary>>.Failure(
+            Error.Unavailable("ReadingStatistics.SeriesUnavailable", "Không thể tải thông tin bộ truyện lúc này."));
+
+    private sealed record SeriesContract(Guid Id, string Title, string? CoverImageUrl);
+}

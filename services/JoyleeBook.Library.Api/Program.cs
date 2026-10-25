@@ -45,6 +45,12 @@ builder.Services.AddHttpClient<IChapterCatalogClient, ChapterCatalogClient>(clie
     client.BaseAddress = new Uri(chaptersBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(5);
 });
+builder.Services.AddHttpClient<ISeriesCatalogClient, SeriesCatalogClient>(client =>
+{
+    var seriesBaseUrl = builder.Configuration["Series:BaseUrl"] ?? "http://localhost:5107/";
+    client.BaseAddress = new Uri(seriesBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 
 // 4. Health Check
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);

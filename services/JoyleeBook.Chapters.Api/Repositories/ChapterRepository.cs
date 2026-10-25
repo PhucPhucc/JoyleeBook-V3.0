@@ -88,6 +88,22 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return await query.CountAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<SeriesChapterStatsResponse>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds, Guid? currentUserId = null, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => seriesIds.Contains(c.SeriesId)
+                && c.DeletedAt == null
+                && (c.Status == ChapterStatus.Published || (currentUserId.HasValue && c.AuthorId == currentUserId.Value)))
+            .GroupBy(c => c.SeriesId)
+            .Select(g => new SeriesChapterStatsResponse(
+                g.Key,
+                g.Count(c => c.Status == ChapterStatus.Published),
+                g.Count()))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> ExistsSortOrderAsync(Guid seriesId, int sortOrder, Guid? excludeChapterId = null, CancellationToken cancellationToken = default)
     {
         var query = dbContext.Chapters

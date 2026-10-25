@@ -46,6 +46,18 @@ public class SeriesRepository : ISeriesRepository
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Series>> GetPublishedByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        return await _dbContext.Series
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.Id) && s.IsPublish && !s.IsDeleted)
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Series> CreateAsync(Series series, CancellationToken cancellationToken)
     {
         _dbContext.Series.Add(series);

@@ -73,6 +73,19 @@ public sealed class UserAccountRepository(AuthenticationDbContext database) : IU
             account => account.GoogleSubject == googleSubject,
             cancellationToken);
 
+    public Task<bool> IsEmailTakenAsync(
+        string email,
+        Guid? excludeUserId,
+        CancellationToken cancellationToken)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return database.UserAccounts.AnyAsync(
+            account => account.Email != null
+                && account.Email.ToLower() == normalizedEmail
+                && (excludeUserId == null || account.Id != excludeUserId),
+            cancellationToken);
+    }
+
     public async Task<bool> CreateAsync(
         UserAccount account,
         CancellationToken cancellationToken)

@@ -213,6 +213,7 @@ public sealed class ApiClient(
     private async Task<ApiResponse<T>> ReadErrorAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var message = ErrorMessage((int)response.StatusCode);
+        string? errorCode = null;
 
         try
         {
@@ -225,6 +226,11 @@ public sealed class ApiClient(
             {
                 message = messageElement.GetString() ?? message;
             }
+            if (document.RootElement.TryGetProperty("errorCode", out var errorCodeElement)
+                && errorCodeElement.ValueKind == JsonValueKind.String)
+            {
+                errorCode = errorCodeElement.GetString();
+            }
         }
         catch (JsonException)
         {
@@ -236,7 +242,9 @@ public sealed class ApiClient(
             snackbar.Add(text["Api.ServerBusy"], Severity.Error);
         }
 
-        return ApiResponse<T>.Fail(message, (int)response.StatusCode);
+        var failure = ApiResponse<T>.Fail(message, (int)response.StatusCode);
+        failure.ErrorCode = errorCode;
+        return failure;
     }
 
     private string ErrorMessage(int statusCode) => statusCode switch

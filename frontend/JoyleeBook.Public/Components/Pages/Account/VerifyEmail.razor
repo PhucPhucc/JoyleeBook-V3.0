@@ -1,0 +1,99 @@
+@page "/verify-email"
+@inject IProfileClient ProfileClient
+@inject IAuthenticationService AuthenticationService
+
+<PageTitle>@T["VerifyEmail.Title"]</PageTitle>
+
+<section class="auth-page" aria-labelledby="verify-email-title">
+    <div class="auth-story" aria-hidden="true">
+        <div class="auth-story__ornament">J</div>
+        <blockquote>
+            @T["Auth.ResetPassword.Quote"]
+        </blockquote>
+    </div>
+
+    <div class="auth-panel" aria-live="polite">
+        @if (_state == VerifyState.Verifying)
+        {
+            <div class="d-flex flex-column align-center justify-center py-12">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+                <p class="mt-4 text-secondary">@T["VerifyEmail.Verifying"]</p>
+            </div>
+        }
+        else if (_state == VerifyState.Success)
+        {
+            <div class="auth-panel__heading">
+                <h1 id="verify-email-title">@T["VerifyEmail.SuccessHeading"]</h1>
+                <p>@T.Format("VerifyEmail.SuccessDescription", _email ?? string.Empty)</p>
+            </div>
+        }
+        else
+        {
+            <div class="auth-panel__heading">
+                <h1 id="verify-email-title">@T["VerifyEmail.InvalidHeading"]</h1>
+            </div>
+
+            <div class="form-alert mt-6" role="alert">
+                <span aria-hidden="true">!</span>
+                <p>@ErrorDescription</p>
+            </div>
+        }
+
+        @if (_state != VerifyState.Verifying)
+        {
+            <div class="mt-8">
+                <JoyleeButton Color="Color.Primary"
+                              Variant="Variant.Filled"
+                              FullWidth="true"
+                              Class="auth-submit"
+                              Href="@(AuthenticationService.IsSignedIn ? "/profile" : "/")">
+                    @(AuthenticationService.IsSignedIn ? T["VerifyEmail.GoToProfile"] : T["VerifyEmail.GoHome"])
+                </JoyleeButton>
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private enum VerifyState { Verifying, Success, Invalid, Taken, Error }
+
+    private VerifyState _state = VerifyState.Verifying;
+    private string? _email;
+
+    [SupplyParameterFromQuery(Name = "token")]
+    public string? Token { get; set; }
+
+    private string ErrorDescription => _state switch
+    {
+        VerifyState.Taken => T["VerifyEmail.TakenDescription"],
+        VerifyState.Error => T["VerifyEmail.ErrorDescription"],
+        _ => T["VerifyEmail.InvalidDescription"]
+    };
+
+    // Token chỉ dùng được một lần: gọi API sau lần render tương tác đầu tiên để bước prerender không tiêu thụ token.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        if (string.IsNullOrWhiteSpace(Token))
+        {
+            _state = VerifyState.Invalid;
+            StateHasChanged();
+            return;
+        }
+
+        var response = await ProfileClient.VerifyEmailAsync(Token.Trim());
+        (_state, _email) = response.StatusCode switch
+        {
+            _ when response.IsSuccess && response.Data is not null => (VerifyState.Success, response.Data.Email),
+            StatusCodes.Status400BadRequest => (VerifyState.Invalid, null),
+            StatusCodes.Status409Conflict => (VerifyState.Taken, null),
+            _ => (VerifyState.Error, null)
+        };
+        StateHasChanged();
+    }
+}

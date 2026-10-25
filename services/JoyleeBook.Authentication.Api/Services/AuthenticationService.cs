@@ -110,6 +110,8 @@ public sealed class AuthenticationService(
         CancellationToken cancellationToken)
     {
         var baseUsername = CreateBaseUsername(identity.Email);
+        // Email đã thuộc tài khoản khác: vẫn tạo tài khoản Google nhưng không gắn email để tránh trùng unique index.
+        var email = await userAccounts.IsEmailTakenAsync(identity.Email, null, cancellationToken) ? null : identity.Email;
         for (var attempt = 0; attempt < MaxUsernameAttempts; attempt++)
         {
             var username = AppendSuffix(baseUsername, attempt);
@@ -124,7 +126,7 @@ public sealed class AuthenticationService(
                 Id = Guid.NewGuid(),
                 Username = username,
                 NormalizedUsername = normalizedUsername,
-                Email = identity.Email,
+                Email = email,
                 GoogleSubject = identity.Subject,
                 Role = UserRoles.Reader,
                 IsActive = true,

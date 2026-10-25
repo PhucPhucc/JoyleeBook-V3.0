@@ -12,7 +12,10 @@ public interface IProfileClient
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<ApiResponse<AccountResponse>> GetAccountAsync(CancellationToken cancellationToken = default);
+    /// <summary>POST /api/auth/verify-email: mở liên kết xác minh email, không cần đăng nhập.</summary>
+    Task<ApiResponse<VerifyEmailResponse>> VerifyEmailAsync(
+        string token,
+        CancellationToken cancellationToken = default);
 
     Task<ApiResponse<bool>> ChangePasswordAsync(
         ChangePasswordRequest request,

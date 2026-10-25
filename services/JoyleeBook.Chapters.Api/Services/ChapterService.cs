@@ -10,6 +10,8 @@ namespace JoyleeBook.Chapters.Api.Services;
 
 public sealed class ChapterService(IChapterRepository repository, IMapper mapper) : IChapterService
 {
+    private const int MaxSeriesStatsIds = 100;
+
     public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
@@ -34,6 +36,26 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         return Result<PagedResponse<ChapterSummaryResponse>>.Success(
             new PagedResponse<ChapterSummaryResponse>(
                 responses, page, pageSize, totalCount, (int)Math.Ceiling(totalCount / (double)pageSize)));
+    }
+
+    // Đếm chapter theo lô cho Series API (Author Studio); Series không có chapter vẫn trả về với số 0.
+    public async Task<Result<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds, Guid? currentUserId = null, CancellationToken cancellationToken = default)
+    {
+        var ids = seriesIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (ids.Count is 0 or > MaxSeriesStatsIds)
+        {
+            return Result<IReadOnlyList<SeriesChapterStatsResponse>>.Failure(
+                Error.Validation("CHAPTERS_SERIES_IDS_INVALID", $"Cần từ 1 đến {MaxSeriesStatsIds} seriesId."));
+        }
+
+        var stats = (await repository.GetSeriesStatsAsync(ids, currentUserId, cancellationToken))
+            .ToDictionary(item => item.SeriesId);
+        IReadOnlyList<SeriesChapterStatsResponse> responses = ids
+            .Select(id => stats.GetValueOrDefault(id) ?? new SeriesChapterStatsResponse(id, 0, 0))
+            .ToList();
+
+        return Result<IReadOnlyList<SeriesChapterStatsResponse>>.Success(responses);
     }
 
     public async Task<Result<ChapterSummaryResponse>> CreateAsync(

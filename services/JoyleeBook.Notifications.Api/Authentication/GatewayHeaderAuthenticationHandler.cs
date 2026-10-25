@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -14,19 +12,14 @@ public sealed class GatewayHeaderAuthenticationHandler(
     IOptions<GatewayTrustOptions> trustOptions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "TrustedGateway";
-    public const string HeaderGatewayKey = "X-Gateway-Key";
+    public const string HeaderGatewayKey = GatewayKeyVerifier.HeaderGatewayKey;
     public const string HeaderUserId = "X-User-Id";
     public const string HeaderUserRole = "X-User-Role";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var expectedKey = trustOptions.Value.Key;
-        if (string.IsNullOrWhiteSpace(expectedKey) || Encoding.UTF8.GetByteCount(expectedKey) < 32
-            || !Request.Headers.TryGetValue(HeaderGatewayKey, out var keys) || keys.Count != 1
-            || string.IsNullOrWhiteSpace(keys[0])
-            || !CryptographicOperations.FixedTimeEquals(
-                SHA256.HashData(Encoding.UTF8.GetBytes(expectedKey)),
-                SHA256.HashData(Encoding.UTF8.GetBytes(keys[0]!))))
+        if (!Request.Headers.TryGetValue(HeaderGatewayKey, out var keys)
+            || !GatewayKeyVerifier.IsValid(trustOptions.Value.Key, keys))
             return Task.FromResult(AuthenticateResult.Fail("Request không đến từ Gateway đã xác minh."));
 
         if (!Request.Headers.TryGetValue(HeaderUserId, out var userIds) || userIds.Count != 1

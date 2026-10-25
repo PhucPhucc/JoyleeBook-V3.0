@@ -34,6 +34,7 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.Validation => (StatusCodes.Status400BadRequest, "Validation Error"),
             ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
             ErrorType.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
+            ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service Unavailable"),
             _ => (StatusCodes.Status500InternalServerError, "Server Error")
         };
 

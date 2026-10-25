@@ -7,10 +7,14 @@ namespace JoyleeBook.UserService.Api.Services.Interfaces;
 
 public interface IUserProfileService
 {
-    Task<Result<ProfileResponse>> GetAsync(CurrentUser currentUser, CancellationToken cancellationToken);
+    Task<Result<ProfileResponse>> GetAsync(
+        CurrentUser currentUser,
+        string authorization,
+        CancellationToken cancellationToken);
 
     Task<Result<ProfileResponse>> UpdateAsync(
         CurrentUser currentUser,
         UpdateProfileRequest request,
+        string authorization,
         CancellationToken cancellationToken);
 }

@@ -16,8 +16,10 @@ public sealed class ProfileClient(IApiClient apiClient) : IProfileClient
         CancellationToken cancellationToken = default) =>
         apiClient.PutAsync<ProfileResponse>("/api/profiles/me", request, cancellationToken);
 
-    public Task<ApiResponse<AccountResponse>> GetAccountAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<AccountResponse>("/api/auth/me/account", cancellationToken);
+    public Task<ApiResponse<VerifyEmailResponse>> VerifyEmailAsync(
+        string token,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<VerifyEmailResponse>("/api/auth/verify-email", new VerifyEmailRequest(token), cancellationToken);
 
     public Task<ApiResponse<bool>> ChangePasswordAsync(
         ChangePasswordRequest request,

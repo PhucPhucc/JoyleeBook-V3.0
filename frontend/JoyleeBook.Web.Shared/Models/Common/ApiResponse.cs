@@ -6,6 +6,8 @@ public class ApiResponse<T>
     public bool IsSuccess { get; set; }
     public int StatusCode { get; set; }
     public string? ErrorMessage { get; set; }
+    // Mã lỗi nghiệp vụ trong ProblemDetails (extension "errorCode"), để trang chọn thông báo đã dịch.
+    public string? ErrorCode { get; set; }
 
     public static ApiResponse<T> Success(T data, int statusCode = 200)
     {

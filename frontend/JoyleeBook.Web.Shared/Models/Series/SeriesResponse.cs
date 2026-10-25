@@ -25,4 +25,16 @@ public class SeriesResponse
     };
 
     public List<JoyleeBook.Web.Shared.Models.Genre.GenreResponse> Genres { get; set; } = new();
+
+    // Chỉ endpoint của tác giả trả Metrics; null với endpoint công khai và endpoint quản trị.
+    public SeriesMetrics? Metrics { get; set; }
+}
+
+// Series API lấy số chapter từ Chapters API và đánh giá từ Community API; từng trường null khi nguồn lỗi.
+public class SeriesMetrics
+{
+    public int? ChapterCount { get; set; }
+    public int? PublishedChapterCount { get; set; }
+    public double? AverageRating { get; set; }
+    public int? RatingCount { get; set; }
 }

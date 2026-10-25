@@ -10,6 +10,8 @@ namespace JoyleeBook.Community.Api.Services;
 // Service: chứa nghiệp vụ đánh giá (validate, quyết định tạo mới hay cập nhật)
 public class RatingService(IRatingRepository ratingRepository) : IRatingService
 {
+    private const int MaxBriefSeriesIds = 100;
+
     // US-35: đánh giá truyện
     public async Task<Result<RatingResponse>> RateSeriesAsync(
         RateSeriesRequest request,
@@ -126,6 +128,27 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
 
         var summary = await ratingRepository.GetSummaryBySeriesAsync(seriesId, cancellationToken);
         return Result<SeriesRatingSummaryResponse>.Success(summary);
+    }
+
+    // Thống kê công khai cho nhiều truyện (tối đa 100); truyện chưa có đánh giá trả 0
+    public async Task<Result<IReadOnlyList<SeriesRatingBriefResponse>>> GetSeriesRatingBriefsAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = seriesIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (ids.Count is 0 or > MaxBriefSeriesIds)
+        {
+            return Result<IReadOnlyList<SeriesRatingBriefResponse>>.Failure(
+                Error.Validation("Rating.InvalidSeriesIds", $"Cần từ 1 đến {MaxBriefSeriesIds} mã bộ truyện."));
+        }
+
+        var briefs = (await ratingRepository.GetBriefsBySeriesAsync(ids, cancellationToken))
+            .ToDictionary(brief => brief.SeriesId);
+        IReadOnlyList<SeriesRatingBriefResponse> responses = ids
+            .Select(id => briefs.GetValueOrDefault(id) ?? new SeriesRatingBriefResponse(id, 0.0, 0))
+            .ToList();
+
+        return Result<IReadOnlyList<SeriesRatingBriefResponse>>.Success(responses);
     }
 
     // Xóa đánh giá của chính mình

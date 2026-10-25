@@ -3,13 +3,11 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject ILibraryClient LibraryClient
-@inject ISeriesClient SeriesClient
 @inject IJSRuntime JS
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @using System.Globalization
 @using JoyleeBook.Web.Shared.Models.Library
-@using JoyleeBook.Web.Shared.Models.Series
 
 <PageTitle>@T["Statistics.PageTitle"]</PageTitle>
 
@@ -143,32 +141,32 @@
                 </div>
             </div>
 
-            @if (_topSeries.Count == 0)
+            @if (_statistics.TopSeries.Count == 0)
             {
                 <p class="stats-panel__empty">@T["Statistics.TopSeriesEmpty"]</p>
             }
             else
             {
                 <ol class="top-series">
-                    @foreach (var item in _topSeries)
+                    @foreach (var item in _statistics.TopSeries)
                     {
                         <li class="top-series__item">
                             <span class="top-series__cover" aria-hidden="true">
-                                <JoyleeCover Source="@item.Series?.CoverImageUrl"
-                                             Title="@(item.Series?.Title ?? T["History.SeriesUnavailable"])" />
+                                <JoyleeCover Source="@item.CoverImageUrl"
+                                             Title="@(item.Title ?? T["History.SeriesUnavailable"])" />
                             </span>
                             <div class="top-series__body">
-                                @if (item.Series is null)
+                                @if (item.Title is null)
                                 {
                                     <strong>@T["History.SeriesUnavailable"]</strong>
                                 }
                                 else
                                 {
-                                    <a href="@($"/series/{item.Summary.SeriesId}")">@item.Series.Title</a>
+                                    <a href="@($"/series/{item.SeriesId}")">@item.Title</a>
                                 }
-                                <span>@T.Format("Statistics.LastCompletedAt", ToBrowserTime(item.Summary.LastCompletedAtUtc).ToString("g"))</span>
+                                <span>@T.Format("Statistics.LastCompletedAt", ToBrowserTime(item.LastCompletedAtUtc).ToString("g"))</span>
                             </div>
-                            <strong class="top-series__count">@T.Format("Statistics.ChapterCount", item.Summary.ChaptersCompleted)</strong>
+                            <strong class="top-series__count">@T.Format("Statistics.ChapterCount", item.ChaptersCompleted)</strong>
                         </li>
                     }
                 </ol>
@@ -185,7 +183,6 @@
     private const double BarGap = 2;
     private const double BarRadius = 4;
 
-    private readonly List<TopSeriesItem> _topSeries = [];
     private ReadingStatisticsResponse? _statistics;
     private int _days = 30;
     private int _utcOffsetMinutes;
@@ -278,7 +275,6 @@
             }
 
             _statistics = response.Data;
-            await LoadTopSeriesAsync(response.Data.TopSeries, request.Token);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
@@ -288,24 +284,6 @@
                 _loading = false;
                 StateHasChanged();
             }
-        }
-    }
-
-    private async Task LoadTopSeriesAsync(
-        IReadOnlyList<SeriesReadingSummaryResponse> summaries,
-        CancellationToken cancellationToken)
-    {
-        // Tối đa 5 series nên gọi song song từng bộ thay vì tải toàn bộ danh mục.
-        var lookups = summaries
-            .Select(summary => (Summary: summary, Task: SeriesClient.GetByIdAsync(summary.SeriesId, cancellationToken)))
-            .ToList();
-        await Task.WhenAll(lookups.Select(lookup => lookup.Task));
-
-        _topSeries.Clear();
-        foreach (var (summary, task) in lookups)
-        {
-            var response = await task;
-            _topSeries.Add(new TopSeriesItem(summary, response.IsSuccess ? response.Data : null));
         }
     }
 
@@ -352,6 +330,4 @@
         _load?.Cancel();
         _load?.Dispose();
     }
-
-    private sealed record TopSeriesItem(SeriesReadingSummaryResponse Summary, SeriesResponse? Series);
 }

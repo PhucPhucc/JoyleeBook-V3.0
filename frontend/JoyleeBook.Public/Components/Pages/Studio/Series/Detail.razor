@@ -119,9 +119,23 @@ else if (_series is not null)
                 <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.EditNote">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
                 <div class="studio-locked-metrics">
-                    <span>@T["Studio.SeriesDetail.Chapters"]<strong>—</strong></span>
-                    <span>@T["Studio.SeriesDetail.Reads"]<strong>—</strong></span>
-                    <span>@T["Studio.SeriesDetail.Rating"]<strong>—</strong></span>
+                    @if (_series.Metrics?.ChapterCount is int chapterCount)
+                    {
+                        <span>@T["Studio.SeriesDetail.Chapters"]<strong class="is-live" title="@T.Format("Studio.PublishedChapters", _series.Metrics.PublishedChapterCount ?? 0)">@chapterCount</strong></span>
+                    }
+                    else
+                    {
+                        <span>@T["Studio.SeriesDetail.Chapters"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
+                    }
+                    <span>@T["Studio.SeriesDetail.Reads"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
+                    @if (_series.Metrics?.RatingCount is int ratingCount)
+                    {
+                        <span>@T["Studio.SeriesDetail.Rating"]<strong class="is-live">@(ratingCount == 0 ? T["Studio.NoRatings"] : $"{_series.Metrics.AverageRating:0.0} ({ratingCount})")</strong></span>
+                    }
+                    else
+                    {
+                        <span>@T["Studio.SeriesDetail.Rating"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
+                    }
                 </div>
             </aside>
         </div>
