@@ -50,7 +50,6 @@ public sealed class EmailVerificationService(
             return EmailChangeRequestError.TooManyRequests;
         }
 
-        await MarkPendingAsUsedAsync(account.Id, now, cancellationToken);
         var rawToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
         var token = new EmailVerificationToken
         {
@@ -79,6 +78,10 @@ public sealed class EmailVerificationService(
             return EmailChangeRequestError.SendFailed;
         }
 
+        // Chỉ vô hiệu hóa yêu cầu cũ khi email mới đã gửi được, để gửi lỗi không làm mất link đang có trong hộp thư.
+        // Email đã đi nên không để việc hủy request bỏ dở bước này.
+        await MarkPendingAsUsedAsync(account.Id, now, CancellationToken.None, keepTokenId: token.Id);
+        await database.SaveChangesAsync(CancellationToken.None);
         return EmailChangeRequestError.None;
     }
 
@@ -139,10 +142,14 @@ public sealed class EmailVerificationService(
     }
 
     // Chỉ đánh dấu trên DbContext; caller gọi SaveChanges.
-    private async Task MarkPendingAsUsedAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task MarkPendingAsUsedAsync(
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken,
+        Guid? keepTokenId = null)
     {
         var pending = await database.EmailVerificationTokens
-            .Where(t => t.UserId == userId && t.UsedAtUtc == null && t.ExpiresAtUtc > now)
+            .Where(t => t.UserId == userId && t.UsedAtUtc == null && t.ExpiresAtUtc > now && t.Id != keepTokenId)
             .ToListAsync(cancellationToken);
         foreach (var item in pending)
         {

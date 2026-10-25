@@ -10,6 +10,7 @@ namespace JoyleeBook.Authentication.Api.Services;
 #pragma warning disable SYSLIB0014 // SmtpClient is obsolete recommendation
 public sealed class EmailService(
     IOptions<SmtpOptions> smtpOptions,
+    IHostEnvironment environment,
     ILogger<EmailService> logger) : IEmailService
 {
     private readonly SmtpOptions _options = smtpOptions.Value;
@@ -45,7 +46,7 @@ public sealed class EmailService(
             verifyUrl,
             cancellationToken);
 
-    // Development chưa cấu hình SMTP: ghi liên kết vào log để vẫn thử được luồng.
+    // Liên kết chứa token dùng một lần nên chỉ được ghi vào log khi Development chưa cấu hình SMTP (để thử luồng).
     private async Task SendAsync(
         string recipientEmail,
         string subject,
@@ -56,7 +57,10 @@ public sealed class EmailService(
     {
         if (!_options.IsConfigured)
         {
-            _logger.LogWarning("SMTP is not configured. {Purpose} link for {Email}: {Link}", purpose, recipientEmail, link);
+            if (environment.IsDevelopment())
+                _logger.LogWarning("SMTP is not configured. {Purpose} link for {Email}: {Link}", purpose, recipientEmail, link);
+            else
+                _logger.LogError("SMTP is not configured. {Purpose} email to {Email} was not sent", purpose, recipientEmail);
             return;
         }
 
@@ -90,7 +94,7 @@ public sealed class EmailService(
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send {Purpose} email to {Email}. Link was: {Link}", purpose, recipientEmail, link);
+            _logger.LogError(ex, "Failed to send {Purpose} email to {Email}", purpose, recipientEmail);
             throw;
         }
     }
