@@ -14,4 +14,10 @@ public sealed record ReadingStatisticsResponse(
 
 public sealed record DailyReadingActivityResponse(DateOnly Date, int ChaptersCompleted);
 
-public sealed record SeriesReadingSummaryResponse(Guid SeriesId, int ChaptersCompleted, DateTime LastCompletedAtUtc);
+// Library API lấy Title/CoverImageUrl từ Series API; Title null nghĩa là bộ truyện không còn khả dụng.
+public sealed record SeriesReadingSummaryResponse(
+    Guid SeriesId,
+    int ChaptersCompleted,
+    DateTime LastCompletedAtUtc,
+    string? Title = null,
+    string? CoverImageUrl = null);

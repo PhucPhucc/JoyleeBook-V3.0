@@ -16,6 +16,10 @@ Gateway xác thực JWT, kiểm tra tài khoản/token với Authentication, xó
 - `POST /api/notifications`: chỉ Admin; body `{ userId, type, title, message }`; response 201 là NotificationResponse. UserId không được Guid.Empty; type phải là 0/1/2; title/message bắt buộc, không toàn khoảng trắng, tối đa 200/1000 ký tự. Nội dung được trim khi lưu. Một request tạo một notification, chưa kiểm tra người nhận tồn tại qua Authentication.
 - `PATCH /api/notifications/{notificationId}/seen`: không cần body, chỉ người nhận; response 200 là NotificationResponse. Cập nhật SQL có điều kiện giữ ReadAt/UpdatedAt của lần xem đầu tiên khi gọi lại hoặc gọi đồng thời. CreatedAt không đổi.
 
+## Endpoint nội bộ
+
+- `POST /internal/notifications`: dành cho service khác gọi trực tiếp (hiện là Community khi xử lý report); body và validation giống `POST /api/notifications`, response 201. Xác thực bằng scheme `ServiceKey`: chỉ cần `X-Gateway-Key` khớp `GatewayTrust:Key`, không cần `X-User-*`; header tùy chọn `X-Service-Name` chỉ dùng cho log. Gateway không có route tới `/internal/**` và **không được thêm**, vì Gateway tự gắn khóa này khi proxy tới cluster `notification`.
+
 NotificationResponse gồm `id`, `userId`, `type`, `title`, `message`, `readAt`, `createdAt`, `updatedAt`. Type là số: System=0, SubmissionStatus=1, Moderation=2. Thời gian response là UTC, ReadAt null nghĩa là chưa xem; ID và timestamps do server cấp.
 
 Thiếu/sai danh tính trả 401; sai role/ownership trả 403; không có notification trả 404; validation trả 400. Service errors trả ProblemDetails có errorCode; DTO validation trả ValidationProblemDetails. Exception chưa xử lý trả lỗi 500 chung, không chứa chi tiết nội bộ.

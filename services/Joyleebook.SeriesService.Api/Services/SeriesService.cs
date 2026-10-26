@@ -11,19 +11,27 @@ namespace JoyleeBook.SeriesService.Api.Services;
 
 public class SeriesService : ISeriesService
 {
+    private const int MaxLookupIds = 100;
+
     private readonly ISeriesRepository _seriesRepository;
     private readonly IGenreRepository _genreRepository;
+    private readonly IChapterStatsClient _chapterStatsClient;
+    private readonly ISeriesRatingClient _seriesRatingClient;
     private readonly IMapper _mapper;
     private readonly ILogger<SeriesService> _logger;
 
     public SeriesService(
         ISeriesRepository seriesRepository,
         IGenreRepository genreRepository,
+        IChapterStatsClient chapterStatsClient,
+        ISeriesRatingClient seriesRatingClient,
         IMapper mapper,
         ILogger<SeriesService> logger)
     {
         _seriesRepository = seriesRepository;
         _genreRepository = genreRepository;
+        _chapterStatsClient = chapterStatsClient;
+        _seriesRatingClient = seriesRatingClient;
         _mapper = mapper;
         _logger = logger;
     }
@@ -37,11 +45,14 @@ public class SeriesService : ISeriesService
         return Result<IReadOnlyList<SeriesResponse>>.Success(result);
     }
 
-    public async Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(
+        Guid authorId,
+        SeriesViewer viewer,
+        CancellationToken cancellationToken)
     {
         var list = await _seriesRepository.GetByAuthorIdAsync(authorId, cancellationToken);
         var result = _mapper.Map<IReadOnlyList<SeriesResponse>>(list);
-        return Result<IReadOnlyList<SeriesResponse>>.Success(result);
+        return Result<IReadOnlyList<SeriesResponse>>.Success(await AttachMetricsAsync(result, viewer, cancellationToken));
     }
 
     public async Task<Result<SeriesResponse>> GetVisibleByIdAsync(
@@ -67,7 +78,27 @@ public class SeriesService : ISeriesService
         return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
     }
 
-    public async Task<Result<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken)
+    // Tra cứu theo lô cho các service khác (Library...); chỉ trả Series đã xuất bản, Id không hợp lệ bị bỏ qua.
+    public async Task<Result<IReadOnlyList<SeriesResponse>>> GetPublishedByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken)
+    {
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctIds.Count is 0 or > MaxLookupIds)
+        {
+            return Result<IReadOnlyList<SeriesResponse>>.Failure(
+                Error.Validation("SERIES_LOOKUP_INVALID", $"Cần từ 1 đến {MaxLookupIds} Id Series."));
+        }
+
+        var list = await _seriesRepository.GetPublishedByIdsAsync(distinctIds, cancellationToken);
+        return Result<IReadOnlyList<SeriesResponse>>.Success(_mapper.Map<IReadOnlyList<SeriesResponse>>(list));
+    }
+
+    public async Task<Result<SeriesResponse>> GetMySeriesDetailAsync(
+        Guid id,
+        Guid authorId,
+        SeriesViewer viewer,
+        CancellationToken cancellationToken)
     {
         var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
 
@@ -83,7 +114,56 @@ public class SeriesService : ISeriesService
                 Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền truy cập Series này."));
         }
 
-        return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
+        var response = await AttachMetricsAsync([_mapper.Map<SeriesResponse>(series)], viewer, cancellationToken);
+        return Result<SeriesResponse>.Success(response[0]);
+    }
+
+    // Lấy số chapter (Chapters API) và đánh giá (Community API) song song; nguồn nào lỗi thì để null
+    // để trang Author Studio vẫn hiển thị được danh sách.
+    private async Task<IReadOnlyList<SeriesResponse>> AttachMetricsAsync(
+        IReadOnlyList<SeriesResponse> series,
+        SeriesViewer viewer,
+        CancellationToken cancellationToken)
+    {
+        if (series.Count == 0)
+        {
+            return series;
+        }
+
+        var results = new List<SeriesResponse>(series.Count);
+        foreach (var chunk in series.Chunk(MaxLookupIds))
+        {
+            var ids = chunk.Select(item => item.Id).ToList();
+            var chaptersTask = _chapterStatsClient.GetSeriesStatsAsync(ids, viewer.UserId, viewer.Role, cancellationToken);
+            var ratingsTask = _seriesRatingClient.GetRatingBriefsAsync(ids, cancellationToken);
+            await Task.WhenAll(chaptersTask, ratingsTask);
+
+            var chapters = chaptersTask.Result;
+            var ratings = ratingsTask.Result;
+            if (chapters.IsFailure || ratings.IsFailure)
+            {
+                _logger.LogWarning(
+                    "Không tải đủ số liệu Series: chapters={ChaptersError}, ratings={RatingsError}",
+                    chapters.IsFailure ? chapters.Error.Code : "ok",
+                    ratings.IsFailure ? ratings.Error.Code : "ok");
+            }
+
+            results.AddRange(chunk.Select(item =>
+            {
+                var chapterStats = chapters.IsSuccess ? chapters.Value!.GetValueOrDefault(item.Id) : null;
+                var rating = ratings.IsSuccess ? ratings.Value!.GetValueOrDefault(item.Id) : null;
+                return item with
+                {
+                    Metrics = new SeriesMetricsResponse(
+                        chapterStats?.TotalChapters,
+                        chapterStats?.PublishedChapters,
+                        rating?.AverageRating,
+                        rating?.TotalRatings)
+                };
+            }));
+        }
+
+        return results;
     }
 
     public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)

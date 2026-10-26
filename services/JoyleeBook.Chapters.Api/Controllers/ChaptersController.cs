@@ -42,6 +42,19 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpGet("series-stats")]
+    [ProducesResponseType(typeof(IReadOnlyList<SeriesChapterStatsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStats(
+        [FromQuery] Guid[] seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
+        var result = await chapterService.GetSeriesStatsAsync(seriesIds, userId, cancellationToken);
+
+        return HandleResult(result);
+    }
+
     [HttpGet("{chapterId:guid}")]
     public async Task<ActionResult<ChapterDetailResponse>> GetById(Guid chapterId, CancellationToken cancellationToken = default)
     {

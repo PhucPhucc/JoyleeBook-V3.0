@@ -1,5 +1,8 @@
 namespace JoyleeBook.Web.Shared.Models.Profile;
 
+/// <summary>
+/// User API gộp sẵn <see cref="Account"/> từ Authentication API; null khi Authentication tạm thời không phản hồi.
+/// </summary>
 public sealed record ProfileResponse(
     Guid Id,
     string Username,
@@ -7,5 +10,5 @@ public sealed record ProfileResponse(
     string? DisplayName,
     string? Bio,
     string? AvatarUrl,
-    string? Email,
-    DateTimeOffset? UpdatedAtUtc);
+    DateTimeOffset? UpdatedAtUtc,
+    ProfileAccountResponse? Account);

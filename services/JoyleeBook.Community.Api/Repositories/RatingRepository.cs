@@ -39,6 +39,22 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
         return new SeriesRatingSummaryResponse(seriesId, average, total, distribution);
     }
 
+    // Thống kê rút gọn nhiều truyện trong 1 truy vấn; truyện chưa có đánh giá không có trong kết quả
+    public async Task<IReadOnlyList<SeriesRatingBriefResponse>> GetBriefsBySeriesAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await context.Ratings
+            .Where(r => seriesIds.Contains(r.SeriesId))
+            .GroupBy(r => r.SeriesId)
+            .Select(g => new { SeriesId = g.Key, Total = g.Count(), Average = g.Average(r => (double)r.Score) })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new SeriesRatingBriefResponse(row.SeriesId, Math.Round(row.Average, 1), row.Total))
+            .ToList();
+    }
+
     // Add/Update/Delete chỉ đánh dấu thay đổi, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(Rating rating, CancellationToken cancellationToken = default)
     {

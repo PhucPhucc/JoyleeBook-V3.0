@@ -10,6 +10,7 @@
 .profile-meta div { min-width: 0; }
 .profile-meta dt { display: flex; align-items: center; gap: var(--jl-space-1); color: var(--jl-color-text-secondary); font-size: var(--jl-type-caption-size); }
 .profile-meta dd { margin: var(--jl-space-1) 0 0; overflow-wrap: anywhere; }
+.profile-meta dd.profile-meta__pending { color: var(--jl-color-text-warning); font-size: var(--jl-type-caption-size); }
 .profile-section { margin-bottom: var(--jl-space-8); }
 .profile-section__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--jl-space-3); margin-bottom: var(--jl-space-4); }
 .profile-section__heading h2,

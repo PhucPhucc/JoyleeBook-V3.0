@@ -31,10 +31,13 @@ public static class DemoDataSeeder
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         foreach (var (id, username, role, email) in samples)
         {
+            // Email là unique: không gán email demo nếu tài khoản khác (vd đăng nhập Google) đã dùng nó.
+            var emailTaken = await database.UserAccounts.AnyAsync(
+                account => account.Id != id && account.Email != null && account.Email.ToLower() == email, cancellationToken);
             var existing = await database.UserAccounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken);
             if (existing is not null)
             {
-                if (existing.Email != email)
+                if (existing.Email != email && !emailTaken)
                 {
                     existing.Email = email;
                     await database.SaveChangesAsync(cancellationToken);
@@ -51,7 +54,7 @@ public static class DemoDataSeeder
                 Id = id,
                 Username = username,
                 NormalizedUsername = normalized,
-                Email = email,
+                Email = emailTaken ? null : email,
                 Role = role,
                 IsActive = true,
                 CreatedAtUtc = DateTimeOffset.UtcNow

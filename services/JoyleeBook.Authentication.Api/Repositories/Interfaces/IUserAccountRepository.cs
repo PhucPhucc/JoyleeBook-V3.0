@@ -36,6 +36,12 @@ public interface IUserAccountRepository
         string googleSubject,
         CancellationToken cancellationToken);
 
+    /// <summary>So khớp không phân biệt hoa thường; bỏ qua tài khoản <paramref name="excludeUserId"/>.</summary>
+    Task<bool> IsEmailTakenAsync(
+        string email,
+        Guid? excludeUserId,
+        CancellationToken cancellationToken);
+
     Task<bool> CreateAsync(
         UserAccount account,
         CancellationToken cancellationToken);

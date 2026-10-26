@@ -110,10 +110,13 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=LibraryDb;User Id=joyleebook_library;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Chapters__BaseUrl: http://chapters:8080/
+      Series__BaseUrl: http://series:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
       chapters:
+        condition: service_started
+      series:
         condition: service_started
   community:
     build:
@@ -123,9 +126,18 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=CommunityDb;User Id=joyleebook_community;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      Series__BaseUrl: http://series:8080/
+      Chapters__BaseUrl: http://chapters:8080/
+      Notifications__BaseUrl: http://notification:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      series:
+        condition: service_started
+      chapters:
+        condition: service_started
+      notification:
+        condition: service_started
   notification:
     build:
       context: .
@@ -145,9 +157,12 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=UserDb;User Id=joyleebook_user;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      Authentication__BaseUrl: http://authentication:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      authentication:
+        condition: service_started
   series:
     build:
       context: .
@@ -156,9 +171,14 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      Chapters__BaseUrl: http://chapters:8080/
+      # Không khai depends_on community: community đã phụ thuộc series, Compose không cho vòng phụ thuộc.
+      Community__BaseUrl: http://community:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      chapters:
+        condition: service_started
   series-migrations:
     build:
       context: .

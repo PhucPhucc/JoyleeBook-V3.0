@@ -106,12 +106,32 @@
                               @bind-Value="_model.Email"
                               For="@(() => _model.Email)"
                               Label="@T["Profile.Email"]"
-                              HelperText="@T["EditProfile.EmailHelp"]"
+                              HelperText="@EmailHelperText"
                               InputType="InputType.Email"
                               Variant="Variant.Outlined"
                               MaxLength="256"
-                              Disabled="_savingProfile"
+                              Immediate="true"
+                              Disabled="@(_savingProfile || _profile?.Account is null)"
                               Class="mt-4" />
+
+                @if (EmailChange() is not null)
+                {
+                    @* Email quyết định ai khôi phục được mật khẩu nên đổi/xóa email phải nhập lại mật khẩu. *@
+                    <MudTextField T="string"
+                                  @bind-Value="_emailPassword"
+                                  Label="@T["EditProfile.CurrentPassword"]"
+                                  HelperText="@T["EditProfile.EmailPasswordHelp"]"
+                                  InputType="@(_showEmailPassword ? InputType.Text : InputType.Password)"
+                                  Variant="Variant.Outlined"
+                                  MaxLength="128"
+                                  Disabled="_savingProfile"
+                                  Class="mt-4"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showEmailPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                  OnAdornmentClick="@(() => _showEmailPassword = !_showEmailPassword)"
+                                  AdornmentAriaLabel="@(_showEmailPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                                  autocomplete="current-password" />
+                }
 
                 <MudTextField T="string"
                               @bind-Value="_model.Bio"
@@ -216,6 +236,8 @@
     private bool _savingProfile;
     private bool _savingPassword;
     private bool _showCurrentPassword;
+    private string? _emailPassword;
+    private bool _showEmailPassword;
     private bool _showNewPassword;
     private bool _showConfirmNewPassword;
     private string? _loadError;
@@ -299,7 +321,7 @@
     {
         _profile = profile;
         _model.DisplayName = profile.DisplayName;
-        _model.Email = profile.Email;
+        _model.Email = profile.Account?.Email;
         _model.Bio = profile.Bio;
         _avatarUrl = profile.AvatarUrl;
         _avatarPreview = null;
@@ -343,6 +365,14 @@
             return;
         }
 
+        // Kiểm tra trước khi tải avatar lên Media để không tạo file thừa khi thiếu mật khẩu.
+        var emailChange = EmailChange();
+        if (emailChange is not null && string.IsNullOrEmpty(_emailPassword))
+        {
+            _profileError = T["Validation.CurrentPassword.Required"];
+            return;
+        }
+
         _savingProfile = true;
         _profileError = null;
         try
@@ -364,7 +394,8 @@
                 Clean(_model.DisplayName),
                 Clean(_model.Bio),
                 avatarUrl,
-                Clean(_model.Email)));
+                emailChange,
+                emailChange is null ? null : _emailPassword));
 
             if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {
@@ -374,20 +405,57 @@
 
             if (!response.IsSuccess || response.Data is null)
             {
-                _profileError = response.StatusCode == StatusCodes.Status400BadRequest
-                    ? T["Api.ValidationError"]
-                    : response.ErrorMessage ?? T["EditProfile.SaveError"];
+                _profileError = response.ErrorCode switch
+                {
+                    "Profile.InvalidPassword" => T["EditProfile.CurrentPasswordIncorrect"],
+                    "Profile.PasswordNotSet" => T["EditProfile.EmailPasswordNotSet"],
+                    "Profile.PasswordAttemptsExceeded" => T["EditProfile.EmailPasswordAttemptsExceeded"],
+                    _ => null
+                } ?? response.StatusCode switch
+                {
+                    StatusCodes.Status400BadRequest => T["Api.ValidationError"],
+                    StatusCodes.Status409Conflict => T["EditProfile.EmailTaken"],
+                    StatusCodes.Status429TooManyRequests => T["EditProfile.EmailVerificationTooSoon"],
+                    StatusCodes.Status503ServiceUnavailable when !string.IsNullOrEmpty(emailChange)
+                        => T["EditProfile.EmailVerificationSendFailed"],
+                    _ => response.ErrorMessage ?? T["EditProfile.SaveError"]
+                };
                 return;
             }
 
+            _emailPassword = null;
             ApplyProfile(response.Data);
             Snackbar.Add(T["EditProfile.Saved"], Severity.Success);
+            // Email mới chưa được áp dụng cho tới khi người dùng mở liên kết trong hộp thư.
+            if (!string.IsNullOrEmpty(emailChange) && response.Data.Account?.PendingEmail is { } pendingEmail)
+            {
+                Snackbar.Add(T.Format("EditProfile.EmailVerificationSent", pendingEmail), Severity.Info);
+            }
             NavigationManager.NavigateTo("/profile");
         }
         finally
         {
             _savingProfile = false;
         }
+    }
+
+    private string EmailHelperText => _profile?.Account switch
+    {
+        null => T["EditProfile.EmailUnavailable"],
+        { PendingEmail: { } pendingEmail } => T.Format("EditProfile.EmailPending", pendingEmail),
+        _ => T["EditProfile.EmailHelp"]
+    };
+
+    // Chỉ gửi email khi thật sự đổi: null giữ nguyên email ở Authentication, chuỗi rỗng xóa email.
+    private string? EmailChange()
+    {
+        if (_profile?.Account is not { } account)
+        {
+            return null;
+        }
+
+        var email = Clean(_model.Email) ?? string.Empty;
+        return string.Equals(email, account.Email ?? string.Empty, StringComparison.OrdinalIgnoreCase) ? null : email;
     }
 
     private async Task ChangePasswordAsync()

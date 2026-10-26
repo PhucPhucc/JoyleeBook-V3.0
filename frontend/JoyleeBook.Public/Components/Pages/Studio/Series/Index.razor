@@ -42,6 +42,12 @@ else
             <strong>@_series.Count</strong>
             <small>@T.Format("Studio.SeriesIndex.Summary", OngoingCount, DraftCount)</small>
         </MudPaper>
+        <MudPaper Class="@(AverageRating is null ? "studio-stat is-locked" : "studio-stat is-live")" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.StarOutline" Color="@(AverageRating is null ? Color.Default : Color.Warning)" />
+            <span>@T["Studio.SeriesIndex.AverageRating"]</span>
+            <strong>@(AverageRating is double average ? average.ToString("0.0") : "—")</strong>
+            <small>@(AverageRating is null ? T["Studio.MetricUnavailable"] : T.Format("Studio.SeriesIndex.RatingSummary", TotalRatings))</small>
+        </MudPaper>
         @foreach (var stat in LockedStats)
         {
             <MudPaper Class="studio-stat is-locked" Elevation="0" title="@T["Studio.MetricUnavailable"]">
@@ -112,7 +118,6 @@ else
     private IReadOnlyList<StudioStat> LockedStats =>
     [
         new(T["Studio.SeriesIndex.ContentVolume"], Icons.Material.Outlined.Article),
-        new(T["Studio.SeriesIndex.AverageRating"], Icons.Material.Outlined.StarOutline),
         new(T["Studio.SeriesIndex.CopyrightRevenue"], Icons.Material.Outlined.Paid)
     ];
 
@@ -129,6 +134,16 @@ else
     private int OngoingCount => _series.Count(item => item.Status == 1);
     private int CompletedCount => _series.Count(item => item.Status == 0);
     private int DraftCount => _series.Count(item => !item.IsPublish);
+
+    // Trung bình có trọng số theo số lượt đánh giá; null khi Community API không trả số liệu cho Series nào.
+    private IEnumerable<SeriesMetrics> RatedMetrics => _series
+        .Select(item => item.Metrics)
+        .OfType<SeriesMetrics>()
+        .Where(metrics => metrics.RatingCount is not null && metrics.AverageRating is not null);
+    private int TotalRatings => RatedMetrics.Sum(metrics => metrics.RatingCount!.Value);
+    private double? AverageRating => !RatedMetrics.Any()
+        ? null
+        : TotalRatings == 0 ? 0 : RatedMetrics.Sum(metrics => metrics.AverageRating!.Value * metrics.RatingCount!.Value) / TotalRatings;
 
     private List<SeriesResponse> Filtered =>
         AuthorSeriesListing.Apply(_series, _query, _filterIndex, _sort);

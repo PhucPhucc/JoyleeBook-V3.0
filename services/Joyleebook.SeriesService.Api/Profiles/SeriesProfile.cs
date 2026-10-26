@@ -12,7 +12,9 @@ public class SeriesProfile : Profile
         // Entity -> Response DTO
         CreateMap<Series, SeriesResponse>()
             .ForCtorParam(nameof(SeriesResponse.Genres), opt => opt.MapFrom(src => src.Genres))
-            .ForMember(dest => dest.Genres, opt => opt.MapFrom(src => src.Genres));
+            .ForMember(dest => dest.Genres, opt => opt.MapFrom(src => src.Genres))
+            .ForCtorParam(nameof(SeriesResponse.Metrics), opt => opt.MapFrom(_ => (SeriesMetricsResponse?)null))
+            .ForMember(dest => dest.Metrics, opt => opt.Ignore());
 
         // CreateSeriesRequest -> Entity (Mapper ngược khi tạo mới)
         CreateMap<CreateSeriesRequest, Series>()

@@ -11,6 +11,7 @@ h2 a:hover { color: var(--jl-color-text-link); }
 .author-metrics > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--jl-color-bg-surface-subtle); }
 .author-metrics span { color: var(--jl-color-text-muted); font-size: .625rem; text-transform: uppercase; }
 .author-metrics strong { color: var(--jl-color-text-disabled); font-size: .875rem; }
+.author-metrics > div.is-live strong { color: var(--jl-color-text-primary); }
 .author-metrics small { position: absolute; top: 4px; right: 6px; color: var(--jl-color-text-brand); font-size: .5625rem; font-weight: 700; }
 .author-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--jl-space-2); }
 
