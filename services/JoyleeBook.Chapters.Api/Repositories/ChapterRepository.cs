@@ -50,6 +50,47 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetModerationPageAsync(
+        ChapterStatus? status,
+        string? search = null,
+        int skip = 0,
+        int take = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.DeletedAt == null);
+
+        if (status.HasValue)
+        {
+            query = query.Where(c => c.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var trimmed = search.Trim();
+            if (int.TryParse(trimmed, out var sortOrder))
+            {
+                query = query.Where(c => c.Title.Contains(trimmed) || c.SortOrder == sortOrder);
+            }
+            else
+            {
+                query = query.Where(c => c.Title.Contains(trimmed));
+            }
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(c => c.UpdatedAt)
+            .ThenByDescending(c => c.CreatedAt)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default)
     {
         await dbContext.Chapters.AddAsync(chapter, cancellationToken);

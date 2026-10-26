@@ -1,0 +1,581 @@
+@page "/moderation/chapters/{ChapterId:guid}"
+@layout AdminLayout
+@attribute [Authorize(Policy = AuthorizationPolicies.CanModerate)]
+@using JoyleeBook.Web.Shared.Clients.Interfaces
+@using JoyleeBook.Web.Shared.Models.Chapter
+@using JoyleeBook.Web.Shared.Services
+@using JoyleeBook.Web.Shared.Auth
+@implements IDisposable
+@inject IChapterClient ChapterClient
+@inject ISeriesClient SeriesClient
+@inject IUserClient UserClient
+@inject IContentInspectionService InspectionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(_chapter?.Title ?? T["Admin.Moderation.ChapterDetail"]) — JoyleeBook</PageTitle>
+
+<div class="mb-4">
+    <MudBreadcrumbs Items="_breadcrumbs" Class="pa-0 mb-2" />
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="@T["Admin.Moderation.LoadError"]" Description="@_error" OnRetry="LoadAsync" />
+}
+else if (_chapter is not null)
+{
+    <div class="chapter-review-container">
+        <!-- Review Header & Status Banner -->
+        <MudCard Elevation="0" Class="review-header-card mb-4 pa-4 border">
+            <div class="d-flex flex-wrap justify-space-between align-center gap-3">
+                <div>
+                    <div class="d-flex align-center gap-2 mb-1">
+                        <MudChip T="string" Color="Color.Primary" Size="Size.Small" Variant="Variant.Filled">
+                            @T["Admin.Moderation.SortOrder"] #@_chapter.SortOrder
+                        </MudChip>
+                        <JoyleeStatusBadge Tone="@GetStatusTone(_chapter.Status)">
+                            @GetStatusLabel(_chapter.Status)
+                        </JoyleeStatusBadge>
+                    </div>
+                    <MudText Typo="Typo.h5" Class="font-weight-bold">@_chapter.Title</MudText>
+                </div>
+
+                <!-- Review Actions Bar (AC-03, AC-04, AC-05, AC-06) -->
+                <div class="d-flex align-center gap-2">
+                    @if (_chapter.Status == ChapterStatus.Pending)
+                    {
+                        <JoyleeButton Color="Color.Success"
+                                      Variant="Variant.Filled"
+                                      StartIcon="@Icons.Material.Filled.CheckCircle"
+                                      Loading="_processing"
+                                      OnClick="ApproveAsync">
+                            @T["Admin.Moderation.ApproveAction"]
+                        </JoyleeButton>
+                        <JoyleeButton Color="Color.Error"
+                                      Variant="Variant.Outlined"
+                                      StartIcon="@Icons.Material.Filled.Cancel"
+                                      Disabled="_processing"
+                                      OnClick="RejectAsync">
+                            @T["Admin.Moderation.RejectAction"]
+                        </JoyleeButton>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Class="py-1 px-3">
+                            @T.Format("Admin.Moderation.AlreadyReviewed", GetStatusLabel(_chapter.Status))
+                        </MudAlert>
+                    }
+
+                    @if (_chapter.Status == ChapterStatus.Locked)
+                    {
+                        <JoyleeButton Color="Color.Warning"
+                                      Variant="Variant.Filled"
+                                      StartIcon="@Icons.Material.Filled.LockOpen"
+                                      Disabled="_processing"
+                                      OnClick="ToggleLockAsync">
+                            @T["Admin.Moderation.UnlockAction"]
+                        </JoyleeButton>
+                    }
+                    else
+                    {
+                        <JoyleeButton Color="Color.Default"
+                                      Variant="Variant.Outlined"
+                                      StartIcon="@Icons.Material.Filled.Lock"
+                                      Disabled="_processing"
+                                      OnClick="ToggleLockAsync">
+                            @T["Admin.Moderation.LockAction"]
+                        </JoyleeButton>
+                    }
+                </div>
+            </div>
+
+            <MudDivider Class="my-3" />
+
+            <!-- Meta Information Grid (AC-02) -->
+            <MudGrid>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.Series"]</MudText>
+                    <MudText Typo="Typo.body2" Class="font-weight-medium">@_seriesTitle</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.Author"]</MudText>
+                    <MudText Typo="Typo.body2" Class="font-weight-medium">@_authorName</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.CreatedAt"]</MudText>
+                    <MudText Typo="Typo.body2">@_chapter.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.SubmittedAt"]</MudText>
+                    <MudText Typo="Typo.body2">@_chapter.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</MudText>
+                </MudItem>
+            </MudGrid>
+
+            @if (_chapter.Status == ChapterStatus.Rejected && !string.IsNullOrWhiteSpace(_chapter.RejectionReason))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">
+                    <strong>@T["Admin.Moderation.RejectionReason"]:</strong> @_chapter.RejectionReason
+                    @if (_reviewerName is not null)
+                    {
+                        <span class="ml-2 text-secondary">(@T["Admin.Moderation.ReviewedBy"]: @_reviewerName)</span>
+                    }
+                </MudAlert>
+            }
+        </MudCard>
+
+        <!-- Smart Moderation Assistant Box -->
+        @if (_analysis is not null)
+        {
+            <MudCard Elevation="0" Class="assistant-card mb-4 pa-4">
+                <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-3">
+                    <div class="d-flex align-center gap-2">
+                        <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Color="Color.Primary" />
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Trợ lý phân tích nội dung</MudText>
+                        <MudChip T="string" Size="Size.Small" Color="@GetRiskColor(_analysis.RiskLevel)" Variant="Variant.Filled">
+                            @GetRiskLabel(_analysis.RiskLevel)
+                        </MudChip>
+                    </div>
+
+                    <div class="d-flex align-center gap-2">
+                        <MudSwitch @bind-Value="_highlightEnabled" Color="Color.Primary">
+                            <span class="text-secondary" style="font-size: 0.875rem;">Tô sáng từ nhạy cảm</span>
+                        </MudSwitch>
+                    </div>
+                </div>
+
+                <MudGrid Class="mb-2">
+                    <MudItem xs="12" sm="4">
+                        <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
+                            <MudIcon Icon="@Icons.Material.Outlined.FormatListNumbered" Color="Color.Default" />
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Độ dài & Thời gian đọc</MudText>
+                                <MudText Typo="Typo.body2" Class="font-weight-medium">
+                                    @_analysis.WordCount.ToString("N0") từ · ~@_analysis.EstimatedReadingMinutes phút đọc
+                                </MudText>
+                            </div>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
+                            <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Color="@(_analysis.TotalSensitiveCount > 0 ? Color.Error : Color.Success)" />
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Từ ngữ cần chú ý</MudText>
+                                <MudText Typo="Typo.body2" Class="font-weight-medium">
+                                    @if (_analysis.TotalSensitiveCount == 0)
+                                    {
+                                        <span class="text-success font-weight-bold">Không phát hiện từ cấm</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-error font-weight-bold">Phát hiện @_analysis.TotalSensitiveCount từ</span>
+                                    }
+                                </MudText>
+                            </div>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" sm="4">
+                        <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
+                            <MudIcon Icon="@Icons.Material.Outlined.Link" Color="@(_analysis.ExternalLinks.Count > 0 ? Color.Warning : Color.Default)" />
+                            <div>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Liên kết ngoài</MudText>
+                                <MudText Typo="Typo.body2" Class="font-weight-medium">
+                                    @(_analysis.ExternalLinks.Count > 0 ? $"{_analysis.ExternalLinks.Count} liên kết" : "Không có liên kết")
+                                </MudText>
+                            </div>
+                        </div>
+                    </MudItem>
+                </MudGrid>
+
+                @if (_analysis.LengthStatus == ContentLengthStatus.TooShort)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                        Chương truyện quá ngắn (dưới 100 từ). Hãy kiểm tra xem đây có phải là bản nháp spam hoặc viết chưa xong không.
+                    </MudAlert>
+                }
+
+                @if (_analysis.ExternalLinks.Count > 0)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                        <strong>Phát hiện liên kết ngoài:</strong>
+                        @string.Join(", ", _analysis.ExternalLinks)
+                    </MudAlert>
+                }
+
+                @if (_analysis.SensitiveMatches.Count > 0)
+                {
+                    <div class="mt-2 pa-2 rounded border" style="background: rgba(var(--mud-palette-error-rgb), 0.04);">
+                        <MudText Typo="Typo.caption" Class="text-secondary d-block mb-1 font-weight-bold">
+                            Bấm vào từ để cuộn nhanh đến vị trí trong bài:
+                        </MudText>
+                        <div class="d-flex flex-wrap gap-1">
+                            @{
+                                var issueIndexTracker = 1;
+                            }
+                            @foreach (var match in _analysis.SensitiveMatches)
+                            {
+                                var currentIssueIndex = issueIndexTracker;
+                                issueIndexTracker += match.Count;
+                                <MudChip T="string"
+                                         Size="Size.Small"
+                                         Variant="Variant.Filled"
+                                         Color="@GetCategoryColor(match.Category)"
+                                         OnClick="@(() => JumpToIssueAsync(currentIssueIndex))">
+                                    @match.Word (@match.Count)
+                                </MudChip>
+                            }
+                        </div>
+                    </div>
+                }
+            </MudCard>
+        }
+
+        <!-- Chapter Content Box (AC-02) -->
+        <MudCard Elevation="0" Class="chapter-content-card pa-6 border">
+            <MudText Typo="Typo.h6" Class="mb-3 font-weight-bold">@T["Admin.Moderation.ChapterContent"]</MudText>
+            <MudDivider Class="mb-4" />
+            <div class="chapter-content-body">
+                @if (string.IsNullOrWhiteSpace(_chapter.Content))
+                {
+                    <MudText Typo="Typo.body2" Class="text-secondary fst-italic">Không có nội dung văn bản.</MudText>
+                }
+                else if (_highlightEnabled && _analysis is not null)
+                {
+                    <div class="content-text">
+                        @((MarkupString)_analysis.HighlightedContentHtml)
+                    </div>
+                }
+                else
+                {
+                    <div class="content-text">
+                        @((MarkupString)(_analysis?.FormattedContentHtml ?? FormatContent(_chapter.Content)))
+                    </div>
+                }
+            </div>
+        </MudCard>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid ChapterId { get; set; }
+
+    private readonly CancellationTokenSource _cts = new();
+    private ChapterDetailResponse? _chapter;
+    private ChapterAnalysisResult? _analysis;
+    private bool _highlightEnabled = true;
+
+    private string _seriesTitle = "—";
+    private string _authorName = "—";
+    private string? _reviewerName;
+    private bool _loading = true;
+    private bool _processing;
+    private string? _error;
+    private List<BreadcrumbItem> _breadcrumbs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _breadcrumbs = new List<BreadcrumbItem>
+        {
+            new(T["Brand.Admin"], "/"),
+            new(T["Admin.Moderation.Chapters"], "/moderation/chapters"),
+            new(T["Admin.Moderation.ChapterDetail"], null, disabled: true)
+        };
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterClient.GetModerationChapterDetailAsync(ChapterId, _cts.Token);
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _chapter = response.Data;
+                _analysis = InspectionService.Analyze(_chapter.Content);
+                _highlightEnabled = _analysis.HasIssues;
+                await LookupDetailsAsync(_chapter);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? T["Admin.Moderation.LoadError"];
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LookupDetailsAsync(ChapterDetailResponse chapter)
+    {
+        try
+        {
+            var seriesRes = await SeriesClient.GetByIdAsync(chapter.SeriesId, _cts.Token);
+            if (seriesRes.IsSuccess && seriesRes.Data is not null)
+            {
+                _seriesTitle = seriesRes.Data.Title;
+            }
+        }
+        catch { }
+
+        var userIdsToLookup = new List<Guid> { chapter.AuthorId };
+        if (chapter.ReviewedBy.HasValue && chapter.ReviewedBy.Value != Guid.Empty)
+        {
+            userIdsToLookup.Add(chapter.ReviewedBy.Value);
+        }
+
+        try
+        {
+            var usersRes = await UserClient.LookupAsync(userIdsToLookup, _cts.Token);
+            if (usersRes.IsSuccess && usersRes.Data is not null)
+            {
+                var author = usersRes.Data.FirstOrDefault(u => u.Id == chapter.AuthorId);
+                if (author is not null) _authorName = author.Username;
+
+                if (chapter.ReviewedBy.HasValue)
+                {
+                    var reviewer = usersRes.Data.FirstOrDefault(u => u.Id == chapter.ReviewedBy.Value);
+                    if (reviewer is not null) _reviewerName = reviewer.Username;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private string GetStatusLabel(ChapterStatus status) => status switch
+    {
+        ChapterStatus.Pending => T["Admin.Moderation.Pending"],
+        ChapterStatus.Published => T["Admin.Moderation.Published"],
+        ChapterStatus.Rejected => T["Admin.Moderation.Rejected"],
+        ChapterStatus.Locked => T["Admin.Moderation.Locked"],
+        ChapterStatus.Draft => T["Admin.Moderation.Draft"],
+        _ => status.ToString()
+    };
+
+    private string GetStatusTone(ChapterStatus status) => status switch
+    {
+        ChapterStatus.Pending => "warning",
+        ChapterStatus.Published => "success",
+        ChapterStatus.Rejected => "danger",
+        ChapterStatus.Locked => "danger",
+        _ => "neutral"
+    };
+
+    private Color GetRiskColor(ModerationRiskLevel level) => level switch
+    {
+        ModerationRiskLevel.Safe => Color.Success,
+        ModerationRiskLevel.Warning => Color.Warning,
+        ModerationRiskLevel.High => Color.Error,
+        _ => Color.Default
+    };
+
+    private string GetRiskLabel(ModerationRiskLevel level) => level switch
+    {
+        ModerationRiskLevel.Safe => "Đánh giá: An toàn",
+        ModerationRiskLevel.Warning => "Đánh giá: Cần lưu ý",
+        ModerationRiskLevel.High => "Đánh giá: Rủi ro cao",
+        _ => "Đánh giá: Bình thường"
+    };
+
+    private Color GetCategoryColor(SensitiveCategory category) => category switch
+    {
+        SensitiveCategory.Profanity => Color.Error,
+        SensitiveCategory.Adult => Color.Secondary,
+        SensitiveCategory.Violence => Color.Warning,
+        SensitiveCategory.ScamOrAds => Color.Dark,
+        _ => Color.Default
+    };
+
+    private string FormatContent(string content)
+    {
+        var escaped = System.Net.WebUtility.HtmlEncode(content);
+        return escaped.Replace("\r\n", "<br/>").Replace("\n", "<br/>");
+    }
+
+    private async Task JumpToIssueAsync(int issueIndex)
+    {
+        _highlightEnabled = true;
+        StateHasChanged();
+        try
+        {
+            var jsCode = $"const el = document.getElementById('mod-issue-{issueIndex}'); if (el) {{ el.scrollIntoView({{ behavior: 'smooth', block: 'center' }}); el.classList.remove('jl-issue-highlight-flash'); void el.offsetWidth; el.classList.add('jl-issue-highlight-flash'); }}";
+            await JS.InvokeVoidAsync("eval", jsCode);
+        }
+        catch { }
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (_chapter is null || _processing) return;
+
+        // AC-05: Chặn nếu không còn ở Pending
+        if (_chapter.Status != ChapterStatus.Pending)
+        {
+            Snackbar.Add(T.Format("Admin.Moderation.AlreadyReviewed", GetStatusLabel(_chapter.Status)), Severity.Warning);
+            return;
+        }
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            T["Admin.Moderation.ApproveConfirmTitle"],
+            T.Format("Admin.Moderation.ApproveConfirmMessage", _chapter.Title),
+            yesText: T["Admin.Moderation.ApproveAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            _processing = true;
+            StateHasChanged();
+
+            try
+            {
+                var response = await ChapterClient.ApproveChapterAsync(ChapterId, _cts.Token);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Admin.Moderation.ApproveSuccess"], Severity.Success);
+                    await LoadAsync();
+                }
+                else
+                {
+                    Snackbar.Add(response.ErrorMessage ?? T["Admin.Moderation.LoadError"], Severity.Error);
+                    await LoadAsync();
+                }
+            }
+            finally
+            {
+                _processing = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_chapter is null || _processing) return;
+
+        // AC-05: Chặn nếu không còn ở Pending
+        if (_chapter.Status != ChapterStatus.Pending)
+        {
+            Snackbar.Add(T.Format("Admin.Moderation.AlreadyReviewed", GetStatusLabel(_chapter.Status)), Severity.Warning);
+            return;
+        }
+
+        var suggestedReasons = new List<string>();
+        if (_analysis is not null)
+        {
+            if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Profanity))
+            {
+                suggestedReasons.Add("Chứa ngôn từ thô tục, chửi thề không phù hợp tiêu chuẩn.");
+            }
+            if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Adult))
+            {
+                suggestedReasons.Add("Chứa yếu tố nhạy cảm / 18+ khiêu dâm không được phép.");
+            }
+            if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Violence))
+            {
+                suggestedReasons.Add("Chứa nội dung kích động bạo lực / thù ghét.");
+            }
+            if (_analysis.LengthStatus == ContentLengthStatus.TooShort)
+            {
+                suggestedReasons.Add("Chương truyện quá ngắn, chưa đủ nội dung tiêu chuẩn.");
+            }
+            if (_analysis.ExternalLinks.Count > 0)
+            {
+                suggestedReasons.Add("Chứa liên kết ra ngoài hoặc quảng cáo trái phép.");
+            }
+        }
+        if (suggestedReasons.Count == 0)
+        {
+            suggestedReasons.Add("Nội dung chưa đáp ứng yêu cầu xuất bản của JoyleeBook.");
+            suggestedReasons.Add("Định dạng trình bày chưa đạt chuẩn.");
+        }
+
+        var parameters = new DialogParameters<RejectChapterDialog>
+        {
+            { x => x.ChapterId, _chapter.Id },
+            { x => x.ChapterTitle, _chapter.Title },
+            { x => x.SuggestedReasons, suggestedReasons }
+        };
+
+        var dialog = await DialogService.ShowAsync<RejectChapterDialog>(
+            T["Admin.Moderation.RejectTitle"], parameters,
+            new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true });
+
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            Snackbar.Add(T["Admin.Moderation.RejectSuccess"], Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    private async Task ToggleLockAsync()
+    {
+        if (_chapter is null || _processing) return;
+
+        var isCurrentlyLocked = _chapter.Status == ChapterStatus.Locked;
+        var message = isCurrentlyLocked
+            ? T.Format("Studio.Chapter.UnlockConfirm", _chapter.Title)
+            : T.Format("Studio.Chapter.LockConfirm", _chapter.Title);
+        var title = isCurrentlyLocked
+            ? T["Admin.Moderation.UnlockAction"]
+            : T["Admin.Moderation.LockAction"];
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: title,
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            _processing = true;
+            StateHasChanged();
+            try
+            {
+                var response = isCurrentlyLocked
+                    ? await ChapterClient.UnlockAsync(ChapterId, _cts.Token)
+                    : await ChapterClient.LockAsync(ChapterId, _cts.Token);
+
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(
+                        isCurrentlyLocked ? T["Admin.Moderation.UnlockSuccess"] : T["Admin.Moderation.LockSuccess"],
+                        Severity.Success);
+                    await LoadAsync();
+                }
+                else
+                {
+                    Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+                }
+            }
+            finally
+            {
+                _processing = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

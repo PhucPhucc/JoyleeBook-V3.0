@@ -36,6 +36,26 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 responses, page, pageSize, totalCount, (int)Math.Ceiling(totalCount / (double)pageSize)));
     }
 
+    public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetModerationChaptersPageAsync(
+        ChapterStatus? status,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize is < 1 or > 100) pageSize = 20;
+
+        var (items, totalCount) = await repository.GetModerationPageAsync(
+            status, search, (page - 1) * pageSize, pageSize, cancellationToken);
+
+        var responses = mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
+
+        return Result<PagedResponse<ChapterSummaryResponse>>.Success(
+            new PagedResponse<ChapterSummaryResponse>(
+                responses, page, pageSize, totalCount, (int)Math.Ceiling(totalCount / (double)pageSize)));
+    }
+
     public async Task<Result<ChapterSummaryResponse>> CreateAsync(
         CreateChapterRequest request, Guid authorId, CancellationToken cancellationToken = default)
     {
@@ -115,6 +135,27 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         return Result<ChapterDetailResponse>.Success(response);
     }
 
+    public async Task<Result<ChapterDetailResponse>> GetModerationChapterDetailAsync(
+        Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        if (chapterId == Guid.Empty)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
+        }
+
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, null, cancellationToken);
+        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        return Result<ChapterDetailResponse>.Success(response);
+    }
+
     public async Task<Result<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
         Guid chapterId, Guid authorId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
@@ -157,6 +198,12 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         {
             return Result<ChapterDetailResponse>.Failure(
                 Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
+        }
+
+        if (chapter.Status == ChapterStatus.Locked)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể chỉnh sửa."));
         }
 
         if (request.SortOrder <= 0)
@@ -202,6 +249,11 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
             return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
         }
 
+        if (chapter.Status == ChapterStatus.Locked)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể xóa."));
+        }
+
         chapter.DeletedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
 
@@ -214,9 +266,15 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
-        if (chapter.Status == ChapterStatus.Draft)
+        if (chapter.Status == ChapterStatus.Locked)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể xuất bản."));
+        }
+
+        if (chapter.Status == ChapterStatus.Draft || chapter.Status == ChapterStatus.Rejected)
         {
             chapter.Status = ChapterStatus.Pending;
+            chapter.RejectionReason = null;
             chapter.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(chapter, cancellationToken);
         }
@@ -229,6 +287,11 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
+        if (chapter.Status == ChapterStatus.Locked)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể hủy xuất bản."));
+        }
+
         if (chapter.Status == ChapterStatus.Pending || chapter.Status == ChapterStatus.Published)
         {
             chapter.Status = ChapterStatus.Draft;
@@ -238,32 +301,93 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         return Result.Success();
     }
 
-    public async Task<Result> ApproveAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    public async Task<Result> ApproveAsync(Guid chapterId, Guid reviewerId, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
 
-        if (chapter.Status == ChapterStatus.Pending)
+        if (chapter.Status != ChapterStatus.Pending)
         {
-            chapter.Status = ChapterStatus.Published;
-            chapter.UpdatedAt = DateTime.UtcNow;
-            if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(chapter, cancellationToken);
+            return Result.Failure(Error.Conflict(
+                "CHAPTER_ALREADY_REVIEWED",
+                $"Chương này không ở trạng thái chờ duyệt (Trạng thái hiện tại: {chapter.Status})."));
         }
+
+        chapter.Status = ChapterStatus.Published;
+        chapter.UpdatedAt = DateTime.UtcNow;
+        chapter.ReviewedBy = reviewerId;
+        chapter.ReviewedAt = DateTime.UtcNow;
+        chapter.RejectionReason = null;
+        if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
+        await repository.UpdateAsync(chapter, cancellationToken);
         return Result.Success();
     }
 
-    public async Task<Result> RejectAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    public async Task<Result> RejectAsync(Guid chapterId, Guid reviewerId, RejectChapterRequest request, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
 
-        if (chapter.Status == ChapterStatus.Pending)
+        if (chapter.Status != ChapterStatus.Pending)
         {
-            chapter.Status = ChapterStatus.Draft;
-            chapter.UpdatedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(chapter, cancellationToken);
+            return Result.Failure(Error.Conflict(
+                "CHAPTER_ALREADY_REVIEWED",
+                $"Chương này không ở trạng thái chờ duyệt (Trạng thái hiện tại: {chapter.Status})."));
         }
+
+        if (string.IsNullOrWhiteSpace(request?.Reason))
+        {
+            return Result.Failure(Error.Validation(
+                "CHAPTER_REJECTION_REASON_REQUIRED",
+                "Lý do từ chối không được để trống."));
+        }
+
+        chapter.Status = ChapterStatus.Rejected;
+        chapter.RejectionReason = request.Reason.Trim();
+        chapter.ReviewedBy = reviewerId;
+        chapter.ReviewedAt = DateTime.UtcNow;
+        chapter.UpdatedAt = DateTime.UtcNow;
+        await repository.UpdateAsync(chapter, cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> LockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (!isModerator && chapter.AuthorId != currentUserId)
+        {
+            return Result.Failure(Error.Forbidden("CHAPTERS_ACCESS_DENIED", "Bạn không có quyền khóa chapter này."));
+        }
+
+        chapter.Status = ChapterStatus.Locked;
+        chapter.UpdatedAt = DateTime.UtcNow;
+
+        await repository.UpdateAsync(chapter, cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> UnlockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (!isModerator && chapter.AuthorId != currentUserId)
+        {
+            return Result.Failure(Error.Forbidden("CHAPTERS_ACCESS_DENIED", "Bạn không có quyền mở khóa chapter này."));
+        }
+
+        chapter.Status = chapter.PublishedAt.HasValue ? ChapterStatus.Published : ChapterStatus.Draft;
+        chapter.UpdatedAt = DateTime.UtcNow;
+
+        await repository.UpdateAsync(chapter, cancellationToken);
         return Result.Success();
     }
 

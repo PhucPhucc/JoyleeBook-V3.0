@@ -86,4 +86,56 @@ public interface IChapterClient
     Task<ApiResponse<bool>> ReorderAsync(
         ReorderChaptersRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy danh sách chương dành cho kiểm duyệt viên.
+    /// GET /api/chapters/moderation
+    /// </summary>
+    Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetModerationChaptersAsync(
+        ChapterStatus? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy chi tiết chương dành cho kiểm duyệt viên.
+    /// GET /api/chapters/{chapterId}/moderation
+    /// </summary>
+    Task<ApiResponse<ChapterDetailResponse>> GetModerationChapterDetailAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Phê duyệt chương.
+    /// PUT /api/chapters/{chapterId}/approve
+    /// </summary>
+    Task<ApiResponse<bool>> ApproveChapterAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Từ chối chương kèm lý do.
+    /// PUT /api/chapters/{chapterId}/reject
+    /// </summary>
+    Task<ApiResponse<bool>> RejectChapterAsync(
+        Guid chapterId,
+        RejectChapterRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Khóa chương truyện.
+    /// PUT /api/chapters/{chapterId}/lock
+    /// </summary>
+    Task<ApiResponse<bool>> LockAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Mở khóa chương truyện.
+    /// PUT /api/chapters/{chapterId}/unlock
+    /// </summary>
+    Task<ApiResponse<bool>> UnlockAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default);
 }

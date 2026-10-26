@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
+using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -179,6 +180,35 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpGet("moderation")]
+    [Authorize(Roles = ModeratorRoles)]
+    [ProducesResponseType(typeof(PagedResponse<ChapterSummaryResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PagedResponse<ChapterSummaryResponse>>> GetModerationChapters(
+        [FromQuery] ChapterStatus? status,
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await chapterService.GetModerationChaptersPageAsync(status, search, page, pageSize, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpGet("{chapterId:guid}/moderation")]
+    [Authorize(Roles = ModeratorRoles)]
+    [ProducesResponseType(typeof(ChapterDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChapterDetailResponse>> GetModerationChapterDetail(
+        Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var result = await chapterService.GetModerationChapterDetailAsync(chapterId, cancellationToken);
+        return HandleResult(result);
+    }
+
     [HttpPut("{chapterId:guid}/approve")]
     [Authorize(Roles = ModeratorRoles)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -186,9 +216,11 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult> Approve(Guid chapterId, CancellationToken cancellationToken)
     {
-        var result = await chapterService.ApproveAsync(chapterId, cancellationToken);
+        Guid? reviewerId = TryGetCurrentUserId(out var id) ? id : null;
+        var result = await chapterService.ApproveAsync(chapterId, reviewerId ?? Guid.Empty, cancellationToken);
         return HandleResult(result);
     }
 
@@ -199,9 +231,50 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> Reject(Guid chapterId, CancellationToken cancellationToken)
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> Reject(
+        Guid chapterId, [FromBody] RejectChapterRequest request, CancellationToken cancellationToken)
     {
-        var result = await chapterService.RejectAsync(chapterId, cancellationToken);
+        Guid? reviewerId = TryGetCurrentUserId(out var id) ? id : null;
+        var result = await chapterService.RejectAsync(chapterId, reviewerId ?? Guid.Empty, request, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/lock")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Lock(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
+        var result = await chapterService.LockAsync(chapterId, currentUserId, isModerator, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpPut("{chapterId:guid}/unlock")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> Unlock(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
+        var result = await chapterService.UnlockAsync(chapterId, currentUserId, isModerator, cancellationToken);
         return HandleResult(result);
     }
 

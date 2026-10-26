@@ -102,4 +102,60 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
     {
         return await apiClient.PutNoContentAsync("/api/chapters/reorder", request, cancellationToken);
     }
+
+    public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetModerationChaptersAsync(
+        ChapterStatus? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var url = $"/api/chapters/moderation?page={page}&pageSize={pageSize}";
+        if (status.HasValue)
+        {
+            url += $"&status={status.Value}";
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            url += $"&search={Uri.EscapeDataString(search.Trim())}";
+        }
+
+        return await apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
+    }
+
+    public async Task<ApiResponse<ChapterDetailResponse>> GetModerationChapterDetailAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/moderation", cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> ApproveChapterAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/approve", new { }, cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> RejectChapterAsync(
+        Guid chapterId,
+        RejectChapterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/reject", request, cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> LockAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/lock", new { }, cancellationToken);
+    }
+
+    public async Task<ApiResponse<bool>> UnlockAsync(
+        Guid chapterId,
+        CancellationToken cancellationToken = default)
+    {
+        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/unlock", new { }, cancellationToken);
+    }
 }

@@ -13,11 +13,17 @@ public sealed record PagedResponse<T>(
 public sealed record ChapterSummaryResponse(
     Guid Id, Guid SeriesId, Guid AuthorId, int SortOrder, string Title,
     ChapterStatus Status,
-    DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt
+    DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt,
+    string? RejectionReason = null,
+    Guid? ReviewedBy = null,
+    DateTime? ReviewedAt = null
 );
 
 public sealed record ChapterDetailResponse(
     Guid Id, Guid SeriesId, Guid AuthorId, string Title, string Content, int SortOrder, int TotalChapters,
     ChapterStatus Status,
-    DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt
+    DateTime CreatedAt, DateTime? PublishedAt, DateTime UpdatedAt,
+    string? RejectionReason = null,
+    Guid? ReviewedBy = null,
+    DateTime? ReviewedAt = null
 );

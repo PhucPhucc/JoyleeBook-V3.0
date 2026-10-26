@@ -22,7 +22,7 @@
 
             @if (!string.IsNullOrEmpty(errorMessage))
             {
-                <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                <MudAlert Severity="@(isLocked ? Severity.Warning : Severity.Error)" Class="mb-4" ShowCloseIcon="true"
                           CloseIconClicked="() => errorMessage = null">
                     @errorMessage
                 </MudAlert>
@@ -60,7 +60,7 @@
                     <div class="d-flex gap-3 mt-4">
                         <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
                                    Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
-                                   Disabled="@isSaving" Class="rounded-pill">
+                                   Disabled="@(isSaving || isLocked)" Class="rounded-pill">
                             @(isSaving ? "Đang lưu..." : "Lưu chương")
                         </MudButton>
                         <MudButton Variant="Variant.Filled" Color="Color.Default"
@@ -84,6 +84,7 @@
 
     private UpdateChapterRequest request = new();
     private bool isSaving = false;
+    private bool isLocked = false;
     private bool sessionReady;
     private string? errorMessage;
 
@@ -108,6 +109,12 @@
         var response = await ChapterClient.GetByIdAsync(ChapterId);
         if (response.IsSuccess && response.Data != null)
         {
+            if (response.Data.Status == ChapterStatus.Locked)
+            {
+                isLocked = true;
+                errorMessage = "Chương này đã bị khóa, không thể chỉnh sửa.";
+            }
+
             request.Title = response.Data.Title;
             request.Content = response.Data.Content ?? string.Empty;
             request.SortOrder = response.Data.SortOrder;

@@ -14,6 +14,14 @@ public interface IChapterRepository
         int take = 20,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<Chapter> Items, int TotalCount)>
+    GetModerationPageAsync(
+        ChapterStatus? status,
+        string? search = null,
+        int skip = 0,
+        int take = 20,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default);
     Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default);
 
