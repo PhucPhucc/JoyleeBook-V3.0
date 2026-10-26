@@ -171,12 +171,19 @@
                 </div>
             </section>
 
-            @* ── Paragraph Content ────────────────────────────── *@
+            @* ── Reading Content ────────────────────────────── *@
             @* Chỉ phần nội dung chương được tính tiến độ, không gồm bình luận bên dưới. *@
             <article id="reader-progress-surface" class="reader-body">
-                @foreach (var paragraph in Paragraphs)
+                @if (IsHtmlContent)
                 {
-                    <p class="reader-paragraph">@paragraph</p>
+                    @((MarkupString)(_chapter.Content ?? string.Empty))
+                }
+                else
+                {
+                    @foreach (var paragraph in Paragraphs)
+                    {
+                        <p class="reader-paragraph">@paragraph</p>
+                    }
                 }
             </article>
 
@@ -247,8 +254,25 @@
 
     private Guid EffectiveSeriesId => SeriesId ?? _chapter?.SeriesId ?? Guid.Empty;
 
-    private int WordCount => _chapter?.Content is null ? 0 :
-        _chapter.Content.Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
+    private bool IsHtmlContent =>
+        !string.IsNullOrWhiteSpace(_chapter?.Content) &&
+        (_chapter.Content.Contains("<p>") || _chapter.Content.Contains("<p ") ||
+         _chapter.Content.Contains("<div>") || _chapter.Content.Contains("<div ") ||
+         _chapter.Content.Contains("<h1") || _chapter.Content.Contains("<h2") ||
+         _chapter.Content.Contains("<h3") || _chapter.Content.Contains("<br") ||
+         _chapter.Content.Contains("<span"));
+
+    private int WordCount
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_chapter?.Content)) return 0;
+            var text = IsHtmlContent
+                ? System.Text.RegularExpressions.Regex.Replace(_chapter.Content, "<.*?>", " ")
+                : _chapter.Content;
+            return text.Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length;
+        }
+    }
 
     private int ReadMinutes => Math.Max(1, (int)Math.Ceiling(WordCount / 200.0));
 
