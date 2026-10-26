@@ -1,0 +1,1 @@
+.blank-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: var(--jl-space-4); padding-block: var(--jl-space-4); }

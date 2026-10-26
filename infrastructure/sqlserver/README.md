@@ -8,7 +8,7 @@ Chạy lệnh từ gốc solution. Chuẩn bị `.env` một lần theo [.env.ex
 docker compose up
 ```
 
-Compose tự build image chưa có, chuẩn bị database/schema/data rồi bật các API, gateway và Blazor. Frontend: http://localhost:5080; gateway: http://localhost:5081. Để chạy nền và nhận code mới sau khi pull, dùng `docker compose up -d --build`.
+Compose tự build image chưa có, chuẩn bị database/schema/data rồi bật các API, gateway và Blazor. Frontend Public: http://localhost:5080; Admin: http://localhost:5082; gateway: http://localhost:5081. Để chạy nền và nhận code mới sau khi pull, dùng `docker compose up -d --build`.
 
 Đây là demo/test tích hợp bằng Docker, dùng Development và SQL Developer. Production thật cần cấu hình TLS, secret, backup, SQL được cấp phép và deployment job riêng; không seed tài khoản demo.
 

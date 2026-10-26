@@ -1,0 +1,27 @@
+@* Circuit không ghi được cookie: form ẩn POST mã đăng nhập kèm antiforgery tới /account/complete. *@
+@inject IJSRuntime JS
+
+<form @ref="_form" method="post" action="@AccountEndpoints.CompletePath" hidden>
+    <AntiforgeryToken />
+    <input type="hidden" name="code" value="@Completion.Code" />
+    <input type="hidden" name="returnUrl" value="@Completion.ReturnUrl" />
+</form>
+
+@code {
+    private ElementReference _form;
+    private bool _submitted;
+
+    [Parameter, EditorRequired]
+    public LoginCompletion Completion { get; set; } = default!;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_submitted)
+        {
+            return;
+        }
+
+        _submitted = true;
+        await JS.InvokeVoidAsync("joyleeAccount.submit", _form);
+    }
+}

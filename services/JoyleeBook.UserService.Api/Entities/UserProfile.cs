@@ -13,8 +13,6 @@ public sealed class UserProfile
 
     public string? AvatarUrl { get; set; }
 
-    public string? Email { get; set; }
-
     /// <summary>Thời điểm hồ sơ được lưu lần đầu.</summary>
     public DateTimeOffset CreatedAtUtc { get; set; }
 

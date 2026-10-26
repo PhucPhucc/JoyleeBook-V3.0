@@ -10,25 +10,55 @@ namespace JoyleeBook.UserService.Api.Services;
 
 public sealed class UserProfileService(
     IUserProfileRepository profiles,
+    IAuthAccountClient authAccounts,
     TimeProvider timeProvider) : IUserProfileService
 {
     /// <summary>
     /// Chỉ đọc: người dùng chưa lưu hồ sơ nhận các trường trống, không tạo bản ghi.
+    /// Thông tin tài khoản (email, ngày tham gia, điều khoản tác giả) lấy song song từ Authentication API.
     /// </summary>
-    public async Task<Result<ProfileResponse>> GetAsync(CurrentUser currentUser, CancellationToken cancellationToken)
+    public async Task<Result<ProfileResponse>> GetAsync(
+        CurrentUser currentUser,
+        string authorization,
+        CancellationToken cancellationToken)
     {
+        var accountTask = authAccounts.GetAccountAsync(authorization, cancellationToken);
         var profile = await profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
-        return Result<ProfileResponse>.Success(ToResponse(profile ?? new UserProfile { UserId = currentUser.Id }, currentUser));
+        var account = await accountTask;
+        if (account.IsFailure && account.Error.Type == ErrorType.Unauthorized)
+        {
+            return Result<ProfileResponse>.Failure(account.Error);
+        }
+
+        return Result<ProfileResponse>.Success(ToResponse(
+            profile ?? new UserProfile { UserId = currentUser.Id },
+            currentUser,
+            account.IsSuccess ? account.Value : null));
     }
 
     /// <summary>
-    /// Lần lưu đầu tiên chèn thẳng hồ sơ đầy đủ; service không gọi API khác.
+    /// Email thuộc Authentication nên được đổi ở đó trước; nếu thất bại thì không lưu hồ sơ.
+    /// Lần lưu đầu tiên chèn thẳng hồ sơ đầy đủ.
     /// </summary>
     public async Task<Result<ProfileResponse>> UpdateAsync(
         CurrentUser currentUser,
         UpdateProfileRequest request,
+        string authorization,
         CancellationToken cancellationToken)
     {
+        AccountInfo? account = null;
+        if (request.Email is not null)
+        {
+            var emailResult = await authAccounts.UpdateEmailAsync(
+                authorization, request.Email.Trim(), request.CurrentPassword, cancellationToken);
+            if (emailResult.IsFailure)
+            {
+                return Result<ProfileResponse>.Failure(emailResult.Error);
+            }
+
+            account = emailResult.Value;
+        }
+
         var now = timeProvider.GetUtcNow();
         var profile = await profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
         if (profile is null)
@@ -37,7 +67,8 @@ public sealed class UserProfileService(
             Apply(profile, request, now);
             if (await profiles.TryAddAsync(profile, cancellationToken))
             {
-                return Result<ProfileResponse>.Success(ToResponse(profile, currentUser));
+                return Result<ProfileResponse>.Success(ToResponse(
+                    profile, currentUser, account ?? await TryGetAccountAsync(authorization, cancellationToken)));
             }
 
             // Một request đồng thời đã tạo hồ sơ trước; cập nhật bản ghi đó.
@@ -50,7 +81,14 @@ public sealed class UserProfileService(
 
         Apply(profile, request, now);
         await profiles.SaveChangesAsync(cancellationToken);
-        return Result<ProfileResponse>.Success(ToResponse(profile, currentUser));
+        return Result<ProfileResponse>.Success(ToResponse(
+            profile, currentUser, account ?? await TryGetAccountAsync(authorization, cancellationToken)));
+    }
+
+    private async Task<AccountInfo?> TryGetAccountAsync(string authorization, CancellationToken cancellationToken)
+    {
+        var account = await authAccounts.GetAccountAsync(authorization, cancellationToken);
+        return account.IsSuccess ? account.Value : null;
     }
 
     private static void Apply(UserProfile profile, UpdateProfileRequest request, DateTimeOffset now)
@@ -58,7 +96,6 @@ public sealed class UserProfileService(
         profile.DisplayName = Clean(request.DisplayName);
         profile.Bio = Clean(request.Bio);
         profile.AvatarUrl = Clean(request.AvatarUrl);
-        profile.Email = Clean(request.Email);
         profile.UpdatedAtUtc = now;
     }
 
@@ -66,13 +103,20 @@ public sealed class UserProfileService(
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     // Username và role lấy từ token hiện tại vì Authentication là nguồn của hai giá trị này.
-    private static ProfileResponse ToResponse(UserProfile profile, CurrentUser currentUser) => new(
+    private static ProfileResponse ToResponse(UserProfile profile, CurrentUser currentUser, AccountInfo? account) => new(
         profile.UserId,
         currentUser.Username,
         currentUser.Role,
         profile.DisplayName,
         profile.Bio,
         profile.AvatarUrl,
-        profile.Email,
-        profile.UpdatedAtUtc);
+        profile.UpdatedAtUtc,
+        account is null
+            ? null
+            : new ProfileAccountResponse(
+                account.Email,
+                account.CreatedAtUtc,
+                account.AuthorTermsVersion,
+                account.AuthorTermsAcceptedAtUtc,
+                account.PendingEmail));
 }

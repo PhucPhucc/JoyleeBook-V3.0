@@ -1,0 +1,93 @@
+@* Quyền vào khu quản trị do policy trên trang quyết định (CanModerate, thêm CanManageUsers); layout chỉ dựng khung. *@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IOptions<AppLinksOptions> Apps
+
+<MudLayout Class="admin-layout">
+    <MudAppBar Elevation="0" Class="admin-appbar">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Edge="Edge.Start"
+                       Color="Color.Inherit"
+                       OnClick="ToggleDrawer"
+                       aria-label="@T["Admin.OpenNavigation"]" />
+        <a class="admin-wordmark" href="/" aria-label="@T["Brand.AdminLabel"]">
+            <MudIcon Icon="@Icons.Material.Outlined.AdminPanelSettings" />
+            <span>Joyleebook</span>
+            <small>@T["Brand.Admin"]</small>
+        </a>
+        <MudSpacer />
+        <a class="admin-public-link" href="@Apps.Value.Public("/series")">@T["Navigation.Reader"]</a>
+        <ThemePicker />
+        <LanguagePicker />
+        <AccountMenu ProfileHref="@Apps.Value.Public("/profile")" />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen"
+               Variant="DrawerVariant.Responsive"
+               Breakpoint="Breakpoint.Md"
+               Elevation="0"
+               Class="admin-drawer">
+        <div class="admin-profile">
+            <MudAvatar Color="Color.Primary" Size="Size.Medium">@UserInitial</MudAvatar>
+            <div>
+                <strong>@AuthenticationService.Username</strong>
+                <span>@(AuthenticationService.CanManageUsers ? T["Role.Admin"] : T["Role.Censor"])</span>
+            </div>
+        </div>
+
+        <nav class="admin-navigation" aria-label="@T["Admin.Navigation"]">
+            <p>@T["Admin.PlatformManagement"]</p>
+            @if (AuthenticationService.CanManageUsers)
+            {
+                <MudNavLink Href="/statistics"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.Assessment">
+                    @T["Admin.SystemStatistics"]
+                </MudNavLink>
+                <MudNavLink Href="/users"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.ManageAccounts">
+                    @T["Admin.Users"]
+                </MudNavLink>
+                <MudNavLink Href="/genres"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.Category">
+                    @T["Admin.Genres"]
+                </MudNavLink>
+            }
+
+            <p>@T["Admin.Moderation"]</p>
+            <MudNavLink Href="/reports" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Outlined.Flag">
+                @T["Admin.ViolationReports"]
+            </MudNavLink>
+        </nav>
+
+        <div class="admin-security-note">
+            <MudIcon Icon="@Icons.Material.Outlined.Security" Color="Color.Primary" />
+            <div><strong>@T["Admin.ProtectedArea"]</strong><span>@T["Admin.AccessChecked"]</span></div>
+        </div>
+    </MudDrawer>
+
+    <MudMainContent Class="admin-main">
+        <main id="admin-main-content" class="admin-content" tabindex="-1">
+            @Body
+        </main>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    private string UserInitial => string.IsNullOrWhiteSpace(AuthenticationService.Username)
+        ? "A"
+        : AuthenticationService.Username[..1].ToUpperInvariant();
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

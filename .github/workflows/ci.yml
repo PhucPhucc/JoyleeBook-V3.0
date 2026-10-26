@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build:
+    name: Build & verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Restore
+        run: |
+          dotnet restore JoyleeBook.sln
+          dotnet tool restore
+
+      - name: Build
+        run: dotnet build JoyleeBook.sln --no-restore -c Release -m:1
+
+      - name: Test
+        run: dotnet test JoyleeBook.sln --no-build -c Release
+
+      # Fails when entities/DbContext changed without a matching migration.
+      # The connection string is a placeholder: the check never opens a connection.
+      - name: Check EF Core migrations are up to date
+        env:
+          ConnectionStrings__Database: Server=localhost;Database=ci;User Id=ci;Password=ci;TrustServerCertificate=True
+        run: |
+          status=0
+          for project in $(git ls-files '*ModelSnapshot.cs' | cut -d/ -f1-2 | sort -u); do
+            echo "::group::$project"
+            if ! dotnet ef migrations has-pending-model-changes \
+                --project "$project" --startup-project "$project" \
+                --configuration Release --no-build; then
+              echo "::error title=Missing migration::$project has model changes without a migration"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
+
+      # Placeholder values only satisfy Compose interpolation; nothing is started.
+      - name: Validate docker-compose.yml
+        env:
+          MSSQL_SA_PASSWORD: CiPlaceholder_Passw0rd
+          SERVICES_DB_PASSWORD: CiPlaceholder_Passw0rd
+          JWT_SIGNING_KEY: ci-placeholder-signing-key-at-least-32-bytes
+          GATEWAY_TRUST_KEY: ci-placeholder-trust-key-at-least-32-bytes
+        run: docker compose config --quiet
+
+  changes:
+    name: Detect changed images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.detect.outputs.images }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BEFORE}"
+          build_all=false
+          if [[ "$EVENT" == "workflow_dispatch" || -z "$base" || "$base" =~ ^0+$ ]] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            build_all=true
+            changed=""
+          else
+            changed=$(git diff --name-only "$base...HEAD")
+            # Files copied into every image, or that define how images are built.
+            if grep -qE '^(global\.json|\.config/|\.dockerignore|Directory\.Build\.|NuGet\.config|\.github/workflows/ci\.yml)' <<<"$changed"; then
+              build_all=true
+            fi
+          fi
+
+          images=$(git ls-files '*/Dockerfile' | while read -r dockerfile; do
+            dir=$(dirname "$dockerfile")
+            if $build_all || grep -q "^$dir/" <<<"$changed"; then
+              jq -cn --arg name "$(basename "$dir")" --arg dockerfile "$dockerfile" '{name: $name, dockerfile: $dockerfile}'
+            fi
+          done | jq -cs '.')
+
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "Images to build: $images"
+
+  docker:
+    name: Docker (${{ matrix.image.name }})
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image (includes EF migration bundle)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.image.dockerfile }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
+
+  # Single stable check name for rulesets, independent of which images were built.
+  docker-result:
+    name: Docker images
+    needs: [changes, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCKER: ${{ needs.docker.result }}
+        run: |
+          echo "changes=$CHANGES docker=$DOCKER"
+          [[ "$CHANGES" == "success" && ( "$DOCKER" == "success" || "$DOCKER" == "skipped" ) ]]

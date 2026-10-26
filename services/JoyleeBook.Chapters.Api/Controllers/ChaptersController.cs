@@ -42,11 +42,56 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         return HandleResult(result);
     }
 
+    [HttpGet("series-stats")]
+    [ProducesResponseType(typeof(IReadOnlyList<SeriesChapterStatsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStats(
+        [FromQuery] Guid[] seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
+        var result = await chapterService.GetSeriesStatsAsync(seriesIds, userId, cancellationToken);
+
+        return HandleResult(result);
+    }
+
     [HttpGet("{chapterId:guid}")]
     public async Task<ActionResult<ChapterDetailResponse>> GetById(Guid chapterId, CancellationToken cancellationToken = default)
     {
         Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
         var result = await chapterService.GetChapterDetailByIdAsync(chapterId, userId, cancellationToken);
+
+        return HandleResult(result);
+    }
+
+    [HttpGet("statistics")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(ChapterStatisticsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ChapterStatisticsResponse>> GetStatistics(
+        [FromQuery] string? period,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await chapterService.GetStatisticsAsync(period, cancellationToken);
+        return HandleResult(result);
+    }
+
+    [HttpGet("{chapterId:guid}/author")]
+    [Authorize]
+    [ProducesResponseType(typeof(ChapterDetailResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChapterDetailResponse>> GetAuthorDetail(Guid chapterId, CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var currentUserId))
+        {
+            return Unauthorized();
+        }
+
+        var isAdmin = User.IsInRole("Admin");
+        var result = await chapterService.GetAuthorChapterDetailAsync(chapterId, currentUserId, isAdmin, cancellationToken);
 
         return HandleResult(result);
     }

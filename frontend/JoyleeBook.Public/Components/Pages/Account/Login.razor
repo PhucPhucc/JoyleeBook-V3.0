@@ -1,0 +1,15 @@
+@page "/login"
+@inject IConfiguration Configuration
+
+<PageTitle>@T["Auth.Login.Title"]</PageTitle>
+
+<LoginPanel ReturnUrl="@ReturnUrl"
+            DefaultReturnUrl="/series"
+            GoogleClientId="@Configuration["GoogleAuthentication:ClientId"]"
+            RegisterHref="/register"
+            ForgotPasswordHref="/forgot-password" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+}

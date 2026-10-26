@@ -32,6 +32,13 @@ public sealed class NotificationService(INotificationRepository repository, Time
     {
         if (!isAdmin)
             return Result<NotificationResponse>.Failure(Forbidden());
+        return await CreateAsync(request, cancellationToken);
+    }
+
+    // Không kiểm tra quyền: SendAsync kiểm tra Admin, endpoint /internal kiểm tra khóa service.
+    public async Task<Result<NotificationResponse>> CreateAsync(
+        SendNotificationRequest request, CancellationToken cancellationToken)
+    {
         if (request.UserId == Guid.Empty || !Enum.IsDefined(request.Type)
             || string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 200
             || string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)

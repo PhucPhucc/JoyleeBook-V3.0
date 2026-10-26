@@ -1,0 +1,98 @@
+@* Quyền vào Studio do policy CanManageSeries trên trang quyết định; layout chỉ dựng khung. *@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+
+<MudLayout Class="studio-layout">
+    <MudAppBar Elevation="0" Class="studio-appbar">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Edge="Edge.Start"
+                       Color="Color.Inherit"
+                       OnClick="ToggleDrawer"
+                       aria-label="@T["Studio.OpenNavigation"]" />
+        <a class="studio-wordmark" href="/studio/series" aria-label="@T["Brand.AuthorStudioLabel"]">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" />
+            <span>Joyleebook</span>
+            <small>@T["Brand.AuthorStudio"]</small>
+        </a>
+        <MudSpacer />
+        <a class="studio-public-link" href="/series">@T["Navigation.Reader"]</a>
+        <ThemePicker />
+        <LanguagePicker />
+        <AccountMenu ProfileHref="/profile" />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen"
+               Variant="DrawerVariant.Responsive"
+               Breakpoint="Breakpoint.Md"
+               Elevation="0"
+               Class="studio-drawer">
+        <div class="studio-profile">
+            <MudAvatar Color="Color.Primary" Size="Size.Medium">
+                @UserInitial
+            </MudAvatar>
+            <div>
+                <strong>@AuthenticationService.Username</strong>
+                <span>@T["Studio.Author"]</span>
+            </div>
+        </div>
+
+        <nav class="studio-navigation" aria-label="@T["Studio.Navigation"]">
+            <p>@T["Studio.Write"]</p>
+            <div class="studio-nav-disabled" aria-disabled="true">
+                <MudIcon Icon="@Icons.Material.Outlined.SpaceDashboard" />
+                <span>@T["Common.Overview"]</span><small>@T["Common.ComingSoon"]</small>
+            </div>
+            <MudNavLink Href="/studio/series"
+                        Match="NavLinkMatch.Prefix"
+                        Icon="@Icons.Material.Outlined.MenuBook">
+                @T["Studio.MySeries"]
+            </MudNavLink>
+            <div class="studio-nav-disabled" aria-disabled="true">
+                <MudIcon Icon="@Icons.Material.Outlined.EditNote" />
+                <span>@T["Studio.ChapterEditor"]</span><small>@T["Common.ComingSoon"]</small>
+            </div>
+
+            <p>@T["Studio.PublishAndCommunity"]</p>
+            <div class="studio-nav-disabled" aria-disabled="true">
+                <MudIcon Icon="@Icons.Material.Outlined.QueryStats" />
+                <span>@T["Studio.Analytics"]</span><small>@T["Common.ComingSoon"]</small>
+            </div>
+            <div class="studio-nav-disabled" aria-disabled="true">
+                <MudIcon Icon="@Icons.Material.Outlined.Groups" />
+                <span>@T["Navigation.Community"]</span><small>@T["Common.ComingSoon"]</small>
+            </div>
+            <div class="studio-nav-disabled" aria-disabled="true">
+                <MudIcon Icon="@Icons.Material.Outlined.Paid" />
+                <span>@T["Studio.Revenue"]</span><small>@T["Common.ComingSoon"]</small>
+            </div>
+        </nav>
+
+        <div class="studio-rights-note">
+            <MudIcon Icon="@Icons.Material.Outlined.VerifiedUser" Color="Color.Primary" />
+            <div><strong>@T["Studio.Copyright"]</strong><span>@T["Brand.Dmca"]</span></div>
+        </div>
+    </MudDrawer>
+
+    <MudMainContent Class="studio-main">
+        <main id="studio-main-content" class="studio-content" tabindex="-1">
+            @Body
+        </main>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    private string UserInitial => string.IsNullOrWhiteSpace(AuthenticationService.Username)
+        ? "J"
+        : AuthenticationService.Username[..1].ToUpperInvariant();
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+}

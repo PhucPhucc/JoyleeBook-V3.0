@@ -1,0 +1,80 @@
+@* Anatomy: số thứ tự | tiêu đề + phụ đề | từ số + thời gian | chevron *@
+@using JoyleeBook.Web.Shared.Models.Chapter
+
+<a href="@($"/series/{SeriesId}/chapters/{Chapter.Id}")"
+   class="chapter-row @RowClass"
+   aria-label="@T.Format("Chapter.Label", Chapter.SortOrder, Chapter.Title)">
+
+    <span class="ch-num" aria-hidden="true">#@Chapter.SortOrder.ToString("D2")</span>
+
+    <div class="ch-body">
+        <div class="ch-title-line">
+            <span class="ch-title">@Chapter.Title</span>
+            @if (IsNew)
+            {
+                <span class="ch-new-dot" title="@T["Chapter.New"]" aria-label="@T["Chapter.New"]"></span>
+            }
+            @if (ReadStatus == "current")
+            {
+                <JoyleeStatusBadge Tone="brand">@T["Chapter.Reading"]</JoyleeStatusBadge>
+            }
+            else if (ReadStatus == "read")
+            {
+                <JoyleeStatusBadge Tone="neutral">@T["Chapter.Read"]</JoyleeStatusBadge>
+            }
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <span class="ch-sub">@Subtitle</span>
+        }
+    </div>
+
+    <div class="ch-meta">
+        <span class="ch-time @(IsRecent ? "is-recent" : "")">@RelativeTime</span>
+    </div>
+
+    <span class="ch-chevron" aria-hidden="true">
+        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" />
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public ChapterSummaryResponse Chapter { get; set; } = default!;
+    [Parameter] public Guid SeriesId { get; set; }
+
+    /// <summary>"read" | "current" | "unread" — sẽ lấy từ Library service sau.</summary>
+    [Parameter] public string ReadStatus { get; set; } = "unread";
+
+    /// <summary>True nếu chương mới cập nhật trong 72 giờ.</summary>
+    [Parameter] public bool IsNew { get; set; }
+
+    /// <summary>Phụ đề / mô tả ngắn hiển thị dưới tiêu đề (tuỳ chọn).</summary>
+    [Parameter] public string? Subtitle { get; set; }
+
+    private string RowClass => ReadStatus switch
+    {
+        "current" => "is-current",
+        "read"    => "is-read",
+        _         => string.Empty
+    };
+
+    private bool IsRecent => Chapter.PublishedAt.HasValue &&
+        (DateTime.UtcNow - Chapter.PublishedAt.Value).TotalDays <= 3;
+
+    private string RelativeTime
+    {
+        get
+        {
+            if (Chapter.PublishedAt is null) return "—";
+            var diff = DateTime.UtcNow - Chapter.PublishedAt.Value;
+            var minutes = diff.TotalMinutes;
+            if (minutes < 60) return T["Time.JustNow"];
+            if (minutes < 1440) return T.Format("Time.HoursAgo", (int)diff.TotalHours);
+            if (diff.TotalDays < 2) return T["Time.Yesterday"];
+            if (diff.TotalDays < 7) return T.Format("Time.DaysAgo", (int)diff.TotalDays);
+            if (diff.TotalDays < 30) return T.Format("Time.WeeksAgo", (int)(diff.TotalDays / 7));
+            if (diff.TotalDays < 365) return T.Format("Time.MonthsAgo", (int)(diff.TotalDays / 30));
+            return T.Format("Time.YearsAgo", (int)(diff.TotalDays / 365));
+        }
+    }
+}

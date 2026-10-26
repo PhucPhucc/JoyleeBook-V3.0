@@ -15,6 +15,7 @@ public sealed class ChapterService(
 {
     private const int MinContentLength = 10;
     private const int MaxContentLength = 200_000;
+    private const int MaxSeriesStatsIds = 100;
 
     public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
@@ -40,6 +41,26 @@ public sealed class ChapterService(
         return Result<PagedResponse<ChapterSummaryResponse>>.Success(
             new PagedResponse<ChapterSummaryResponse>(
                 responses, page, pageSize, totalCount, (int)Math.Ceiling(totalCount / (double)pageSize)));
+    }
+
+    // Đếm chapter theo lô cho Series API (Author Studio); Series không có chapter vẫn trả về với số 0.
+    public async Task<Result<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds, Guid? currentUserId = null, CancellationToken cancellationToken = default)
+    {
+        var ids = seriesIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (ids.Count is 0 or > MaxSeriesStatsIds)
+        {
+            return Result<IReadOnlyList<SeriesChapterStatsResponse>>.Failure(
+                Error.Validation("CHAPTERS_SERIES_IDS_INVALID", $"Cần từ 1 đến {MaxSeriesStatsIds} seriesId."));
+        }
+
+        var stats = (await repository.GetSeriesStatsAsync(ids, currentUserId, cancellationToken))
+            .ToDictionary(item => item.SeriesId);
+        IReadOnlyList<SeriesChapterStatsResponse> responses = ids
+            .Select(id => stats.GetValueOrDefault(id) ?? new SeriesChapterStatsResponse(id, 0, 0))
+            .ToList();
+
+        return Result<IReadOnlyList<SeriesChapterStatsResponse>>.Success(responses);
     }
 
     public async Task<Result<ChapterSummaryResponse>> CreateAsync(
@@ -142,6 +163,35 @@ public sealed class ChapterService(
         }
 
         var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
+
+        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+
+        return Result<ChapterDetailResponse>.Success(response);
+    }
+
+    public async Task<Result<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
+        Guid chapterId, Guid authorId, bool isAdmin = false, CancellationToken cancellationToken = default)
+    {
+        if (chapterId == Guid.Empty)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
+        }
+
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
+        }
+
+        if (!isAdmin && chapter.AuthorId != authorId)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Forbidden("CHAPTERS_ACCESS_DENIED", "Bạn không có quyền xem chi tiết chương của tác giả khác."));
+        }
+
+        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, authorId, cancellationToken);
 
         var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
 
@@ -361,4 +411,21 @@ public sealed class ChapterService(
 
         return Result.Success();
     }
+
+    public async Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await repository.GetStatisticsAsync(fromDate, cancellationToken);
+        return Result<ChapterStatisticsResponse>.Success(stats);
+    }
+
+    private static DateTime? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTime.UtcNow.Date,
+            "7d" => DateTime.UtcNow.AddDays(-7),
+            "30d" => DateTime.UtcNow.AddDays(-30),
+            "90d" => DateTime.UtcNow.AddDays(-90),
+            _ => null
+        };
 }

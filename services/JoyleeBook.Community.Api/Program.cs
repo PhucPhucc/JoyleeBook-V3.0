@@ -31,6 +31,26 @@ builder.Services.AddOptions<GatewayTrustOptions>()
     .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
         "Configure GatewayTrust:Key with at least 32 UTF-8 bytes using local configuration or an environment variable.")
     .ValidateOnStart();
+// Gọi trực tiếp Series/Chapters (xác minh đối tượng báo cáo) và Notification (báo kết quả xử lý)
+builder.Services.AddHttpClient("report-series", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Series:BaseUrl"] ?? "http://localhost:5107/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddHttpClient("report-chapters", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Chapters:BaseUrl"] ?? "http://localhost:5103/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddScoped<IReportTargetClient, ReportTargetClient>();
+builder.Services.AddHttpClient<IReportNotificationClient, ReportNotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddSingleton<ReportNotificationDispatcher>();
+builder.Services.AddSingleton<IReportNotificationQueue>(sp => sp.GetRequiredService<ReportNotificationDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ReportNotificationDispatcher>());
 builder.Services.AddScoped<IContentReportRepository, ContentReportRepository>();
 builder.Services.AddScoped<IContentReportService, ContentReportService>();
 

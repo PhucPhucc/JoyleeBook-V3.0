@@ -1,0 +1,170 @@
+@page "/register"
+@using JoyleeBook.Web.Shared.Models.Authentication
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager NavigationManager
+
+<PageTitle>@T["Auth.Register.Title"]</PageTitle>
+
+<section class="auth-page" aria-labelledby="register-title">
+    <div class="auth-story" aria-hidden="true">
+        <div class="auth-story__ornament">J</div>
+        <blockquote>
+            @T["Auth.Register.Quote"]
+        </blockquote>
+        <p class="auth-story__caption">@T["Auth.Register.Caption"]</p>
+    </div>
+
+    <div class="auth-panel">
+        <div class="auth-panel__heading">
+            <h1 id="register-title">@T["Auth.Register.Heading"]</h1>
+            <p>@T["Auth.Register.Description"]</p>
+        </div>
+
+        @if (_completion is not null)
+        {
+            <LoginCompletionForm Completion="_completion" />
+        }
+
+        <EditForm Model="@_request" OnValidSubmit="SignUpAsync" class="auth-form" FormName="sign-up">
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrWhiteSpace(_errorMessage))
+            {
+                <div class="form-alert" role="alert" aria-live="polite">
+                    <span aria-hidden="true">!</span>
+                    <p>@_errorMessage</p>
+                </div>
+            }
+
+            <div class="form-field">
+                <label for="register-username">@T["Field.Username"]</label>
+                <InputText id="register-username"
+                           class="text-input"
+                           @bind-Value="_request.Username"
+                           autocomplete="username"
+                           maxlength="64"
+                           aria-describedby="username-help username-error"
+                           autofocus />
+                <span id="username-help" class="form-help">@T["Auth.Register.UsernameHelp"]</span>
+                <ValidationMessage id="username-error" For="@(() => _request.Username)" />
+            </div>
+
+            <div class="form-field">
+                <label for="register-password">@T["Field.Password"]</label>
+                <div class="password-input-wrapper">
+                    <InputText id="register-password"
+                               class="text-input"
+                               type="@(_showPassword ? "text" : "password")"
+                               @bind-Value="_request.Password"
+                               autocomplete="new-password"
+                               maxlength="128"
+                               aria-describedby="password-help password-error" />
+                    <button type="button"
+                            class="password-toggle-btn"
+                            @onclick="() => _showPassword = !_showPassword"
+                            aria-label="@(_showPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                            tabindex="-1">
+                        <MudIcon Icon="@(_showPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)" Size="Size.Small" />
+                    </button>
+                </div>
+                <span id="password-help" class="form-help">@T["Auth.Register.PasswordHelp"]</span>
+                <ValidationMessage id="password-error" For="@(() => _request.Password)" />
+            </div>
+
+            <div class="form-field">
+                <label for="confirm-password">@T["Field.ConfirmPassword"]</label>
+                <div class="password-input-wrapper">
+                    <InputText id="confirm-password"
+                               class="text-input"
+                               type="@(_showConfirmPassword ? "text" : "password")"
+                               @bind-Value="_request.ConfirmPassword"
+                               autocomplete="new-password"
+                               maxlength="128"
+                               aria-describedby="confirm-password-error" />
+                    <button type="button"
+                            class="password-toggle-btn"
+                            @onclick="() => _showConfirmPassword = !_showConfirmPassword"
+                            aria-label="@(_showConfirmPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                            tabindex="-1">
+                        <MudIcon Icon="@(_showConfirmPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)" Size="Size.Small" />
+                    </button>
+                </div>
+                <ValidationMessage id="confirm-password-error" For="@(() => _request.ConfirmPassword)" />
+            </div>
+
+            <JoyleeButton ButtonType="ButtonType.Submit"
+                          Color="Color.Primary"
+                          Variant="Variant.Filled"
+                          Class="auth-submit"
+                          FullWidth="true"
+                          Loading="@_submitting"
+                          Disabled="@_submitting">
+                @(_submitting ? T["Auth.Registering"] : T["Auth.CreateAccount"])
+            </JoyleeButton>
+        </EditForm>
+
+        <p class="auth-note">
+            @T["Auth.Register.HasAccount"] <a class="text-link" href="/login">@T["Auth.SignIn"]</a>.
+            @T["Auth.Register.SessionOnly"]
+        </p>
+    </div>
+</section>
+
+@code {
+    private readonly SignUpRequest _request = new();
+    private bool _submitting;
+    private bool _showPassword;
+    private bool _showConfirmPassword;
+    private string? _errorMessage;
+    private LoginCompletion? _completion;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.IsSignedIn)
+        {
+            NavigationManager.NavigateTo("/series");
+        }
+    }
+
+    private async Task SignUpAsync()
+    {
+        if (_submitting || _completion is not null)
+        {
+            return;
+        }
+
+        _submitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            _request.Username = _request.Username.Trim();
+            var response = await AuthenticationService.SignUpAsync(_request, "/series");
+            if (response.IsSuccess)
+            {
+                // Form ẩn POST mã hoàn tất để HTTP request đó ghi cookie; giữ trạng thái bận tới khi trang tải lại.
+                _completion = response.Data;
+                return;
+            }
+
+            _request.Password = string.Empty;
+            _request.ConfirmPassword = string.Empty;
+            _errorMessage = response.StatusCode switch
+            {
+                StatusCodes.Status400BadRequest => T["Auth.Register.Invalid"],
+                StatusCodes.Status409Conflict => T["Auth.Register.UsernameTaken"],
+                _ => response.ErrorMessage ?? T["Auth.Register.Error"]
+            };
+        }
+        finally
+        {
+            _submitting = _completion is not null;
+        }
+    }
+}

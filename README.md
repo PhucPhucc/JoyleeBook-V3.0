@@ -9,7 +9,7 @@ Các lệnh trong tài liệu chạy tại thư mục chứa `JoyleeBook.sln` v�
 - [Demo/test toàn bộ](#docker): `docker compose up`.
 - [Phát triển bằng dotnet/IDE](#local): `docker compose up -d --build sqlserver`, sau đó chạy các project cần thiết trên máy.
 
-Xem [kiến trúc](docs/Architecture.md), [review và danh sách cân nhắc xóa](docs/Project-Review.md), [kết quả kiểm chứng](docs/Verification.md).
+Xem [kiến trúc](docs/Architecture.md), [review và danh sách cân nhắc xóa](docs/Project-Review.md), [kết quả kiểm chứng](docs/Verification.md), [CI/CD và quy trình nhánh](docs/CI-CD.md).
 
 <a id="setup"></a>
 ## 1. Chuẩn bị lần đầu
@@ -30,7 +30,7 @@ Mở `.env` và điền:
 - `SERVICES_DB_PASSWORD`: mật khẩu chung Development của bảy login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
 - Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa, chữ thường, số; chỉ dùng `A-Z a-z 0-9 _ ! @ # % -`.
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
-- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media và User; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Series hiện chưa kiểm tra khóa trust. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
+- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User và Series; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
 - `DEMO_SEED_PASSWORD`: 12–256 ký tự khi `DEMO_SEED_ENABLED=true`. Đặt `false` nếu không muốn thêm dữ liệu mẫu.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Bỏ trống thì stack vẫn chạy nhưng upload trả HTTP 503. Khi chạy Media bằng dotnet, điền section `Cloudinary` trong `appsettings.Local.json`.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
@@ -48,7 +48,8 @@ Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo d
 
 `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
 
-- FE: http://localhost:5080 — trang trạng thái; truyện: http://localhost:5080/series.
+- FE Public: http://localhost:5080 — danh sách truyện (cũng ở `/series`).
+- FE Admin: http://localhost:5082 — quản lý người dùng, thể loại, báo cáo vi phạm (Admin, Censor).
 - Gateway: http://localhost:5081.
 - SQL từ host: `localhost,14333`; từ container: `sqlserver-db,1433`.
 - API không publish cổng ra host trong Compose gốc.
@@ -73,7 +74,7 @@ docker compose ps -a
 docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations sqlserver
 ```
 
-Lệnh tạo bảy database/login và áp dụng migrations đã commit. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
+Lệnh tạo bảy database/login và áp dụng migrations đã commit. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`, `RefreshTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
 
 Nếu trước đó đã chạy toàn bộ stack, chuyển chế độ theo [bảo trì](#maintenance); chọn `sqlserver` không tự dừng container khác.
 
@@ -91,7 +92,7 @@ Các project sau có sẵn mẫu; sao chép nếu file local chưa tồn tại:
 [ -f services/JoyleeBook.UserService.Api/appsettings.Local.json ] || cp services/JoyleeBook.UserService.Api/appsettings.Local.example.json services/JoyleeBook.UserService.Api/appsettings.Local.json
 ```
 
-Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media và User (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
+Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User và Series (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
 
 Chapters và Library chưa có file mẫu. Community có mẫu khóa trust/URL HTTP tại `services/JoyleeBook.Community.Api/appsettings.Local.example.json`; bổ sung connection string theo cấu hình dưới đây. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
 
@@ -115,7 +116,7 @@ Database/login tương ứng:
 
 Authentication, Chapters và Library chỉ nạp file local trong Development khi chưa có connection string. Community, Notification và User nạp local trong Development và ưu tiên biến môi trường. Gateway ưu tiên biến môi trường sau file local; Gateway/Series hiện vẫn nạp file local kể cả ngoài Development, và Series có thể ghi đè biến môi trường; xem [review](docs/Project-Review.md). Không sao chép file local sang môi trường triển khai.
 
-FE không cần SQL/JWT secret: `Gateway:BaseUrl` là URL Blazor server gọi, `Gateway:PublicUrl` là URL trình duyệt gọi. Local dùng `http://localhost:5081`; Compose dùng `http://gateway:8080` cho BaseUrl và `http://localhost:5081` cho PublicUrl. `Frontend:Origin` của Gateway phải đúng `http://localhost:5080`.
+FE không cần SQL/JWT secret: `Gateway:BaseUrl` là URL Blazor server gọi; trình duyệt không gọi Gateway. Local dùng `http://localhost:5081`; Compose dùng `http://gateway:8080`. `Frontend:Origin` của Gateway phải đúng `http://localhost:5080`.
 
 ### Bước 3 — chạy từng project
 
@@ -130,10 +131,11 @@ dotnet watch --project services/JoyleeBook.Community.Api run --launch-profile ht
 dotnet watch --project services/JoyleeBook.Notifications.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.UserService.Api run --launch-profile http
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
-dotnet watch --project frontend/JoyleeBook.Web run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
+dotnet watch --project frontend/JoyleeBook.Admin run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE 5080. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
 
 Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Frontend nghiệp vụ dùng Gateway.
 
@@ -201,7 +203,7 @@ Các lệnh dưới đây phục vụ cập nhật/chuyển chế độ, không 
 
 - **Pull code mới nhưng Docker vẫn bản cũ:** `docker compose up --build` để rebuild full stack. `up` thông thường chỉ build image còn thiếu.
 - **Chuyển Docker đầy đủ sang local:** `docker compose down` rồi `docker compose up -d --build sqlserver`. Giữ nguyên tên project và volume; không thêm `-v`.
-- **Chuyển local sang Docker:** dừng các tiến trình dotnet đang giữ 5080/5081, rồi `docker compose up`.
+- **Chuyển local sang Docker:** dừng các tiến trình dotnet đang giữ 5080/5081/5082, rồi `docker compose up`.
 - **Dừng tạm:** `docker compose stop`; chạy lại với luồng đã chọn. Không xóa database hoặc volume để chữa lỗi.
 - **Khởi tạo từ cấu hình cũ tên engine `sqlserver`:** down không `-v` một lần rồi up cấu hình mới; giữ tên project để giữ volume.
 - **Thiếu connection string/JWT:** kiểm tra file local đúng project, thay hết placeholder; .env không tự truyền sang dotnet.
@@ -228,7 +230,7 @@ docker compose config --quiet
 Build thành công không chứng minh migrations đã apply hoặc HTTP/browser đã hoạt động. [Verification.md](docs/Verification.md) ghi từng lần kiểm chứng, không thay cho kiểm tra thay đổi mới.
 
 - [Kiến trúc hiện tại](docs/Architecture.md) · [Review/phần có thể bỏ](docs/Project-Review.md).
-- [Frontend](frontend/JoyleeBook.Web/README.md) · [Design System](frontend/JoyleeBook.Web/Design-System.md).
+- [Frontend Public](frontend/JoyleeBook.Public/README.md) · [Frontend Admin](frontend/JoyleeBook.Admin/README.md) · [Kiến trúc frontend](docs/Frontend-Architecture.md) · [Design System](frontend/JoyleeBook.Web.Shared/Design-System.md).
 - [Gateway](gateway/JoyleeBook.Gateway/README.md) · [SQL initialization và seed](infrastructure/sqlserver/README.md).
 - [Phát triển service](services/Guide.md) · [Series](services/Joyleebook.SeriesService.Api/Guide.md).
 - [Quy ước repository](AGENTS.md).
