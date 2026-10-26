@@ -1,0 +1,352 @@
+/* ==========================================================================
+   JoyleeBook Chapter Rich Text Editor Styles
+   Theme integration with JoyleeBook Warm Editorial Design System
+   ========================================================================== */
+
+.jl-editor-wrapper {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    border-radius: var(--jl-radius-md, 8px);
+    background-color: var(--jl-color-bg-surface, #FFFFFF);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    overflow: hidden;
+}
+
+.jl-editor-wrapper:focus-within {
+    border-color: var(--jl-color-border-focus, #914FA7);
+    box-shadow: 0 0 0 2px var(--jl-color-bg-brand-subtle, rgba(119, 59, 142, 0.15));
+}
+
+/* ── Draft Recovery Banner ────────────────────────────────────────────────── */
+.jl-editor-draft-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    background-color: var(--jl-color-bg-accent-subtle, #FFF8E8);
+    border-bottom: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    color: var(--jl-color-text-accent, #B76917);
+    font-size: 0.875rem;
+}
+
+.jl-editor-draft-banner-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.jl-editor-draft-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ── Quill Toolbar Customization ─────────────────────────────────────────── */
+.jl-editor-wrapper .ql-toolbar.ql-snow {
+    background-color: var(--jl-color-bg-surface-subtle, #FBF5EC);
+    border: none;
+    border-bottom: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.jl-editor-wrapper .ql-toolbar.ql-snow .ql-formats {
+    margin-right: 8px;
+    margin-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* Button & Dropdown Styles */
+.jl-editor-wrapper .ql-snow .ql-stroke {
+    stroke: var(--jl-color-text-secondary, #574A43);
+    transition: stroke 0.15s ease;
+}
+
+.jl-editor-wrapper .ql-snow .ql-fill {
+    fill: var(--jl-color-text-secondary, #574A43);
+    transition: fill 0.15s ease;
+}
+
+.jl-editor-wrapper .ql-snow .ql-picker {
+    color: var(--jl-color-text-primary, #1D1917);
+}
+
+.jl-editor-wrapper .ql-snow .ql-picker-label {
+    border-radius: var(--jl-radius-sm, 4px);
+    padding: 2px 6px;
+    transition: background-color 0.15s ease;
+}
+
+.jl-editor-wrapper .ql-snow button {
+    border-radius: var(--jl-radius-sm, 4px);
+    width: 28px;
+    height: 28px;
+    padding: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.jl-editor-wrapper .ql-snow button:hover,
+.jl-editor-wrapper .ql-snow .ql-picker-label:hover {
+    background-color: var(--jl-color-bg-brand-subtle, #F8F2FA);
+}
+
+.jl-editor-wrapper .ql-snow button:hover .ql-stroke,
+.jl-editor-wrapper .ql-snow .ql-picker-label:hover .ql-stroke {
+    stroke: var(--jl-color-text-brand, #773B8E);
+}
+
+.jl-editor-wrapper .ql-snow button:hover .ql-fill,
+.jl-editor-wrapper .ql-snow .ql-picker-label:hover .ql-fill {
+    fill: var(--jl-color-text-brand, #773B8E);
+}
+
+.jl-editor-wrapper .ql-snow button.ql-active,
+.jl-editor-wrapper .ql-snow .ql-picker-label.ql-active {
+    background-color: var(--jl-color-bg-brand-subtle, #F8F2FA);
+}
+
+.jl-editor-wrapper .ql-snow button.ql-active .ql-stroke,
+.jl-editor-wrapper .ql-snow .ql-picker-label.ql-active .ql-stroke {
+    stroke: var(--jl-color-text-brand, #773B8E);
+}
+
+.jl-editor-wrapper .ql-snow button.ql-active .ql-fill,
+.jl-editor-wrapper .ql-snow .ql-picker-label.ql-active .ql-fill {
+    fill: var(--jl-color-text-brand, #773B8E);
+}
+
+/* Dropdown popups */
+.jl-editor-wrapper .ql-snow .ql-picker-options {
+    background-color: var(--jl-color-bg-surface-raised, #FFFFFF);
+    border: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    border-radius: var(--jl-radius-md, 8px);
+    padding: 6px;
+    z-index: 100;
+}
+
+.jl-editor-wrapper .ql-snow .ql-picker-item {
+    color: var(--jl-color-text-primary, #1D1917);
+    padding: 4px 8px;
+    border-radius: var(--jl-radius-sm, 4px);
+    transition: background-color 0.15s ease;
+}
+
+.jl-editor-wrapper .ql-snow .ql-picker-item:hover {
+    background-color: var(--jl-color-bg-brand-subtle, #F8F2FA);
+    color: var(--jl-color-text-brand, #773B8E);
+}
+
+/* ── Editor Body & Content ───────────────────────────────────────────────── */
+.jl-editor-wrapper .ql-container.ql-snow {
+    border: none;
+    font-size: 1.0625rem;
+    color: var(--jl-color-text-primary, #1D1917);
+    background-color: var(--jl-color-bg-surface, #FFFFFF);
+    font-family: var(--jl-font-body, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.jl-editor-wrapper .ql-editor {
+    min-height: 380px;
+    max-height: 700px;
+    overflow-y: auto;
+    padding: 20px 24px;
+    line-height: 1.85;
+}
+
+.jl-editor-wrapper .ql-editor.ql-blank::before {
+    color: var(--jl-color-text-muted, #8A7A70);
+    font-style: italic;
+    left: 24px;
+    right: 24px;
+}
+
+/* Formatting Elements inside Editor */
+.jl-editor-wrapper .ql-editor h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: var(--jl-color-text-primary, #1D1917);
+}
+
+.jl-editor-wrapper .ql-editor h2 {
+    font-size: 1.45rem;
+    font-weight: 600;
+    margin-top: 1.25rem;
+    margin-bottom: 0.6rem;
+    color: var(--jl-color-text-primary, #1D1917);
+}
+
+.jl-editor-wrapper .ql-editor h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--jl-color-text-primary, #1D1917);
+}
+
+.jl-editor-wrapper .ql-editor p {
+    margin-bottom: 1.15rem;
+}
+
+.jl-editor-wrapper .ql-editor blockquote {
+    border-left: 4px solid var(--jl-color-bg-brand, #773B8E);
+    padding-left: 16px;
+    margin: 1.25rem 0;
+    font-style: italic;
+    color: var(--jl-color-text-secondary, #574A43);
+    background: var(--jl-color-bg-brand-subtle, #F8F2FA);
+    padding: 10px 16px;
+    border-radius: 0 var(--jl-radius-sm, 4px) var(--jl-radius-sm, 4px) 0;
+}
+
+.jl-editor-wrapper .ql-editor hr {
+    border: none;
+    border-top: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    margin: 2rem 0;
+}
+
+.jl-editor-wrapper .ql-editor ol,
+.jl-editor-wrapper .ql-editor ul {
+    padding-left: 1.5rem;
+    margin-bottom: 1.15rem;
+}
+
+.jl-editor-wrapper .ql-editor li {
+    margin-bottom: 0.35rem;
+}
+
+/* ── Editor Footer Bar ───────────────────────────────────────────────────── */
+.jl-editor-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background-color: var(--jl-color-bg-surface-subtle, #FBF5EC);
+    border-top: 1px solid var(--jl-color-border-subtle, #E2D9D2);
+    font-size: 0.8125rem;
+    color: var(--jl-color-text-secondary, #574A43);
+}
+
+.jl-editor-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.jl-editor-stat-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.jl-editor-stat-number {
+    font-weight: 600;
+    color: var(--jl-color-text-primary, #1D1917);
+}
+
+.jl-editor-autosave {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--jl-color-text-muted, #8A7A70);
+}
+
+.jl-editor-autosave.is-saved {
+    color: var(--jl-color-text-success, #2D7B57);
+}
+
+/* ── Dark Mode Adaptations ───────────────────────────────────────────────── */
+[data-theme="dark"] .jl-editor-wrapper {
+    border-color: var(--jl-color-border-subtle, #3A312D);
+    background-color: var(--jl-color-bg-surface, #2A2421);
+}
+
+[data-theme="dark"] .jl-editor-draft-banner {
+    background-color: var(--jl-color-bg-accent-subtle, #49351F);
+    color: var(--jl-color-text-accent, #F0BD5A);
+    border-color: var(--jl-color-border-subtle, #3A312D);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-toolbar.ql-snow {
+    background-color: var(--jl-color-bg-surface-subtle, #3A312D);
+    border-color: var(--jl-color-border-subtle, #3A312D);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-stroke {
+    stroke: var(--jl-color-text-secondary, #C9BDB3);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-fill {
+    fill: var(--jl-color-text-secondary, #C9BDB3);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker {
+    color: var(--jl-color-text-primary, #F2ECE8);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow button:hover,
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-label:hover {
+    background-color: var(--jl-color-bg-brand-subtle, #34183F);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow button:hover .ql-stroke,
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-label:hover .ql-stroke {
+    stroke: var(--jl-color-text-brand, #DFC3E7);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow button.ql-active,
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-label.ql-active {
+    background-color: var(--jl-color-bg-brand-subtle, #34183F);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow button.ql-active .ql-stroke,
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-label.ql-active .ql-stroke {
+    stroke: var(--jl-color-text-brand, #DFC3E7);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-options {
+    background-color: var(--jl-color-bg-surface-raised, #3A312D);
+    border-color: var(--jl-color-border-subtle, #574A43);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-item {
+    color: var(--jl-color-text-primary, #F2ECE8);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-snow .ql-picker-item:hover {
+    background-color: var(--jl-color-bg-brand-subtle, #34183F);
+    color: var(--jl-color-text-brand, #DFC3E7);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-container.ql-snow {
+    background-color: var(--jl-color-bg-surface, #2A2421);
+    color: var(--jl-color-text-primary, #F2ECE8);
+}
+
+[data-theme="dark"] .jl-editor-wrapper .ql-editor blockquote {
+    background: var(--jl-color-bg-brand-subtle, #34183F);
+    border-left-color: var(--jl-color-bg-brand, #914FA7);
+    color: var(--jl-color-text-secondary, #C9BDB3);
+}
+
+[data-theme="dark"] .jl-editor-footer {
+    background-color: var(--jl-color-bg-surface-subtle, #3A312D);
+    border-color: var(--jl-color-border-subtle, #3A312D);
+    color: var(--jl-color-text-secondary, #C9BDB3);
+}
+
+[data-theme="dark"] .jl-editor-stat-number {
+    color: var(--jl-color-text-primary, #F2ECE8);
+}

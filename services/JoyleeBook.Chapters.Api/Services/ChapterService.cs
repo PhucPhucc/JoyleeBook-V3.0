@@ -8,8 +8,13 @@ using JoyleeBook.Chapters.Api.Services.Interfaces;
 
 namespace JoyleeBook.Chapters.Api.Services;
 
-public sealed class ChapterService(IChapterRepository repository, IMapper mapper) : IChapterService
+public sealed class ChapterService(
+    IChapterRepository repository,
+    IMapper mapper,
+    IChapterHtmlSanitizer htmlSanitizer) : IChapterService
 {
+    private const int MinContentLength = 10;
+    private const int MaxContentLength = 200_000;
     private const int MaxSeriesStatsIds = 100;
 
     public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
@@ -73,6 +78,33 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 Error.Validation("CHAPTERS_TITLE_REQUIRED", "Title không hợp lệ."));
         }
 
+        if (string.IsNullOrWhiteSpace(request.Content))
+        {
+            return Result<ChapterSummaryResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
+        }
+
+        var sanitizedContent = htmlSanitizer.Sanitize(request.Content);
+        var plainText = htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
+
+        if (string.IsNullOrWhiteSpace(plainText))
+        {
+            return Result<ChapterSummaryResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
+        }
+
+        if (plainText.Length < MinContentLength)
+        {
+            return Result<ChapterSummaryResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_TOO_SHORT", $"Nội dung chương quá ngắn (tối thiểu {MinContentLength} ký tự)."));
+        }
+
+        if (sanitizedContent.Length > MaxContentLength)
+        {
+            return Result<ChapterSummaryResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_TOO_LONG", $"Nội dung chương vượt quá giới hạn tối đa cho phép ({MaxContentLength:N0} ký tự)."));
+        }
+
         int sortOrder;
         if (request.SortOrder.HasValue && request.SortOrder.Value > 0)
         {
@@ -95,7 +127,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
             SeriesId = request.SeriesId,
             AuthorId = authorId,
             Title = request.Title,
-            Content = request.Content ?? string.Empty,
+            Content = sanitizedContent,
             SortOrder = sortOrder,
             PublishedAt = request.PublishedAt,
             Status = ChapterStatus.Draft,
@@ -181,6 +213,33 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
                 Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền sửa chapter này."));
         }
 
+        if (string.IsNullOrWhiteSpace(request.Content))
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
+        }
+
+        var sanitizedContent = htmlSanitizer.Sanitize(request.Content);
+        var plainText = htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
+
+        if (string.IsNullOrWhiteSpace(plainText))
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
+        }
+
+        if (plainText.Length < MinContentLength)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_TOO_SHORT", $"Nội dung chương quá ngắn (tối thiểu {MinContentLength} ký tự)."));
+        }
+
+        if (sanitizedContent.Length > MaxContentLength)
+        {
+            return Result<ChapterDetailResponse>.Failure(
+                Error.Validation("CHAPTERS_CONTENT_TOO_LONG", $"Nội dung chương vượt quá giới hạn tối đa cho phép ({MaxContentLength:N0} ký tự)."));
+        }
+
         if (request.SortOrder <= 0)
         {
             return Result<ChapterDetailResponse>.Failure(
@@ -198,7 +257,7 @@ public sealed class ChapterService(IChapterRepository repository, IMapper mapper
         }
 
         chapter.Title = request.Title;
-        chapter.Content = request.Content;
+        chapter.Content = sanitizedContent;
         chapter.SortOrder = request.SortOrder;
         chapter.PublishedAt = request.PublishedAt;
         chapter.Status = ChapterStatus.Draft;
