@@ -17,6 +17,9 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.NotFound => StatusCodes.Status404NotFound,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.Conflict => StatusCodes.Status409Conflict,
+            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
+            ErrorType.RateLimited => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError
         };
         var problem = ProblemDetailsFactory.CreateProblemDetails(

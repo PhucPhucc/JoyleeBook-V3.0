@@ -1,5 +1,8 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Identity;
 using JoyleeBook.Authentication.Api.Constants;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
 using JoyleeBook.Authentication.Api.Entities;
@@ -9,34 +12,63 @@ using JoyleeBook.Authentication.Api.Services.Interfaces;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class UserManagementService(
-    IUserAccountRepository userAccounts,
-    IPasswordHasher<UserAccount> passwordHasher,
-    IAccountSessionNotifier sessionNotifier,
-    TimeProvider timeProvider) : IUserManagementService
+public sealed class UserManagementService : IUserManagementService
 {
+    private readonly IUserAccountRepository _userAccounts;
+    private readonly IPasswordHasher<UserAccount> _passwordHasher;
+    private readonly IAccountSessionNotifier _sessionNotifier;
+    private readonly IRefreshTokenService _refreshTokenService;
+    private readonly IMapper _mapper;
+    private readonly TimeProvider _timeProvider;
+
+    public UserManagementService(
+        IUserAccountRepository userAccounts,
+        IPasswordHasher<UserAccount> passwordHasher,
+        IAccountSessionNotifier sessionNotifier,
+        IRefreshTokenService refreshTokenService,
+        IMapper mapper,
+        TimeProvider timeProvider)
+    {
+        _userAccounts = userAccounts;
+        _passwordHasher = passwordHasher;
+        _sessionNotifier = sessionNotifier;
+        _refreshTokenService = refreshTokenService;
+        _mapper = mapper;
+        _timeProvider = timeProvider;
+    }
+
     public async Task<IReadOnlyList<UserResponse>> GetAllAsync(CancellationToken cancellationToken) =>
-        (await userAccounts.GetAllAsync(cancellationToken)).Select(ToResponse).ToList();
+        _mapper.Map<IReadOnlyList<UserResponse>>(await _userAccounts.GetAllAsync(cancellationToken));
 
     public IQueryable<UserQueryItem> Query() =>
-        userAccounts.Query().Select(account => new UserQueryItem
-        {
-            Id = account.Id,
-            Username = account.Username,
-            Role = account.Role,
-            IsActive = account.IsActive,
-            CreatedAtUtc = account.CreatedAtUtc
-        });
+        _userAccounts.Query().ProjectTo<UserQueryItem>(_mapper.ConfigurationProvider);
 
     public async Task<UserStatsResponse> GetStatsAsync(CancellationToken cancellationToken)
     {
-        var stats = await userAccounts.GetStatsAsync(cancellationToken);
-        return new UserStatsResponse(stats.Total, stats.Active, stats.Banned, stats.Admins);
+        var stats = await _userAccounts.GetStatsAsync(cancellationToken);
+        return _mapper.Map<UserStatsResponse>(stats);
     }
+
+    public async Task<SystemUserStatisticsResponse> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken)
+    {
+        var fromDate = ParsePeriod(period);
+        var stats = await _userAccounts.GetSystemStatisticsAsync(fromDate, cancellationToken);
+        return _mapper.Map<SystemUserStatisticsResponse>(stats);
+    }
+
+    private static DateTimeOffset? ParsePeriod(string? period) =>
+        period?.ToLowerInvariant() switch
+        {
+            "today" => DateTimeOffset.UtcNow.Date,
+            "7d" => DateTimeOffset.UtcNow.AddDays(-7),
+            "30d" => DateTimeOffset.UtcNow.AddDays(-30),
+            "90d" => DateTimeOffset.UtcNow.AddDays(-90),
+            _ => null
+        };
 
     public async Task<UserResponse?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var account = await userAccounts.FindByIdAsync(id, cancellationToken);
+        var account = await _userAccounts.FindByIdAsync(id, cancellationToken);
         return account is null ? null : ToResponse(account);
     }
 
@@ -46,9 +78,8 @@ public sealed class UserManagementService(
         CancellationToken cancellationToken) =>
         ids.Count == 0
             ? []
-            : (await userAccounts.GetByIdsAsync(ids, cancellationToken))
-                .Select(account => new UserSummaryResponse(account.Id, account.Username))
-                .ToList();
+            : _mapper.Map<IReadOnlyList<UserSummaryResponse>>(
+                await _userAccounts.GetByIdsAsync(ids, cancellationToken));
 
     public async Task<UserManagementResult<UserResponse>> CreateAsync(
         CreateUserRequest request,
@@ -60,25 +91,16 @@ public sealed class UserManagementService(
             return UserManagementResult<UserResponse>.Failure(UserManagementError.InvalidRole);
         }
 
-        var username = request.Username.Trim();
-        var normalizedUsername = username.ToUpperInvariant();
-        if (await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken) is not null)
+        var account = _mapper.Map<UserAccount>(request);
+        if (await _userAccounts.FindByNormalizedUsernameAsync(account.NormalizedUsername, cancellationToken) is not null)
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
         }
 
-        var account = new UserAccount
-        {
-            Id = Guid.NewGuid(),
-            Username = username,
-            NormalizedUsername = normalizedUsername,
-            Role = role,
-            IsActive = true,
-            CreatedAtUtc = timeProvider.GetUtcNow()
-        };
-        account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
+        account.CreatedAtUtc = _timeProvider.GetUtcNow();
+        account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);
 
-        return await userAccounts.CreateAsync(account, cancellationToken)
+        return await _userAccounts.CreateAsync(account, cancellationToken)
             ? UserManagementResult<UserResponse>.Success(ToResponse(account))
             : UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
     }
@@ -100,38 +122,41 @@ public sealed class UserManagementService(
             return UserManagementResult<UserResponse>.Failure(UserManagementError.SelfProtection);
         }
 
-        var account = await userAccounts.FindByIdAsync(id, cancellationToken);
+        var account = await _userAccounts.FindByIdAsync(id, cancellationToken);
         if (account is null)
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.NotFound);
         }
 
-        var username = request.Username.Trim();
-        var normalizedUsername = username.ToUpperInvariant();
-        var duplicate = await userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
+        var normalizedUsername = request.Username.Trim().ToUpperInvariant();
+        var duplicate = await _userAccounts.FindByNormalizedUsernameAsync(normalizedUsername, cancellationToken);
         if (duplicate is not null && duplicate.Id != id)
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
         }
 
         var roleChanged = account.Role != role;
-        account.Username = username;
-        account.NormalizedUsername = normalizedUsername;
-        account.Role = role;
+        var passwordChanged = !string.IsNullOrEmpty(request.Password);
+        _mapper.Map(request, account);
         if (!string.IsNullOrEmpty(request.Password))
         {
-            account.PasswordHash = passwordHasher.HashPassword(account, request.Password);
+            account.PasswordHash = _passwordHasher.HashPassword(account, request.Password);
         }
 
-        if (!await userAccounts.UpdateAsync(account, cancellationToken))
+        if (!await _userAccounts.UpdateAsync(account, cancellationToken))
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.DuplicateUsername);
+        }
+
+        if (roleChanged || passwordChanged)
+        {
+            await _refreshTokenService.RevokeAllForUserAsync(account.Id, cancellationToken);
         }
 
         // Tokens carry the old role and are now rejected by token validation, so end live sessions too.
         if (roleChanged)
         {
-            await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.RoleChanged);
+            await _sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.RoleChanged);
         }
 
         return UserManagementResult<UserResponse>.Success(ToResponse(account));
@@ -148,7 +173,7 @@ public sealed class UserManagementService(
             return UserManagementResult<UserResponse>.Failure(UserManagementError.SelfProtection);
         }
 
-        var account = await userAccounts.FindByIdAsync(id, cancellationToken);
+        var account = await _userAccounts.FindByIdAsync(id, cancellationToken);
         if (account is null)
         {
             return UserManagementResult<UserResponse>.Failure(UserManagementError.NotFound);
@@ -156,10 +181,11 @@ public sealed class UserManagementService(
 
         var banned = account.IsActive && !request.IsActive;
         account.IsActive = request.IsActive;
-        await userAccounts.UpdateAsync(account, cancellationToken);
+        await _userAccounts.UpdateAsync(account, cancellationToken);
         if (banned)
         {
-            await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Banned);
+            await _refreshTokenService.RevokeAllForUserAsync(account.Id, cancellationToken);
+            await _sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Banned);
         }
 
         return UserManagementResult<UserResponse>.Success(ToResponse(account));
@@ -175,21 +201,16 @@ public sealed class UserManagementService(
             return UserManagementError.SelfProtection;
         }
 
-        var account = await userAccounts.FindByIdAsync(id, cancellationToken);
+        var account = await _userAccounts.FindByIdAsync(id, cancellationToken);
         if (account is null)
         {
             return UserManagementError.NotFound;
         }
 
-        await userAccounts.DeleteAsync(account, cancellationToken);
-        await sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Deleted);
+        await _userAccounts.DeleteAsync(account, cancellationToken);
+        await _sessionNotifier.ForceLogoutAsync(account.Id, ForceLogoutReasons.Deleted);
         return UserManagementError.None;
     }
 
-    private static UserResponse ToResponse(UserAccount account) => new(
-        account.Id,
-        account.Username,
-        account.Role,
-        account.IsActive,
-        account.CreatedAtUtc);
+    private UserResponse ToResponse(UserAccount account) => _mapper.Map<UserResponse>(account);
 }

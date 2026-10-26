@@ -1,0 +1,134 @@
+@page "/studio/series/{SeriesId:guid}/chapters/create"
+@inject IChapterClient ChapterClient
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+@using JoyleeBook.Web.Shared.Models.Chapter
+
+<PageTitle>@T["Studio.ChapterCreate.Title"]</PageTitle>
+
+<JoyleePageHeader Title="@T["Studio.ChapterCreate.Heading"]" Subtitle="@T["Studio.ChapterCreate.Subtitle"]" />
+
+<MudPaper Class="pa-6" Elevation="1" Style="max-width: 800px;">
+    <EditForm Model="request" OnValidSubmit="HandleSubmit">
+        <DataAnnotationsValidator />
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true"
+                      CloseIconClicked="() => errorMessage = null">
+                @errorMessage
+            </MudAlert>
+        }
+
+        <MudGrid>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="request.Title"
+                               Label="@T["Studio.ChapterCreate.TitleField"]"
+                               For="@(() => request.Title)"
+                               Variant="Variant.Outlined"
+                               Adornment="Adornment.Start"
+                               AdornmentIcon="@Icons.Material.Filled.Title" />
+            </MudItem>
+
+            <MudItem xs="12" sm="6">
+                <MudNumericField @bind-Value="request.SortOrder"
+                                 Label="@T["Studio.ChapterCreate.SortOrder"]"
+                                 For="@(() => request.SortOrder)"
+                                 Variant="Variant.Outlined"
+                                 HelperText="Tự động điền theo số chương hiện có (có thể tùy chỉnh)"
+                                 Min="1" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudTextField @bind-Value="request.Content"
+                               Label="@T["Studio.ChapterCreate.ContentField"]"
+                               For="@(() => request.Content)"
+                               Variant="Variant.Outlined"
+                               Lines="12"
+                               Placeholder="@T["Studio.ChapterCreate.ContentPlaceholder"]" />
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudDivider Class="my-2" />
+                <div class="d-flex gap-3 mt-4">
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
+                               Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="@(isSaving || !sessionReady)" Class="rounded-pill">
+                        @(isSaving ? T["Studio.ChapterCreate.Saving"] : T["Studio.ChapterCreate.Save"])
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Default"
+                               StartIcon="@Icons.Material.Filled.Cancel"
+                               OnClick="Cancel" Class="rounded-pill">
+                        @T["Common.Cancel"]
+                    </MudButton>
+                </div>
+            </MudItem>
+        </MudGrid>
+    </EditForm>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public Guid SeriesId { get; set; }
+
+    private CreateChapterRequest request = new();
+    private bool isSaving = false;
+    private bool sessionReady;
+    private string? errorMessage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is not Guid)
+        {
+            Navigation.NavigateTo($"/login?returnUrl=%2Fstudio%2Fseries%2F{SeriesId}%2Fchapters%2Fcreate", replace: true);
+            return;
+        }
+
+        request.SeriesId = SeriesId;
+
+        try
+        {
+            var chaptersResult = await ChapterClient.GetAuthorPageBySeriesAsync(SeriesId, pageSize: 1, sortDescending: true);
+            if (chaptersResult.IsSuccess && chaptersResult.Data != null)
+            {
+                var latestSortOrder = chaptersResult.Data.Items.FirstOrDefault()?.SortOrder ?? 0;
+                request.SortOrder = Math.Max(latestSortOrder, chaptersResult.Data.TotalCount) + 1;
+            }
+            else
+            {
+                request.SortOrder = 1;
+            }
+        }
+        catch
+        {
+            request.SortOrder = 1;
+        }
+
+        sessionReady = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleSubmit()
+    {
+        isSaving = true;
+        errorMessage = null;
+
+        var response = await ChapterClient.CreateAsync(request);
+
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
+        }
+        else
+        {
+            errorMessage = response.ErrorMessage ?? T["Studio.ChapterCreate.Error"];
+        }
+
+        isSaving = false;
+    }
+
+    private void Cancel() => Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
+}

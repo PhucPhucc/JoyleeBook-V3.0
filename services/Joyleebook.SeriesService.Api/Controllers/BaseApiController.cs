@@ -34,16 +34,22 @@ public abstract class BaseApiController : ControllerBase
             ErrorType.Validation => (StatusCodes.Status400BadRequest, "Validation Error"),
             ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
             ErrorType.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
+            ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service Unavailable"),
             _ => (StatusCodes.Status500InternalServerError, "Server Error")
         };
+
+        var isServerError = error.Type == ErrorType.Failure || statusCode >= 500;
+        var detail = isServerError
+            ? "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."
+            : error.Description;
 
         var problemDetails = ProblemDetailsFactory.CreateProblemDetails(
             HttpContext,
             statusCode: statusCode,
             title: title,
-            detail: error.Description);
+            detail: detail);
 
-        problemDetails.Extensions["errorCode"] = error.Code;
+        problemDetails.Extensions["errorCode"] = isServerError ? "Server.InternalError" : error.Code;
 
         return new ObjectResult(problemDetails)
         {

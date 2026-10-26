@@ -1,0 +1,4 @@
+@using JoyleeBook.Web.Shared.Models.Statistics
+@layout AdminLayout
+@attribute [Authorize(Policy = AuthorizationPolicies.CanModerate)]
+@attribute [Authorize(Policy = AuthorizationPolicies.CanManageUsers)]

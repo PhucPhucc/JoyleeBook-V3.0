@@ -27,6 +27,18 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Thống kê Series cho Admin.</summary>
+    [HttpGet("statistics")]
+    [Authorize(Roles = SeriesAuthorization.AdminRole)]
+    [ProducesResponseType(typeof(SeriesStatisticsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult> GetStatistics([FromQuery] string? period, CancellationToken cancellationToken)
+    {
+        var result = await _seriesService.GetStatisticsAsync(period, cancellationToken);
+        return HandleResult(result);
+    }
+
     /// <summary>Lấy danh sách tất cả Series của một tác giả.</summary>
     [HttpGet("author/{authorId:guid}")]
     [HttpGet("~/api/authors/{authorId:guid}/series")]
@@ -41,7 +53,7 @@ public class SeriesController : BaseApiController
             return Forbid();
         }
 
-        var result = await _seriesService.GetByAuthorIdAsync(authorId, cancellationToken);
+        var result = await _seriesService.GetByAuthorIdAsync(authorId, CurrentViewer(), cancellationToken);
         return HandleResult(result);
     }
 
@@ -53,6 +65,16 @@ public class SeriesController : BaseApiController
     {
         Guid? currentUserId = TryGetCurrentUserId(out var userId) ? userId : null;
         var result = await _seriesService.GetVisibleByIdAsync(id, currentUserId, IsAdmin(), cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Tra cứu nhiều Series đã xuất bản theo Id (dùng cho service khác).</summary>
+    [HttpGet("lookup")]
+    [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> GetPublishedByIds([FromQuery] Guid[] ids, CancellationToken cancellationToken)
+    {
+        var result = await _seriesService.GetPublishedByIdsAsync(ids, cancellationToken);
         return HandleResult(result);
     }
 
@@ -71,7 +93,7 @@ public class SeriesController : BaseApiController
             return Forbid();
         }
 
-        var result = await _seriesService.GetMySeriesDetailAsync(id, authorId, cancellationToken);
+        var result = await _seriesService.GetMySeriesDetailAsync(id, authorId, CurrentViewer(), cancellationToken);
         return HandleResult(result);
     }
 
@@ -139,6 +161,13 @@ public class SeriesController : BaseApiController
     private bool CurrentUserMatches(Guid authorId)
     {
         return TryGetCurrentUserId(out var currentUserId) && currentUserId == authorId;
+    }
+
+    // Chỉ gọi sau [Authorize(Policy = AuthoringPolicy)] nên luôn có Id và role hợp lệ.
+    private SeriesViewer CurrentViewer()
+    {
+        TryGetCurrentUserId(out var userId);
+        return new SeriesViewer(userId, User.FindFirstValue(ClaimTypes.Role) ?? string.Empty);
     }
 
     private bool IsAdmin() => User.IsInRole(SeriesAuthorization.AdminRole);

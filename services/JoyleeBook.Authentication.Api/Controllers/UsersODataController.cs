@@ -11,8 +11,15 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 
 [Authorize(Roles = UserRoles.Admin)]
 [Route(UserEdmModel.RoutePrefix)]
-public sealed class UsersODataController(IUserManagementService userManagement) : ODataController
+public sealed class UsersODataController : ODataController
 {
+    private readonly IUserManagementService _userManagement;
+
+    public UsersODataController(IUserManagementService userManagement)
+    {
+        _userManagement = userManagement;
+    }
+
     // Example: GET /api/users/odata/Users?$filter=Role eq 'Author'&$orderby=CreatedAtUtc desc&$top=10&$count=true
     [HttpGet(UserEdmModel.UsersEntitySet)]
     [EnableQuery(
@@ -25,5 +32,5 @@ public sealed class UsersODataController(IUserManagementService userManagement) 
             | AllowedQueryOptions.Count
             | AllowedQueryOptions.Select)]
     [ProducesResponseType<IEnumerable<UserQueryItem>>(StatusCodes.Status200OK)]
-    public IQueryable<UserQueryItem> Get() => userManagement.Query();
+    public IQueryable<UserQueryItem> Get() => _userManagement.Query();
 }

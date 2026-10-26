@@ -13,4 +13,12 @@ public sealed record SeriesResponse(
     bool IsDeleted,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    IReadOnlyList<GenreResponse> Genres = default!);
+    IReadOnlyList<GenreResponse> Genres = default!,
+    SeriesMetricsResponse? Metrics = null);
+
+// Chỉ có ở endpoint dành cho tác giả; từng trường null khi service nguồn (Chapters/Community) không phản hồi.
+public sealed record SeriesMetricsResponse(
+    int? ChapterCount,
+    int? PublishedChapterCount,
+    double? AverageRating,
+    int? RatingCount);

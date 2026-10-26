@@ -1,0 +1,535 @@
+@page "/profile/edit"
+@attribute [Authorize]
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IProfileClient ProfileClient
+@inject IMediaClient MediaClient
+@inject IDialogService DialogService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Shared.Models.Profile
+
+<PageTitle>@T["EditProfile.PageTitle"]</PageTitle>
+
+<main class="edit-profile-page" aria-label="@T["EditProfile.Heading"]">
+    <JoyleePageHeader Title="@T["EditProfile.Heading"]" Subtitle="@T["EditProfile.Subtitle"]">
+        <HeaderActions>
+            <JoyleeButton Href="/profile"
+                          Variant="Variant.Text"
+                          Color="Color.Inherit"
+                          StartIcon="@Icons.Material.Filled.ArrowBack">
+                @T["EditProfile.BackToProfile"]
+            </JoyleeButton>
+        </HeaderActions>
+    </JoyleePageHeader>
+
+    @if (!_ready || _loading)
+    {
+        <section class="edit-panel" aria-label="@T["Profile.Loading"]" aria-busy="true">
+            <MudSkeleton SkeletonType="SkeletonType.Circle" Width="96px" Height="96px" />
+            <MudSkeleton Width="100%" Height="56px" />
+            <MudSkeleton Width="100%" Height="56px" />
+            <MudSkeleton Width="100%" Height="120px" />
+        </section>
+    }
+    else if (_loadError is not null || _profile is null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Profile.LoadErrorTitle"]"
+                        Description="@(_loadError ?? T["Common.TryAgainLater"])"
+                        OnRetry="LoadAsync" />
+    }
+    else
+    {
+        <section class="edit-panel" aria-labelledby="edit-profile-title">
+            <h2 id="edit-profile-title">@T["EditProfile.ProfileSection"]</h2>
+
+            <EditForm Model="_model" OnValidSubmit="SaveProfileAsync">
+                <DataAnnotationsValidator />
+
+                @if (_profileError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4">@_profileError</MudAlert>
+                }
+
+                <div class="avatar-field">
+                    <JoyleeAvatar Source="@AvatarPreview" Name="@AvatarName" Size="96" />
+                    <div class="avatar-field__body">
+                        <span class="avatar-field__label">@T["EditProfile.Avatar"]</span>
+                        <small>@T["EditProfile.AvatarHelp"]</small>
+                        <div class="avatar-field__actions">
+                            <InputFile id="avatarInput"
+                                       class="avatar-field__input"
+                                       OnChange="@(e => HandleAvatarSelectedAsync(e.File))"
+                                       accept=".jpg,.jpeg,.png,.webp"
+                                       disabled="@_savingProfile" />
+                            <label for="avatarInput" class="avatar-field__picker @(_savingProfile ? "is-disabled" : null)">
+                                <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" Size="Size.Small" aria-hidden="true" />
+                                @T["EditProfile.ChooseAvatar"]
+                            </label>
+                            @if (AvatarPreview is not null)
+                            {
+                                <JoyleeButton Variant="Variant.Text"
+                                              Color="Color.Error"
+                                              Disabled="_savingProfile"
+                                              StartIcon="@Icons.Material.Outlined.Delete"
+                                              OnClick="RemoveAvatar">
+                                    @T["EditProfile.RemoveAvatar"]
+                                </JoyleeButton>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <MudTextField T="string"
+                              Value="@_profile.Username"
+                              Label="@T["Field.Username"]"
+                              HelperText="@T["EditProfile.UsernameHelp"]"
+                              Variant="Variant.Outlined"
+                              ReadOnly="true"
+                              Disabled="true"
+                              Class="mt-6" />
+
+                <MudTextField T="string"
+                              @bind-Value="_model.DisplayName"
+                              For="@(() => _model.DisplayName)"
+                              Label="@T["EditProfile.DisplayName"]"
+                              HelperText="@T["EditProfile.DisplayNameHelp"]"
+                              Variant="Variant.Outlined"
+                              MaxLength="64"
+                              Counter="64"
+                              Immediate="true"
+                              Disabled="_savingProfile"
+                              Class="mt-4" />
+
+                <MudTextField T="string"
+                              @bind-Value="_model.Email"
+                              For="@(() => _model.Email)"
+                              Label="@T["Profile.Email"]"
+                              HelperText="@EmailHelperText"
+                              InputType="InputType.Email"
+                              Variant="Variant.Outlined"
+                              MaxLength="256"
+                              Immediate="true"
+                              Disabled="@(_savingProfile || _profile?.Account is null)"
+                              Class="mt-4" />
+
+                @if (EmailChange() is not null)
+                {
+                    @* Email quyết định ai khôi phục được mật khẩu nên đổi/xóa email phải nhập lại mật khẩu. *@
+                    <MudTextField T="string"
+                                  @bind-Value="_emailPassword"
+                                  Label="@T["EditProfile.CurrentPassword"]"
+                                  HelperText="@T["EditProfile.EmailPasswordHelp"]"
+                                  InputType="@(_showEmailPassword ? InputType.Text : InputType.Password)"
+                                  Variant="Variant.Outlined"
+                                  MaxLength="128"
+                                  Disabled="_savingProfile"
+                                  Class="mt-4"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showEmailPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                  OnAdornmentClick="@(() => _showEmailPassword = !_showEmailPassword)"
+                                  AdornmentAriaLabel="@(_showEmailPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                                  autocomplete="current-password" />
+                }
+
+                <MudTextField T="string"
+                              @bind-Value="_model.Bio"
+                              For="@(() => _model.Bio)"
+                              Label="@T["EditProfile.Bio"]"
+                              Variant="Variant.Outlined"
+                              Lines="4"
+                              MaxLength="500"
+                              Counter="500"
+                              Immediate="true"
+                              Disabled="_savingProfile"
+                              Class="mt-4" />
+
+                <div class="edit-panel__actions">
+                    <JoyleeButton ButtonType="ButtonType.Submit"
+                                  Loading="_savingProfile"
+                                  StartIcon="@Icons.Material.Filled.Save">
+                        @T["EditProfile.Save"]
+                    </JoyleeButton>
+                </div>
+            </EditForm>
+        </section>
+
+        <section class="edit-panel" aria-labelledby="change-password-title">
+            <h2 id="change-password-title">@T["EditProfile.PasswordSection"]</h2>
+            <p class="edit-panel__description">@T["EditProfile.PasswordDescription"]</p>
+
+            <EditForm Model="_passwordModel" OnValidSubmit="ChangePasswordAsync">
+                <DataAnnotationsValidator />
+
+                @if (_passwordError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-4">@_passwordError</MudAlert>
+                }
+
+                <MudTextField T="string"
+                              @bind-Value="_passwordModel.CurrentPassword"
+                              For="@(() => _passwordModel.CurrentPassword)"
+                              Label="@T["EditProfile.CurrentPassword"]"
+                              InputType="@(_showCurrentPassword ? InputType.Text : InputType.Password)"
+                              Variant="Variant.Outlined"
+                              Disabled="_savingPassword"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showCurrentPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showCurrentPassword = !_showCurrentPassword)"
+                              AdornmentAriaLabel="@(_showCurrentPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                              autocomplete="current-password" />
+
+                <MudTextField T="string"
+                              @bind-Value="_passwordModel.NewPassword"
+                              For="@(() => _passwordModel.NewPassword)"
+                              Label="@T["Admin.User.NewPassword"]"
+                              InputType="@(_showNewPassword ? InputType.Text : InputType.Password)"
+                              Variant="Variant.Outlined"
+                              Disabled="_savingPassword"
+                              Class="mt-4"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showNewPassword = !_showNewPassword)"
+                              AdornmentAriaLabel="@(_showNewPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                              autocomplete="new-password" />
+
+                <MudTextField T="string"
+                              @bind-Value="_passwordModel.ConfirmNewPassword"
+                              For="@(() => _passwordModel.ConfirmNewPassword)"
+                              Label="@T["Field.ConfirmPassword"]"
+                              InputType="@(_showConfirmNewPassword ? InputType.Text : InputType.Password)"
+                              Variant="Variant.Outlined"
+                              Disabled="_savingPassword"
+                              Class="mt-4"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showConfirmNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                              OnAdornmentClick="@(() => _showConfirmNewPassword = !_showConfirmNewPassword)"
+                              AdornmentAriaLabel="@(_showConfirmNewPassword ? T["Auth.HidePassword"] : T["Auth.ShowPassword"])"
+                              autocomplete="new-password" />
+
+                <div class="edit-panel__actions">
+                    <JoyleeButton ButtonType="ButtonType.Submit"
+                                  Variant="Variant.Outlined"
+                                  Loading="_savingPassword"
+                                  StartIcon="@Icons.Material.Outlined.LockReset">
+                        @T["EditProfile.ChangePassword"]
+                    </JoyleeButton>
+                </div>
+            </EditForm>
+        </section>
+    }
+</main>
+
+@code {
+    private const long MaxAvatarBytes = 2 * 1024 * 1024;
+
+    private readonly ProfileViewModel _model = new();
+    private readonly ChangePasswordViewModel _passwordModel = new();
+    private ProfileResponse? _profile;
+    private IBrowserFile? _selectedAvatar;
+    private string? _avatarPreview;
+    private string? _avatarUrl;
+    private bool _ready;
+    private bool _loading;
+    private bool _disposed;
+    private bool _savingProfile;
+    private bool _savingPassword;
+    private bool _showCurrentPassword;
+    private string? _emailPassword;
+    private bool _showEmailPassword;
+    private bool _showNewPassword;
+    private bool _showConfirmNewPassword;
+    private string? _loadError;
+    private string? _profileError;
+    private string? _passwordError;
+
+    private string? AvatarPreview => _avatarPreview ?? _avatarUrl;
+
+    private string AvatarName => string.IsNullOrWhiteSpace(_model.DisplayName)
+        ? _profile?.Username ?? string.Empty
+        : _model.DisplayName;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(() =>
+    {
+        if (!AuthenticationService.IsSignedIn && !_disposed)
+        {
+            RedirectToSignIn();
+        }
+    });
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ProfileClient.GetAsync();
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _loadError = response.ErrorMessage ?? T["Profile.LoadError"];
+                return;
+            }
+
+            ApplyProfile(response.Data);
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void ApplyProfile(ProfileResponse profile)
+    {
+        _profile = profile;
+        _model.DisplayName = profile.DisplayName;
+        _model.Email = profile.Account?.Email;
+        _model.Bio = profile.Bio;
+        _avatarUrl = profile.AvatarUrl;
+        _avatarPreview = null;
+        _selectedAvatar = null;
+    }
+
+    private async Task HandleAvatarSelectedAsync(IBrowserFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.Size > MaxAvatarBytes)
+        {
+            _profileError = T["EditProfile.AvatarTooLarge"];
+            return;
+        }
+
+        _profileError = null;
+        _selectedAvatar = file;
+
+        // Xem trước ngay; chỉ tải lên Media khi người dùng bấm Lưu.
+        await using var stream = file.OpenReadStream(maxAllowedSize: MaxAvatarBytes);
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory);
+        _avatarPreview = $"data:{file.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
+    }
+
+    private void RemoveAvatar(MouseEventArgs _)
+    {
+        _selectedAvatar = null;
+        _avatarPreview = null;
+        _avatarUrl = null;
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        if (_savingProfile)
+        {
+            return;
+        }
+
+        // Kiểm tra trước khi tải avatar lên Media để không tạo file thừa khi thiếu mật khẩu.
+        var emailChange = EmailChange();
+        if (emailChange is not null && string.IsNullOrEmpty(_emailPassword))
+        {
+            _profileError = T["Validation.CurrentPassword.Required"];
+            return;
+        }
+
+        _savingProfile = true;
+        _profileError = null;
+        try
+        {
+            var avatarUrl = _avatarUrl;
+            if (_selectedAvatar is not null)
+            {
+                var upload = await MediaClient.UploadAvatarAsync(_selectedAvatar);
+                if (!upload.IsSuccess || upload.Data is null)
+                {
+                    _profileError = upload.ErrorMessage ?? T["EditProfile.AvatarUploadError"];
+                    return;
+                }
+
+                avatarUrl = upload.Data.Url;
+            }
+
+            var response = await ProfileClient.UpdateAsync(new UpdateProfileRequest(
+                Clean(_model.DisplayName),
+                Clean(_model.Bio),
+                avatarUrl,
+                emailChange,
+                emailChange is null ? null : _emailPassword));
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _profileError = response.ErrorCode switch
+                {
+                    "Profile.InvalidPassword" => T["EditProfile.CurrentPasswordIncorrect"],
+                    "Profile.PasswordNotSet" => T["EditProfile.EmailPasswordNotSet"],
+                    "Profile.PasswordAttemptsExceeded" => T["EditProfile.EmailPasswordAttemptsExceeded"],
+                    _ => null
+                } ?? response.StatusCode switch
+                {
+                    StatusCodes.Status400BadRequest => T["Api.ValidationError"],
+                    StatusCodes.Status409Conflict => T["EditProfile.EmailTaken"],
+                    StatusCodes.Status429TooManyRequests => T["EditProfile.EmailVerificationTooSoon"],
+                    StatusCodes.Status503ServiceUnavailable when !string.IsNullOrEmpty(emailChange)
+                        => T["EditProfile.EmailVerificationSendFailed"],
+                    _ => response.ErrorMessage ?? T["EditProfile.SaveError"]
+                };
+                return;
+            }
+
+            _emailPassword = null;
+            ApplyProfile(response.Data);
+            Snackbar.Add(T["EditProfile.Saved"], Severity.Success);
+            // Email mới chưa được áp dụng cho tới khi người dùng mở liên kết trong hộp thư.
+            if (!string.IsNullOrEmpty(emailChange) && response.Data.Account?.PendingEmail is { } pendingEmail)
+            {
+                Snackbar.Add(T.Format("EditProfile.EmailVerificationSent", pendingEmail), Severity.Info);
+            }
+            NavigationManager.NavigateTo("/profile");
+        }
+        finally
+        {
+            _savingProfile = false;
+        }
+    }
+
+    private string EmailHelperText => _profile?.Account switch
+    {
+        null => T["EditProfile.EmailUnavailable"],
+        { PendingEmail: { } pendingEmail } => T.Format("EditProfile.EmailPending", pendingEmail),
+        _ => T["EditProfile.EmailHelp"]
+    };
+
+    // Chỉ gửi email khi thật sự đổi: null giữ nguyên email ở Authentication, chuỗi rỗng xóa email.
+    private string? EmailChange()
+    {
+        if (_profile?.Account is not { } account)
+        {
+            return null;
+        }
+
+        var email = Clean(_model.Email) ?? string.Empty;
+        return string.Equals(email, account.Email ?? string.Empty, StringComparison.OrdinalIgnoreCase) ? null : email;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        if (_savingPassword)
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = T["EditProfile.ChangePasswordConfirm"],
+            [nameof(JoyleeDialog.SubmitText)] = T["EditProfile.ChangePassword"],
+            [nameof(JoyleeDialog.Icon)] = Icons.Material.Outlined.LockReset,
+            [nameof(JoyleeDialog.IconColor)] = Color.Primary
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(T["EditProfile.ChangePassword"], parameters, options);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled)
+        {
+            return;
+        }
+
+        _savingPassword = true;
+        _passwordError = null;
+        try
+        {
+            var response = await ProfileClient.ChangePasswordAsync(new ChangePasswordRequest(
+                _passwordModel.CurrentPassword,
+                _passwordModel.NewPassword,
+                _passwordModel.ConfirmNewPassword));
+
+            if (response.IsSuccess)
+            {
+                // API đã thu hồi token hiện tại; người dùng đăng nhập lại bằng mật khẩu mới.
+                await AuthenticationService.ClearSessionAsync();
+                Snackbar.Add(T["EditProfile.PasswordChanged"], Severity.Success);
+                NavigationManager.NavigateTo("/login?returnUrl=%2Fprofile", replace: true);
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await HandleExpiredSessionAsync();
+                return;
+            }
+
+            _passwordError = response.StatusCode == StatusCodes.Status400BadRequest
+                ? T["EditProfile.CurrentPasswordIncorrect"]
+                : response.ErrorMessage ?? T["EditProfile.PasswordError"];
+        }
+        finally
+        {
+            _savingPassword = false;
+        }
+    }
+
+    private async Task HandleExpiredSessionAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Snackbar.Add(T["Profile.SessionExpired"], Severity.Info);
+        RedirectToSignIn();
+    }
+
+    private void RedirectToSignIn() =>
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fprofile%2Fedit", replace: true);
+
+    private static string? Clean(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+    }
+}

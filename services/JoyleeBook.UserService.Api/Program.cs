@@ -39,6 +39,12 @@ builder.Services.AddDbContext<UserDbContext>(options => options.UseSqlServer(con
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IUserProfileRepository, UserProfileRepository>();
 builder.Services.AddScoped<IUserProfileService, UserProfileService>();
+// Gọi trực tiếp Authentication API để lấy thông tin tài khoản và đổi email
+builder.Services.AddHttpClient<IAuthAccountClient, AuthAccountClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Authentication:BaseUrl"] ?? "http://localhost:5101/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook User API", Version = "v1" }));
 var app = builder.Build();

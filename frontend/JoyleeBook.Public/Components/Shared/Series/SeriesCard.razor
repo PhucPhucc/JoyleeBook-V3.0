@@ -1,0 +1,41 @@
+@using JoyleeBook.Web.Shared.Models.Series
+
+<article class="series-card">
+    <a class="cover-link" href="@($"/series/{Series.Id}")" aria-label="@($"Xem {Series.Title}")" tabindex="-1">
+        <JoyleeCover Source="@Series.CoverImageUrl" Title="@Series.Title" />
+    </a>
+    <div class="card-content">
+        <div class="jl-badges">
+            <JoyleeStatusBadge Tone="@(Series.Status == 0 ? "success" : "brand")">@Series.StatusLabel</JoyleeStatusBadge>
+            @if (!Series.IsPublish) { <JoyleeStatusBadge Tone="warning">@T["Series.Unpublished"]</JoyleeStatusBadge> }
+            else { <JoyleeStatusBadge>@T["Series.Published"]</JoyleeStatusBadge> }
+            @if (Series.Genres is not null && Series.Genres.Count > 0)
+            {
+                @foreach (var genre in Series.Genres.Take(2))
+                {
+                    <span class="jl-badge genre-badge">
+                        @genre.Name
+                    </span>
+                }
+                @if (Series.Genres.Count > 2)
+                {
+                    <span class="jl-badge genre-more">
+                        +@(Series.Genres.Count - 2)
+                    </span>
+                }
+            }
+        </div>
+        <h2><a href="@($"/series/{Series.Id}")" title="@Series.Title">@Series.Title</a></h2>
+        <p class="card-description">@(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)</p>
+        <div class="card-bottom">
+            <span>@T.Format("Series.Updated", Series.UpdatedAt.ToString("d"))</span>
+            <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" AriaLabel="@T.Format("Series.ActionsFor", Series.Title)" Class="jl-series-menu">
+                <MudMenuItem Href="@($"/series/{Series.Id}")">@T["Common.ViewDetails"]</MudMenuItem>
+            </MudMenu>
+        </div>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public SeriesResponse Series { get; set; } = default!;
+}

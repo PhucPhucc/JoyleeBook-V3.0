@@ -1,0 +1,336 @@
+@page "/genres"
+@using JoyleeBook.Web.Shared.Models.Authentication
+@using JoyleeBook.Web.Shared.Models.Genre
+@implements IDisposable
+@inject IGenreClient GenreClient
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>@T["Admin.Genre.PageTitle"]</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">@T["Admin.Genre.Eyebrow"]</p>
+        <h1>@T["Admin.Genre.Heading"]</h1>
+        <p>@T["Admin.Genre.PageDescription"]</p>
+    </div>
+    <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Filled.Add">
+        @T["Admin.Genre.Create"]
+    </JoyleeButton>
+</header>
+
+@if (_loading)
+{
+    <section class="genre-stats" aria-label="@T["Admin.Genre.LoadingOverview"]">
+        @for (var index = 0; index < 3; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+        }
+    </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" Class="rounded-lg" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="@T["Admin.Genre.LoadErrorTitle"]"
+                    Description="@_error"
+                    OnRetry="LoadGenresAsync" />
+}
+else
+{
+    <section class="genre-stats" aria-label="@T["Admin.Genre.Overview"]">
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Primary" />
+            <span>@T["Admin.Genre.Total"]</span>
+            <strong>@_genres.Count</strong>
+        </MudPaper>
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Info" />
+            <span>@T["Admin.Genre.WithDescription"]</span>
+            <strong>@_genres.Count(g => !string.IsNullOrWhiteSpace(g.Description))</strong>
+        </MudPaper>
+        <MudPaper Class="genre-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.NewReleases" Color="Color.Success" />
+            <span>@T["Admin.Genre.LatestUpdated"]</span>
+            <strong>@(LatestUpdatedGenreName)</strong>
+        </MudPaper>
+    </section>
+
+    <section class="genre-list-panel" aria-labelledby="genre-list-title">
+        <div class="genre-list-heading">
+            <div>
+                <h2 id="genre-list-title">@T["Admin.Genre.List"]</h2>
+                <p>@T.Format("Admin.Genre.MatchCount", FilteredGenres.Count)</p>
+            </div>
+            <JoyleeButton Variant="Variant.Text"
+                          Color="Color.Default"
+                          OnClick="ReloadAsync"
+                          StartIcon="@Icons.Material.Filled.Refresh">
+                @T["Common.Refresh"]
+            </JoyleeButton>
+        </div>
+
+        <div class="genre-toolbar">
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Label="@T["Admin.Genre.Search"]"
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          Clearable="true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+        </div>
+
+        <MudTable Items="FilteredGenres"
+                  Elevation="0"
+                  Hover="true"
+                  Breakpoint="Breakpoint.Sm"
+                  Class="genre-table">
+            <HeaderContent>
+                <MudTh>@T["Admin.Genre.Name"]</MudTh>
+                <MudTh>@T["Admin.Genre.Description"]</MudTh>
+                <MudTh>@T["Admin.Genre.CreatedAt"]</MudTh>
+                <MudTh>@T["Admin.Genre.UpdatedAt"]</MudTh>
+                <MudTh Class="genre-actions">@T["Admin.Genre.Actions"]</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="@T["Admin.Genre.Name"]">
+                    <span class="genre-name-badge">
+                        <MudIcon Icon="@Icons.Material.Outlined.Label" Size="Size.Small" Color="Color.Primary" />
+                        @context.Name
+                    </span>
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.Genre.Description"]">
+                    @if (!string.IsNullOrWhiteSpace(context.Description))
+                    {
+                        <span>@context.Description</span>
+                    }
+                    else
+                    {
+                        <span class="text-secondary fst-italic">@T["Admin.Genre.NoDescription"]</span>
+                    }
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.Genre.CreatedAt"]">
+                    @context.CreatedAt.ToLocalTime().ToString("g")
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.Genre.UpdatedAt"]">
+                    @context.UpdatedAt.ToLocalTime().ToString("g")
+                </MudTd>
+                <MudTd DataLabel="@T["Admin.Genre.Actions"]" Class="genre-actions">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   aria-label="@T["Admin.Genre.EditAria"]"
+                                   Disabled="IsBusy(context.Id)"
+                                   OnClick="@(() => OpenEditDialogAsync(context))" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                   Size="Size.Small"
+                                   Color="Color.Error"
+                                   aria-label="@T["Admin.Genre.DeleteAria"]"
+                                   Disabled="IsBusy(context.Id)"
+                                   OnClick="@(() => ConfirmDeleteAsync(context))" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <div class="pa-4 text-center">
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        @(string.IsNullOrWhiteSpace(_query) ? T["Admin.Genre.Empty"] : T["Admin.Genre.NoSearchResult"])
+                    </MudText>
+                </div>
+            </NoRecordsContent>
+        </MudTable>
+    </section>
+}
+
+@code {
+    private readonly List<GenreResponse> _genres = [];
+    private string _query = string.Empty;
+    private bool _loading = true;
+    private string? _error;
+    private Guid? _busyGenreId;
+    private bool _disposed;
+    private CancellationTokenSource? _load;
+
+    private List<GenreResponse> FilteredGenres => _genres
+        .Where(g => string.IsNullOrWhiteSpace(_query)
+            || g.Name.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || (!string.IsNullOrEmpty(g.Description) && g.Description.Contains(_query, StringComparison.OrdinalIgnoreCase)))
+        .OrderBy(g => g.Name)
+        .ToList();
+
+    private string LatestUpdatedGenreName
+    {
+        get
+        {
+            var latest = _genres.OrderByDescending(g => g.UpdatedAt).FirstOrDefault();
+            return latest?.Name ?? "—";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (_disposed) return;
+
+        await LoadGenresAsync();
+    }
+
+    private async Task LoadGenresAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var response = await GenreClient.GetAllAsync(request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _genres.Clear();
+                _genres.AddRange(response.Data ?? []);
+            }
+            else if (response.StatusCode == 401)
+            {
+                await NavigateToLoginAsync();
+            }
+            else if (response.StatusCode == 403)
+            {
+                Navigation.NavigateTo("/access-denied", replace: true);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? T["Admin.Genre.LoadError"];
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => LoadGenresAsync();
+
+    private async Task OpenCreateDialogAsync()
+    {
+        var result = await ShowEditorAsync(T["Admin.Genre.CreateTitle"], null);
+        if (result is null) return;
+
+        _genres.Add(result);
+        Snackbar.Add(T.Format("Admin.Genre.Created", result.Name), Severity.Success);
+    }
+
+    private async Task OpenEditDialogAsync(GenreResponse genre)
+    {
+        var result = await ShowEditorAsync(T["Admin.Genre.EditTitle"], genre);
+        if (result is null) return;
+
+        ReplaceGenre(result);
+        Snackbar.Add(T.Format("Admin.Genre.Updated", result.Name), Severity.Success);
+    }
+
+    private async Task<GenreResponse?> ShowEditorAsync(string title, GenreResponse? genre)
+    {
+        var parameters = new DialogParameters();
+        if (genre is not null)
+        {
+            parameters.Add(nameof(GenreEditorDialog.Genre), genre);
+        }
+
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<GenreEditorDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is null || result.Canceled ? null : result.Data as GenreResponse;
+    }
+
+    private async Task ConfirmDeleteAsync(GenreResponse genre)
+    {
+        if (_busyGenreId is not null) return;
+
+        var confirmed = await ConfirmAsync(
+            T["Admin.Genre.DeleteTitle"],
+            T.Format("Admin.Genre.DeleteDescription", genre.Name),
+            T["Admin.Genre.DeleteSubmit"],
+            Color.Error,
+            Icons.Material.Outlined.DeleteForever);
+
+        if (!confirmed || _busyGenreId is not null) return;
+
+        _busyGenreId = genre.Id;
+        // Render ngay để khóa nút trước khi chờ API, tránh gửi DELETE lần hai.
+        StateHasChanged();
+        try
+        {
+            var response = await GenreClient.DeleteAsync(genre.Id);
+            if (response.IsSuccess)
+            {
+                _genres.RemoveAll(g => g.Id == genre.Id);
+                Snackbar.Add(T.Format("Admin.Genre.Deleted", genre.Name), Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Admin.Genre.DeleteError"], Severity.Error);
+            }
+        }
+        finally
+        {
+            _busyGenreId = null;
+        }
+    }
+
+    private async Task<bool> ConfirmAsync(
+        string title,
+        string content,
+        string submitText,
+        Color submitColor,
+        string icon)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(JoyleeDialog.ContentText)] = content,
+            [nameof(JoyleeDialog.SubmitText)] = submitText,
+            [nameof(JoyleeDialog.SubmitColor)] = submitColor,
+            [nameof(JoyleeDialog.Icon)] = icon,
+            [nameof(JoyleeDialog.IconColor)] = submitColor
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<JoyleeDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is not null && !result.Canceled;
+    }
+
+    private void ReplaceGenre(GenreResponse updated)
+    {
+        var index = _genres.FindIndex(g => g.Id == updated.Id);
+        if (index >= 0) _genres[index] = updated;
+    }
+
+    private bool IsBusy(Guid id) => _busyGenreId == id;
+
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo("/login?returnUrl=%2Fgenres", replace: true);
+    }
+
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

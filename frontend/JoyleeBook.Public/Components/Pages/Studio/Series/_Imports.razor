@@ -1,0 +1,4 @@
+@using JoyleeBook.Public.Components.Shared.Series
+@using JoyleeBook.Web.Shared.Models.Series
+@layout AuthorStudioLayout
+@attribute [Authorize(Policy = AuthorizationPolicies.CanManageSeries)]

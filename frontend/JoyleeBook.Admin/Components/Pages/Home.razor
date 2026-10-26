@@ -1,0 +1,11 @@
+@page "/"
+@layout AdminLayout
+@attribute [Authorize(Policy = AuthorizationPolicies.CanModerate)]
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+
+@code {
+    // Admin mặc định vào thống kê hệ thống; Censor chỉ có báo cáo vi phạm.
+    protected override void OnInitialized() =>
+        Navigation.NavigateTo(AuthenticationService.CanManageUsers ? "/statistics" : "/reports", replace: true);
+}

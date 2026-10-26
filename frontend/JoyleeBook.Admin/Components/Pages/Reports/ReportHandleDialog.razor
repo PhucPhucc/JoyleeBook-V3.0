@@ -1,0 +1,85 @@
+@using JoyleeBook.Web.Shared.Models.Report
+@implements IDisposable
+@inject IReportClient ReportClient
+
+<MudDialog>
+    <DialogContent>
+        <div class="report-handle-intro">
+            <MudIcon Icon="@(IsResolve ? Icons.Material.Outlined.Gavel : Icons.Material.Outlined.DoNotDisturbOn)"
+                     Color="@(IsResolve ? Color.Error : Color.Default)" aria-hidden="true" />
+            <MudText Typo="Typo.body1">
+                @T.Format(IsResolve ? "Admin.Report.ResolveDescription" : "Admin.Report.DismissDescription", TargetTitle)
+            </MudText>
+        </div>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@_error</MudAlert>
+        }
+        <MudTextField T="string" @bind-Value="_note" Label="@T["Admin.Report.NoteField"]" Lines="3"
+                      Variant="Variant.Outlined" Immediate="true" MaxLength="500" Counter="500"
+                      Disabled="_saving" HelperText="@T["Admin.Report.NoteHelp"]" />
+    </DialogContent>
+    <DialogActions>
+        <JoyleeButton Variant="Variant.Text" Color="Color.Default" Disabled="_saving" OnClick="Cancel">
+            @T["Common.Cancel"]
+        </JoyleeButton>
+        <JoyleeButton Color="@(IsResolve ? Color.Error : Color.Primary)" Loading="_saving" OnClick="SubmitAsync">
+            @(IsResolve ? T["Admin.Report.Resolve"] : T["Admin.Report.Dismiss"])
+        </JoyleeButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>
+    /// Kết quả trả về trang danh sách: <see cref="Report"/> là bản ghi đã cập nhật;
+    /// <see cref="AlreadyHandled"/> nghĩa là người khác xử lý trước nên cần tải lại.
+    /// </summary>
+    public sealed record Outcome(ContentReportResponse? Report, bool AlreadyHandled);
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid ReportId { get; set; }
+    [Parameter] public string Status { get; set; } = ReportStatuses.Resolved;
+    [Parameter] public string TargetTitle { get; set; } = string.Empty;
+
+    private readonly CancellationTokenSource _cts = new();
+    private string? _note;
+    private string? _error;
+    private bool _saving;
+
+    private bool IsResolve => Status == ReportStatuses.Resolved;
+
+    private async Task SubmitAsync()
+    {
+        if (_saving) return;
+        var note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim();
+        if (note?.Length > 500)
+        {
+            _error = T["Admin.Report.NoteInvalid"];
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var result = await ReportClient.HandleContentAsync(ReportId, new(Status, note), _cts.Token);
+            if (_cts.IsCancellationRequested) return;
+            if (result is { IsSuccess: true, Data: { } report })
+                MudDialog.Close(DialogResult.Ok(new Outcome(report, false)));
+            else if (result.StatusCode == StatusCodes.Status409Conflict)
+                MudDialog.Close(DialogResult.Ok(new Outcome(null, true)));
+            else
+                _error = result.ErrorMessage ?? T["Admin.Report.HandleError"];
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        finally { _saving = false; }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

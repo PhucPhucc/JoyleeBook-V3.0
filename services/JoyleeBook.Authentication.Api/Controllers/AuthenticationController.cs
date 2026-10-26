@@ -2,18 +2,34 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using JoyleeBook.Authentication.Api.DTOs;
 using JoyleeBook.Authentication.Api.DTOs.Requests;
 using JoyleeBook.Authentication.Api.DTOs.Responses;
+using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
-
 namespace JoyleeBook.Authentication.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthenticationController(
-    IAuthenticationService authenticationService,
-    ITokenRevocationService tokenRevocationService) : ControllerBase
+public sealed class AuthenticationController : ControllerBase
 {
+    private readonly IAuthenticationService _authenticationService;
+    private readonly ITokenRevocationService _tokenRevocationService;
+    private readonly IRefreshTokenService _refreshTokenService;
+    private readonly IEmailVerificationService _emailVerificationService;
+
+    public AuthenticationController(
+        IAuthenticationService authenticationService,
+        ITokenRevocationService tokenRevocationService,
+        IRefreshTokenService refreshTokenService,
+        IEmailVerificationService emailVerificationService)
+    {
+        _authenticationService = authenticationService;
+        _tokenRevocationService = tokenRevocationService;
+        _refreshTokenService = refreshTokenService;
+        _emailVerificationService = emailVerificationService;
+    }
+
     [HttpPost("sign-up")]
     [ProducesResponseType<SignInResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -22,7 +38,7 @@ public sealed class AuthenticationController(
         SignUpRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await authenticationService.SignUpAsync(request, cancellationToken);
+        var response = await _authenticationService.SignUpAsync(request, cancellationToken);
         return response is null
             ? Conflict(new { message = "Username is already in use." })
             : StatusCode(StatusCodes.Status201Created, response);
@@ -36,7 +52,7 @@ public sealed class AuthenticationController(
         SignInRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await authenticationService.SignInAsync(request, cancellationToken);
+        var response = await _authenticationService.SignInAsync(request, cancellationToken);
         return response is null
             ? Unauthorized(new { message = "Invalid username or password." })
             : Ok(response);
@@ -54,7 +70,7 @@ public sealed class AuthenticationController(
         SignInResponse? response;
         try
         {
-            response = await authenticationService.SignInWithGoogleAsync(request, cancellationToken);
+            response = await _authenticationService.SignInWithGoogleAsync(request, cancellationToken);
         }
         catch (GoogleSignInUnavailableException)
         {
@@ -65,6 +81,20 @@ public sealed class AuthenticationController(
 
         return response is null
             ? Unauthorized(new { message = "Google sign-in failed." })
+            : Ok(response);
+    }
+
+    [HttpPost("refresh")]
+    [ProducesResponseType<SignInResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<SignInResponse>> Refresh(
+        RefreshTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await _refreshTokenService.RefreshAsync(request.RefreshToken, cancellationToken);
+        return response is null
+            ? Unauthorized(new { message = "The refresh token is invalid or expired." })
             : Ok(response);
     }
 
@@ -84,11 +114,78 @@ public sealed class AuthenticationController(
             return Unauthorized();
         }
 
-        await tokenRevocationService.RevokeAsync(
+        await _tokenRevocationService.RevokeAsync(
             userAccountId,
             jwtId,
             DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
             cancellationToken);
+        // Token cấp trước khi có refresh token không mang claim sid.
+        if (Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sid), out var sessionId))
+        {
+            await _refreshTokenService.RevokeSessionAsync(sessionId, cancellationToken);
+        }
+
         return NoContent();
+    }
+
+    [HttpGet("validate-reset-token")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ValidateResetToken(
+        [FromQuery] string email,
+        [FromQuery] string token,
+        CancellationToken cancellationToken)
+    {
+        var isValid = await _authenticationService.ValidateResetTokenAsync(email, token, cancellationToken);
+        return isValid ? Ok(new { message = "Reset token is valid." }) : BadRequest(new { message = "Invalid or expired reset token." });
+    }
+
+    [HttpPost("reset-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(
+       [FromBody] ResetPasswordRequest request,
+       CancellationToken cancellationToken)
+    {
+        var result = await _authenticationService.ResetPasswordAsync(request, cancellationToken);
+        return result switch
+        {
+            ResetPasswordResult.Success => Ok(new
+            {
+                message = "Password has been reset successfully." }),                                                                            
+            ResetPasswordResult.InvalidOrExpiredToken => BadRequest(new
+            {
+                message = "Reset link is invalid or has expired." }),                                                               
+            _ => BadRequest(new { message = "Unable to reset password." })
+        };
+    }
+
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authenticationService.ForgotPasswordAsync(request, cancellationToken);
+        return Ok(new { message = "If the email is registered, a password reset link has been sent." });
+    }
+
+    /// <summary>Xác minh email mới bằng token trong liên kết; không cần đăng nhập vì token đã gắn với tài khoản.</summary>
+    [HttpPost("verify-email")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> VerifyEmail(
+        [FromBody] VerifyEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _emailVerificationService.VerifyAsync(request.Token, cancellationToken);
+        return result.Error switch
+        {
+            VerifyEmailError.None => Ok(new { email = result.Email }),
+            VerifyEmailError.Taken => Conflict(new { message = "This email is already used by another account." }),
+            _ => BadRequest(new { message = "Verification link is invalid or has expired." })
+        };
     }
 }

@@ -1,6 +1,7 @@
 using System.Data;
 using JoyleeBook.Library.Api.Data;
 using JoyleeBook.Library.Api.Repositories.Interface;
+using JoyleeBook.Library.Api.DTOs.Response;
 using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Library.Api.Repositories;
@@ -117,5 +118,37 @@ public sealed class LibraryRepository : ILibraryRepository
             await transaction.CommitAsync(cancellationToken);
             return saved;
         });
+    }
+
+    public async Task<SystemReadingStatisticsResponse> GetSystemStatisticsAsync(
+        DateTime? fromDate,
+        CancellationToken cancellationToken = default)
+    {
+        var totalReading = await _context.Libraries.CountAsync(cancellationToken);
+        var totalCompleted = await _context.CompletedChapters.CountAsync(cancellationToken);
+
+        var activeReadersQuery = _context.Libraries.AsNoTracking();
+        if (fromDate.HasValue)
+        {
+            activeReadersQuery = activeReadersQuery.Where(l => l.LastReadAt >= fromDate.Value);
+        }
+        var activeReaders = await activeReadersQuery
+            .Select(l => l.UserId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        var completedInPeriodQuery = _context.CompletedChapters.AsNoTracking();
+        if (fromDate.HasValue)
+        {
+            completedInPeriodQuery = completedInPeriodQuery.Where(c => c.CompletedAt >= fromDate.Value);
+        }
+        var completedInPeriod = await completedInPeriodQuery.CountAsync(cancellationToken);
+
+        return new SystemReadingStatisticsResponse(
+            totalReading,
+            totalCompleted,
+            activeReaders,
+            completedInPeriod
+        );
     }
 }

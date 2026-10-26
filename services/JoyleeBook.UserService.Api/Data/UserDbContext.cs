@@ -17,6 +17,5 @@ public sealed class UserDbContext(DbContextOptions<UserDbContext> options) : DbC
         profile.Property(p => p.DisplayName).HasMaxLength(64);
         profile.Property(p => p.Bio).HasMaxLength(500);
         profile.Property(p => p.AvatarUrl).HasMaxLength(500);
-        profile.Property(p => p.Email).HasMaxLength(256);
     }
 }

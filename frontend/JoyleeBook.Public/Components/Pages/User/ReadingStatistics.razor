@@ -1,0 +1,333 @@
+@page "/profile/stats"
+@attribute [Authorize]
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject ILibraryClient LibraryClient
+@inject IJSRuntime JS
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using System.Globalization
+@using JoyleeBook.Web.Shared.Models.Library
+
+<PageTitle>@T["Statistics.PageTitle"]</PageTitle>
+
+<main class="stats-page" aria-label="@T["Statistics.Heading"]">
+    <JoyleePageHeader Title="@T["Statistics.Heading"]" Subtitle="@Subtitle">
+        <HeaderActions>
+            <JoyleeButton Href="/profile"
+                          Variant="Variant.Text"
+                          Color="Color.Inherit"
+                          StartIcon="@Icons.Material.Filled.ArrowBack">
+                @T["EditProfile.BackToProfile"]
+            </JoyleeButton>
+        </HeaderActions>
+    </JoyleePageHeader>
+
+    <div class="stats-filter" role="group" aria-label="@T["Statistics.Period"]">
+        @foreach (var option in PeriodOptions)
+        {
+            <JoyleeButton Variant="@(option == _days ? Variant.Filled : Variant.Outlined)"
+                          Size="Size.Small"
+                          Disabled="_loading"
+                          aria-pressed="@(option == _days ? "true" : "false")"
+                          OnClick="@(_ => ChangePeriodAsync(option))">
+                @T.Format("Statistics.LastDays", option)
+            </JoyleeButton>
+        }
+    </div>
+
+    @if (!_ready || _loading)
+    {
+        <section class="stats-cards" aria-label="@T["Statistics.Loading"]" aria-busy="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+            }
+        </section>
+        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="260px" Class="rounded-lg" />
+    }
+    else if (_error is not null || _statistics is null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Statistics.LoadErrorTitle"]"
+                        Description="@(_error ?? T["Common.TryAgainLater"])"
+                        OnRetry="LoadAsync" />
+    }
+    else if (_statistics.SeriesStarted == 0 && _statistics.ChaptersCompleted == 0)
+    {
+        <JoyleeFeedback Title="@T["Statistics.EmptyTitle"]"
+                        Description="@T["Statistics.EmptyDescription"]">
+            <JoyleeButton Href="/series" StartIcon="@Icons.Material.Outlined.Explore">
+                @T["History.Explore"]
+            </JoyleeButton>
+        </JoyleeFeedback>
+    }
+    else
+    {
+        <section class="stats-cards" aria-label="@T["Statistics.Overview"]">
+            <JoyleeStatCard Icon="@Icons.Material.Outlined.LibraryBooks"
+                            Label="@T["Statistics.SeriesStarted"]"
+                            Value="@_statistics.SeriesStarted.ToString("N0")" />
+            <JoyleeStatCard Icon="@Icons.Material.Outlined.TaskAlt"
+                            IconColor="Color.Success"
+                            Label="@T["Statistics.ChaptersCompleted"]"
+                            Value="@_statistics.ChaptersCompleted.ToString("N0")"
+                            Hint="@T.Format("Statistics.ChaptersInPeriod", _statistics.ChaptersCompletedInPeriod, _statistics.PeriodDays)" />
+            <JoyleeStatCard Icon="@Icons.Material.Outlined.LocalFireDepartment"
+                            IconColor="Color.Warning"
+                            Label="@T["Statistics.CurrentStreak"]"
+                            Value="@T.Format("Statistics.DaysValue", _statistics.CurrentStreakDays)"
+                            Hint="@T.Format("Statistics.LongestStreak", _statistics.LongestStreakDays)" />
+            <JoyleeStatCard Icon="@Icons.Material.Outlined.EventAvailable"
+                            IconColor="Color.Info"
+                            Label="@T["Statistics.ActiveDays"]"
+                            Value="@T.Format("Statistics.ActiveDaysValue", _statistics.ActiveDaysInPeriod, _statistics.PeriodDays)" />
+        </section>
+
+        <section class="stats-panel" aria-labelledby="activity-title">
+            <div class="stats-panel__heading">
+                <div>
+                    <h2 id="activity-title">@T["Statistics.ActivityTitle"]</h2>
+                    <p>@T.Format("Statistics.ActivityDescription", _statistics.PeriodDays)</p>
+                </div>
+                <span class="stats-panel__peak">@T.Format("Statistics.Peak", MaxDaily)</span>
+            </div>
+
+            <figure class="activity-chart">
+                <svg viewBox="0 0 @ChartWidth @ChartHeight" role="presentation" aria-hidden="true" focusable="false">
+                    <line class="activity-chart__grid" x1="0" x2="@ChartWidth" y1="@F(ChartTop)" y2="@F(ChartTop)" />
+                    @for (var index = 0; index < _statistics.DailyActivity.Count; index++)
+                    {
+                        var day = _statistics.DailyActivity[index];
+                        var slotX = index * SlotWidth;
+                        <g class="activity-chart__slot">
+                            <title>@T.Format("Statistics.BarTooltip", FormatDate(day.Date), day.ChaptersCompleted)</title>
+                            <rect class="activity-chart__hit" x="@F(slotX)" y="0" width="@F(SlotWidth)" height="@ChartHeight" />
+                            @if (day.ChaptersCompleted > 0)
+                            {
+                                <path class="activity-chart__bar" d="@BarPath(slotX, day.ChaptersCompleted)" />
+                            }
+                        </g>
+                    }
+                    <line class="activity-chart__baseline" x1="0" x2="@ChartWidth" y1="@ChartHeight" y2="@ChartHeight" />
+                </svg>
+                <div class="activity-chart__axis" aria-hidden="true">
+                    <span>@FormatDate(_statistics.DailyActivity[0].Date)</span>
+                    <span>@FormatDate(_statistics.DailyActivity[_statistics.DailyActivity.Count / 2].Date)</span>
+                    <span>@T["Statistics.Today"]</span>
+                </div>
+                <figcaption class="stats-sr-only">@T.Format("Statistics.ActivityDescription", _statistics.PeriodDays)</figcaption>
+            </figure>
+
+            <table class="stats-sr-only">
+                <caption>@T["Statistics.ActivityTitle"]</caption>
+                <thead>
+                    <tr><th scope="col">@T["Statistics.Date"]</th><th scope="col">@T["Statistics.ChaptersCompleted"]</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in _statistics.DailyActivity)
+                    {
+                        <tr><td>@FormatDate(day.Date)</td><td>@day.ChaptersCompleted</td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="stats-panel" aria-labelledby="top-series-title">
+            <div class="stats-panel__heading">
+                <div>
+                    <h2 id="top-series-title">@T["Statistics.TopSeries"]</h2>
+                    <p>@T["Statistics.TopSeriesDescription"]</p>
+                </div>
+            </div>
+
+            @if (_statistics.TopSeries.Count == 0)
+            {
+                <p class="stats-panel__empty">@T["Statistics.TopSeriesEmpty"]</p>
+            }
+            else
+            {
+                <ol class="top-series">
+                    @foreach (var item in _statistics.TopSeries)
+                    {
+                        <li class="top-series__item">
+                            <span class="top-series__cover" aria-hidden="true">
+                                <JoyleeCover Source="@item.CoverImageUrl"
+                                             Title="@(item.Title ?? T["History.SeriesUnavailable"])" />
+                            </span>
+                            <div class="top-series__body">
+                                @if (item.Title is null)
+                                {
+                                    <strong>@T["History.SeriesUnavailable"]</strong>
+                                }
+                                else
+                                {
+                                    <a href="@($"/series/{item.SeriesId}")">@item.Title</a>
+                                }
+                                <span>@T.Format("Statistics.LastCompletedAt", ToBrowserTime(item.LastCompletedAtUtc).ToString("g"))</span>
+                            </div>
+                            <strong class="top-series__count">@T.Format("Statistics.ChapterCount", item.ChaptersCompleted)</strong>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private static readonly int[] PeriodOptions = [7, 30, 90];
+    private const int ChartWidth = 720;
+    private const int ChartHeight = 200;
+    private const double ChartTop = 16;
+    private const double BarGap = 2;
+    private const double BarRadius = 4;
+
+    private ReadingStatisticsResponse? _statistics;
+    private int _days = 30;
+    private int _utcOffsetMinutes;
+    private bool _ready;
+    private bool _loading;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    private string Subtitle => _statistics?.LastReadAtUtc is { } lastRead
+        ? T.Format("Statistics.LastReadAt", ToBrowserTime(lastRead).ToString("g"))
+        : T["Statistics.Subtitle"];
+
+    private int MaxDaily => _statistics?.DailyActivity.Count > 0
+        ? _statistics.DailyActivity.Max(day => day.ChaptersCompleted)
+        : 0;
+
+    private double SlotWidth => (double)ChartWidth / Math.Max(1, _statistics?.DailyActivity.Count ?? 1);
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(() =>
+    {
+        if (!AuthenticationService.IsSignedIn && !_disposed)
+        {
+            RedirectToSignIn();
+        }
+    });
+
+    private async Task ChangePeriodAsync(int days)
+    {
+        if (days == _days)
+        {
+            return;
+        }
+
+        _days = days;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
+            var response = await LibraryClient.GetStatisticsAsync(_days, _utcOffsetMinutes, request.Token);
+            if (request.IsCancellationRequested || _disposed)
+            {
+                return;
+            }
+
+            if (response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await AuthenticationService.ClearSessionAsync();
+                Snackbar.Add(T["Profile.SessionExpired"], Severity.Info);
+                RedirectToSignIn();
+                return;
+            }
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _error = response.ErrorMessage ?? T["Statistics.LoadError"];
+                return;
+            }
+
+            _statistics = response.Data;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task<int> GetUtcOffsetMinutesAsync()
+    {
+        try
+        {
+            return await JS.InvokeAsync<int>("joyleeTime.utcOffsetMinutes");
+        }
+        catch (JSException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Cột bo góc 4px ở đầu dữ liệu, chân cột đặt trên đường nền.</summary>
+    private string BarPath(double slotX, int value)
+    {
+        var max = Math.Max(1, MaxDaily);
+        var width = Math.Max(1, SlotWidth - BarGap);
+        var height = Math.Max(BarRadius, (ChartHeight - ChartTop) * value / max);
+        var x = slotX + BarGap / 2;
+        var top = ChartHeight - height;
+        var radius = Math.Min(BarRadius, width / 2);
+        return $"M{F(x)},{ChartHeight} V{F(top + radius)} Q{F(x)},{F(top)} {F(x + radius)},{F(top)} " +
+            $"H{F(x + width - radius)} Q{F(x + width)},{F(top)} {F(x + width)},{F(top + radius)} V{ChartHeight} Z";
+    }
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string FormatDate(DateOnly date) => date.ToString("dd/MM", CultureInfo.CurrentCulture);
+
+    // Blazor Server chạy trên máy chủ nên dùng múi giờ trình duyệt thay cho ToLocalTime().
+    private DateTime ToBrowserTime(DateTime utc) =>
+        (utc.Kind == DateTimeKind.Utc ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc)).AddMinutes(_utcOffsetMinutes);
+
+    private void RedirectToSignIn() =>
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fprofile%2Fstats", replace: true);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

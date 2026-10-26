@@ -10,6 +10,8 @@ public interface INotificationService
         Guid userId, Guid currentUserId, NotificationListRequest request, CancellationToken cancellationToken);
     Task<Result<NotificationResponse>> SendAsync(
         SendNotificationRequest request, bool isAdmin, CancellationToken cancellationToken);
+    Task<Result<NotificationResponse>> CreateAsync(
+        SendNotificationRequest request, CancellationToken cancellationToken);
     Task<Result<NotificationResponse>> MarkSeenAsync(
         Guid notificationId, Guid currentUserId, CancellationToken cancellationToken);
 }

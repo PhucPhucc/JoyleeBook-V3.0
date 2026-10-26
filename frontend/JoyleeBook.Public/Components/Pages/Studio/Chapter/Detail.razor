@@ -1,0 +1,397 @@
+@page "/studio/series/{SeriesId:guid}/chapters/{ChapterId:guid}"
+@implements IDisposable
+@inject IChapterClient ChapterClient
+@inject ISeriesClient SeriesClient
+@inject IAuthenticationService AuthenticationService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Shared.Models.Series
+
+<PageTitle>@(_chapter?.Title ?? T["Studio.ChapterDetail.PageTitle"]) — Joyleebook Studio</PageTitle>
+
+<MudBreadcrumbs Items="Breadcrumbs" Class="studio-breadcrumbs mb-4" />
+
+@if (_loading)
+{
+    <div class="d-flex justify-center my-12">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Large" />
+    </div>
+}
+else if (_notFound)
+{
+    <JoyleeFeedback Title="@T["Studio.ChapterDetail.NotFound"]"
+                    Description="@T["Studio.ChapterDetail.NotFoundDescription"]">
+        <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters")" Variant="Variant.Outlined">
+            @T["Studio.ChapterDetail.BackToChapters"]
+        </JoyleeButton>
+    </JoyleeFeedback>
+}
+else if (_forbidden)
+{
+    <JoyleeFeedback Error="true"
+                    Title="@T["Studio.ChapterDetail.Forbidden"]"
+                    Description="@T["Studio.ChapterDetail.ForbiddenDescription"]">
+        <JoyleeButton Href="/studio/series" Variant="Variant.Outlined">
+            @T["Studio.SeriesDetail.MySeries"]
+        </JoyleeButton>
+    </JoyleeFeedback>
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="@T["Studio.ChapterDetail.LoadError"]"
+                    Description="@_error"
+                    OnRetry="LoadDataAsync" />
+}
+else if (_chapter is not null)
+{
+    <div class="chapter-detail-container">
+        <!-- Top Action Bar -->
+        <div class="d-flex justify-space-between align-center flex-wrap gap-3 mb-6">
+            <div>
+                <div class="d-flex align-center gap-2 mb-1">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled">
+                        @T["Studio.ChapterDetail.SortOrder"] #@_chapter.SortOrder
+                    </MudChip>
+                    @if (_chapter.Status == ChapterStatus.Draft)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">
+                            @T["Studio.SeriesDetail.Draft"]
+                        </MudChip>
+                    }
+                    else if (_chapter.Status == ChapterStatus.Pending)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">
+                            Chờ duyệt
+                        </MudChip>
+                    }
+                    else if (_chapter.Status == ChapterStatus.Published)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
+                            @T["Studio.SeriesDetail.Published"]
+                        </MudChip>
+                    }
+                </div>
+                <h1 class="chapter-title">@_chapter.Title</h1>
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap">
+                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters")"
+                              Variant="Variant.Outlined"
+                              StartIcon="@Icons.Material.Filled.ArrowBack">
+                    @T["Studio.ChapterDetail.BackToChapters"]
+                </JoyleeButton>
+
+                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/{ChapterId}/update")"
+                              Variant="Variant.Filled"
+                              StartIcon="@Icons.Material.Filled.Edit">
+                    @T["Studio.ChapterDetail.EditChapter"]
+                </JoyleeButton>
+
+                @if (_chapter.Status == ChapterStatus.Published)
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Secondary"
+                               StartIcon="@Icons.Material.Filled.MenuBook"
+                               Href="@($"/series/{SeriesId}/chapters/{ChapterId}")"
+                               Target="_blank">
+                        @T["Studio.ChapterDetail.ReadPreview"]
+                    </MudButton>
+                }
+            </div>
+        </div>
+
+        <MudGrid Spacing="4">
+            <!-- Left Main Column: Chapter Content -->
+            <MudItem xs="12" md="8">
+                <MudCard Elevation="1" Class="rounded-lg mb-4">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <div class="d-flex justify-space-between align-center">
+                                <MudText Typo="Typo.h6">@T["Studio.ChapterDetail.ChapterContent"]</MudText>
+                                <div class="d-flex gap-3 text-secondary">
+                                    <MudText Typo="Typo.caption">
+                                        <MudIcon Icon="@Icons.Material.Outlined.FormatSize" Size="Size.Small" Class="mr-1" Style="vertical-align: middle;" />
+                                        @WordCount @T["Studio.ChapterDetail.WordCount"].ToLower()
+                                    </MudText>
+                                    <MudText Typo="Typo.caption">
+                                        <MudIcon Icon="@Icons.Material.Outlined.Timer" Size="Size.Small" Class="mr-1" Style="vertical-align: middle;" />
+                                        ~@EstimatedReadMinutes phút đọc
+                                    </MudText>
+                                </div>
+                            </div>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudDivider />
+                    <MudCardContent Class="chapter-reading-view pa-6">
+                        @if (string.IsNullOrWhiteSpace(_chapter.Content))
+                        {
+                            <MudText Color="Color.Secondary" Typo="Typo.body2" Class="font-italic">
+                                Chưa có nội dung chương.
+                            </MudText>
+                        }
+                        else
+                        {
+                            <div class="chapter-content-text">
+                                @((MarkupString)FormattedContent)
+                            </div>
+                        }
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <!-- Right Sidebar: Story Information & Metadata -->
+            <MudItem xs="12" md="4">
+                <!-- Related Story Info (AC-03) -->
+                @if (_series is not null)
+                {
+                    <MudCard Elevation="1" Class="rounded-lg mb-4">
+                        <MudCardHeader>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                                    <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Small" Class="mr-1" Style="vertical-align: middle;" />
+                                    @T["Studio.ChapterDetail.SeriesInfo"]
+                                </MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudDivider />
+                        <MudCardContent Class="pa-4">
+                            <div class="d-flex gap-3 mb-3">
+                                <div style="width: 80px; flex-shrink: 0;">
+                                    <JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" />
+                                </div>
+                                <div>
+                                    <MudText Typo="Typo.subtitle2" Class="font-weight-bold mb-1">
+                                        @_series.Title
+                                    </MudText>
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        <MudChip T="string" Size="Size.Small" Color="@(_series.IsPublish ? Color.Success : Color.Default)">
+                                            @(_series.IsPublish ? T["Studio.SeriesDetail.Published"] : T["Studio.SeriesDetail.Draft"])
+                                        </MudChip>
+                                    </div>
+                                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                                    {
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var genre in _series.Genres.Take(3))
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                                                    @genre.Name
+                                                </MudChip>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       FullWidth="true"
+                                       Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.Dashboard"
+                                       Href="@($"/studio/series/{SeriesId}")">
+                                Xem tác phẩm trong Studio
+                            </MudButton>
+                        </MudCardContent>
+                    </MudCard>
+                }
+
+                <!-- Chapter Metadata (AC-01, AC-02) -->
+                <MudCard Elevation="1" Class="rounded-lg">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.subtitle1" Class="font-weight-bold">
+                                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" Class="mr-1" Style="vertical-align: middle;" />
+                                @T["Studio.ChapterDetail.ChapterInfo"]
+                            </MudText>
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    <MudDivider />
+                    <MudCardContent Class="pa-4">
+                        <div class="info-list">
+                            <div class="info-item">
+                                <span class="info-label">@T["Studio.ChapterDetail.Status"]</span>
+                                <span class="info-value">
+                                    @if (_chapter.Status == ChapterStatus.Draft)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Default">@T["Studio.SeriesDetail.Draft"]</MudChip>
+                                    }
+                                    else if (_chapter.Status == ChapterStatus.Pending)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chờ duyệt</MudChip>
+                                    }
+                                    else if (_chapter.Status == ChapterStatus.Published)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">@T["Studio.SeriesDetail.Published"]</MudChip>
+                                    }
+                                </span>
+                            </div>
+
+                            <div class="info-item">
+                                <span class="info-label">@T["Studio.ChapterDetail.SortOrder"]</span>
+                                <span class="info-value font-weight-bold">#@_chapter.SortOrder</span>
+                            </div>
+
+                            <div class="info-item">
+                                <span class="info-label">@T["Studio.ChapterDetail.WordCount"]</span>
+                                <span class="info-value">@WordCount.ToString("N0")</span>
+                            </div>
+
+                            <div class="info-item">
+                                <span class="info-label">@T["Studio.ChapterDetail.CreatedAt"]</span>
+                                <span class="info-value">@_chapter.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+
+                            <div class="info-item">
+                                <span class="info-label">@T["Studio.ChapterDetail.UpdatedAt"]</span>
+                                <span class="info-value">@_chapter.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                            </div>
+
+                            @if (_chapter.PublishedAt.HasValue)
+                            {
+                                <div class="info-item">
+                                    <span class="info-label">@T["Studio.ChapterDetail.PublishedAt"]</span>
+                                    <span class="info-value">@_chapter.PublishedAt.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+                            }
+                        </div>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid SeriesId { get; set; }
+
+    [Parameter]
+    public Guid ChapterId { get; set; }
+
+    private ChapterDetailResponse? _chapter;
+    private SeriesResponse? _series;
+
+    private bool _loading = true;
+    private bool _notFound;
+    private bool _forbidden;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _loadCts;
+
+    private List<BreadcrumbItem> Breadcrumbs =>
+    [
+        new("Studio", "/studio/series"),
+        new(_series?.Title ?? "Tác phẩm", $"/studio/series/{SeriesId}"),
+        new("Quản lý chương", $"/studio/series/{SeriesId}/chapters"),
+        new(_chapter?.Title ?? "Chi tiết chương", null, disabled: true)
+    ];
+
+    private int WordCount =>
+        string.IsNullOrWhiteSpace(_chapter?.Content)
+            ? 0
+            : _chapter.Content.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+
+    private int EstimatedReadMinutes => Math.Max(1, (int)Math.Ceiling(WordCount / 200.0));
+
+    private string FormattedContent =>
+        string.IsNullOrWhiteSpace(_chapter?.Content)
+            ? string.Empty
+            : System.Net.WebUtility.HtmlEncode(_chapter.Content).Replace("\n", "<br />");
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        if (AuthenticationService.UserId is not Guid)
+        {
+            var returnUrl = Uri.EscapeDataString($"/studio/series/{SeriesId}/chapters/{ChapterId}");
+            Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+            return;
+        }
+
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        if (AuthenticationService.UserId is not Guid) return;
+
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = _loadCts = new CancellationTokenSource();
+
+        _loading = true;
+        _notFound = false;
+        _forbidden = false;
+        _error = null;
+        _chapter = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var chapterResponse = await ChapterClient.GetAuthorChapterDetailAsync(ChapterId, cts.Token);
+            if (_disposed || cts.IsCancellationRequested) return;
+
+            if (chapterResponse.IsSuccess && chapterResponse.Data is not null)
+            {
+                _chapter = chapterResponse.Data;
+
+                // Load related series info (AC-03)
+                try
+                {
+                    var seriesResponse = await SeriesClient.GetByIdAsync(SeriesId, cts.Token);
+                    if (seriesResponse.IsSuccess)
+                    {
+                        _series = seriesResponse.Data;
+                    }
+                }
+                catch
+                {
+                    // Story info retrieval failure should not block chapter details display
+                }
+            }
+            else if (chapterResponse.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                await AuthenticationService.ClearSessionAsync();
+                var returnUrl = Uri.EscapeDataString($"/studio/series/{SeriesId}/chapters/{ChapterId}");
+                Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+            }
+            else if (chapterResponse.StatusCode == StatusCodes.Status403Forbidden)
+            {
+                _forbidden = true;
+            }
+            else if (chapterResponse.StatusCode == StatusCodes.Status404NotFound)
+            {
+                _notFound = true;
+            }
+            else
+            {
+                _error = chapterResponse.ErrorMessage ?? T["Common.TryAgainLater"];
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!_disposed && !cts.IsCancellationRequested)
+            {
+                _error = ex.Message;
+            }
+        }
+        finally
+        {
+            if (!_disposed && !cts.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+    }
+}

@@ -13,9 +13,15 @@ namespace JoyleeBook.Authentication.Api.Controllers;
 [ApiController]
 [Authorize(Roles = $"{UserRoles.Admin},{UserRoles.Censor}")]
 [Route("api/users/lookup")]
-public sealed class UserLookupController(IUserManagementService userManagement) : ControllerBase
+public sealed class UserLookupController : ControllerBase
 {
     public const int MaxIds = 100;
+    private readonly IUserManagementService _userManagement;
+
+    public UserLookupController(IUserManagementService userManagement)
+    {
+        _userManagement = userManagement;
+    }
 
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<UserSummaryResponse>>(StatusCodes.Status200OK)]
@@ -30,6 +36,6 @@ public sealed class UserLookupController(IUserManagementService userManagement) 
             return BadRequest(new { message = $"At most {MaxIds} user ids can be looked up at once." });
         }
 
-        return Ok(await userManagement.GetSummariesAsync(distinctIds, cancellationToken));
+        return Ok(await _userManagement.GetSummariesAsync(distinctIds, cancellationToken));
     }
 }
