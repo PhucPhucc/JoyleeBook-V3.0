@@ -5,9 +5,34 @@ namespace JoyleeBook.Chapters.Api.Data;
 
 public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<ChapterDataSeeder> logger)
 {
-    // GUID mặc định đại diện cho bộ truyện mẫu để test
+    // GUID mặc định đại diện cho bộ truyện mẫu để test; SampleAuthorId là demo.author trong Authentication.
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    public static readonly Guid SampleAuthorId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    public static readonly Guid SampleAuthorId = Guid.Parse("d0000000-0000-4000-8000-000000000002");
+    // AuthorId giả của bản seed cũ, không tồn tại trong AuthenticationDb.
+    private static readonly Guid LegacyAuthorId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    private sealed record ShortSeriesSeed(int Number, Guid AuthorId, bool IsPublished, string[] Titles)
+    {
+        // Khớp với SeriesDataSeeder.SeedSeriesId bên Series API.
+        public Guid SeriesId => Guid.Parse($"e0000000-0000-4000-8000-{Number:D12}");
+    }
+
+    private static Guid AuthorId(int number) => Guid.Parse($"d0000000-0000-4000-8000-{number:D12}");
+
+    // Series bổ sung chỉ có vài chương; series bản nháp có chương Draft. Danh sách đầy đủ ở docs/Seed-Data.md.
+    private static readonly ShortSeriesSeed[] ShortSeries =
+    [
+        new(1, SampleAuthorId, false, ["Chiếc hộp trên gác mái", "Lá thư đầu tiên", "Người lính không tên"]),
+        new(2, AuthorId(7), true, ["Làng chài bốc cháy", "Thanh kiếm gãy", "Lão ăn mày bên bến đò", "Quyết đấu dưới mưa", "Môn phái Hắc Phong"]),
+        new(3, AuthorId(7), true, ["Ngày mưa đầu tiên", "Cuốn sách không tên tác giả", "Vị khách trở lại", "Trang cuối còn bỏ trống", "Tiệm sách đóng cửa"]),
+        new(4, AuthorId(7), false, ["Lá thư nhập học nhầm", "Khế ước đầu tiên", "Tinh linh không chịu nghe lời"]),
+        new(5, AuthorId(8), true, ["Vé tàu một chiều", "Ga Đồng Hới lúc nửa đêm", "Bức ảnh cũ trong ví", "Biển Quy Nhơn", "Lời hứa năm ấy"]),
+        new(6, AuthorId(8), true, ["Ông chủ ghét mèo", "Mười hai chú mèo", "Vị khách khó tính", "Đêm mất điện", "Quán vẫn mở cửa"]),
+        new(7, AuthorId(8), false, ["Chuyến lặn định mệnh", "Thành phố dưới đáy biển", "Người canh cổng san hô"]),
+        new(8, AuthorId(9), true, ["Tiếng gầm trên núi", "Người thợ săn già", "Đệ tử bất đắc dĩ", "Vảy rồng đỏ", "Hang ổ đầu tiên"]),
+        new(9, AuthorId(9), true, ["Cô chủ nhiệm mới", "Kế hoạch đuổi cô giáo", "Hội thao náo loạn", "Bài kiểm tra bất ngờ", "Lớp trưởng nổi loạn"]),
+        new(10, AuthorId(9), false, ["Ga tàu Đà Lạt", "Bó hoa thạch thảo", "Bản nhạc không lời"])
+    ];
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
@@ -21,7 +46,7 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
         foreach (var sId in sampleSeriesIds)
         {
             var existingChapters = await database.Chapters
-                .Where(c => c.SeriesId == sId && c.AuthorId == SampleAuthorId)
+                .Where(c => c.SeriesId == sId)
                 .ToListAsync(cancellationToken);
 
             if (existingChapters.Count == 0)
@@ -33,18 +58,36 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
                 continue;
             }
 
-            foreach (var chapter in existingChapters.Where(IsShortSeedContent))
+            // Volume cũ: chuyển chương mẫu từ author giả sang demo.author; chỉ làm mới nội dung seed cũ
+            // để không ghi đè chương demo.author tự viết sau này.
+            foreach (var chapter in existingChapters.Where(c => c.AuthorId == LegacyAuthorId))
             {
-                chapter.Content = GenerateChapterContent(chapter.SortOrder);
-                chapter.UpdatedAt = DateTime.UtcNow;
+                chapter.AuthorId = SampleAuthorId;
+                if (IsShortSeedContent(chapter))
+                {
+                    chapter.Content = GenerateChapterContent(chapter.SortOrder);
+                    chapter.UpdatedAt = DateTime.UtcNow;
+                }
+
                 hasChanges = true;
             }
+        }
+
+        foreach (var seed in ShortSeries)
+        {
+            if (await database.Chapters.AnyAsync(c => c.SeriesId == seed.SeriesId, cancellationToken))
+            {
+                continue;
+            }
+
+            await database.Chapters.AddRangeAsync(GenerateShortSeriesChapters(seed), cancellationToken);
+            hasChanges = true;
         }
 
         if (hasChanges)
         {
             await database.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Đã khởi tạo thành công chương mẫu cho tất cả bộ truyện mẫu.");
+            logger.LogInformation("Đã khởi tạo thành công chương mẫu cho các bộ truyện mẫu.");
         }
     }
 
@@ -118,6 +161,33 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
         }
 
         return chapters;
+    }
+
+    private static List<Chapter> GenerateShortSeriesChapters(ShortSeriesSeed seed)
+    {
+        var now = DateTime.UtcNow;
+        var count = seed.Titles.Length;
+        return seed.Titles.Select((title, index) =>
+        {
+            var sortOrder = index + 1;
+            // Chương mới nhất xuất bản hôm qua để hiện dot 'Mới'; các chương trước cách nhau 3 ngày.
+            var created = now.AddDays(-(count - sortOrder) * 3 - 1);
+            DateTime? published = seed.IsPublished ? created.AddHours(2) : null;
+            return new Chapter
+            {
+                Id = Guid.NewGuid(),
+                SeriesId = seed.SeriesId,
+                AuthorId = seed.AuthorId,
+                SortOrder = sortOrder,
+                Title = $"Chương {sortOrder:D2}: {title}",
+                Content = GenerateChapterContent(sortOrder + seed.Number),
+                CreatedAt = created,
+                UpdatedAt = created,
+                DeletedAt = null,
+                PublishedAt = published,
+                Status = published.HasValue ? ChapterStatus.Published : ChapterStatus.Draft
+            };
+        }).ToList();
     }
 
     private static bool IsShortSeedContent(Chapter chapter) =>
