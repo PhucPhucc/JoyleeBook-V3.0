@@ -1,9 +1,20 @@
- .page-eyebrow { margin-bottom: var(--jl-space-3); }
-.series-toolbar { display: flex; gap: 24px; align-items: flex-end; padding: 24px; border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); margin-bottom: 32px; }
-.series-toolbar ::deep .jl-search { margin-top: 0; flex: 1; }
-.status-filter { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }
-.result-count { margin-bottom: 24px; color: var(--jl-color-text-secondary); font-size: .875rem; }
-.page-actions { display: flex; gap: 12px; }
-@media (max-width: 599px) { .series-toolbar { flex-direction: column; align-items: stretch; padding: 16px; gap: 16px; } .status-filter { min-width: 0; } }
-.active-filters { display: flex; flex-wrap: wrap; gap: var(--jl-space-2); margin: calc(-1 * var(--jl-space-4)) 0 var(--jl-space-6); }
-.active-filters ::deep .genre-filter-chip { min-height: 32px; margin: 0; border-color: var(--jl-color-border-brand); background: var(--jl-color-bg-brand-subtle); color: var(--jl-color-text-brand); font-weight: 600; }
+.series-page { display: flex; flex-direction: column; gap: var(--jl-space-8); }
+.series-page ::deep .jl-page-header { margin-bottom: 0; }
+.page-eyebrow { margin-bottom: var(--jl-space-3); }
+
+.series-filters { display: flex; flex-direction: column; gap: var(--jl-space-4); }
+.series-filters__top { display: flex; flex-direction: column; gap: var(--jl-space-4); }
+.series-filters__top ::deep .jl-search { margin-top: 0; flex: 1; }
+.series-filters__sort { min-width: 0; }
+
+.result-count { margin: 0 0 var(--jl-space-4); color: var(--jl-color-text-secondary); font-size: var(--jl-type-body-sm-size); line-height: var(--jl-type-body-sm-leading); }
+.page-actions { display: flex; gap: var(--jl-space-3); }
+
+@media (min-width: 600px) {
+    .series-filters__top { flex-direction: row; align-items: flex-end; gap: var(--jl-space-6); }
+    .series-filters__sort { width: 220px; flex: none; }
+}
+
+@media (min-width: 1024px) {
+    .series-page { gap: var(--jl-space-10); }
+}

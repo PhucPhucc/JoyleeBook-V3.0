@@ -1,0 +1,46 @@
+@using JoyleeBook.Web.Shared.Models.Library
+
+<section class="continue-bar" aria-labelledby="continue-bar-title">
+    <div class="continue-bar__main">
+        <a class="continue-bar__cover" href="@DetailHref" tabindex="-1" aria-hidden="true">
+            <JoyleeCover Source="@Item.Series.CoverImageUrl" Title="@Item.Series.Title" />
+        </a>
+        <div class="continue-bar__text">
+            <p class="continue-bar__status">
+                <span class="continue-bar__dot" aria-hidden="true"></span>
+                <span>@T.Format("Home.Continue.Status", RelativeTime.Ago(T, Progress.LastReadAtUtc))</span>
+            </p>
+            <h2 id="continue-bar-title" class="continue-bar__title"><a href="@DetailHref">@Item.Series.Title</a></h2>
+            <div class="continue-bar__progress">
+                <MudProgressLinear Value="@Percent" Color="Color.Primary" Rounded="true"
+                                   aria-label="@T.Format("Home.Continue.ProgressAria", Percent)" />
+                <p>
+                    <strong>@Percent%</strong>
+                    <span aria-hidden="true">•</span>
+                    <span>@ChapterLabel(T, Progress, Item)</span>
+                </p>
+            </div>
+        </div>
+    </div>
+    <JoyleeButton Href="@ChapterHref" EndIcon="@Icons.Material.Filled.ArrowForward" Class="continue-bar__action">
+        @T["Home.Continue.Action"]
+    </JoyleeButton>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ReadingProgressResponse Progress { get; set; } = default!;
+    [Parameter, EditorRequired] public SeriesOverview Item { get; set; } = default!;
+
+    private string DetailHref => $"/series/{Item.Series.Id}";
+    private string ChapterHref => $"/series/{Item.Series.Id}/chapters/{Progress.ChapterId}";
+    private int Percent => ProgressPercent(Progress);
+
+    public static int ProgressPercent(ReadingProgressResponse progress) =>
+        (int)Math.Round(Math.Clamp(progress.IsCompleted ? 100 : progress.ScrollPercentage, 0, 100));
+
+    // "Chương 42 / 120" khi biết tổng số chương đã xuất bản, ngược lại "Chương 42".
+    public static string ChapterLabel(IAppLocalizer T, ReadingProgressResponse progress, SeriesOverview item) =>
+        item.ChapterCount is > 0 and var total
+            ? T.Format("Home.ChapterOf", progress.ChapterSortOrder, total)
+            : T.Format("Home.Chapter", progress.ChapterSortOrder);
+}

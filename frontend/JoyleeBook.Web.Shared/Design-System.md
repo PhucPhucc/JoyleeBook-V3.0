@@ -267,7 +267,7 @@ Breakpoint CSS sản phẩm 600/1024/1440 độc lập với breakpoint có sẵ
 - Tablet: 8 columns, margin 24 px, gutter 20 px.
 - Desktop: 12 columns, margin 32–64 px, gutter 24 px.
 - Reader không bám grid toàn trang; luôn dùng cột đọc độc lập 560–720 px.
-- `.jl-container`: `min(100% - 32/48/64px, 1280px)` theo breakpoint; `.jl-series-grid`: 1/2/3/4 cột.
+- `.jl-container`: `min(100% - 32/48/64px, 1280px)` theo breakpoint; `.jl-series-grid`: 1/2/4 cột (< 600 / 600–1023 / ≥ 1024), gap `space/6`; dùng cho mọi lưới Story Card (trang chủ, /series).
 
 ## 5. Core component contracts
 
@@ -278,14 +278,14 @@ Breakpoint CSS sản phẩm 600/1024/1440 độc lập với breakpoint có sẵ
 | 5.1 Button | `Web.Shared/Components/JoyleeButton` | Implemented | — |
 | 5.2 Icon Button / Toggle | `Web.Shared/Components/JoyleeIconButton` | Partial | Toggle state (bookmark, follow) |
 | 5.3 Text Field / Search | `Web.Shared/Components/JoyleeSearchField` | Partial | Loading state, phím tắt `/` |
-| 5.4 Chip / Badge | `Web.Shared/Components/JoyleeStatusBadge` | Partial | Filter Chip dùng chung |
+| 5.4 Chip / Badge | `Web.Shared/Components/JoyleeStatusBadge`, `Public/Components/Shared/FilterChipBar` (Filter Chip), `.jl-tag` | Partial | Đưa Filter Chip sang Web.Shared khi Admin cần |
 | 5.5 Avatar | `Web.Shared/Components/JoyleeAvatar` (Profile, menu tài khoản); `MudAvatar` trong Admin/Studio | Partial | Thay `MudAvatar` còn lại trong Admin/Studio/Comment bằng `JoyleeAvatar` |
-| 5.6 Story Card | `Public/Components/Shared/Series/SeriesCard` (Grid, `Compact`), `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List, rating, bookmark, author name |
+| 5.6 Story Card | `Public/Components/Shared/Series/SeriesCard` (Grid: rank, rating, genres, số chương, thời gian cập nhật), `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List/Compact, bookmark, author name |
 | 5.7 Chapter Row | `Public/Components/Shared/ChapterItem` | Partial | Author mode (drag handle, publish status) |
 | 5.8 Reader Toolbar | `Public/Components/Pages/Chapter/Read` | Partial | Settings bottom sheet, auto-hide mobile |
 | 5.9 Navigation | `Public/Components/Layout/Header`, `NavMenu`, `AuthorStudioLayout`, `Admin/Components/Layout/AdminLayout` | Partial | Bottom navigation mobile |
 | 5.10 Feedback | `Web.Shared/Components/JoyleeFeedback`, `JoyleeDialog` | Partial | Toast pattern, report flow |
-| Home (§7.1) | `Public/Components/Pages/Home`, `Shared/Home/HomeSectionHeader`, `Shared/Home/ContinueReadingCard` | Implemented | Trending/rating khi API public có metrics |
+| Home (§7.1) | `Public/Components/Pages/Home`, `Shared/Home/*` (`HomeSpotlight`, `ContinueReadingBar`, `RecentUpdatesPanel`, `ReadingHistoryPanel`), `Services/SeriesCatalog` | Partial | Tên tác giả, số chữ, bookmark (chưa có API public) |
 | Stat Card (mở rộng) | `Web.Shared/Components/JoyleeStatCard` (Profile, Thống kê đọc) | Implemented | Thay tile `user-stat` ở Admin Users |
 
 `Public/Components/Shared/ReadingBookCard` không theo contract (Elevation 3, style inline, bìa không 2:3). Không dùng cho màn hình mới; sẽ thay bằng variant của `SeriesCard`.
@@ -485,8 +485,9 @@ Stitch Story Detail tham chiếu: screen `e236f699291141949fa852aa12a16553`, pro
 
 ### v1.2 — 2026-10-26
 
-- Trang chủ riêng (`/`) theo §7.1: hero nhỏ có tìm kiếm, Đọc tiếp, thể loại (link chip), Mới cập nhật, Đã hoàn thành, lời mời sáng tác. `/series` giữ trang danh sách và nhận `?q=` / `?genre=`.
-- `SeriesCard` thêm `Compact` và `HeadingLevel`; bỏ badge "Đã xuất bản" thừa trên card public.
+- Trang chủ riêng (`/`) theo thiết kế Stitch `docs/stitch_joyleebook_design_system`: carousel "Vừa ra mắt" (không tự chạy), thanh Đọc tiếp, Filter Chip chủ đề (lọc Thịnh hành, `aria-pressed`), Thịnh hành (xếp hạng Bayes theo đánh giá, chỉ gắn TOP khi có đánh giá), Mới cập nhật (chương mới nhất, chấm accent ≤ 72 giờ) và Lịch sử đã đọc gần đây.
+- Số liệu lấy theo lô qua `RatingClient.GetSeriesRatingBriefsAsync` và `ChapterClient.GetSeriesStatsAsync`, gom trong `Public/Services/SeriesCatalog`.
+- Đồng nhất trang chủ và `/series`: cùng `SeriesCard`, `.jl-series-grid`, `FilterChipBar` (thể loại, trạng thái), `.jl-panel` và `SeriesSkeleton`. `/series` thêm sắp xếp (Mới cập nhật, Vừa ra mắt, Đánh giá cao, Tên A–Z) và nhận `?q=` / `?genre=` / `?sort=`.
 
 ### v1.1 — 2026-10-07
 

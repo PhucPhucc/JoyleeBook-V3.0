@@ -23,6 +23,16 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         return await apiClient.GetAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
     }
 
+    public async Task<ApiResponse<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        var query = string.Join("&", seriesIds.Select(id => $"seriesIds={id}"));
+        return await apiClient.GetAsync<IReadOnlyList<SeriesChapterStatsResponse>>(
+            $"/api/chapters/series-stats?{query}",
+            cancellationToken);
+    }
+
     public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetAuthorPageBySeriesAsync(
         Guid seriesId,
         string? search = null,

@@ -12,6 +12,9 @@ public sealed record RatingResponse(
     DateTime CreatedAt,
     DateTime UpdatedAt);
 
+// Thống kê rút gọn theo lô (GET /api/ratings/series?ids=...), tối đa 100 Id mỗi lần.
+public sealed record SeriesRatingBriefResponse(Guid SeriesId, double AverageRating, int TotalRatings);
+
 public sealed record SeriesRatingSummaryResponse(
     Guid SeriesId,
     double AverageRating,

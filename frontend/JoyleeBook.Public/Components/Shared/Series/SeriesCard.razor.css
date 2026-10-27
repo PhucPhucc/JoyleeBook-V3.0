@@ -1,14 +1,15 @@
-.series-card { min-width: 0; }
-.cover-link { display: block; border-radius: var(--jl-radius-md); transition: box-shadow var(--jl-motion-fast) var(--jl-ease-out); }
-.series-card:hover .cover-link { box-shadow: var(--jl-shadow-md); }
-.card-content { padding-block: var(--jl-space-4); }
-.card-title { margin: 12px 0 8px; font-size: 1.125rem; line-height: 1.45; }
-.card-title a { color: var(--jl-color-text-primary); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: color var(--jl-motion-fast) var(--jl-ease-out); }
-.series-card:hover .card-title a, .card-title a:hover { color: var(--jl-color-text-link); }
-.card-description { color: var(--jl-color-text-secondary); font-size: .875rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.card-bottom { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--jl-color-text-secondary); font-size: .75rem; }
-.card-bottom ::deep .mud-icon-button { min-width: 44px; min-height: 44px; }
-.genre-badge { padding: 2px 6px; border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-sm); background: var(--jl-color-bg-surface-subtle); color: var(--jl-color-text-secondary); font-size: .6875rem; }
-.genre-more { color: var(--jl-color-text-muted); font-size: .6875rem; }
-.series-card--compact .card-content { padding-block: var(--jl-space-3) 0; }
-.series-card--compact .card-title { margin: var(--jl-space-2) 0 0; font-size: var(--jl-type-body-md-size); line-height: var(--jl-type-body-md-leading); font-weight: 600; letter-spacing: normal; }
+.series-card { display: flex; flex-direction: column; min-width: 0; height: 100%; padding: var(--jl-space-4); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); box-shadow: var(--jl-shadow-sm); transition: box-shadow var(--jl-motion-fast) var(--jl-ease-out); }
+.series-card:hover { box-shadow: var(--jl-shadow-md); }
+.series-card__cover { position: relative; display: block; margin-bottom: var(--jl-space-3); border-radius: var(--jl-radius-md); }
+.series-card__rank { position: absolute; top: var(--jl-space-2); left: var(--jl-space-2); padding: 2px var(--jl-space-2); border-radius: var(--jl-radius-sm); background: var(--jl-color-bg-accent); color: var(--jl-color-text-on-accent); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); font-weight: 700; box-shadow: var(--jl-shadow-sm); }
+.series-card__body { flex: 1; }
+.series-card__rating { display: flex; align-items: center; gap: var(--jl-space-1); margin: 0 0 var(--jl-space-1); color: var(--jl-color-text-muted); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); }
+.series-card__rating strong { color: var(--jl-color-text-primary); font-size: var(--jl-type-label-size); font-weight: 600; }
+.series-card__rating ::deep .series-card__star { color: var(--jl-color-bg-accent); }
+.series-card__title { margin: 0; font-size: var(--jl-type-body-lg-size); line-height: 1.4; font-weight: 700; letter-spacing: normal; }
+.series-card__title a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--jl-color-text-primary); text-decoration: none; transition: color var(--jl-motion-fast) var(--jl-ease-out); }
+.series-card:hover .series-card__title a { color: var(--jl-color-text-link); }
+.series-card__status { margin: var(--jl-space-1) 0 0; color: var(--jl-color-text-muted); font-size: var(--jl-type-body-sm-size); line-height: var(--jl-type-body-sm-leading); }
+.series-card__footer { display: flex; flex-direction: column; gap: var(--jl-space-2); margin-top: var(--jl-space-4); }
+.series-card__meta { display: flex; justify-content: space-between; gap: var(--jl-space-2); margin: 0; color: var(--jl-color-text-muted); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); }
+.series-card__meta .is-new { color: var(--jl-color-text-brand); font-weight: 600; }

@@ -1,233 +1,130 @@
 @page "/"
 @implements IDisposable
-@inject ISeriesClient SeriesClient
+@inject SeriesCatalog SeriesCatalog
 @inject ILibraryClient LibraryClient
 @inject IAuthenticationService AuthenticationService
-@inject NavigationManager Navigation
 @using JoyleeBook.Public.Components.Shared.Home
 @using JoyleeBook.Public.Components.Shared.Series
-@using JoyleeBook.Web.Shared.Models.Genre
+@using JoyleeBook.Public.Services
 @using JoyleeBook.Web.Shared.Models.Library
-@using JoyleeBook.Web.Shared.Models.Series
 
 <PageTitle>@T["Home.Title"]</PageTitle>
 
 <div class="home">
-    <section class="home-hero" aria-labelledby="home-heading">
-        <div class="home-hero__intro">
-            <p class="jl-eyebrow">@T["Home.Eyebrow"]</p>
-            <h1 id="home-heading">@T["Home.Heading"]</h1>
-            <p class="home-hero__lead">@T["Home.Lead"]</p>
-            <form class="home-search" role="search" @onsubmit="Search">
-                <JoyleeSearchField @bind-Value="_searchTerm" Label="@T["Home.SearchLabel"]" />
-                <JoyleeButton ButtonType="ButtonType.Submit" Size="Size.Large" StartIcon="@Icons.Material.Filled.Search">
-                    @T["Home.SearchSubmit"]
-                </JoyleeButton>
-            </form>
-            <p class="home-hero__stats" role="status">
-                @if (!_loading && _error is null && _series.Count > 0)
-                {
-                    @T.Format("Home.Stats", _series.Count, _genres.Count)
-                }
-            </p>
-        </div>
+    <h1 class="home__title">@T["Home.Heading"]</h1>
 
-        <div class="home-hero__shelf" aria-hidden="@(_loading || _featured.Count == 0 ? "true" : null)">
-            @if (_loading)
-            {
-                <div class="hero-covers">
-                    <div class="hero-cover hero-cover--start hero-cover--placeholder"></div>
-                    <div class="hero-cover hero-cover--end hero-cover--placeholder"></div>
-                    <div class="hero-cover hero-cover--front hero-cover--placeholder"></div>
-                </div>
-            }
-            else if (_featured.Count > 0)
-            {
-                var front = _featured[0];
-                <div class="hero-covers" aria-hidden="true">
-                    @if (_featured.Count > 1)
-                    {
-                        <div class="hero-cover hero-cover--start"><JoyleeCover Source="@_featured[1].CoverImageUrl" Title="@_featured[1].Title" /></div>
-                    }
-                    @if (_featured.Count > 2)
-                    {
-                        <div class="hero-cover hero-cover--end"><JoyleeCover Source="@_featured[2].CoverImageUrl" Title="@_featured[2].Title" /></div>
-                    }
-                    <a class="hero-cover hero-cover--front" href="@($"/series/{front.Id}")" tabindex="-1">
-                        <JoyleeCover Source="@front.CoverImageUrl" Title="@front.Title" />
-                    </a>
-                </div>
-                <p class="hero-caption">
-                    <span>@T["Home.FeaturedLabel"]</span>
-                    <a href="@($"/series/{front.Id}")">@front.Title</a>
-                </p>
-            }
-        </div>
-    </section>
-
-    @if (ContinueItems.Count > 0 || _historyLoading)
+    @if (_loading)
     {
-        <section class="home-section" aria-labelledby="home-continue" aria-busy="@(_historyLoading ? "true" : "false")">
-            <HomeSectionHeader Title="@T["Home.ContinueHeading"]" HeadingId="home-continue"
-                               Subtitle="@T["Home.ContinueSubtitle"]"
-                               ActionHref="/history" ActionText="@T["Home.ContinueViewHistory"]" />
-            <div class="continue-grid">
-                @if (_historyLoading)
-                {
-                    @for (var i = 0; i < 3; i++)
-                    {
-                        <div class="continue-skeleton" aria-hidden="true"></div>
-                    }
-                }
-                else
-                {
-                    @foreach (var item in ContinueItems)
-                    {
-                        <ContinueReadingCard @key="item.Series.Id" Progress="item.Progress" Series="item.Series" />
-                    }
-                }
-            </div>
-        </section>
+        <div class="home-skeleton" role="status" aria-label="@T["Series.Loading"]"></div>
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
+    }
+    else
+    {
+        <HomeSpotlight Items="Spotlight" />
+    }
+
+    @if (ContinueItem is { } current)
+    {
+        <ContinueReadingBar Progress="current.Progress" Item="current.Item" />
     }
 
     @if (_loading)
     {
-        <section class="home-section" aria-busy="true">
-            <div class="genre-chips" aria-hidden="true">
-                @for (var i = 0; i < 6; i++) { <span class="genre-chip genre-chip--skeleton"></span> }
-            </div>
-        </section>
-        <section class="home-section">
-            <SeriesSkeleton />
-        </section>
+        <SeriesSkeleton />
     }
-    else if (_error is not null)
+    else if (_error is null && _items.Count > 0)
     {
-        <section class="home-section">
-            <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
-        </section>
-    }
-    else if (_series.Count == 0)
-    {
-        <section class="home-section">
-            <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
-        </section>
-    }
-    else
-    {
-        @if (_genres.Count > 0)
+        @if (_genreOptions.Count > 0)
         {
-            <section class="home-section" aria-labelledby="home-genres">
-                <HomeSectionHeader Title="@T["Home.GenresHeading"]" HeadingId="home-genres" />
-                <ul class="genre-chips">
-                    @foreach (var (genre, count) in _genres.Take(MaxGenreChips))
-                    {
-                        <li>
-                            <a class="genre-chip" href="@($"/series?genre={genre.Id}")" aria-label="@T.Format("Home.GenreChipAria", genre.Name, count)">
-                                <span>@genre.Name</span>
-                                <span class="genre-chip__count" aria-hidden="true">@count</span>
-                            </a>
-                        </li>
-                    }
-                    <li>
-                        <a class="genre-chip genre-chip--all" href="/series">
-                            <span>@T["Home.GenresAll"]</span>
-                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" aria-hidden="true" />
-                        </a>
-                    </li>
-                </ul>
-            </section>
-        }
-
-        <section class="home-section" aria-labelledby="home-latest">
-            <HomeSectionHeader Title="@T["Home.LatestHeading"]" HeadingId="home-latest"
-                               Subtitle="@T["Home.LatestSubtitle"]"
-                               ActionHref="/series" ActionText="@T["Home.ViewAll"]" />
-            <div class="jl-series-grid">
-                @foreach (var item in _latest)
-                {
-                    <SeriesCard @key="item.Id" Series="item" HeadingLevel="3" />
-                }
-            </div>
-        </section>
-
-        @if (_completed.Count > 0)
-        {
-            <section class="home-section" aria-labelledby="home-completed">
-                <HomeSectionHeader Title="@T["Home.CompletedHeading"]" HeadingId="home-completed"
-                                   Subtitle="@T["Home.CompletedSubtitle"]" />
-                <div class="home-shelf">
-                    @foreach (var item in _completed)
-                    {
-                        <SeriesCard @key="item.Id" Series="item" Compact="true" HeadingLevel="3" />
-                    }
+            <section aria-labelledby="home-genres">
+                <div class="home-genres__header">
+                    <h2 id="home-genres" class="jl-filter-label">@T["Home.Genres.Heading"]</h2>
+                    <a href="/series">@T["Home.Genres.All"] →</a>
                 </div>
+                <FilterChipBar Label="@T["Home.Genres.Heading"]" AllText="@T["Series.Filter.All"]" Options="_genreOptions"
+                               Selected="@_genreId" SelectedChanged="value => _genreId = value" />
             </section>
         }
-    }
 
-    @if (_ready)
-    {
-        <section class="home-write" aria-labelledby="home-write">
-            <span class="home-write__icon" aria-hidden="true">
-                <MudIcon Icon="@Icons.Material.Outlined.HistoryEdu" />
-            </span>
-            <div class="home-write__text">
-                <h2 id="home-write">@T["Home.WriteHeading"]</h2>
-                <p>@T["Home.WriteDescription"]</p>
-            </div>
-            @if (AuthenticationService.CanManageSeries)
+        <section aria-labelledby="home-trending">
+            <HomeSectionHeader Title="@T["Home.Trending.Heading"]" HeadingId="home-trending" Eyebrow="@T["Home.Trending.Eyebrow"]"
+                               ActionHref="/series?sort=rating" ActionText="@T["Home.Trending.ViewAll"]" />
+            @if (Trending.Count == 0)
             {
-                <JoyleeButton Href="/studio/series" StartIcon="@Icons.Material.Outlined.EditNote">@T["Home.WriteOpenStudio"]</JoyleeButton>
-            }
-            else if (AuthenticationService.IsSignedIn)
-            {
-                <JoyleeButton Href="/profile" StartIcon="@Icons.Material.Outlined.EditNote">@T["Home.WriteBecomeAuthor"]</JoyleeButton>
+                <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Home.Trending.EmptyGenre"]">
+                    <JoyleeButton Variant="Variant.Outlined" OnClick="() => _genreId = null">@T["Common.ClearFilters"]</JoyleeButton>
+                </JoyleeFeedback>
             }
             else
             {
-                <JoyleeButton Href="/register" StartIcon="@Icons.Material.Outlined.PersonAdd">@T["Home.WriteRegister"]</JoyleeButton>
+                <div class="jl-series-grid">
+                    @foreach (var (item, rank) in Trending)
+                    {
+                        <SeriesCard @key="item.Series.Id" Item="item" Rank="rank" />
+                    }
+                </div>
             }
         </section>
+
+        <div class="home-columns">
+            <RecentUpdatesPanel Items="Updates" />
+            <ReadingHistoryPanel Ready="_ready" SignedIn="AuthenticationService.IsSignedIn" Loading="_historyLoading" Items="HistoryItems" />
+        </div>
     }
 </div>
 
 @code {
-    private const int LatestCount = 8;
-    private const int CompletedCount = 6;
-    private const int ContinueCount = 3;
-    private const int MaxGenreChips = 12;
+    private const int SpotlightCount = 4;
+    private const int TrendingCount = 4;
+    private const int UpdatesCount = 5;
+    private const int HistoryCount = 4;
+    private const int MaxGenreChips = 8;
 
-    private List<SeriesResponse> _series = new();
-    private List<SeriesResponse> _featured = new();
-    private List<SeriesResponse> _latest = new();
-    private List<SeriesResponse> _completed = new();
-    private List<(GenreResponse Genre, int Count)> _genres = new();
+    private Dictionary<Guid, SeriesOverview> _items = new();
+    private IReadOnlyList<FilterChipBar.FilterChipOption> _genreOptions = [];
     private IReadOnlyList<ReadingProgressResponse> _history = [];
+    private string? _genreId;
     private bool _loading = true;
     private bool _historyLoading;
     private bool _ready;
     private bool _disposed;
     private string? _error;
-    private string? _searchTerm;
     private CancellationTokenSource? _load;
     private CancellationTokenSource? _historyLoad;
 
-    // Library chỉ trả Id; ghép với danh sách Series công khai đã tải, bỏ qua truyện không còn hiển thị.
-    private List<(ReadingProgressResponse Progress, SeriesResponse Series)> ContinueItems
-    {
-        get
-        {
-            var byId = _series.DistinctBy(item => item.Id).ToDictionary(item => item.Id);
-            return _history
-                .OrderByDescending(item => item.LastReadAtUtc)
-                .DistinctBy(item => item.SeriesId)
-                .Where(item => byId.ContainsKey(item.SeriesId))
-                .Take(ContinueCount)
-                .Select(item => (item, byId[item.SeriesId]))
-                .ToList();
-        }
-    }
+    private IReadOnlyList<SeriesOverview> Spotlight => _items.Values
+        .OrderByDescending(item => item.Series.CreatedAt)
+        .Take(SpotlightCount)
+        .ToList();
+
+    private IReadOnlyList<SeriesOverview> Updates => _items.Values
+        .OrderByDescending(item => item.Series.UpdatedAt)
+        .Take(UpdatesCount)
+        .ToList();
+
+    private IReadOnlyList<(SeriesOverview Item, int? Rank)> Trending => SeriesOverview
+        .RankByRating(_items.Values.Where(item => _genreId is null || item.Series.Genres.Any(g => g.Id.ToString() == _genreId)))
+        .Take(TrendingCount)
+        .ToList();
+
+    // Library chỉ trả Id; ghép với Series công khai đã tải, bỏ qua truyện không còn hiển thị.
+    private IReadOnlyList<(ReadingProgressResponse Progress, SeriesOverview Item)> HistoryItems => _history
+        .OrderByDescending(item => item.LastReadAtUtc)
+        .DistinctBy(item => item.SeriesId)
+        .Where(item => _items.ContainsKey(item.SeriesId))
+        .Take(HistoryCount)
+        .Select(item => (item, _items[item.SeriesId]))
+        .ToList();
+
+    private (ReadingProgressResponse Progress, SeriesOverview Item)? ContinueItem =>
+        HistoryItems.FirstOrDefault(item => !item.Progress.IsCompleted) is { Item: not null } current ? current : null;
 
     protected override void OnInitialized() =>
         AuthenticationService.SessionChanged += HandleSessionChanged;
@@ -240,7 +137,6 @@
 
         await AuthenticationService.InitializeAsync();
         _ready = true;
-        StateHasChanged();
         await LoadHistoryAsync();
     }
 
@@ -253,47 +149,35 @@
         _error = null;
         try
         {
-            var response = await SeriesClient.GetAllAsync(request.Token);
+            var response = await SeriesCatalog.GetPublishedAsync(request.Token);
             if (request.IsCancellationRequested || _disposed) return;
-            if (response.IsSuccess) SetSeries(response.Data ?? new());
-            else _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+            if (!response.IsSuccess)
+            {
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+                return;
+            }
+
+            var items = response.Data ?? [];
+            _items = items.ToDictionary(item => item.Series.Id);
+            _genreOptions = SeriesOverview.Genres(items).Take(MaxGenreChips)
+                .Select(genre => new FilterChipBar.FilterChipOption(genre.Id.ToString(), genre.Name))
+                .ToList();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally { if (!_disposed && !request.IsCancellationRequested) _loading = false; }
     }
 
-    private void SetSeries(List<SeriesResponse> series)
-    {
-        _series = series;
-        var byUpdated = series.OrderByDescending(item => item.UpdatedAt).ToList();
-        _latest = byUpdated.Take(LatestCount).ToList();
-        _featured = byUpdated.Take(3).ToList();
-        _completed = byUpdated.Where(item => item.Status == 0).Take(CompletedCount).ToList();
-        _genres = series
-            .SelectMany(item => (item.Genres ?? []).DistinctBy(genre => genre.Id))
-            .GroupBy(genre => genre.Id)
-            .Select(group => (group.First(), group.Count()))
-            .OrderByDescending(item => item.Item2)
-            .ThenBy(item => item.Item1.Name, StringComparer.CurrentCulture)
-            .ToList();
-    }
-
-    // Lịch sử đọc chỉ bổ sung cho trang chủ: lỗi thì ẩn mục "Đọc tiếp" thay vì chặn trang.
+    // Lịch sử đọc chỉ bổ sung cho trang chủ: lỗi thì coi như trống thay vì chặn trang.
     private async Task LoadHistoryAsync()
     {
         _historyLoad?.Cancel();
         _historyLoad?.Dispose();
         var request = _historyLoad = new CancellationTokenSource();
         _history = [];
-        if (!AuthenticationService.IsSignedIn)
-        {
-            _historyLoading = false;
-            StateHasChanged();
-            return;
-        }
-
-        _historyLoading = true;
+        _historyLoading = AuthenticationService.IsSignedIn;
         StateHasChanged();
+        if (!_historyLoading) return;
+
         try
         {
             var response = await LibraryClient.GetHistoryAsync(request.Token);
@@ -317,12 +201,6 @@
         _ready = true;
         await LoadHistoryAsync();
     });
-
-    private void Search()
-    {
-        var term = _searchTerm?.Trim();
-        Navigation.NavigateTo(string.IsNullOrEmpty(term) ? "/series" : $"/series?q={Uri.EscapeDataString(term)}");
-    }
 
     public void Dispose()
     {

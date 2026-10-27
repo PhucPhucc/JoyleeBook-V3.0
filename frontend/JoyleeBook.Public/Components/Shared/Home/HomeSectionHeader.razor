@@ -1,13 +1,23 @@
-<div class="home-section-header">
-    <div>
-        <h2 id="@HeadingId">@Title</h2>
-        @if (!string.IsNullOrEmpty(Subtitle)) { <p>@Subtitle</p> }
+<div class="home-section-header @(Panel ? "home-section-header--panel" : null)">
+    <div class="home-section-header__text">
+        @if (!string.IsNullOrEmpty(Eyebrow))
+        {
+            <p class="home-section-header__eyebrow"><span class="home-section-header__dot" aria-hidden="true"></span>@Eyebrow</p>
+        }
+        <h2 id="@HeadingId">
+            @if (!string.IsNullOrEmpty(Icon))
+            {
+                <MudIcon Icon="@Icon" Class="home-section-header__icon" aria-hidden="true" />
+            }
+            <span>@Title</span>
+        </h2>
     </div>
     @if (!string.IsNullOrEmpty(ActionHref))
     {
-        <JoyleeButton Href="@ActionHref" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowForward">
-            @ActionText
-        </JoyleeButton>
+        <a class="home-section-header__action" href="@ActionHref">
+            <span>@ActionText</span>
+            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" aria-hidden="true" />
+        </a>
     }
 </div>
 
@@ -15,7 +25,11 @@
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     /// <summary>Id của h2 để section dùng <c>aria-labelledby</c>.</summary>
     [Parameter] public string? HeadingId { get; set; }
-    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? Eyebrow { get; set; }
+    /// <summary>Icon trước tiêu đề, dùng cho panel (Mới cập nhật, Lịch sử).</summary>
+    [Parameter] public string? Icon { get; set; }
     [Parameter] public string? ActionHref { get; set; }
     [Parameter] public string? ActionText { get; set; }
+    /// <summary>Tiêu đề cỡ H3 cho header nằm trong panel.</summary>
+    [Parameter] public bool Panel { get; set; }
 }
