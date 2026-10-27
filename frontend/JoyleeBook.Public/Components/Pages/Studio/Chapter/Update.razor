@@ -4,11 +4,11 @@
 @inject NavigationManager Navigation
 @using JoyleeBook.Web.Shared.Models.Chapter
 
-<PageTitle>Cập Nhật Chương</PageTitle>
+<PageTitle>@T["Studio.ChapterUpdate.Title"]</PageTitle>
 
-<JoyleePageHeader Title="Cập Nhật Chương" Subtitle="Cập nhật nội dung chương truyện" />
+<JoyleePageHeader Title="@T["Studio.ChapterUpdate.Heading"]" Subtitle="@T["Studio.ChapterUpdate.Subtitle"]" />
 
-<MudPaper Class="pa-6" Elevation="1" Style="max-width: 800px;">
+<MudPaper Class="pa-6" Elevation="1" Style="max-width: 960px;">
     @if (!sessionReady)
     {
         <div class="d-flex justify-center my-4">
@@ -47,12 +47,19 @@
                 </MudItem>
 
                 <MudItem xs="12">
-                    <MudTextField @bind-Value="request.Content"
-                                   Label="Nội dung chương *"
-                                   For="@(() => request.Content)"
-                                   Variant="Variant.Outlined"
-                                   Lines="12"
-                                   Placeholder="Nhập nội dung chương truyện tại đây..." />
+                    <div class="mb-2 d-flex justify-space-between align-center">
+                        <label class="mud-input-label mud-typography mud-typography-body2" style="font-weight: 500;">
+                            Nội dung chương *
+                        </label>
+                        <span class="mud-typography mud-typography-caption" style="color: var(--jl-color-text-muted);">
+                            Định dạng phong phú (In đậm, nghiêng, gạch chân, tiêu đề, màu sắc, căn lề...)
+                        </span>
+                    </div>
+                    <JoyleeRichTextEditor @ref="_editor"
+                                          @bind-Value="request.Content"
+                                          DraftKey="@($"joylee_draft_chapter_update_{ChapterId}")"
+                                          Placeholder="Nhập nội dung chương truyện tại đây..." />
+                    <ValidationMessage For="@(() => request.Content)" Class="mud-input-helper-text mud-input-error-text mt-1" />
                 </MudItem>
 
                 <MudItem xs="12">
@@ -61,12 +68,12 @@
                         <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled"
                                    Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
                                    Disabled="@isSaving" Class="rounded-pill">
-                            @(isSaving ? "Đang lưu..." : "Lưu chương")
+                            @(isSaving ? T["Studio.ChapterUpdate.Saving"] : T["Studio.ChapterUpdate.Save"])
                         </MudButton>
                         <MudButton Variant="Variant.Filled" Color="Color.Default"
                                    StartIcon="@Icons.Material.Filled.Cancel"
                                    OnClick="Cancel" Class="rounded-pill">
-                            Hủy
+                            @T["Common.Cancel"]
                         </MudButton>
                     </div>
                 </MudItem>
@@ -83,6 +90,7 @@
     public Guid ChapterId { get; set; }
 
     private UpdateChapterRequest request = new();
+    private JoyleeRichTextEditor? _editor;
     private bool isSaving = false;
     private bool sessionReady;
     private string? errorMessage;
@@ -128,6 +136,10 @@
 
         if (response.IsSuccess)
         {
+            if (_editor is not null)
+            {
+                await _editor.ClearDraftAsync();
+            }
             Navigation.NavigateTo($"/studio/series/{SeriesId}/chapters");
         }
         else
