@@ -9,4 +9,7 @@ public sealed record ChapterSummaryResponse(
     ChapterStatus Status,
     DateTime CreatedAt,
     DateTime? PublishedAt,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt,
+    string? RejectionReason = null,
+    Guid? ReviewedBy = null,
+    DateTime? ReviewedAt = null);

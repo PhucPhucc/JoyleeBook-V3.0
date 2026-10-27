@@ -5,6 +5,7 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
 @using JoyleeBook.Web.Shared.Models.Series
 
 <PageTitle>@(_chapter?.Title ?? T["Studio.ChapterDetail.PageTitle"]) — Joyleebook Studio</PageTitle>
@@ -71,6 +72,12 @@ else if (_chapter is not null)
                             @T["Studio.SeriesDetail.Published"]
                         </MudChip>
                     }
+                    else if (_chapter.Status == ChapterStatus.Locked)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" Icon="@Icons.Material.Filled.Lock">
+                            @T["Studio.Chapter.Locked"]
+                        </MudChip>
+                    }
                 </div>
                 <h1 class="chapter-title">@_chapter.Title</h1>
             </div>
@@ -82,11 +89,39 @@ else if (_chapter is not null)
                     @T["Studio.ChapterDetail.BackToChapters"]
                 </JoyleeButton>
 
-                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/{ChapterId}/update")"
-                              Variant="Variant.Filled"
-                              StartIcon="@Icons.Material.Filled.Edit">
-                    @T["Studio.ChapterDetail.EditChapter"]
-                </JoyleeButton>
+                @if (_chapter.Status == ChapterStatus.Locked)
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Warning"
+                               StartIcon="@Icons.Material.Filled.LockOpen"
+                               OnClick="ToggleLockChapterAsync">
+                        @T["Studio.Chapter.Unlock"]
+                    </MudButton>
+
+                    <MudTooltip Text="@T["Studio.Chapter.LockedCannotEdit"]">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Default"
+                                   Disabled="true"
+                                   StartIcon="@Icons.Material.Filled.Edit">
+                            @T["Studio.ChapterDetail.EditChapter"]
+                        </MudButton>
+                    </MudTooltip>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               StartIcon="@Icons.Material.Filled.Lock"
+                               OnClick="ToggleLockChapterAsync">
+                        @T["Studio.Chapter.Lock"]
+                    </MudButton>
+
+                    <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/{ChapterId}/update")"
+                                  Variant="Variant.Filled"
+                                  StartIcon="@Icons.Material.Filled.Edit">
+                        @T["Studio.ChapterDetail.EditChapter"]
+                    </JoyleeButton>
+                }
 
                 @if (_chapter.Status == ChapterStatus.Published)
                 {
@@ -222,6 +257,10 @@ else if (_chapter is not null)
                                     else if (_chapter.Status == ChapterStatus.Published)
                                     {
                                         <MudChip T="string" Size="Size.Small" Color="Color.Success">@T["Studio.SeriesDetail.Published"]</MudChip>
+                                    }
+                                    else if (_chapter.Status == ChapterStatus.Locked)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Lock">@T["Studio.Chapter.Locked"]</MudChip>
                                     }
                                 </span>
                             </div>
@@ -384,6 +423,46 @@ else if (_chapter is not null)
             {
                 _loading = false;
                 await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task ToggleLockChapterAsync()
+    {
+        if (_chapter is null) return;
+        var isCurrentlyLocked = _chapter.Status == ChapterStatus.Locked;
+        var message = isCurrentlyLocked
+            ? T.Format("Studio.Chapter.UnlockConfirm", _chapter.Title)
+            : T.Format("Studio.Chapter.LockConfirm", _chapter.Title);
+        var title = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+        var buttonText = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: buttonText,
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            var response = isCurrentlyLocked
+                ? await ChapterClient.UnlockAsync(ChapterId)
+                : await ChapterClient.LockAsync(ChapterId);
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(
+                    isCurrentlyLocked ? T["Studio.Chapter.UnlockSuccess"] : T["Studio.Chapter.LockSuccess"],
+                    Severity.Success);
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
             }
         }
     }
