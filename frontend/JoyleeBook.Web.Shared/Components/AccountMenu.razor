@@ -19,7 +19,12 @@
                 <span>@RoleLabel</span>
             </div>
         </div>
-        <MudDivider />
+        @if (BookmarksHref is not null)
+        {
+            <MudMenuItem Href="@BookmarksHref" Icon="@Icons.Material.Outlined.BookmarkBorder">
+                @T["Navigation.Bookmarks"]
+            </MudMenuItem>
+        }
         @if (ProfileHref is not null)
         {
             <MudMenuItem Href="@ProfileHref" Icon="@Icons.Material.Outlined.Person">
@@ -37,6 +42,10 @@
 
 @code {
     private bool _signingOut;
+
+    /// <summary>Link tủ sách / danh sách đánh dấu; để null nếu không hiển thị.</summary>
+    [Parameter]
+    public string? BookmarksHref { get; set; }
 
     /// <summary>Link hồ sơ; app quản trị trỏ sang app Public hoặc để null để ẩn.</summary>
     [Parameter]

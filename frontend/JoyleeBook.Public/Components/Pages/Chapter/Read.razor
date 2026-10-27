@@ -86,6 +86,7 @@
             <MudIconButton Icon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
                            Color="@(_isBookmarked ? Color.Primary : Color.Default)"
                            Size="Size.Small"
+                           Disabled="@_bookmarkBusy"
                            OnClick="ToggleBookmark"
                            aria-label="@(_isBookmarked ? T["Reader.Bookmarked"] : T["Reader.Bookmark"])" />
 
@@ -462,6 +463,12 @@
             {
                 _scrollPercentage = Math.Clamp(response.Data.ScrollPercentage, 0f, 100f);
             }
+
+            var bookmarkResponse = await LibraryClient.GetBookmarkStatusAsync(_chapter.SeriesId, cancellationToken);
+            if (bookmarkResponse.IsSuccess && bookmarkResponse.Data is not null)
+            {
+                _isBookmarked = bookmarkResponse.Data.IsBookmarked;
+            }
         }
 
         _attachProgressTracker = true;
@@ -577,10 +584,63 @@
         catch (JSDisconnectedException) { }
     }
 
-    private void ToggleBookmark()
+    private bool _bookmarkBusy;
+
+    private async Task ToggleBookmark()
     {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            Snackbar.Add(T["Series.Detail.SignInToContinue"], Severity.Warning);
+            return;
+        }
+
+        if (_chapter is null || _bookmarkBusy)
+        {
+            return;
+        }
+
+        _bookmarkBusy = true;
+        var previous = _isBookmarked;
         _isBookmarked = !_isBookmarked;
-        Snackbar.Add(_isBookmarked ? T["Reader.BookmarkSaved"] : T["Reader.BookmarkRemoved"], Severity.Info);
+
+        try
+        {
+            if (_isBookmarked)
+            {
+                var response = await LibraryClient.BookmarkSeriesAsync(_chapter.SeriesId);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Reader.BookmarkSaved"], Severity.Success);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Reader.BookmarkError"], Severity.Error);
+                }
+            }
+            else
+            {
+                var response = await LibraryClient.UnbookmarkSeriesAsync(_chapter.SeriesId);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Reader.BookmarkRemoved"], Severity.Info);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Reader.BookmarkError"], Severity.Error);
+                }
+            }
+        }
+        catch
+        {
+            _isBookmarked = previous;
+            Snackbar.Add(T["Reader.BookmarkError"], Severity.Error);
+        }
+        finally
+        {
+            _bookmarkBusy = false;
+        }
     }
 
     private void ToggleSettingsMenu()

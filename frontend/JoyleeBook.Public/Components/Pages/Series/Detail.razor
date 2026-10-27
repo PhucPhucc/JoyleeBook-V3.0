@@ -6,6 +6,8 @@
 @inject ICommentClient CommentClient
 @inject ILibraryClient LibraryClient
 @inject IAuthenticationService AuthenticationService
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
 @using JoyleeBook.Web.Shared.Models.Chapter
 @using JoyleeBook.Web.Shared.Models.Library
 @using JoyleeBook.Web.Shared.Models.Report
@@ -117,11 +119,13 @@ else if (_series is not null)
                         </a>
                     }
 
-                    <JoyleeButton Variant="Variant.Outlined"
-                                  StartIcon="@Icons.Material.Outlined.BookmarkBorder"
-                                  Disabled="true"
+                    <JoyleeButton Variant="@(_isBookmarked ? Variant.Filled : Variant.Outlined)"
+                                  Color="@(_isBookmarked ? Color.Primary : Color.Default)"
+                                  StartIcon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
+                                  Disabled="@_bookmarkBusy"
+                                  OnClick="ToggleBookmarkAsync"
                                   Class="library-action-button">
-                        @T["Series.Detail.AddToLibrary"]
+                        @(_isBookmarked ? T["Series.Detail.Bookmarked"] : T["Series.Detail.AddToLibrary"])
                     </JoyleeButton>
                 </div>
 
@@ -416,6 +420,9 @@ else if (_series is not null)
         }
     });
 
+    private bool _isBookmarked;
+    private bool _bookmarkBusy;
+
     private async Task LoadReadingProgressAsync()
     {
         _progressLoad?.Cancel();
@@ -423,6 +430,7 @@ else if (_series is not null)
         var request = _progressLoad = new CancellationTokenSource();
         _readingProgress = null;
         _completedChapterIds.Clear();
+        _isBookmarked = false;
 
         if (!AuthenticationService.IsSignedIn)
         {
@@ -435,7 +443,8 @@ else if (_series is not null)
         {
             var progressTask = LibraryClient.GetProgressAsync(Id, request.Token);
             var completedTask = LibraryClient.GetCompletedChaptersAsync(Id, request.Token);
-            await Task.WhenAll(progressTask, completedTask);
+            var bookmarkTask = LibraryClient.GetBookmarkStatusAsync(Id, request.Token);
+            await Task.WhenAll(progressTask, completedTask, bookmarkTask);
 
             var response = await progressTask;
             if (!request.IsCancellationRequested && !_disposed && response.IsSuccess)
@@ -450,6 +459,13 @@ else if (_series is not null)
                 _completedChapterIds.UnionWith(
                     completedResponse.Data.Select(chapter => chapter.ChapterId));
             }
+
+            var bookmarkResponse = await bookmarkTask;
+            if (!request.IsCancellationRequested && !_disposed
+                && bookmarkResponse.IsSuccess && bookmarkResponse.Data is not null)
+            {
+                _isBookmarked = bookmarkResponse.Data.IsBookmarked;
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
@@ -458,6 +474,63 @@ else if (_series is not null)
             {
                 _progressLoading = false;
             }
+        }
+    }
+
+    private async Task ToggleBookmarkAsync()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            NavigationManager.NavigateTo(LoginHref);
+            return;
+        }
+
+        if (_bookmarkBusy)
+        {
+            return;
+        }
+
+        _bookmarkBusy = true;
+        var previous = _isBookmarked;
+        _isBookmarked = !_isBookmarked;
+
+        try
+        {
+            if (_isBookmarked)
+            {
+                var response = await LibraryClient.BookmarkSeriesAsync(Id);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Reader.BookmarkSaved"], Severity.Success);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Series.Detail.BookmarkError"], Severity.Error);
+                }
+            }
+            else
+            {
+                var response = await LibraryClient.UnbookmarkSeriesAsync(Id);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Reader.BookmarkRemoved"], Severity.Info);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Series.Detail.BookmarkError"], Severity.Error);
+                }
+            }
+        }
+        catch
+        {
+            _isBookmarked = previous;
+            Snackbar.Add(T["Series.Detail.BookmarkError"], Severity.Error);
+        }
+        finally
+        {
+            _bookmarkBusy = false;
         }
     }
 
