@@ -4,6 +4,8 @@ namespace JoyleeBook.Authentication.Api.DTOs.Requests;
 
 public sealed class ChangePasswordRequest : IValidatableObject
 {
+    private string _confirmNewPassword = string.Empty;
+
     [Required]
     [StringLength(128)]
     public string CurrentPassword { get; init; } = string.Empty;
@@ -12,9 +14,19 @@ public sealed class ChangePasswordRequest : IValidatableObject
     [StringLength(128, MinimumLength = 8)]
     public string NewPassword { get; init; } = string.Empty;
 
+    public string ConfirmPassword
+    {
+        get => _confirmNewPassword;
+        init => _confirmNewPassword = value;
+    }
+
     [Required]
     [Compare(nameof(NewPassword), ErrorMessage = "Password confirmation does not match.")]
-    public string ConfirmNewPassword { get; init; } = string.Empty;
+    public string ConfirmNewPassword
+    {
+        get => _confirmNewPassword;
+        init => _confirmNewPassword = value;
+    }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

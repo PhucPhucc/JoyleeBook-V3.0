@@ -24,6 +24,7 @@ public sealed class ProfileService : IProfileService
     private readonly IMemoryCache _memoryCache;
     private readonly IMapper _mapper;
     private readonly TimeProvider _timeProvider;
+    private readonly IAuthenticationService _authenticationService;
 
     public ProfileService(
         IUserAccountRepository userAccounts,
@@ -33,7 +34,8 @@ public sealed class ProfileService : IProfileService
         IEmailVerificationService emailVerification,
         IMemoryCache memoryCache,
         IMapper mapper,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IAuthenticationService authenticationService)
     {
         _userAccounts = userAccounts;
         _passwordHasher = passwordHasher;
@@ -43,6 +45,7 @@ public sealed class ProfileService : IProfileService
         _memoryCache = memoryCache;
         _mapper = mapper;
         _timeProvider = timeProvider;
+        _authenticationService = authenticationService;
     }
 
     public async Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken)
@@ -151,28 +154,22 @@ public sealed class ProfileService : IProfileService
         ChangePasswordRequest request,
         CancellationToken cancellationToken)
     {
-        var account = await _userAccounts.FindByIdAsync(userId, cancellationToken);
-        if (account is null)
-        {
-            return ChangePasswordError.NotFound;
-        }
-
-        var verification = _passwordHasher.VerifyHashedPassword(account, account.PasswordHash, request.CurrentPassword);
-        if (verification == PasswordVerificationResult.Failed)
-        {
-            return ChangePasswordError.InvalidCurrentPassword;
-        }
-
-        account.UpdatedAtUtc = _timeProvider.GetUtcNow();
-        await _userAccounts.UpdatePasswordHashAsync(
-            account,
-            _passwordHasher.HashPassword(account, request.NewPassword),
+        var result = await _authenticationService.ChangePasswordAsync(
+            userId,
+            currentJwtId,
+            currentTokenExpiresAtUtc,
+            request,
             cancellationToken);
 
-        // The caller must sign in again with the new password; other sessions can no longer refresh either.
-        await _tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
-        await _refreshTokenService.RevokeAllForUserAsync(userId, cancellationToken);
-        return ChangePasswordError.None;
+        return result switch
+        {
+            ChangePasswordResult.Success => ChangePasswordError.None,
+            ChangePasswordResult.NotFound => ChangePasswordError.NotFound,
+            ChangePasswordResult.InvalidCurrentPassword => ChangePasswordError.InvalidCurrentPassword,
+            ChangePasswordResult.PasswordNotSet => ChangePasswordError.PasswordNotSet,
+            ChangePasswordResult.PasswordAttemptsExceeded => ChangePasswordError.PasswordAttemptsExceeded,
+            _ => ChangePasswordError.NotFound
+        };
     }
 
     public async Task<BecomeAuthorResult> BecomeAuthorAsync(

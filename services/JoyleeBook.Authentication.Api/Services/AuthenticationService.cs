@@ -9,6 +9,7 @@ using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 using JoyleeBook.Authentication.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
@@ -17,6 +18,8 @@ public sealed class AuthenticationService : IAuthenticationService
     private const int MinUsernameLength = 3;
     private const int MaxUsernameLength = 64;
     private const int MaxUsernameAttempts = 20;
+    private const int MaxPasswordFailures = 5;
+    private static readonly TimeSpan PasswordFailureWindow = TimeSpan.FromMinutes(15);
 
     private readonly IUserAccountRepository _userAccounts;
     private readonly IPasswordHasher<UserAccount> _passwordHasher;
@@ -26,6 +29,9 @@ public sealed class AuthenticationService : IAuthenticationService
     private readonly IEmailService _emailService;
     private readonly IConfiguration _configuration;
     private readonly IMapper _mapper;
+    private readonly ITokenRevocationService _tokenRevocationService;
+    private readonly IMemoryCache _memoryCache;
+    private readonly TimeProvider _timeProvider;
 
     public AuthenticationService(
         IUserAccountRepository userAccounts,
@@ -35,7 +41,10 @@ public sealed class AuthenticationService : IAuthenticationService
         AuthenticationDbContext database,
         IEmailService emailService,
         IConfiguration configuration,
-        IMapper mapper)
+        IMapper mapper,
+        ITokenRevocationService tokenRevocationService,
+        IMemoryCache memoryCache,
+        TimeProvider timeProvider)
     {
         _userAccounts = userAccounts;
         _passwordHasher = passwordHasher;
@@ -45,6 +54,9 @@ public sealed class AuthenticationService : IAuthenticationService
         _emailService = emailService;
         _configuration = configuration;
         _mapper = mapper;
+        _tokenRevocationService = tokenRevocationService;
+        _memoryCache = memoryCache;
+        _timeProvider = timeProvider;
     }
 
     public async Task<SignInResponse?> SignUpAsync(
@@ -325,4 +337,60 @@ public sealed class AuthenticationService : IAuthenticationService
   GetBytes(token));
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
+
+    public async Task<ChangePasswordResult> ChangePasswordAsync(
+        Guid userId,
+        string currentJwtId,
+        DateTimeOffset currentTokenExpiresAtUtc,
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(request.NewPassword, request.ConfirmNewPassword, StringComparison.Ordinal))
+        {
+            return ChangePasswordResult.PasswordMismatch;
+        }
+
+        var account = await _userAccounts.FindByIdAsync(userId, cancellationToken);
+        if (account is null || !account.IsActive)
+        {
+            return ChangePasswordResult.NotFound;
+        }
+
+        if (string.IsNullOrEmpty(account.PasswordHash))
+        {
+            return ChangePasswordResult.PasswordNotSet;
+        }
+
+        var failureKey = $"change-password-failures:{account.Id}";
+        var failures = _memoryCache.Get<PasswordFailures>(failureKey);
+        if (failures is { Count: >= MaxPasswordFailures })
+        {
+            return ChangePasswordResult.PasswordAttemptsExceeded;
+        }
+
+        var verification = _passwordHasher.VerifyHashedPassword(account, account.PasswordHash, request.CurrentPassword);
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            var updated = failures is null
+                ? new PasswordFailures(1, _timeProvider.GetUtcNow() + PasswordFailureWindow)
+                : failures with { Count = failures.Count + 1 };
+            _memoryCache.Set(failureKey, updated, updated.ExpiresAtUtc);
+            return ChangePasswordResult.InvalidCurrentPassword;
+        }
+
+        _memoryCache.Remove(failureKey);
+
+        account.UpdatedAtUtc = _timeProvider.GetUtcNow();
+        await _userAccounts.UpdatePasswordHashAsync(
+            account,
+            _passwordHasher.HashPassword(account, request.NewPassword),
+            cancellationToken);
+
+        // The caller must sign in again with the new password; other sessions can no longer refresh either.
+        await _tokenRevocationService.RevokeAsync(userId, currentJwtId, currentTokenExpiresAtUtc, cancellationToken);
+        await _refreshTokenService.RevokeAllForUserAsync(userId, cancellationToken);
+        return ChangePasswordResult.Success;
+    }
+
+    private sealed record PasswordFailures(int Count, DateTimeOffset ExpiresAtUtc);
 }

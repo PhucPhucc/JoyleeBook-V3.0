@@ -80,6 +80,7 @@ public sealed class ProfileController : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ChangePassword(
         ChangePasswordRequest request,
         CancellationToken cancellationToken)
@@ -101,7 +102,11 @@ public sealed class ProfileController : ControllerBase
             cancellationToken) switch
         {
             ChangePasswordError.None => NoContent(),
-            ChangePasswordError.InvalidCurrentPassword => BadRequest(new { message = "Current password is incorrect." }),
+            ChangePasswordError.InvalidCurrentPassword => BadRequest(new { message = "Current password is incorrect.", errorCode = "Account.InvalidPassword" }),
+            ChangePasswordError.PasswordNotSet => BadRequest(new { message = "This account has no password. Use forgot password to create one first.", errorCode = "Account.PasswordNotSet" }),
+            ChangePasswordError.PasswordAttemptsExceeded => StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { message = "Too many incorrect password attempts. Please try again later.", errorCode = "Account.PasswordAttemptsExceeded" }),
             _ => Unauthorized()
         };
     }

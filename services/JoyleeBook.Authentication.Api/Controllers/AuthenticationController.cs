@@ -128,6 +128,48 @@ public sealed class AuthenticationController : ControllerBase
         return NoContent();
     }
 
+    [Authorize]
+    [HttpPost("change-password")]
+    [HttpPut("change-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userAccountIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        var jwtId = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+        var expiresAtValue = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+        if (!Guid.TryParse(userAccountIdValue, out var userAccountId)
+            || string.IsNullOrWhiteSpace(jwtId)
+            || !long.TryParse(expiresAtValue, out var expiresAtUnixSeconds))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _authenticationService.ChangePasswordAsync(
+            userAccountId,
+            jwtId,
+            DateTimeOffset.FromUnixTimeSeconds(expiresAtUnixSeconds),
+            request,
+            cancellationToken);
+
+        return result switch
+        {
+            ChangePasswordResult.Success => Ok(new { message = "Password has been changed successfully." }),
+            ChangePasswordResult.InvalidCurrentPassword => BadRequest(new { message = "Current password is incorrect.", errorCode = "Account.InvalidPassword" }),
+            ChangePasswordResult.PasswordNotSet => BadRequest(new { message = "This account has no password. Use forgot password to create one first.", errorCode = "Account.PasswordNotSet" }),
+            ChangePasswordResult.PasswordAttemptsExceeded => StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { message = "Too many incorrect password attempts. Please try again later.", errorCode = "Account.PasswordAttemptsExceeded" }),
+            ChangePasswordResult.PasswordMismatch => BadRequest(new { message = "Password confirmation does not match." }),
+            _ => Unauthorized()
+        };
+    }
+
     [HttpGet("validate-reset-token")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

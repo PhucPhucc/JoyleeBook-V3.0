@@ -7,7 +7,9 @@ public enum ChangePasswordError
 {
     None,
     NotFound,
-    InvalidCurrentPassword
+    InvalidCurrentPassword,
+    PasswordNotSet,
+    PasswordAttemptsExceeded
 }
 
 public enum BecomeAuthorError
