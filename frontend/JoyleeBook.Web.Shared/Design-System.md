@@ -1,4 +1,4 @@
-# Joyleebook Design System v1.1
+# Joyleebook Design System v1.2
 
 > Design system đa nền tảng cho website Blazor/ASP.NET và ứng dụng Flutter.
 >
@@ -280,11 +280,12 @@ Breakpoint CSS sản phẩm 600/1024/1440 độc lập với breakpoint có sẵ
 | 5.3 Text Field / Search | `Web.Shared/Components/JoyleeSearchField` | Partial | Loading state, phím tắt `/` |
 | 5.4 Chip / Badge | `Web.Shared/Components/JoyleeStatusBadge` | Partial | Filter Chip dùng chung |
 | 5.5 Avatar | `Web.Shared/Components/JoyleeAvatar` (Profile, menu tài khoản); `MudAvatar` trong Admin/Studio | Partial | Thay `MudAvatar` còn lại trong Admin/Studio/Comment bằng `JoyleeAvatar` |
-| 5.6 Story Card | `Public/Components/Shared/Series/SeriesCard`, `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List/Compact, rating, bookmark |
+| 5.6 Story Card | `Public/Components/Shared/Series/SeriesCard` (Grid, `Compact`), `JoyleeCover`, `SeriesSkeleton` | Partial | Variant List, rating, bookmark, author name |
 | 5.7 Chapter Row | `Public/Components/Shared/ChapterItem` | Partial | Author mode (drag handle, publish status) |
 | 5.8 Reader Toolbar | `Public/Components/Pages/Chapter/Read` | Partial | Settings bottom sheet, auto-hide mobile |
 | 5.9 Navigation | `Public/Components/Layout/Header`, `NavMenu`, `AuthorStudioLayout`, `Admin/Components/Layout/AdminLayout` | Partial | Bottom navigation mobile |
 | 5.10 Feedback | `Web.Shared/Components/JoyleeFeedback`, `JoyleeDialog` | Partial | Toast pattern, report flow |
+| Home (§7.1) | `Public/Components/Pages/Home`, `Shared/Home/HomeSectionHeader`, `Shared/Home/ContinueReadingCard` | Implemented | Trending/rating khi API public có metrics |
 | Stat Card (mở rộng) | `Web.Shared/Components/JoyleeStatCard` (Profile, Thống kê đọc) | Implemented | Thay tile `user-stat` ở Admin Users |
 
 `Public/Components/Shared/ReadingBookCard` không theo contract (Elevation 3, style inline, bìa không 2:3). Không dùng cho màn hình mới; sẽ thay bằng variant của `SeriesCard`.
@@ -481,6 +482,11 @@ Stitch Story Detail tham chiếu: screen `e236f699291141949fa852aa12a16553`, pro
 - Cập nhật bảng trạng thái §5 khi thêm hoặc hoàn thiện component.
 
 ## 12. Changelog
+
+### v1.2 — 2026-10-26
+
+- Trang chủ riêng (`/`) theo §7.1: hero nhỏ có tìm kiếm, Đọc tiếp, thể loại (link chip), Mới cập nhật, Đã hoàn thành, lời mời sáng tác. `/series` giữ trang danh sách và nhận `?q=` / `?genre=`.
+- `SeriesCard` thêm `Compact` và `HeadingLevel`; bỏ badge "Đã xuất bản" thừa trên card public.
 
 ### v1.1 — 2026-10-07
 

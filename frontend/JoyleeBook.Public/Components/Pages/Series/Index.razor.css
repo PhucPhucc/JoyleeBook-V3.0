@@ -5,3 +5,5 @@
 .result-count { margin-bottom: 24px; color: var(--jl-color-text-secondary); font-size: .875rem; }
 .page-actions { display: flex; gap: 12px; }
 @media (max-width: 599px) { .series-toolbar { flex-direction: column; align-items: stretch; padding: 16px; gap: 16px; } .status-filter { min-width: 0; } }
+.active-filters { display: flex; flex-wrap: wrap; gap: var(--jl-space-2); margin: calc(-1 * var(--jl-space-4)) 0 var(--jl-space-6); }
+.active-filters ::deep .genre-filter-chip { min-height: 32px; margin: 0; border-color: var(--jl-color-border-brand); background: var(--jl-color-bg-brand-subtle); color: var(--jl-color-text-brand); font-weight: 600; }

@@ -1,0 +1,8 @@
+.home-section-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--jl-space-2) var(--jl-space-6); margin-bottom: var(--jl-space-6); }
+h2 { margin: 0; font-size: var(--jl-type-h3-size); line-height: var(--jl-type-h3-leading); letter-spacing: var(--jl-type-heading-tracking); }
+p { margin: var(--jl-space-1) 0 0; color: var(--jl-color-text-secondary); font-size: var(--jl-type-body-sm-size); line-height: var(--jl-type-body-sm-leading); }
+.home-section-header ::deep .jl-button { min-height: var(--jl-control-m); margin-inline-end: calc(-1 * var(--jl-space-2)); }
+
+@media (min-width: 1024px) {
+    h2 { font-size: var(--jl-type-h2-size); line-height: var(--jl-type-h2-leading); }
+}

@@ -1,0 +1,21 @@
+<div class="home-section-header">
+    <div>
+        <h2 id="@HeadingId">@Title</h2>
+        @if (!string.IsNullOrEmpty(Subtitle)) { <p>@Subtitle</p> }
+    </div>
+    @if (!string.IsNullOrEmpty(ActionHref))
+    {
+        <JoyleeButton Href="@ActionHref" Variant="Variant.Text" EndIcon="@Icons.Material.Filled.ArrowForward">
+            @ActionText
+        </JoyleeButton>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>Id của h2 để section dùng <c>aria-labelledby</c>.</summary>
+    [Parameter] public string? HeadingId { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? ActionHref { get; set; }
+    [Parameter] public string? ActionText { get; set; }
+}

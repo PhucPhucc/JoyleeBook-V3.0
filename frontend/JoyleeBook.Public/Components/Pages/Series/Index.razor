@@ -1,7 +1,7 @@
 @page "/series"
-@page "/"
 @implements IDisposable
 @inject ISeriesClient SeriesClient
+@inject NavigationManager Navigation
 
 <PageTitle>@T["Series.Index.Title"]</PageTitle>
 
@@ -20,6 +20,17 @@
     </div>
 </div>
 
+@if (_genreId.HasValue && GenreName is { } genreName)
+{
+    <div class="active-filters">
+        <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" OnClose="ClearGenre"
+                 CloseIcon="@Icons.Material.Filled.Close" Class="genre-filter-chip"
+                 aria-label="@T.Format("Series.ClearGenre", genreName)">
+            @T.Format("Series.FilterGenre", genreName)
+        </MudChip>
+    </div>
+}
+
 @if (_loading)
 {
     <SeriesSkeleton />
@@ -34,7 +45,7 @@ else if (_series.Count == 0)
 }
 else
 {
-    var filtered = SeriesListing.Filter(_series, _query, StatusFilter);
+    var filtered = SeriesListing.Filter(_series, _query, StatusFilter, _genreId);
     var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
     <p class="result-count" role="status">@T.Format("Series.Count", filtered.Count)</p>
     @if (filtered.Count == 0)
@@ -70,9 +81,27 @@ else
     private int _status = -1;
     private int _page = 1;
     private CancellationTokenSource? _load;
+    private Guid? _genreId;
+    private string? _appliedQ;
+    private Guid? _appliedGenre;
     private int? StatusFilter => _status < 0 ? null : _status;
+    private string? GenreName => _series.SelectMany(item => item.Genres ?? []).FirstOrDefault(g => g.Id == _genreId)?.Name;
+
+    // Liên kết sâu từ trang chủ: /series?q=...&genre=...
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "genre")] public Guid? Genre { get; set; }
 
     protected override Task OnInitializedAsync() => LoadData();
+
+    protected override void OnParametersSet()
+    {
+        if (Q == _appliedQ && Genre == _appliedGenre) return;
+        _appliedQ = Q;
+        _appliedGenre = Genre;
+        _query = Q;
+        _genreId = Genre;
+        _page = 1;
+    }
 
     private async Task LoadData()
     {
@@ -98,7 +127,18 @@ else
 
     private void SearchChanged(string value) { _query = value; _page = 1; }
     private void StatusChanged(int value) { _status = value; _page = 1; }
-    private void ResetFilters() { _query = string.Empty; _status = -1; _page = 1; }
+    private void ResetFilters()
+    {
+        _query = string.Empty; _status = -1; _page = 1;
+        if (_genreId.HasValue) ClearGenre();
+    }
+
+    private void ClearGenre()
+    {
+        _genreId = _appliedGenre = null;
+        _page = 1;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("genre", (Guid?)null));
+    }
 
     public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
 }
