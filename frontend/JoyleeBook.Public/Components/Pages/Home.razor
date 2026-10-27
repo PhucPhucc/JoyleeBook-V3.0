@@ -1,0 +1,214 @@
+@page "/"
+@implements IDisposable
+@inject SeriesCatalog SeriesCatalog
+@inject ILibraryClient LibraryClient
+@inject IAuthenticationService AuthenticationService
+@using JoyleeBook.Public.Components.Shared.Home
+@using JoyleeBook.Public.Components.Shared.Series
+@using JoyleeBook.Public.Services
+@using JoyleeBook.Web.Shared.Models.Library
+
+<PageTitle>@T["Home.Title"]</PageTitle>
+
+<div class="home">
+    <h1 class="home__title">@T["Home.Heading"]</h1>
+
+    @if (_loading)
+    {
+        <div class="home-skeleton" role="status" aria-label="@T["Series.Loading"]"></div>
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
+    }
+    else
+    {
+        <HomeSpotlight Items="Spotlight" />
+    }
+
+    @if (ContinueItem is { } current)
+    {
+        <ContinueReadingBar Progress="current.Progress" Item="current.Item" />
+    }
+
+    @if (_loading)
+    {
+        <SeriesSkeleton />
+    }
+    else if (_error is null && _items.Count > 0)
+    {
+        @if (_genreOptions.Count > 0)
+        {
+            <section aria-labelledby="home-genres">
+                <div class="home-genres__header">
+                    <h2 id="home-genres" class="jl-filter-label">@T["Home.Genres.Heading"]</h2>
+                    <a href="/series">@T["Home.Genres.All"] →</a>
+                </div>
+                <FilterChipBar Label="@T["Home.Genres.Heading"]" AllText="@T["Series.Filter.All"]" Options="_genreOptions"
+                               Selected="@_genreId" SelectedChanged="value => _genreId = value" />
+            </section>
+        }
+
+        <section aria-labelledby="home-trending">
+            <HomeSectionHeader Title="@T["Home.Trending.Heading"]" HeadingId="home-trending" Eyebrow="@T["Home.Trending.Eyebrow"]"
+                               ActionHref="/series?sort=rating" ActionText="@T["Home.Trending.ViewAll"]" />
+            @if (Trending.Count == 0)
+            {
+                <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Home.Trending.EmptyGenre"]">
+                    <JoyleeButton Variant="Variant.Outlined" OnClick="() => _genreId = null">@T["Common.ClearFilters"]</JoyleeButton>
+                </JoyleeFeedback>
+            }
+            else
+            {
+                <div class="jl-series-grid">
+                    @foreach (var (item, rank) in Trending)
+                    {
+                        <SeriesCard @key="item.Series.Id" Item="item" Rank="rank" />
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="home-columns">
+            <RecentUpdatesPanel Items="Updates" />
+            <ReadingHistoryPanel Ready="_ready" SignedIn="AuthenticationService.IsSignedIn" Loading="_historyLoading" Items="HistoryItems" />
+        </div>
+    }
+</div>
+
+@code {
+    private const int SpotlightCount = 4;
+    private const int TrendingCount = 4;
+    private const int UpdatesCount = 5;
+    private const int HistoryCount = 4;
+    private const int MaxGenreChips = 8;
+
+    private Dictionary<Guid, SeriesOverview> _items = new();
+    private IReadOnlyList<FilterChipBar.FilterChipOption> _genreOptions = [];
+    private IReadOnlyList<ReadingProgressResponse> _history = [];
+    private string? _genreId;
+    private bool _loading = true;
+    private bool _historyLoading;
+    private bool _ready;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+    private CancellationTokenSource? _historyLoad;
+
+    private IReadOnlyList<SeriesOverview> Spotlight => _items.Values
+        .OrderByDescending(item => item.Series.CreatedAt)
+        .Take(SpotlightCount)
+        .ToList();
+
+    private IReadOnlyList<SeriesOverview> Updates => _items.Values
+        .OrderByDescending(item => item.Series.UpdatedAt)
+        .Take(UpdatesCount)
+        .ToList();
+
+    private IReadOnlyList<(SeriesOverview Item, int? Rank)> Trending => SeriesOverview
+        .RankByRating(_items.Values.Where(item => _genreId is null || item.Series.Genres.Any(g => g.Id.ToString() == _genreId)))
+        .Take(TrendingCount)
+        .ToList();
+
+    // Library chỉ trả Id; ghép với Series công khai đã tải, bỏ qua truyện không còn hiển thị.
+    private IReadOnlyList<(ReadingProgressResponse Progress, SeriesOverview Item)> HistoryItems => _history
+        .OrderByDescending(item => item.LastReadAtUtc)
+        .DistinctBy(item => item.SeriesId)
+        .Where(item => _items.ContainsKey(item.SeriesId))
+        .Take(HistoryCount)
+        .Select(item => (item, _items[item.SeriesId]))
+        .ToList();
+
+    private (ReadingProgressResponse Progress, SeriesOverview Item)? ContinueItem =>
+        HistoryItems.FirstOrDefault(item => !item.Progress.IsCompleted) is { Item: not null } current ? current : null;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override Task OnInitializedAsync() => LoadData();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadData()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        try
+        {
+            var response = await SeriesCatalog.GetPublishedAsync(request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            if (!response.IsSuccess)
+            {
+                _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
+                return;
+            }
+
+            var items = response.Data ?? [];
+            _items = items.ToDictionary(item => item.Series.Id);
+            _genreOptions = SeriesOverview.Genres(items).Take(MaxGenreChips)
+                .Select(genre => new FilterChipBar.FilterChipOption(genre.Id.ToString(), genre.Name))
+                .ToList();
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally { if (!_disposed && !request.IsCancellationRequested) _loading = false; }
+    }
+
+    // Lịch sử đọc chỉ bổ sung cho trang chủ: lỗi thì coi như trống thay vì chặn trang.
+    private async Task LoadHistoryAsync()
+    {
+        _historyLoad?.Cancel();
+        _historyLoad?.Dispose();
+        var request = _historyLoad = new CancellationTokenSource();
+        _history = [];
+        _historyLoading = AuthenticationService.IsSignedIn;
+        StateHasChanged();
+        if (!_historyLoading) return;
+
+        try
+        {
+            var response = await LibraryClient.GetHistoryAsync(request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            _history = response.IsSuccess && response.Data is not null ? response.Data : [];
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception) { _history = []; }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _historyLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        _ready = true;
+        await LoadHistoryAsync();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+        _historyLoad?.Cancel();
+        _historyLoad?.Dispose();
+    }
+}

@@ -18,6 +18,14 @@ public interface IChapterClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Đếm chương của nhiều bộ truyện, tối đa 100 Id mỗi lần.
+    /// GET /api/chapters/series-stats?seriesIds={id}&amp;seriesIds={id}
+    /// </summary>
+    Task<ApiResponse<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Lấy danh sách chương của tác giả (bao gồm nháp, chờ duyệt, xuất bản).
     /// GET /api/chapters?seriesId={seriesId}
     /// </summary>

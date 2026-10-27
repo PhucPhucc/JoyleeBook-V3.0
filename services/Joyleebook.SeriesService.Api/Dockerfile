@@ -15,10 +15,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 
 FROM runtime AS migrations
-COPY --from=build /app/publish .
 COPY --from=build /app/migrations/efbundle ./efbundle
 USER app
-ENTRYPOINT ["/bin/sh", "-c", "./efbundle && if [ \"$ASPNETCORE_ENVIRONMENT\" = \"Development\" ]; then exec dotnet JoyleeBook.SeriesService.Api.dll --seed-demo; fi"]
+ENTRYPOINT ["./efbundle"]
 
 FROM runtime AS final
 COPY --from=build /app/publish .

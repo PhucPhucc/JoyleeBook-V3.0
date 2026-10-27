@@ -1,0 +1,181 @@
+@implements IDisposable
+@inject IChapterClient ChapterClient
+
+@* Carousel "Vừa ra mắt": không tự chuyển slide; người đọc điều khiển bằng mũi tên, chấm hoặc hàng chờ. *@
+<section class="spotlight" aria-roledescription="carousel" aria-labelledby="spotlight-label">
+    <div class="spotlight__top">
+        <p id="spotlight-label" class="spotlight__eyebrow">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Small" aria-hidden="true" />
+            <span>@T["Home.Spotlight.Eyebrow"]</span>
+        </p>
+        @if (Items.Count > 1)
+        {
+            <div class="spotlight__arrows">
+                <button type="button" class="spotlight__arrow" aria-label="@T["Home.Spotlight.Previous"]" @onclick="Previous">
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" aria-hidden="true" />
+                </button>
+                <button type="button" class="spotlight__arrow" aria-label="@T["Home.Spotlight.Next"]" @onclick="Next">
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" aria-hidden="true" />
+                </button>
+            </div>
+        }
+    </div>
+
+    <div class="spotlight__track">
+        <article class="spotlight__card" aria-roledescription="slide" aria-live="polite"
+                 aria-label="@T.Format("Home.Spotlight.SlideLabel", _index + 1, Items.Count)">
+            <a class="spotlight__cover" href="@DetailHref(Current)" tabindex="-1" aria-hidden="true">
+                <JoyleeCover Source="@Current.Series.CoverImageUrl" Title="@Current.Series.Title" />
+                <span class="spotlight__badge">@T.Format("Home.Spotlight.Released", RelativeTime.Ago(T, Current.Series.CreatedAt))</span>
+            </a>
+            <div class="spotlight__body">
+                <div>
+                    <p class="spotlight__rating">
+                        @if (Current.HasRating)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Class="spotlight__star" aria-hidden="true" />
+                            <strong>@Current.AverageRating!.Value.ToString("0.0")</strong>
+                            <span>@T.Format("Home.Spotlight.RatingCount", Current.RatingCount)</span>
+                        }
+                        else
+                        {
+                            <span>@T["Rating.None"]</span>
+                        }
+                    </p>
+                    <h2 class="spotlight__title"><a href="@DetailHref(Current)">@Current.Series.Title</a></h2>
+                    <p class="spotlight__meta">@Meta(Current)</p>
+                    <p class="spotlight__description">@(string.IsNullOrWhiteSpace(Current.Series.Description) ? T["Series.NoDescription"] : Current.Series.Description)</p>
+                    @if (Current.Series.Genres.Count > 0)
+                    {
+                        <ul class="jl-tags" aria-label="@T["Series.GenresLabel"]">
+                            @foreach (var genre in Current.Series.Genres.Take(3))
+                            {
+                                <li class="jl-tag">@genre.Name</li>
+                            }
+                        </ul>
+                    }
+                </div>
+                <div class="spotlight__actions">
+                    @if (FirstChapterId(Current) is { } chapterId)
+                    {
+                        <JoyleeButton Href="@($"/series/{Current.Series.Id}/chapters/{chapterId}")" StartIcon="@Icons.Material.Outlined.MenuBook">
+                            @T["Home.Spotlight.ReadFirst"]
+                        </JoyleeButton>
+                        <JoyleeButton Href="@DetailHref(Current)" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Outlined.Info">
+                            @T["Common.ViewDetails"]
+                        </JoyleeButton>
+                    }
+                    else
+                    {
+                        <JoyleeButton Href="@DetailHref(Current)" StartIcon="@Icons.Material.Outlined.Info">@T["Common.ViewDetails"]</JoyleeButton>
+                    }
+                </div>
+            </div>
+        </article>
+
+        @if (Items.Count > 1)
+        {
+            <div class="spotlight__queue">
+                <p class="spotlight__queue-label">
+                    <span>@T["Home.Spotlight.UpNext"]</span>
+                    <span class="spotlight__counter">@(_index + 1) / @Items.Count</span>
+                </p>
+                @foreach (var (item, position) in Queue)
+                {
+                    <button type="button" class="spotlight__queue-item" @key="item.Series.Id" @onclick="() => Select(position)"
+                            aria-label="@T.Format("Home.Spotlight.ShowSlide", position + 1, item.Series.Title)">
+                        <span class="spotlight__queue-cover"><JoyleeCover Source="@item.Series.CoverImageUrl" Title="@item.Series.Title" /></span>
+                        <span class="spotlight__queue-text">
+                            @if (item.Series.Genres.Count > 0)
+                            {
+                                <span class="spotlight__queue-genres">@string.Join(" · ", item.Series.Genres.Take(2).Select(g => g.Name))</span>
+                            }
+                            <span class="spotlight__queue-title">@item.Series.Title</span>
+                            <span class="spotlight__queue-meta">@Meta(item)</span>
+                        </span>
+                        <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" Class="spotlight__queue-arrow" aria-hidden="true" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Items.Count > 1)
+    {
+        <div class="spotlight__dots">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var position = i;
+                <button type="button" class="spotlight__dot @(position == _index ? "is-current" : null)" @onclick="() => Select(position)"
+                        aria-label="@T.Format("Home.Spotlight.ShowSlide", position + 1, Items[position].Series.Title)"
+                        aria-current="@(position == _index ? "true" : null)"></button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SeriesOverview> Items { get; set; } = [];
+
+    private const int QueueSize = 3;
+    private readonly Dictionary<Guid, Guid?> _firstChapters = new();
+    private CancellationTokenSource? _load;
+    private bool _disposed;
+    private int _index;
+
+    private SeriesOverview Current => Items[Math.Clamp(_index, 0, Items.Count - 1)];
+
+    // Hàng chờ là các truyện sau slide hiện tại, quay vòng về đầu danh sách.
+    private IEnumerable<(SeriesOverview Item, int Position)> Queue => Enumerable.Range(1, Math.Min(QueueSize, Items.Count - 1))
+        .Select(offset => (_index + offset) % Items.Count)
+        .Select(position => (Items[position], position));
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_index >= Items.Count) _index = 0;
+        return LoadFirstChapterAsync();
+    }
+
+    private Task Previous() => Select((_index - 1 + Items.Count) % Items.Count);
+    private Task Next() => Select((_index + 1) % Items.Count);
+
+    private Task Select(int position)
+    {
+        _index = position;
+        return LoadFirstChapterAsync();
+    }
+
+    // Chỉ tra chương đầu của slide đang xem; lỗi thì nút chính quay về trang chi tiết.
+    private async Task LoadFirstChapterAsync()
+    {
+        if (Items.Count == 0) return;
+        var seriesId = Current.Series.Id;
+        if (_firstChapters.ContainsKey(seriesId)) return;
+
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        try
+        {
+            var response = await ChapterClient.GetPublishedPageBySeriesAsync(seriesId, pageSize: 1, cancellationToken: request.Token);
+            if (request.IsCancellationRequested || _disposed) return;
+            _firstChapters[seriesId] = response.IsSuccess ? response.Data?.Items.FirstOrDefault()?.Id : null;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+    }
+
+    private Guid? FirstChapterId(SeriesOverview item) => _firstChapters.GetValueOrDefault(item.Series.Id);
+
+    private static string DetailHref(SeriesOverview item) => $"/series/{item.Series.Id}";
+
+    private string Meta(SeriesOverview item) => item.ChapterCount is { } count
+        ? T.Format("Home.MetaChapters", count, item.Series.StatusLabel)
+        : item.Series.StatusLabel;
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

@@ -141,6 +141,13 @@ POST /account/complete  (HTTP request thật)
 
 `returnUrl` chỉ nhận đường dẫn nội bộ (`LocalUrl.IsLocal`). Mã sai hoặc hết hạn thì quay lại trang đăng nhập. Endpoint chỉ nhận POST có antiforgery token của chính trình duyệt đã đăng nhập, nên không thể gửi link chứa mã của tài khoản khác để ép người dùng vào tài khoản đó (login CSRF). Trang reload một lần sau khi đăng nhập là chấp nhận được.
 
+**Trang mặc định theo role:** không có `returnUrl` thì Public mở trang chủ `/`, Admin mở `/`. Mỗi app giữ phiên riêng nên tài khoản thuộc app kia không được mở phiên ở app hiện tại: `LoginPanel` gọi `OtherAppLoginUrl` của trang Login; nếu trả URL thì `DiscardLoginAsync` bỏ mã và thu hồi token vừa cấp, rồi chuyển sang `/login?from=...&username=...` của app kia (điền sẵn username, hiện ghi chú, người dùng nhập lại mật khẩu).
+
+| Đăng nhập ở | Reader/Author | Admin/Censor |
+|---|---|---|
+| Public | Trang chủ (hoặc `returnUrl`) | Trang đăng nhập Admin; có `returnUrl` nội bộ thì ở lại Public |
+| Admin | Trang đăng nhập Public | Trang quản trị (hoặc `returnUrl`) |
+
 **Refresh token:** `SessionStore` gọi `/api/auth/refresh`, ghi cặp token mới vào phiên. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id) và request refresh không bị hủy giữa chừng.
 
 **Reader lên Author:** `POST /api/auth/me/become-author` đã trả cặp token mới có role Author và thu hồi phiên cũ. Circuit thay token và claims trong `SessionStore`, rồi `SetAuthenticationState`. Studio mở ngay, không reload, không đăng nhập lại.

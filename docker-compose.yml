@@ -72,6 +72,8 @@ services:
       Smtp__Password: ${SMTP_PASSWORD:-}
       Smtp__FromEmail: ${SMTP_FROM_EMAIL:-}
       Smtp__FromName: ${SMTP_FROM_NAME:-JoyleeBook}
+      AdminSeed__Username: ${ADMIN_USERNAME:-admin}
+      AdminSeed__Password: ${ADMIN_PASSWORD:-}
     depends_on:
       sqlserver:
         condition: service_completed_successfully
@@ -82,10 +84,6 @@ services:
       target: migrations
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
-      DemoSeed__Password: ${DEMO_SEED_PASSWORD:-}
-      AdminSeed__Username: ${ADMIN_USERNAME:-admin}
-      AdminSeed__Password: ${ADMIN_PASSWORD:-}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=AuthenticationDb;User Id=joyleebook_authentication;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Jwt__Key: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
     depends_on:
@@ -186,10 +184,9 @@ services:
       target: migrations
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=SeriesDb;User Id=joyleebook_series;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      authentication-migrations:
+      sql-init:
         condition: service_completed_successfully
     restart: "no"
   media:
@@ -209,10 +206,9 @@ services:
       target: migrations
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      DemoSeed__Enabled: ${DEMO_SEED_ENABLED:-true}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
     depends_on:
-      series-migrations:
+      sql-init:
         condition: service_completed_successfully
     restart: "no"
   notification-migrations:

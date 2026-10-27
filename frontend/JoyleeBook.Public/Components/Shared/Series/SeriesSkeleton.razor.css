@@ -1,7 +1,9 @@
- .cover-skeleton, .text-skeleton { background: var(--jl-color-bg-surface-subtle); border-radius: var(--jl-radius-md); animation: breathe 1.2s ease-in-out infinite alternate; }
+.cover-skeleton, .text-skeleton { background: var(--jl-color-bg-surface-subtle); border-radius: var(--jl-radius-md); animation: breathe 1.2s ease-in-out infinite alternate; }
 .cover-skeleton { aspect-ratio: 2 / 3; }
 .text-skeleton { height: 20px; width: 80%; margin-block: 16px; }
+.text-skeleton.short { width: 45%; margin-block: 12px; }
 .title { height: 44px; }
+.card-skeleton { padding: var(--jl-space-4); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
 .detail-skeleton { display: grid; gap: 40px; }
 @media (min-width: 600px) { .detail-skeleton { grid-template-columns: 260px minmax(0, 1fr); } }
 @keyframes breathe { to { opacity: .5; } }
