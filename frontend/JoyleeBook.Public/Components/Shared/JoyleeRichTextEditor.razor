@@ -1,0 +1,267 @@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+@inject ISnackbar Snackbar
+
+<div class="jl-editor-wrapper">
+    @if (_showDraftBanner && _draftData is not null)
+    {
+        <div class="jl-editor-draft-banner">
+            <div class="jl-editor-draft-banner-content">
+                <MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" />
+                <span>
+                    Phát hiện bản nháp tự động lưu lúc <strong>@_draftTimeFormatted</strong> (@_draftData.WordCount.ToString("N0") từ).
+                </span>
+            </div>
+            <div class="jl-editor-draft-actions">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Warning"
+                           Size="Size.Small"
+                           Class="rounded-pill px-3"
+                           OnClick="RestoreDraftAsync">
+                    Khôi phục
+                </MudButton>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           OnClick="DismissDraftAsync">
+                    Bỏ qua
+                </MudButton>
+            </div>
+        </div>
+    }
+
+    <div id="@_containerId" class="jl-editor-container"></div>
+
+    <div class="jl-editor-footer">
+        <div class="jl-editor-stats">
+            <span class="jl-editor-stat-item">
+                <span>Số từ:</span>
+                <strong class="jl-editor-stat-number">@_wordCount.ToString("N0")</strong>
+            </span>
+            <span class="jl-editor-stat-item">
+                <span>Ký tự:</span>
+                <strong class="jl-editor-stat-number">@_charCount.ToString("N0")</strong>
+            </span>
+        </div>
+
+        <div class="jl-editor-autosave @(!string.IsNullOrEmpty(_lastSavedTime) ? "is-saved" : "")">
+            @if (!string.IsNullOrEmpty(_lastSavedTime))
+            {
+                <MudIcon Icon="@Icons.Material.Filled.CloudDone" Size="Size.Small" />
+                <span>Đã lưu nháp máy cục bộ lúc @_lastSavedTime</span>
+            }
+            else if (!string.IsNullOrEmpty(DraftKey))
+            {
+                <MudIcon Icon="@Icons.Material.Outlined.CloudQueue" Size="Size.Small" />
+                <span>Tự động lưu nháp cục bộ</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string? Placeholder { get; set; } = "Nhập nội dung chương tại đây...";
+    [Parameter] public string? DraftKey { get; set; }
+    [Parameter] public bool ReadOnly { get; set; } = false;
+
+    private readonly string _containerId = $"quill-editor-{Guid.NewGuid():N}";
+    private DotNetObjectReference<JoyleeRichTextEditor>? _dotNetRef;
+    private bool _initialized;
+    private string? _lastKnownValue;
+    private int _wordCount;
+    private int _charCount;
+    private string? _lastSavedTime;
+
+    private bool _showDraftBanner;
+    private DraftPayload? _draftData;
+    private string _draftTimeFormatted = string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+
+            var options = new
+            {
+                placeholder = Placeholder,
+                initialContent = Value ?? string.Empty,
+                draftKey = DraftKey,
+                readOnly = ReadOnly
+            };
+
+            var stats = await JSRuntime.InvokeAsync<StatsPayload?>(
+                "joyleeChapterEditor.init", _containerId, options, _dotNetRef);
+
+            if (stats is not null)
+            {
+                _wordCount = stats.WordCount;
+                _charCount = stats.CharCount;
+            }
+
+            _lastKnownValue = Value;
+            _initialized = true;
+
+            // Check if draft exists
+            await CheckForDraftAsync();
+            StateHasChanged();
+        }
+        else if (_initialized && Value != _lastKnownValue)
+        {
+            // Value was changed from outside (e.g. async fetch from API in Update page)
+            _lastKnownValue = Value;
+            var stats = await JSRuntime.InvokeAsync<StatsPayload?>(
+                "joyleeChapterEditor.setContent", _containerId, Value ?? string.Empty);
+            if (stats is not null)
+            {
+                _wordCount = stats.WordCount;
+                _charCount = stats.CharCount;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task CheckForDraftAsync()
+    {
+        if (string.IsNullOrWhiteSpace(DraftKey)) return;
+
+        try
+        {
+            var draft = await JSRuntime.InvokeAsync<DraftPayload?>("joyleeChapterEditor.getDraft", DraftKey);
+            if (draft is not null && !string.IsNullOrWhiteSpace(draft.Content))
+            {
+                // Only prompt if draft content differs from current Value
+                if (draft.Content.Trim() != (Value ?? string.Empty).Trim())
+                {
+                    _draftData = draft;
+                    if (DateTime.TryParse(draft.Timestamp, out var dt))
+                    {
+                        _draftTimeFormatted = dt.ToLocalTime().ToString("HH:mm:ss dd/MM");
+                    }
+                    else
+                    {
+                        _draftTimeFormatted = draft.Timestamp;
+                    }
+                    _showDraftBanner = true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[JoyleeEditor] Error checking draft: {ex.Message}");
+        }
+    }
+
+    public async Task RestoreDraftAsync()
+    {
+        if (_draftData is null) return;
+
+        _showDraftBanner = false;
+        Value = _draftData.Content;
+        _lastKnownValue = Value;
+
+        var stats = await JSRuntime.InvokeAsync<StatsPayload?>(
+            "joyleeChapterEditor.setContent", _containerId, _draftData.Content);
+
+        if (stats is not null)
+        {
+            _wordCount = stats.WordCount;
+            _charCount = stats.CharCount;
+        }
+
+        await ValueChanged.InvokeAsync(Value);
+        Snackbar.Add("Đã khôi phục bản nháp từ bộ nhớ cục bộ.", Severity.Success);
+        StateHasChanged();
+    }
+
+    public async Task DismissDraftAsync()
+    {
+        _showDraftBanner = false;
+        if (!string.IsNullOrWhiteSpace(DraftKey))
+        {
+            await JSRuntime.InvokeVoidAsync("joyleeChapterEditor.clearDraft", DraftKey);
+        }
+        _draftData = null;
+        Snackbar.Add("Đã bỏ qua bản nháp.", Severity.Normal);
+        StateHasChanged();
+    }
+
+    public async Task ClearDraftAsync()
+    {
+        _showDraftBanner = false;
+        _draftData = null;
+        if (!string.IsNullOrWhiteSpace(DraftKey))
+        {
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("joyleeChapterEditor.clearDraft", DraftKey);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[JoyleeEditor] Error clearing draft: {ex.Message}");
+            }
+        }
+    }
+
+    public async Task SetContentAsync(string content)
+    {
+        Value = content;
+        _lastKnownValue = content;
+        var stats = await JSRuntime.InvokeAsync<StatsPayload?>(
+            "joyleeChapterEditor.setContent", _containerId, content ?? string.Empty);
+        if (stats is not null)
+        {
+            _wordCount = stats.WordCount;
+            _charCount = stats.CharCount;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnContentChanged(string html, int wordCount, int charCount)
+    {
+        _lastKnownValue = html;
+        Value = html;
+        _wordCount = wordCount;
+        _charCount = charCount;
+        await ValueChanged.InvokeAsync(html);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void OnDraftSaved(string timeStr)
+    {
+        _lastSavedTime = timeStr;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_initialized)
+        {
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("joyleeChapterEditor.destroy", _containerId);
+            }
+            catch { }
+        }
+        _dotNetRef?.Dispose();
+    }
+
+    public class StatsPayload
+    {
+        public int WordCount { get; set; }
+        public int CharCount { get; set; }
+    }
+
+    public class DraftPayload
+    {
+        public string Content { get; set; } = string.Empty;
+        public int WordCount { get; set; }
+        public int CharCount { get; set; }
+        public string Timestamp { get; set; } = string.Empty;
+    }
+}

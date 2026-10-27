@@ -16,15 +16,18 @@ public sealed class AuthenticationController : ControllerBase
     private readonly IAuthenticationService _authenticationService;
     private readonly ITokenRevocationService _tokenRevocationService;
     private readonly IRefreshTokenService _refreshTokenService;
+    private readonly IEmailVerificationService _emailVerificationService;
 
     public AuthenticationController(
         IAuthenticationService authenticationService,
         ITokenRevocationService tokenRevocationService,
-        IRefreshTokenService refreshTokenService)
+        IRefreshTokenService refreshTokenService,
+        IEmailVerificationService emailVerificationService)
     {
         _authenticationService = authenticationService;
         _tokenRevocationService = tokenRevocationService;
         _refreshTokenService = refreshTokenService;
+        _emailVerificationService = emailVerificationService;
     }
 
     [HttpPost("sign-up")]
@@ -166,5 +169,23 @@ public sealed class AuthenticationController : ControllerBase
     {
         await _authenticationService.ForgotPasswordAsync(request, cancellationToken);
         return Ok(new { message = "If the email is registered, a password reset link has been sent." });
+    }
+
+    /// <summary>Xác minh email mới bằng token trong liên kết; không cần đăng nhập vì token đã gắn với tài khoản.</summary>
+    [HttpPost("verify-email")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> VerifyEmail(
+        [FromBody] VerifyEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _emailVerificationService.VerifyAsync(request.Token, cancellationToken);
+        return result.Error switch
+        {
+            VerifyEmailError.None => Ok(new { email = result.Email }),
+            VerifyEmailError.Taken => Conflict(new { message = "This email is already used by another account." }),
+            _ => BadRequest(new { message = "Verification link is invalid or has expired." })
+        };
     }
 }

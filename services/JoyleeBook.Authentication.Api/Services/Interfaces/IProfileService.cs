@@ -20,9 +20,32 @@ public enum BecomeAuthorError
 
 public sealed record BecomeAuthorResult(SignInResponse? Token, BecomeAuthorError Error);
 
+public enum UpdateEmailError
+{
+    None,
+    NotFound,
+    Taken,
+    TooManyRequests,
+    SendFailed,
+    InvalidPassword,
+    PasswordNotSet,
+    PasswordAttemptsExceeded
+}
+
+public sealed record UpdateEmailResult(AccountResponse? Account, UpdateEmailError Error);
+
 public interface IProfileService
 {
     Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Yêu cầu đổi email của chính người gọi (User API gọi khi người dùng sửa email trong hồ sơ).
+    /// Email mới được gửi liên kết xác minh và chỉ thay email hiện tại sau khi xác minh; xóa email áp dụng ngay.
+    /// </summary>
+    Task<UpdateEmailResult> UpdateEmailAsync(
+        Guid userId,
+        UpdateEmailRequest request,
+        CancellationToken cancellationToken);
 
     Task<ChangePasswordError> ChangePasswordAsync(
         Guid userId,

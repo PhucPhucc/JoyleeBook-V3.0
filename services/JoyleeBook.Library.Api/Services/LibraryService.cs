@@ -15,11 +15,19 @@ public sealed class LibraryService : ILibraryService
 
     private readonly ILibraryRepository _repository;
     private readonly IChapterCatalogClient _chapterCatalogClient;
+    private readonly ISeriesCatalogClient _seriesCatalogClient;
+    private readonly ILogger<LibraryService> _logger;
 
-    public LibraryService(ILibraryRepository repository, IChapterCatalogClient chapterCatalogClient)
+    public LibraryService(
+        ILibraryRepository repository,
+        IChapterCatalogClient chapterCatalogClient,
+        ISeriesCatalogClient seriesCatalogClient,
+        ILogger<LibraryService> logger)
     {
         _repository = repository;
         _chapterCatalogClient = chapterCatalogClient;
+        _seriesCatalogClient = seriesCatalogClient;
+        _logger = logger;
     }
 
     public async Task<Result<ReadingProgressResponse>> GetProgressAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
@@ -125,6 +133,7 @@ public sealed class LibraryService : ILibraryService
             .ThenByDescending(series => series.LastCompletedAtUtc)
             .Take(TopSeriesCount)
             .ToList();
+        topSeries = await AttachSeriesDetailsAsync(topSeries, cancellationToken);
 
         var (currentStreak, longestStreak) = CalculateStreaks(completedPerDay.Keys, today);
 
@@ -141,6 +150,32 @@ public sealed class LibraryService : ILibraryService
             TopSeries: topSeries);
 
         return Result<ReadingStatisticsResponse>.Success(response);
+    }
+
+    // Thống kê vẫn trả về khi Series API lỗi; frontend hiển thị trạng thái "không khả dụng" cho Title null.
+    private async Task<List<SeriesReadingSummaryResponse>> AttachSeriesDetailsAsync(
+        List<SeriesReadingSummaryResponse> topSeries,
+        CancellationToken cancellationToken)
+    {
+        if (topSeries.Count == 0)
+        {
+            return topSeries;
+        }
+
+        var lookup = await _seriesCatalogClient.GetPublishedSeriesAsync(
+            topSeries.Select(series => series.SeriesId).ToList(),
+            cancellationToken);
+        if (lookup.IsFailure)
+        {
+            _logger.LogWarning("Không tải được thông tin Series cho thống kê đọc: {ErrorCode}", lookup.Error.Code);
+            return topSeries;
+        }
+
+        return topSeries
+            .Select(series => lookup.Value!.TryGetValue(series.SeriesId, out var summary)
+                ? series with { Title = summary.Title, CoverImageUrl = summary.CoverImageUrl }
+                : series)
+            .ToList();
     }
 
     /// <summary>

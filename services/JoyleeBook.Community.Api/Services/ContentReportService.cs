@@ -7,33 +7,34 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Services;
 
-public sealed class ContentReportService(IContentReportRepository repository) : IContentReportService
+public sealed class ContentReportService(
+    IContentReportRepository repository,
+    IReportTargetClient targets,
+    IReportNotificationQueue notifications) : IContentReportService
 {
-    // Snapshot do frontend gửi sau khi đọc đối tượng qua Gateway; Community không gọi Series/Chapters.
-    // Đây là dữ liệu client khai báo: kiểm duyệt viên đối chiếu nội dung thật qua link "Xem nội dung".
+    // Snapshot tiêu đề/tác giả lấy trực tiếp từ Series/Chapters lúc báo cáo, không tin dữ liệu client gửi.
     public async Task<Result<ContentReportResponse>> ReportAsync(ReportTargetType type, Guid targetId,
         ReportContentRequest request, Guid reporterId, CancellationToken cancellationToken = default)
     {
         var reason = request.Reason?.Trim() ?? string.Empty;
-        var title = request.Title?.Trim() ?? string.Empty;
-        if (!Enum.IsDefined(type) || targetId == Guid.Empty || reporterId == Guid.Empty
-            || request.StoryId == Guid.Empty || request.AuthorId == Guid.Empty
-            || (type == ReportTargetType.Series && request.StoryId != targetId))
+        if (!Enum.IsDefined(type) || targetId == Guid.Empty || reporterId == Guid.Empty)
             return Result<ContentReportResponse>.Failure(Error.Validation("Report.InvalidTarget", "Đối tượng báo cáo không hợp lệ."));
         if (reason.Length is < 1 or > 500)
             return Result<ContentReportResponse>.Failure(Error.Validation("Report.InvalidReason", "Lý do báo cáo phải có từ 1 đến 500 ký tự."));
-        if (title.Length is < 1 or > 250)
-            return Result<ContentReportResponse>.Failure(Error.Validation("Report.InvalidTitle", "Tiêu đề đối tượng phải có từ 1 đến 250 ký tự."));
-        if (request.AuthorId == reporterId)
+
+        var targetResult = await targets.GetAsync(type, targetId, cancellationToken);
+        if (targetResult.IsFailure) return Result<ContentReportResponse>.Failure(targetResult.Error);
+        var target = targetResult.Value!;
+        if (target.AuthorId == reporterId)
             return Result<ContentReportResponse>.Failure(Error.Validation("Report.OwnContent", "Bạn không thể báo cáo nội dung của chính mình."));
         if (await repository.ExistsAsync(type, targetId, reporterId, cancellationToken)) return Duplicate();
 
         var report = new ContentReport
         {
-            Id = Guid.NewGuid(), TargetType = type, TargetId = targetId, StoryId = request.StoryId,
+            Id = Guid.NewGuid(), TargetType = type, TargetId = targetId, StoryId = target.StoryId,
             ReporterUserId = reporterId, Reason = reason, Status = ContentReportStatus.Pending,
-            CreatedAt = DateTime.UtcNow, TargetTitleSnapshot = title,
-            TargetAuthorIdSnapshot = request.AuthorId
+            CreatedAt = DateTime.UtcNow, TargetTitleSnapshot = target.Title,
+            TargetAuthorIdSnapshot = target.AuthorId
         };
         return await repository.TryAddAsync(report, cancellationToken)
             ? Result<ContentReportResponse>.Success(Map(report)) : Duplicate();
@@ -80,9 +81,12 @@ public sealed class ContentReportService(IContentReportRepository repository) : 
         }
 
         var handled = await repository.GetByIdAsync(reportId, cancellationToken);
-        return handled is null
-            ? Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."))
-            : Result<ContentReportResponse>.Success(Map(handled));
+        if (handled is null)
+            return Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."));
+
+        // Trạng thái đã lưu; thông báo cho người báo cáo được gửi nền (best-effort) nên không làm chậm hay hỏng kết quả.
+        notifications.TryEnqueue(handled);
+        return Result<ContentReportResponse>.Success(Map(handled));
     }
 
     private static Result<ContentReportResponse> Duplicate() => Result<ContentReportResponse>.Failure(

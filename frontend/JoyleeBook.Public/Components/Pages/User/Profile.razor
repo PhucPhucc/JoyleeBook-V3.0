@@ -72,7 +72,11 @@
                 <dl class="profile-meta">
                     <div>
                         <dt><MudIcon Icon="@Icons.Material.Outlined.Email" Size="Size.Small" aria-hidden="true" />@T["Profile.Email"]</dt>
-                        <dd>@(string.IsNullOrWhiteSpace(_profile.Email) ? T["Profile.NotProvided"] : _profile.Email)</dd>
+                        <dd>@(_account is null ? T["Profile.AccountUnavailable"] : string.IsNullOrWhiteSpace(_account.Email) ? T["Profile.NotProvided"] : _account.Email)</dd>
+                        @if (_account?.PendingEmail is { } pendingEmail)
+                        {
+                            <dd class="profile-meta__pending">@T.Format("Profile.PendingEmail", pendingEmail)</dd>
+                        }
                     </div>
                     @if (_account is not null)
                     {
@@ -174,8 +178,8 @@
 
 @code {
     private ProfileResponse? _profile;
-    // Thông tin tài khoản thuộc Authentication; lỗi tải chỉ ẩn các dòng liên quan.
-    private AccountResponse? _account;
+    // User API lấy thông tin tài khoản từ Authentication; null khi Authentication lỗi, chỉ ẩn các dòng liên quan.
+    private ProfileAccountResponse? _account;
     private ReadingStatisticsResponse? _statistics;
     private bool _ready;
     private bool _loading;
@@ -236,19 +240,13 @@
         try
         {
             _utcOffsetMinutes = await GetUtcOffsetMinutesAsync();
-            // Hồ sơ (User API) và tài khoản (Authentication) là hai service; frontend gọi song song qua Gateway.
-            var profileTask = ProfileClient.GetAsync(request.Token);
-            var accountTask = ProfileClient.GetAccountAsync(request.Token);
-            await Task.WhenAll(profileTask, accountTask);
-            var profileResponse = profileTask.Result;
-            var accountResponse = accountTask.Result;
+            var profileResponse = await ProfileClient.GetAsync(request.Token);
             if (request.IsCancellationRequested || _disposed)
             {
                 return;
             }
 
-            if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized
-                || accountResponse.StatusCode == StatusCodes.Status401Unauthorized)
+            if (profileResponse.StatusCode == StatusCodes.Status401Unauthorized)
             {
                 await HandleExpiredSessionAsync();
                 return;
@@ -261,7 +259,7 @@
             }
 
             _profile = profileResponse.Data;
-            _account = accountResponse.IsSuccess ? accountResponse.Data : null;
+            _account = profileResponse.Data.Account;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
         finally

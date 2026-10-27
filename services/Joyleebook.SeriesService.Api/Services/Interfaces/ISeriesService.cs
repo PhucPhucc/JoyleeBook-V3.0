@@ -7,13 +7,23 @@ namespace JoyleeBook.SeriesService.Api.Services.Interfaces;
 public interface ISeriesService
 {
     Task<Result<IReadOnlyList<SeriesResponse>>> GetAllAsync(bool includeUnpublished, CancellationToken cancellationToken);
-    Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<SeriesResponse>>> GetByAuthorIdAsync(
+        Guid authorId,
+        SeriesViewer viewer,
+        CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> GetVisibleByIdAsync(
         Guid id,
         Guid? currentUserId,
         bool canManageAll,
         CancellationToken cancellationToken);
-    Task<Result<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<SeriesResponse>>> GetPublishedByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> GetMySeriesDetailAsync(
+        Guid id,
+        Guid authorId,
+        SeriesViewer viewer,
+        CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> UpdateAsync(
         Guid id,
@@ -28,3 +38,6 @@ public interface ISeriesService
         CancellationToken cancellationToken);
     Task<Result<SeriesStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken);
 }
+
+// Người gọi đã được Gateway xác minh; dùng để chuyển tiếp danh tính khi gọi Chapters API.
+public sealed record SeriesViewer(Guid UserId, string Role);

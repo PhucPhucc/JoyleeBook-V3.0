@@ -30,7 +30,21 @@
             @(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)
         </p>
 
-        <div class="author-metrics" aria-label="@T["Studio.MetricsAwaitingApi"]">
+        <div class="author-metrics" aria-label="@T["Studio.Metrics"]">
+            @if (Series.Metrics?.ChapterCount is int chapterCount)
+            {
+                <div class="is-live" title="@T.Format("Studio.PublishedChapters", Series.Metrics.PublishedChapterCount ?? 0)">
+                    <span>@T["Metric.Chapters"]</span>
+                    <strong>@chapterCount</strong>
+                </div>
+            }
+            else
+            {
+                <div title="@T["Studio.MetricUnavailable"]">
+                    <span>@T["Metric.Chapters"]</span>
+                    <strong>—</strong>
+                </div>
+            }
             @foreach (var label in LockedMetrics)
             {
                 <div title="@T["Studio.MetricUnavailable"]">
@@ -62,7 +76,7 @@
 </MudPaper>
 
 @code {
-    private IReadOnlyList<string> LockedMetrics => [T["Metric.Chapters"], T["Metric.Words"], T["Metric.Reads"], T["Studio.Revenue"]];
+    private IReadOnlyList<string> LockedMetrics => [T["Metric.Words"], T["Metric.Reads"], T["Studio.Revenue"]];
 
     [Parameter, EditorRequired]
     public SeriesResponse Series { get; set; } = default!;

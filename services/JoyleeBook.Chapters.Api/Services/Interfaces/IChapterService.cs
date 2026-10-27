@@ -23,6 +23,9 @@ public interface IChapterService
         int pageSize = 20,
         CancellationToken cancellationToken = default);
 
+    Task<Result<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
+        IReadOnlyCollection<Guid> seriesIds, Guid? currentUserId = null, CancellationToken cancellationToken = default);
+
     Task<Result<ChapterDetailResponse>> GetChapterDetailByIdAsync(Guid chapterId, Guid? currentUserId = null, CancellationToken cancellationToken = default);
 
     Task<Result<ChapterDetailResponse>> GetModerationChapterDetailAsync(Guid chapterId, CancellationToken cancellationToken = default);

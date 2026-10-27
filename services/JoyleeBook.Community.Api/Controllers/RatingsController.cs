@@ -20,6 +20,16 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
         return HandleResult(result);
     }
 
+    // Công khai: thống kê rút gọn nhiều truyện, ví dụ /api/ratings/series?ids=..&ids=..
+    [HttpGet("series")]
+    [ProducesResponseType(typeof(IReadOnlyList<SeriesRatingBriefResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> GetSeriesRatingBriefs([FromQuery] Guid[] ids, CancellationToken cancellationToken)
+    {
+        var result = await ratingService.GetSeriesRatingBriefsAsync(ids, cancellationToken);
+        return HandleResult(result);
+    }
+
     // Cần đăng nhập: đánh giá của chính mình
     [HttpGet("series/{seriesId:guid}/my-rating")]
     [Authorize]

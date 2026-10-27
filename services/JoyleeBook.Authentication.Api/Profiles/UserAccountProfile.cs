@@ -16,7 +16,9 @@ public class UserAccountProfile : Profile
         // Entity -> Response DTO
         CreateMap<UserAccount, UserResponse>();
         CreateMap<UserAccount, UserSummaryResponse>();
-        CreateMap<UserAccount, AccountResponse>();
+        // PendingEmail lấy từ bảng token xác minh, ProfileService gán sau khi map.
+        CreateMap<UserAccount, AccountResponse>()
+            .ForMember(dest => dest.PendingEmail, opt => opt.Ignore());
         // Dùng qua ProjectTo để OData vẫn dịch $filter/$orderby thành SQL.
         CreateMap<UserAccount, UserQueryItem>();
         CreateMap<UserAccountStats, UserStatsResponse>();

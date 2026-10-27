@@ -13,8 +13,15 @@ public sealed class UpdateProfileRequest : IValidatableObject
     [StringLength(500)]
     public string? AvatarUrl { get; init; }
 
+    /// <summary>
+    /// Email thuộc Authentication API: null = giữ nguyên, chuỗi rỗng = xóa, giá trị khác = đổi email.
+    /// </summary>
     [StringLength(256)]
     public string? Email { get; init; }
+
+    /// <summary>Bắt buộc khi đổi hoặc xóa email; chỉ chuyển tiếp cho Authentication, không lưu và không ghi log.</summary>
+    [StringLength(128)]
+    public string? CurrentPassword { get; init; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

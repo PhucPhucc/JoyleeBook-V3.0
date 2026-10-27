@@ -57,6 +57,18 @@ builder.Services.AddScoped<IGenreRepository, GenreRepository>();
 builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<SeriesDataSeeder>();
 
+// Gọi trực tiếp Chapters/Community qua HTTP để lấy số liệu cho Author Studio
+builder.Services.AddHttpClient<IChapterStatsClient, ChapterStatsClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Chapters:BaseUrl"] ?? "http://localhost:5103/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddHttpClient<ISeriesRatingClient, SeriesRatingClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Community:BaseUrl"] ?? "http://localhost:5105/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+
 // HealthChecks
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 

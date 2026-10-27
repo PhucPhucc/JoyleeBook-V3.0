@@ -32,7 +32,10 @@ public sealed record DailyReadingActivityResponse(
 public sealed record SeriesReadingSummaryResponse(
     Guid SeriesId,
     int ChaptersCompleted,
-    DateTime LastCompletedAtUtc
+    DateTime LastCompletedAtUtc,
+    // Lấy từ Series API; null khi Series không còn công khai hoặc Series API không phản hồi.
+    string? Title = null,
+    string? CoverImageUrl = null
 );
 
 public sealed record CompletedChapterResponse(

@@ -34,10 +34,22 @@ builder.Services.AddOptions<GatewayTrustOptions>()
     .ValidateOnStart();
 builder.Services.AddAuthentication(GatewayHeaderAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, GatewayHeaderAuthenticationHandler>(
-        GatewayHeaderAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization(options => options.AddPolicy(
-    NotificationAuthorization.SendPolicy,
-    policy => policy.RequireAuthenticatedUser().RequireRole(NotificationAuthorization.AdminRole)));
+        GatewayHeaderAuthenticationHandler.SchemeName, null)
+    .AddScheme<AuthenticationSchemeOptions, ServiceKeyAuthenticationHandler>(
+        ServiceKeyAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(
+        NotificationAuthorization.SendPolicy,
+        policy => policy.RequireAuthenticatedUser().RequireRole(NotificationAuthorization.AdminRole));
+    // Service nội bộ (vd Community sau khi xử lý báo cáo) tạo thông báo mà không cần danh tính người dùng.
+    options.AddPolicy(
+        NotificationAuthorization.InternalCreatePolicy,
+        policy => policy
+            .AddAuthenticationSchemes(ServiceKeyAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser()
+            .RequireRole(NotificationAuthorization.ServiceRole));
+});
 builder.Services.AddDbContext<NotificationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
