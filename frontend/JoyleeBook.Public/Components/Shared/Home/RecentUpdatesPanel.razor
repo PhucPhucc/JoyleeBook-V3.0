@@ -1,0 +1,87 @@
+@implements IDisposable
+@inject IChapterClient ChapterClient
+@using JoyleeBook.Web.Shared.Models.Chapter
+@using System.Text.RegularExpressions
+
+<section class="jl-panel" aria-labelledby="home-updates">
+    <HomeSectionHeader Title="@T["Home.Updates.Heading"]" HeadingId="home-updates" Icon="@Icons.Material.Outlined.Update" Panel="true" />
+    <ul class="updates-list">
+        @foreach (var item in Items)
+        {
+            var latest = _latest.GetValueOrDefault(item.Series.Id);
+            var updatedAt = latest?.PublishedAt ?? item.Series.UpdatedAt;
+            <li @key="item.Series.Id">
+                <a class="updates-row" href="@(latest is null ? $"/series/{item.Series.Id}" : $"/series/{item.Series.Id}/chapters/{latest.Id}")">
+                    <span class="updates-row__main">
+                        <span class="updates-row__heading">
+                            <span class="updates-row__title">@item.Series.Title</span>
+                            @if (item.Series.Genres.FirstOrDefault() is { } genre)
+                            {
+                                <span class="jl-tag jl-tag--brand">@genre.Name</span>
+                            }
+                        </span>
+                        <span class="updates-row__chapter">
+                            @(latest is null
+                                ? (string.IsNullOrWhiteSpace(item.Series.Description) ? item.Series.StatusLabel : item.Series.Description)
+                                : ChapterLine(latest))
+                        </span>
+                    </span>
+                    <span class="updates-row__aside">
+                        <span class="updates-row__count">@(item.ChapterCount is { } count ? T.Format("Series.ChapterCount", count) : item.Series.StatusLabel)</span>
+                        <span class="updates-row__time @(RelativeTime.IsNew(updatedAt) ? "is-new" : null)">
+                            @if (RelativeTime.IsNew(updatedAt))
+                            {
+                                <span class="jl-new-dot" role="img" aria-label="@T["Chapter.New"]"></span>
+                            }
+                            @RelativeTime.Ago(T, updatedAt)
+                        </span>
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
+    <a class="jl-panel__more" href="/series?sort=updated">@T["Home.Updates.More"] →</a>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SeriesOverview> Items { get; set; } = [];
+
+    private readonly Dictionary<Guid, ChapterSummaryResponse?> _latest = new();
+    private CancellationTokenSource? _load;
+    private bool _disposed;
+
+    // Chương mới nhất của từng truyện (tối đa vài truyện); truyện lỗi hoặc chưa có chương thì hiện mô tả.
+    protected override async Task OnParametersSetAsync()
+    {
+        var missing = Items.Select(item => item.Series.Id).Where(id => !_latest.ContainsKey(id)).ToList();
+        if (missing.Count == 0) return;
+
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        try
+        {
+            var responses = await Task.WhenAll(missing.Select(id =>
+                ChapterClient.GetPublishedPageBySeriesAsync(id, sortDescending: true, pageSize: 1, cancellationToken: request.Token)));
+            if (request.IsCancellationRequested || _disposed) return;
+            for (var i = 0; i < missing.Count; i++)
+            {
+                _latest[missing[i]] = responses[i].IsSuccess ? responses[i].Data?.Items.FirstOrDefault() : null;
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+    }
+
+    // Tác giả thường tự đặt "Chương 25: ..." trong tiêu đề; chỉ thêm tiền tố khi tiêu đề chưa có.
+    private string ChapterLine(ChapterSummaryResponse chapter) =>
+        Regex.IsMatch(chapter.Title, @"^\s*(chương|chapter)\s*\d+", RegexOptions.IgnoreCase)
+            ? chapter.Title
+            : T.Format("Home.Updates.ChapterTitle", chapter.SortOrder, chapter.Title);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

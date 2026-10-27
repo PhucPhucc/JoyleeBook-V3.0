@@ -1,0 +1,126 @@
+@using JoyleeBook.Web.Shared.Clients.Interfaces
+@using JoyleeBook.Web.Shared.Models.Chapter
+@implements IDisposable
+@inject IChapterClient ChapterClient
+
+<MudDialog>
+    <DialogContent>
+        <div class="d-flex align-center gap-3 mb-4">
+            <MudIcon Icon="@Icons.Material.Outlined.Cancel" Color="Color.Error" Size="Size.Large" aria-hidden="true" />
+            <div>
+                <MudText Typo="Typo.h6">@T["Admin.Moderation.RejectTitle"]</MudText>
+                <MudText Typo="Typo.body2" Class="text-secondary">@ChapterTitle</MudText>
+            </div>
+        </div>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@_error</MudAlert>
+        }
+
+        @if (SuggestedReasons is { Count: > 0 })
+        {
+            <div class="mb-3">
+                <MudText Typo="Typo.caption" Class="text-secondary d-block mb-1">Gợi ý lý do nhanh:</MudText>
+                <div class="d-flex flex-wrap gap-1">
+                    @foreach (var suggestion in SuggestedReasons)
+                    {
+                        <MudChip T="string"
+                                 Size="Size.Small"
+                                 Variant="Variant.Outlined"
+                                 Color="Color.Default"
+                                 OnClick="@(() => SetSuggestedReason(suggestion))">
+                            @suggestion
+                        </MudChip>
+                    }
+                </div>
+            </div>
+        }
+
+        <MudTextField T="string"
+                      @bind-Value="_reason"
+                      Label="@T["Admin.Moderation.RejectReasonLabel"]"
+                      Placeholder="@T["Admin.Moderation.RejectReasonPlaceholder"]"
+                      Lines="4"
+                      Variant="Variant.Outlined"
+                      Immediate="true"
+                      MaxLength="1000"
+                      Counter="1000"
+                      Disabled="_saving"
+                      Required="true" />
+    </DialogContent>
+    <DialogActions>
+        <JoyleeButton Variant="Variant.Text" Color="Color.Default" Disabled="_saving" OnClick="Cancel">
+            @T["Common.Cancel"]
+        </JoyleeButton>
+        <JoyleeButton Color="Color.Error" Loading="_saving" OnClick="SubmitAsync">
+            @T["Admin.Moderation.RejectAction"]
+        </JoyleeButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid ChapterId { get; set; }
+    [Parameter] public string ChapterTitle { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<string>? SuggestedReasons { get; set; }
+
+    private readonly CancellationTokenSource _cts = new();
+    private string? _reason;
+    private string? _error;
+    private bool _saving;
+
+    private void SetSuggestedReason(string suggestion)
+    {
+        _reason = suggestion;
+        _error = null;
+        StateHasChanged();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_saving) return;
+
+        var reason = _reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            _error = T["Admin.Moderation.RejectReasonRequired"];
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterClient.RejectChapterAsync(ChapterId, new RejectChapterRequest(reason), _cts.Token);
+            if (response.IsSuccess)
+            {
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? T["Admin.Moderation.LoadError"];
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _saving = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

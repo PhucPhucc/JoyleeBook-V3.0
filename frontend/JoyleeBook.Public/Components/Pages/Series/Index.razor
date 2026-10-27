@@ -1,78 +1,155 @@
 @page "/series"
-@page "/"
 @implements IDisposable
-@inject ISeriesClient SeriesClient
+@inject SeriesCatalog SeriesCatalog
+@using JoyleeBook.Public.Services
 
 <PageTitle>@T["Series.Index.Title"]</PageTitle>
 
-<p class="jl-eyebrow page-eyebrow">@T["Series.Index.Eyebrow"]</p>
-<JoyleePageHeader Title="@T["Series.Index.Heading"]" Subtitle="@T["Series.Index.Subtitle"]" />
-
-<div class="series-toolbar">
-    <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
-    <div class="status-filter">
-        <MudSelect T="int" Value="_status" ValueChanged="StatusChanged" Label="@T["Field.Status"]"
-                   Variant="Variant.Outlined" Class="mt-0">
-            <MudSelectItem Value="-1">@T["Series.AllStatuses"]</MudSelectItem>
-            <MudSelectItem Value="0">@T["Series.Status.Completed"]</MudSelectItem>
-            <MudSelectItem Value="1">@T["Series.Status.Ongoing"]</MudSelectItem>
-        </MudSelect>
+<div class="series-page">
+    <div>
+        <p class="jl-eyebrow page-eyebrow">@T["Series.Index.Eyebrow"]</p>
+        <JoyleePageHeader Title="@T["Series.Index.Heading"]" Subtitle="@T["Series.Index.Subtitle"]" />
     </div>
-</div>
 
-@if (_loading)
-{
-    <SeriesSkeleton />
-}
-else if (_error is not null)
-{
-    <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
-}
-else if (_series.Count == 0)
-{
-    <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
-}
-else
-{
-    var filtered = SeriesListing.Filter(_series, _query, StatusFilter);
-    var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
-    <p class="result-count" role="status">@T.Format("Series.Count", filtered.Count)</p>
-    @if (filtered.Count == 0)
+    <section class="jl-panel series-filters" aria-label="@T["Series.Filter.Label"]">
+        <div class="series-filters__top">
+            <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
+            <div class="series-filters__sort">
+                <MudSelect T="string" Value="_sort" ValueChanged="SortChanged" Label="@T["Series.Sort.Label"]" Variant="Variant.Outlined" Class="mt-0">
+                    @foreach (var (value, key) in SortOptions)
+                    {
+                        <MudSelectItem Value="@value">@T[key]</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+        @if (_genreOptions.Count > 0)
+        {
+            <div>
+                <p class="jl-filter-label" aria-hidden="true">@T["Series.Filter.Genres"]</p>
+                <FilterChipBar Label="@T["Series.Filter.Genres"]" AllText="@T["Series.Filter.All"]" Options="_genreOptions"
+                               Selected="@_genreId" SelectedChanged="GenreChanged" />
+            </div>
+        }
+        <div>
+            <p class="jl-filter-label" aria-hidden="true">@T["Series.Filter.Status"]</p>
+            <FilterChipBar Label="@T["Series.Filter.Status"]" AllText="@T["Series.Filter.All"]" Options="StatusOptions"
+                           Selected="@_status" SelectedChanged="StatusChanged" />
+        </div>
+    </section>
+
+    @if (_loading)
     {
-        <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.NotFoundDescription"]">
-            <JoyleeButton Variant="Variant.Outlined" OnClick="ResetFilters">@T["Common.ClearFilters"]</JoyleeButton>
-        </JoyleeFeedback>
+        <SeriesSkeleton Count="8" />
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
     }
     else
     {
-        <div class="jl-series-grid">
-            @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
+        var filtered = Filtered;
+        var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
+        <div>
+            <p class="result-count" role="status">@T.Format("Series.Count", filtered.Count)</p>
+            @if (filtered.Count == 0)
             {
-                <SeriesCard @key="item.Id" Series="item" />
+                <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.NotFoundDescription"]">
+                    <JoyleeButton Variant="Variant.Outlined" OnClick="ResetFilters">@T["Common.ClearFilters"]</JoyleeButton>
+                </JoyleeFeedback>
+            }
+            else
+            {
+                <div class="jl-series-grid">
+                    @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
+                    {
+                        <SeriesCard @key="item.Series.Id" Item="item" HeadingLevel="2" />
+                    }
+                </div>
+                <nav class="jl-pagination" aria-label="@T["Series.Pagination"]">
+                    <span>@T.Format("Series.PageSummary", _page, pageCount, filtered.Count)</span>
+                    <div class="page-actions">
+                        <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page <= 1)" OnClick="() => _page--" aria-label="@T["Pagination.Previous"]">@T["Pagination.Previous"]</JoyleeButton>
+                        <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page >= pageCount)" OnClick="() => _page++" aria-label="@T["Pagination.Next"]">@T["Pagination.Next"]</JoyleeButton>
+                    </div>
+                </nav>
             }
         </div>
-        <nav class="jl-pagination" aria-label="@T["Series.Pagination"]">
-            <span>@T.Format("Series.PageSummary", _page, pageCount, filtered.Count)</span>
-            <div class="page-actions">
-                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page <= 1)" OnClick="() => _page--" aria-label="@T["Pagination.Previous"]">@T["Pagination.Previous"]</JoyleeButton>
-                <JoyleeButton Variant="Variant.Outlined" Disabled="@(_page >= pageCount)" OnClick="() => _page++" aria-label="@T["Pagination.Next"]">@T["Pagination.Next"]</JoyleeButton>
-            </div>
-        </nav>
     }
-}
+</div>
 
 @code {
-    private List<SeriesResponse> _series = new();
+    private const string SortUpdated = "updated";
+    private const string SortNewest = "newest";
+    private const string SortRating = "rating";
+    private const string SortTitle = "title";
+
+    private static readonly (string Value, string Key)[] SortOptions =
+    [
+        (SortUpdated, "Series.Sort.Updated"),
+        (SortNewest, "Series.Sort.Newest"),
+        (SortRating, "Series.Sort.Rating"),
+        (SortTitle, "Series.Sort.Title")
+    ];
+
+    private List<SeriesOverview> _items = new();
+    private IReadOnlyList<FilterChipBar.FilterChipOption> _genreOptions = [];
     private bool _loading = true;
     private bool _disposed;
     private string? _error;
     private string? _query;
-    private int _status = -1;
+    private string? _status;
+    private string? _genreId;
+    private string _sort = SortUpdated;
     private int _page = 1;
     private CancellationTokenSource? _load;
-    private int? StatusFilter => _status < 0 ? null : _status;
+    private (string? Q, Guid? Genre, string? Sort)? _applied;
+
+    // Liên kết sâu từ trang chủ: /series?q=...&genre=...&sort=rating
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "genre")] public Guid? Genre { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+
+    private IReadOnlyList<FilterChipBar.FilterChipOption> StatusOptions =>
+    [
+        new("1", T["Series.Status.Ongoing"]),
+        new("0", T["Series.Status.Completed"])
+    ];
+
+    private List<SeriesOverview> Filtered
+    {
+        get
+        {
+            var byId = _items.ToDictionary(item => item.Series.Id);
+            var matches = SeriesListing.Filter(_items.Select(item => item.Series), _query,
+                    int.TryParse(_status, out var status) ? status : null,
+                    Guid.TryParse(_genreId, out var genre) ? genre : null)
+                .Select(series => byId[series.Id]);
+            return _sort switch
+            {
+                SortNewest => matches.OrderByDescending(item => item.Series.CreatedAt).ToList(),
+                SortRating => SeriesOverview.RankByRating(matches).Select(ranked => ranked.Item).ToList(),
+                SortTitle => matches.OrderBy(item => item.Series.Title, StringComparer.CurrentCulture).ToList(),
+                _ => matches.OrderByDescending(item => item.Series.UpdatedAt).ToList()
+            };
+        }
+    }
 
     protected override Task OnInitializedAsync() => LoadData();
+
+    protected override void OnParametersSet()
+    {
+        if (_applied == (Q, Genre, Sort)) return;
+        _applied = (Q, Genre, Sort);
+        _query = Q;
+        _genreId = Genre?.ToString();
+        _sort = SortOptions.Any(option => option.Value == Sort) ? Sort! : SortUpdated;
+        _page = 1;
+    }
 
     private async Task LoadData()
     {
@@ -83,11 +160,14 @@ else
         _error = null;
         try
         {
-            var response = await SeriesClient.GetAllAsync(request.Token);
+            var response = await SeriesCatalog.GetPublishedAsync(request.Token);
             if (request.IsCancellationRequested || _disposed) return;
             if (response.IsSuccess)
             {
-                _series = response.Data ?? new();
+                _items = response.Data ?? new();
+                _genreOptions = SeriesOverview.Genres(_items)
+                    .Select(genre => new FilterChipBar.FilterChipOption(genre.Id.ToString(), genre.Name))
+                    .ToList();
                 _page = 1;
             }
             else _error = response.ErrorMessage ?? T["Common.TryAgainLater"];
@@ -97,8 +177,10 @@ else
     }
 
     private void SearchChanged(string value) { _query = value; _page = 1; }
-    private void StatusChanged(int value) { _status = value; _page = 1; }
-    private void ResetFilters() { _query = string.Empty; _status = -1; _page = 1; }
+    private void SortChanged(string value) { _sort = value; _page = 1; }
+    private void StatusChanged(string? value) { _status = value; _page = 1; }
+    private void GenreChanged(string? value) { _genreId = value; _page = 1; }
+    private void ResetFilters() { _query = string.Empty; _status = null; _genreId = null; _page = 1; }
 
     public void Dispose() { _disposed = true; _load?.Cancel(); _load?.Dispose(); }
 }

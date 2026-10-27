@@ -37,3 +37,8 @@ public sealed record ReorderChaptersRequest(
     Guid SeriesId,
     List<ReorderChapterItem> Chapters
 );
+
+public sealed record RejectChapterRequest(
+    [Required, StringLength(1000, MinimumLength = 1)]
+    string Reason
+);

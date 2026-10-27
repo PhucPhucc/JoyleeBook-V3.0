@@ -16,6 +16,9 @@ builder.Services.AddJoyleeAuthentication(
     loginPath: "/login",
     accessDeniedPath: "/access-denied");
 
+// Danh sách Series công khai kèm đánh giá và số chương, dùng chung cho trang chủ và /series
+builder.Services.AddScoped<JoyleeBook.Public.Services.SeriesCatalog>();
+
 var app = builder.Build();
 
 app.UseForwardedHeaders();

@@ -1,0 +1,77 @@
+@using JoyleeBook.Web.Shared.Models.Library
+
+<section class="jl-panel" aria-labelledby="home-history" aria-busy="@(Loading ? "true" : "false")">
+    <HomeSectionHeader Title="@T["Home.History.Heading"]" HeadingId="home-history" Icon="@Icons.Material.Outlined.History" Panel="true"
+                       ActionHref="@(SignedIn ? "/history" : null)" ActionText="@T["Home.History.ViewAll"]" />
+
+    @if (!Ready || Loading)
+    {
+        <ul class="history-list" aria-hidden="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <li class="history-row history-row--skeleton"><span></span></li>
+            }
+        </ul>
+    }
+    else if (!SignedIn)
+    {
+        <div class="history-empty">
+            <p>@T["Home.History.SignedOut"]</p>
+            <JoyleeButton Href="/login?returnUrl=%2F" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Login">@T["Auth.SignIn"]</JoyleeButton>
+        </div>
+    }
+    else if (Items.Count == 0)
+    {
+        <div class="history-empty">
+            <p>@T["Home.History.Empty"]</p>
+        </div>
+    }
+    else
+    {
+        <ul class="history-list">
+            @for (var i = 0; i < Items.Count; i++)
+            {
+                var (progress, item) = Items[i];
+                var percent = ContinueReadingBar.ProgressPercent(progress);
+                <li class="history-row" @key="item.Series.Id">
+                    <a class="history-row__cover" href="@($"/series/{item.Series.Id}")" tabindex="-1" aria-hidden="true">
+                        <JoyleeCover Source="@item.Series.CoverImageUrl" Title="@item.Series.Title" />
+                    </a>
+                    <div class="history-row__main">
+                        <h3 class="history-row__title"><a href="@($"/series/{item.Series.Id}")">@item.Series.Title</a></h3>
+                        <p class="history-row__meta">
+                            <span class="history-row__chapter">@ContinueReadingBar.ChapterLabel(T, progress, item)</span>
+                            <span aria-hidden="true">•</span>
+                            <span class="history-row__percent">@percent%</span>
+                        </p>
+                        <MudProgressLinear Value="@percent" Color="Color.Primary" Rounded="true" Class="history-row__progress"
+                                           aria-label="@T.Format("Home.Continue.ProgressAria", percent)" />
+                    </div>
+                    <div class="history-row__aside">
+                        <span>@RelativeTime.Ago(T, progress.LastReadAtUtc)</span>
+                        <a class="history-row__continue @(i == 0 ? "is-primary" : null)" href="@($"/series/{item.Series.Id}/chapters/{progress.ChapterId}")"
+                           aria-label="@T.Format("Home.History.ContinueAria", item.Series.Title)">
+                            @T["Home.Continue.Action"]
+                            <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" aria-hidden="true" />
+                        </a>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (SignedIn)
+    {
+        <p class="history-footer">
+            <span><MudIcon Icon="@Icons.Material.Outlined.Sync" Size="Size.Small" aria-hidden="true" />@T["Home.History.Sync"]</span>
+            <a href="/history">@T["Home.History.Manage"]</a>
+        </p>
+    }
+</section>
+
+@code {
+    [Parameter] public bool Ready { get; set; }
+    [Parameter] public bool SignedIn { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public IReadOnlyList<(ReadingProgressResponse Progress, SeriesOverview Item)> Items { get; set; } = [];
+}

@@ -23,6 +23,7 @@ public static class WebSharedExtensions
         services.AddMudServices();
         services.AddScoped<ThemeState>();
         services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
+        services.AddSingleton<JoyleeBook.Web.Shared.Services.IContentInspectionService, JoyleeBook.Web.Shared.Services.ContentInspectionService>();
         services.Configure<RequestLocalizationOptions>(options =>
         {
             options.DefaultRequestCulture = new RequestCulture("vi");

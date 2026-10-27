@@ -142,6 +142,10 @@
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã xuất bản</MudChip>
                             }
+                            else if (chapter.Status == ChapterStatus.Locked)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Lock">Đã khóa</MudChip>
+                            }
                         </td>
                         <td>
                             <MudText Typo="Typo.caption" Color="Color.Secondary">
@@ -150,19 +154,37 @@
                         </td>
                         <td style="text-align: right;">
                             <div class="d-flex justify-end gap-1">
-                                @if (chapter.Status == ChapterStatus.Draft)
+                                @if (chapter.Status == ChapterStatus.Locked)
                                 {
-                                    <MudTooltip Text="Xuất bản (Gửi duyệt)">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small"
-                                                       OnClick="@(() => PublishChapter(chapter))" />
+                                    <MudTooltip Text="Mở khóa chương">
+                                        <MudIconButton Icon="@Icons.Material.Filled.LockOpen" Color="Color.Warning" Size="Size.Small"
+                                                       OnClick="@(() => ToggleLockChapter(chapter))" />
                                     </MudTooltip>
                                 }
                                 else
                                 {
-                                    <MudTooltip Text="Hủy xuất bản (Đưa về nháp)">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Unpublished" Color="Color.Warning" Size="Size.Small"
-                                                       OnClick="@(() => UnpublishChapter(chapter))" />
+                                    <MudTooltip Text="Khóa chương">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Lock" Color="Color.Default" Size="Size.Small"
+                                                       OnClick="@(() => ToggleLockChapter(chapter))" />
                                     </MudTooltip>
+                                }
+
+                                @if (chapter.Status != ChapterStatus.Locked)
+                                {
+                                    @if (chapter.Status == ChapterStatus.Draft || chapter.Status == ChapterStatus.Rejected)
+                                    {
+                                        <MudTooltip Text="Xuất bản (Gửi duyệt)">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small"
+                                                           OnClick="@(() => PublishChapter(chapter))" />
+                                        </MudTooltip>
+                                    }
+                                    else if (chapter.Status == ChapterStatus.Published || chapter.Status == ChapterStatus.Pending)
+                                    {
+                                        <MudTooltip Text="Hủy xuất bản (Đưa về nháp)">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Unpublished" Color="Color.Warning" Size="Size.Small"
+                                                           OnClick="@(() => UnpublishChapter(chapter))" />
+                                        </MudTooltip>
+                                    }
                                 }
 
                                 <MudTooltip Text="Xem chi tiết">
@@ -170,14 +192,28 @@
                                                    Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}")" />
                                 </MudTooltip>
 
-                                <MudTooltip Text="Chỉnh sửa">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
-                                                   Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}/update")" />
-                                </MudTooltip>
-                                <MudTooltip Text="Xóa">
-                                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
-                                                   OnClick="@(() => DeleteChapter(chapter))" />
-                                </MudTooltip>
+                                @if (chapter.Status == ChapterStatus.Locked)
+                                {
+                                    <MudTooltip Text="@T["Studio.Chapter.LockedCannotEdit"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                                       Disabled="true" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="@T["Studio.Chapter.LockedCannotDelete"]">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Default" Size="Size.Small"
+                                                       Disabled="true" />
+                                    </MudTooltip>
+                                }
+                                else
+                                {
+                                    <MudTooltip Text="Chỉnh sửa">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                                       Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}/update")" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="Xóa">
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                                       OnClick="@(() => DeleteChapter(chapter))" />
+                                    </MudTooltip>
+                                }
                             </div>
                         </td>
                     </tr>
@@ -443,6 +479,45 @@
         else
         {
             Snackbar.Add(response.ErrorMessage ?? "Đã xảy ra lỗi khi hủy xuất bản.", Severity.Error);
+        }
+    }
+
+    private async Task ToggleLockChapter(ChapterSummaryResponse chapter)
+    {
+        var isCurrentlyLocked = chapter.Status == ChapterStatus.Locked;
+        var message = isCurrentlyLocked
+            ? T.Format("Studio.Chapter.UnlockConfirm", chapter.Title)
+            : T.Format("Studio.Chapter.LockConfirm", chapter.Title);
+        var title = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+        var buttonText = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: buttonText,
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            var response = isCurrentlyLocked
+                ? await ChapterClient.UnlockAsync(chapter.Id)
+                : await ChapterClient.LockAsync(chapter.Id);
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(
+                    isCurrentlyLocked ? T["Studio.Chapter.UnlockSuccess"] : T["Studio.Chapter.LockSuccess"],
+                    Severity.Success);
+                await LoadChaptersAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+            }
         }
     }
 

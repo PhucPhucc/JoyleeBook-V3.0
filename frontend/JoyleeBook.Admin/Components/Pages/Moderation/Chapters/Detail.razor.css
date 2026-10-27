@@ -1,0 +1,84 @@
+.chapter-review-container {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.review-header-card,
+.assistant-card,
+.chapter-content-card {
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+}
+
+.assistant-card {
+    border: 1px solid var(--mud-palette-lines-default);
+    background: linear-gradient(180deg, var(--mud-palette-surface) 0%, rgba(var(--mud-palette-primary-rgb), 0.03) 100%);
+}
+
+.chapter-content-body {
+    min-height: 300px;
+}
+
+.content-text {
+    font-size: 1.125rem;
+    line-height: 1.9;
+    color: var(--mud-palette-text-primary);
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* ::deep styles for highlighting marks inside MarkupString */
+::deep .jl-issue-mark {
+    display: inline-block;
+    padding: 1px 6px;
+    margin: 0 2px;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease-in-out;
+    border: 1px solid transparent;
+}
+
+::deep .jl-issue--profanity {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+}
+
+::deep .jl-issue--adult {
+    background-color: #fce7f3;
+    color: #9d174d;
+    border-color: #f472b6;
+}
+
+::deep .jl-issue--violence {
+    background-color: #fef3c7;
+    color: #92400e;
+    border-color: #fcd34d;
+}
+
+::deep .jl-issue--scamorads {
+    background-color: #ffedd5;
+    color: #9a3412;
+    border-color: #fdba74;
+}
+
+::deep .jl-issue-mark:hover,
+::deep .jl-issue-mark:focus {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 2px var(--mud-palette-primary);
+}
+
+::deep .jl-issue-highlight-flash {
+    animation: issueFlash 1.5s ease-in-out;
+}
+
+@keyframes issueFlash {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.25);
+        box-shadow: 0 0 12px 3px var(--mud-palette-error);
+    }
+}

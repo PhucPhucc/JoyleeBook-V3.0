@@ -77,7 +77,7 @@ Trong Compose, nối các dependency sau vào cấu hình hiện có:
 - API → coordinator sqlserver với service_completed_successfully.
 - Gateway → API, đồng thời cấu hình destination Docker và route/policy.
 
-Không để migration job chờ sqlserver coordinator vì sẽ tạo vòng phụ thuộc. Seed Development chạy sau bundle thành công, giữ dữ liệu đã sửa và chỉ truy cập database sở hữu. `sql-init` chạy lại init.sql ở mọi lần `up`, nên database/login mới đến được volume đang có trước khi migration chạy.
+Không để migration job chờ sqlserver coordinator vì sẽ tạo vòng phụ thuộc. Seed Development chạy lúc API startup (`if (app.Environment.IsDevelopment())`), giữ dữ liệu đã sửa và chỉ truy cập database sở hữu. `sql-init` chạy lại init.sql ở mọi lần `up`, nên database/login mới đến được volume đang có trước khi migration chạy.
 
 Health live độc lập SQL; ready/service health trả 503 khi mất database. Swagger chỉ Development, API không publish port ra host trong full Docker. Khai báo local profile/cổng không trùng và file cấu hình mẫu không có secrets.
 

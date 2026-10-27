@@ -6,9 +6,24 @@
 @* Tài khoản quản trị được cấp bằng username/mật khẩu nên không có đăng nhập Google hay đăng ký;
    quên mật khẩu thì đặt lại ở app Public. *@
 <LoginPanel ReturnUrl="@ReturnUrl" DefaultReturnUrl="/"
-            ForgotPasswordHref="@Apps.Value.Public("/forgot-password")" />
+            ForgotPasswordHref="@Apps.Value.Public("/forgot-password")"
+            InitialUsername="@Username"
+            Notice="@(From == "public" ? T["Auth.Login.UseAdminApp"] : null)"
+            OtherAppLoginUrl="PublicLoginUrl" />
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "username")]
+    public string? Username { get; set; }
+
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    // Reader/Author không dùng được trang quản trị: chuyển sang đăng nhập ở Public, về trang chủ.
+    private string? PublicLoginUrl(LoginCompletion completion) =>
+        completion.Role is UserRoles.Reader or UserRoles.Author
+            ? Apps.Value.Public($"/login?from=admin&username={Uri.EscapeDataString(completion.Username)}")
+            : null;
 }

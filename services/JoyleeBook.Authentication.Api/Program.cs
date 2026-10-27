@@ -129,12 +129,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
     await adminSeeder.SeedAsync();
-    var dbContext = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-    await DemoDataSeeder.SeedAsync(dbContext, app.Configuration);
-}
-if (args.Contains("--seed-demo"))
-{
-    return;
+    if (app.Environment.IsDevelopment())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        await DemoDataSeeder.SeedAsync(dbContext);
+    }
 }
 if (app.Environment.IsDevelopment())
 {

@@ -1,0 +1,29 @@
+@* Filter Chip (Design-System §5.4): chọn một giá trị, null là "Tất cả"; hàng cuộn ngang trên màn hình hẹp. *@
+<div class="jl-filter-chips" role="group" aria-label="@Label">
+    <button type="button" class="jl-filter-chip @(Selected is null ? "is-selected" : null)"
+            aria-pressed="@(Selected is null ? "true" : "false")" @onclick="() => Select(null)">
+        @if (Selected is null) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" /> }
+        @AllText
+    </button>
+    @foreach (var option in Options)
+    {
+        var selected = option.Value == Selected;
+        <button type="button" class="jl-filter-chip @(selected ? "is-selected" : null)" @key="option.Value"
+                aria-pressed="@(selected ? "true" : "false")" @onclick="() => Select(option.Value)">
+            @if (selected) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" /> }
+            @option.Label
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string AllText { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<FilterChipOption> Options { get; set; } = [];
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string?> SelectedChanged { get; set; }
+
+    private Task Select(string? value) => value == Selected ? Task.CompletedTask : SelectedChanged.InvokeAsync(value);
+
+    public sealed record FilterChipOption(string Value, string Label);
+}

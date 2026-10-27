@@ -13,4 +13,7 @@ public class Chapter
     public DateTime? DeletedAt { get; set; }
     public DateTime? PublishedAt { get; set; }
     public ChapterStatus Status { get; set; } = ChapterStatus.Pending;
+    public string? RejectionReason { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTime? ReviewedAt { get; set; }
 }

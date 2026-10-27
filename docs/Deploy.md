@@ -25,8 +25,6 @@ JWT_SIGNING_KEY=$(gen)$(gen)
 GATEWAY_TRUST_KEY=$(gen)$(gen)
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=
-DEMO_SEED_ENABLED=true
-DEMO_SEED_PASSWORD=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
@@ -47,8 +45,7 @@ nano .env
 | `SERVICES_DB_PASSWORD` | Mật khẩu chung của các SQL login service; mỗi login chỉ truy cập database của mình. |
 | `JWT_SIGNING_KEY` | Khóa ký/xác thực JWT. Lộ khóa này thì có thể giả mạo token. |
 | `GATEWAY_TRUST_KEY` | Khóa để các API nhận biết request đi qua Gateway. Bắt buộc, tối thiểu 32 byte, khác `JWT_SIGNING_KEY`; Gateway không khởi động nếu thiếu. |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tài khoản admin để đăng nhập web. **Bắt buộc điền** `ADMIN_PASSWORD` khi có `ADMIN_USERNAME`, nếu không job migration báo lỗi. |
-| `DEMO_SEED_ENABLED`, `DEMO_SEED_PASSWORD` | Seed dữ liệu demo; mật khẩu dùng chung cho `demo.reader`, `demo.author`, `demo.admin`. Bắt buộc khi bật seed. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tài khoản admin để đăng nhập web. **Bắt buộc điền** `ADMIN_PASSWORD` khi có `ADMIN_USERNAME`, nếu không service `authentication` không khởi động. |
 | `CLOUDINARY_*` | Thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Để trống thì upload trả 503. |
 
 Không dùng ký tự `$` trong giá trị `.env` vì Compose hiểu đó là biến. Không commit hay chia sẻ `.env`.
@@ -160,7 +157,7 @@ docker compose up -d
 Chạy stack ở chế độ nền theo thứ tự phụ thuộc:
 
 1. `sqlserver-db` khởi động và chạy `init.sh` tạo database, login, user cho từng service.
-2. Các job `*-migrations` áp dụng migration EF Core (và demo seed trong Development), rồi thoát với mã 0.
+2. Các job `*-migrations` áp dụng migration EF Core rồi thoát với mã 0; các API chạy Development tự seed dữ liệu demo khi khởi động (`demo.reader`/`demo.author`/`demo.admin`, mật khẩu `DemoPassword123@`).
 3. `sqlserver` là bước điều phối, chỉ hoàn tất khi mọi job migration thành công.
 4. Các API, `gateway` và `frontend` khởi động sau đó.
 
@@ -235,7 +232,7 @@ Trên trình duyệt:
 | `curl` trả rỗng, trình duyệt báo lỗi kết nối/chứng chỉ | `Caddyfile` không có tên miền đang truy cập, hoặc DNS chưa trỏ đúng | `cat /etc/caddy/Caddyfile`, `getent hosts <domain>`, `sudo journalctl -u caddy --no-pager -n 40` |
 | `502 Bad Gateway` | Container frontend/gateway chưa chạy | `docker compose ps -a`, `docker compose logs frontend gateway --tail 50` |
 | Trang tải được nhưng bấm không phản hồi | Frontend không gọi được Gateway (`Gateway__BaseUrl` sai hoặc gateway chưa chạy) | `docker compose logs frontend --tail 50`, `docker compose config \| grep Gateway__BaseUrl` |
-| Job migration `Exited (1)` | Thiếu `ADMIN_PASSWORD`/`DEMO_SEED_PASSWORD`, hoặc password SQL sai định dạng | `docker compose logs <tên-job> --tail 50`, sửa `.env`, chạy lại `docker compose up -d` |
+| Job migration `Exited (1)` hoặc `authentication` restart liên tục | Password SQL sai định dạng, hoặc có `ADMIN_USERNAME` mà thiếu `ADMIN_PASSWORD` | `docker compose logs <tên-job> --tail 50`, sửa `.env`, chạy lại `docker compose up -d` |
 | Build bị kill | Hết RAM | Kiểm tra swap bằng `free -h`; build lần lượt từng service như bước 7 |
 
 ### Đổi tên miền
