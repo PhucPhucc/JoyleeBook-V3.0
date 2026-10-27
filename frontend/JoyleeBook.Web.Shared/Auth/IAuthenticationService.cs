@@ -39,6 +39,9 @@ public interface IAuthenticationService
 
     Task<ApiResponse<bool>> SignOutAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Bỏ kết quả đăng nhập chưa hoàn tất (vd tài khoản thuộc app khác) và thu hồi token của nó.</summary>
+    Task DiscardLoginAsync(LoginCompletion completion, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Thay token của phiên hiện tại bằng token mới do API cấp (ví dụ sau khi được nâng role).
     /// Trả về false nếu chưa đăng nhập hoặc token không hợp lệ.

@@ -104,6 +104,15 @@ public sealed class AuthenticationService : IAuthenticationService, IDisposable
         return response;
     }
 
+    public async Task DiscardLoginAsync(LoginCompletion completion, CancellationToken cancellationToken = default)
+    {
+        // Không mở phiên ở app này: bỏ mã và thu hồi refresh token vừa cấp để không để lại phiên mồ côi.
+        if (_loginCodes.Redeem(completion.Code) is { } response)
+        {
+            await _apiClient.PostNoContentAsync("/api/auth/sign-out", response.AccessToken, cancellationToken);
+        }
+    }
+
     // Xóa phiên phía server; cookie còn lại trỏ tới phiên không tồn tại nên request sau coi như chưa đăng nhập.
     public Task ClearSessionAsync(CancellationToken cancellationToken = default)
     {
@@ -137,7 +146,11 @@ public sealed class AuthenticationService : IAuthenticationService, IDisposable
 
         var code = _loginCodes.Issue(response.Data);
         return ApiResponse<LoginCompletion>.Success(
-            new LoginCompletion(code, LocalUrl.OrDefault(returnUrl, "/")),
+            new LoginCompletion(
+                code,
+                LocalUrl.OrDefault(returnUrl, "/"),
+                JwtClaimReader.TryReadUsername(response.Data.AccessToken)!,
+                JwtClaimReader.TryReadRole(response.Data.AccessToken)!),
             response.StatusCode);
     }
 
