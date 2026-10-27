@@ -59,7 +59,7 @@ Một SQL Server engine chứa bảy database, với bảy login riêng:
 - AuthenticationDb: UserAccounts (kèm Email/GoogleSubject của tài khoản; Email là nguồn duy nhất cho đăng nhập bằng email/khôi phục mật khẩu, unique khi khác NULL từ migration `AddUniqueUserAccountEmail` và bằng chứng đồng ý điều khoản tác giả `AuthorTermsVersion`, `AuthorTermsAcceptedAtUtc`; các cột hồ sơ DisplayName, Bio, AvatarUrl đã bị drop bởi migration `RemoveProfileFieldsFromUserAccounts` vì hồ sơ thuộc UserDb), RevokedAccessTokens, RefreshTokens (hash refresh token theo phiên `SessionId`, migration `AddRefreshTokens`), EmailVerificationTokens (yêu cầu đổi email chờ xác minh, migration `AddEmailVerificationTokens`) và lịch sử migrations. Bảng AuthorApplications của luồng duyệt đơn cũ đã bị drop bởi migration `ReplaceAuthorApplicationsWithTermsAcceptance`.
 - SeriesDb: Series và lịch sử migrations.
 - ChaptersDb: Chapters và lịch sử migrations.
-- NotificationDb: Notifications và lịch sử migrations; `UserId` là ID tham chiếu, không có foreign key sang AuthenticationDb. API có danh sách phân trang, gửi và đánh dấu đã xem; chưa có seed hoặc kiểm tra người nhận tồn tại qua Authentication.
+- NotificationDb: Notifications và lịch sử migrations; `UserId` là ID tham chiếu, không có foreign key sang AuthenticationDb. API có danh sách phân trang, gửi và đánh dấu đã xem; Development seed thông báo mẫu cho tài khoản demo; chưa kiểm tra người nhận tồn tại qua Authentication.
 - CommunityDb: Ratings, Comments, CommentReports, ContentReports và lịch sử migrations.
 - LibraryDb: chưa có schema nghiệp vụ.
 - UserDb: UserProfiles (khóa `UserId` = Id tài khoản Authentication, không foreign key) và lịch sử migrations. Bản ghi chỉ được tạo ở lần lưu hồ sơ đầu tiên; GET khi chưa có bản ghi trả các trường trống mà không ghi database. Username/role lấy từ danh tính Gateway chuyển xuống, email và ngày tạo tài khoản lấy từ Authentication qua HTTP; UserDb không lưu các giá trị này (cột Email cũ bị drop bởi migration `RemoveEmailFromUserProfiles`). Dữ liệu hồ sơ cũ trong UserAccounts không được chuyển sang (dữ liệu Development là seed).
@@ -69,9 +69,9 @@ Dùng EF Core Code First: entity/configuration và migrations đã commit là ng
 Hai luồng chuẩn:
 
 - `docker compose up`: toàn bộ hệ thống cho demo/test.
-- `docker compose up -d --build sqlserver`: SQL và migration/seed jobs; sau đó team chạy dotnet/IDE riêng.
+- `docker compose up -d --build sqlserver`: SQL và migration jobs; sau đó team chạy dotnet/IDE riêng (API Development tự seed dữ liệu mẫu khi khởi động).
 
-Chuỗi startup: sqlserver-db healthy → `sql-init` chạy lại `init.sql` (idempotent) → Authentication migrations/seed → Series migrations/seed → Chapters migrations/seed. Notification, Community, Library và User migrations chạy độc lập sau `sql-init`. Coordinator sqlserver chờ cả bảy job migration thành công rồi thoát 0 → API → Gateway → FE. API chờ schema; Gateway/FE chỉ chờ dependency started, không chờ HTTP readiness. Vì `sql-init` chạy ở mọi lần `up`, database/login mới trong `init.sql` được tạo trên volume đang có mà không cần recreate sqlserver-db.
+Chuỗi startup: sqlserver-db healthy → `sql-init` chạy lại `init.sql` (idempotent) → bảy job migration (Authentication, Series, Chapters, Notification, Community, Library, User) chạy độc lập sau `sql-init`. Coordinator sqlserver chờ cả bảy job migration thành công rồi thoát 0 → API (Authentication, Series, Chapters, Library, Community, Notification tự seed dữ liệu mẫu ở Development, xem [Seed data](Seed-Data.md)) → Gateway → FE. API chờ schema; Gateway/FE chỉ chờ dependency started, không chờ HTTP readiness. Vì `sql-init` chạy ở mọi lần `up`, database/login mới trong `init.sql` được tạo trên volume đang có mà không cần recreate sqlserver-db.
 
 Full stack có các container chạy lâu dài (SQL, các API, Gateway, FE) và các job chạy một lần (`sql-init`, bảy migration jobs và coordinator). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 

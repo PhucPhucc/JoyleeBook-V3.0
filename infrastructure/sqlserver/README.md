@@ -1,6 +1,6 @@
 # Hai luồng Docker cho demo và phát triển local
 
-Chạy lệnh từ gốc solution. Chuẩn bị `.env` một lần theo [.env.example](../../.env.example): hai mật khẩu SQL, JWT signing key và `DEMO_SEED_PASSWORD` (12–256 ký tự). Không commit file local hoặc in secret.
+Chạy lệnh từ gốc solution. Chuẩn bị `.env` một lần theo [.env.example](../../.env.example): hai mật khẩu SQL, và JWT signing key. Không commit file local hoặc in secret.
 
 ## 1. Chạy toàn bộ project
 
@@ -18,9 +18,9 @@ Compose tự build image chưa có, chuẩn bị database/schema/data rồi bậ
 docker compose up -d --build sqlserver
 ```
 
-Một lệnh tạo bảy database/login, áp dụng migrations đã commit và thêm dữ liệu mẫu. Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
+Một lệnh tạo bảy database/login và áp dụng migrations đã commit; dữ liệu mẫu được thêm khi các API khởi động ở Development (Docker hoặc dotnet/IDE). Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
 
-Chuỗi phụ thuộc: `sqlserver-db` healthy → `authentication-migrations` (migration + seed) → `series-migrations` (migration + seed). `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations` và `user-migrations` chạy độc lập sau khi SQL healthy. `sqlserver` chờ tất cả migration jobs thành công rồi thoát 0; các API container chỉ khởi động sau coordinator. Kiểm tra khi cần:
+Chuỗi phụ thuộc: `sqlserver-db` healthy → `sql-init` → `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations` và `user-migrations` chạy độc lập. `sqlserver` chờ tất cả migration jobs thành công rồi thoát 0; các API container chỉ khởi động sau coordinator. Kiểm tra khi cần:
 
 ```bash
 docker compose ps -a
@@ -33,18 +33,21 @@ Nếu đang chạy toàn bộ stack, `up sqlserver` không tắt các API đã c
 
 ## Dữ liệu mẫu và quyền sở hữu
 
-- AuthenticationDb / joyleebook_authentication: bảng UserAccounts, RevokedAccessTokens, __EFMigrationsHistory; `demo.reader`, `demo.author`, `demo.admin`, tương ứng Reader/Author/Admin, dùng chung mật khẩu `DEMO_SEED_PASSWORD`, lưu hash ASP.NET Core Identity.
-- SeriesDb / joyleebook_series: bảng Series và __EFMigrationsHistory; ba Series thuộc demo.author, hai xuất bản và một bản nháp; giao diện dùng placeholder bìa sẵn có.
-- ChaptersDb / joyleebook_chapters: bảng Chapters và __EFMigrationsHistory; không có demo seed.
-- NotificationDb / joyleebook_notification: bảng Notifications và __EFMigrationsHistory; không có demo seed. Project/Dockerfile nằm trong `services/JoyleeBook.Notifications.Api`; tên Compose service vẫn là `notification`.
+Danh sách tài khoản, Series, lịch sử đọc, đánh giá và thông báo mẫu: [Seed data](../../docs/Seed-Data.md).
+
+- AuthenticationDb / joyleebook_authentication: bảng UserAccounts, RevokedAccessTokens, __EFMigrationsHistory; một tài khoản demo cho mỗi role (Reader/Author/Admin/Censor) và thêm `demo.author2`–`4`, dùng chung mật khẩu `DemoPassword123@`, lưu hash ASP.NET Core Identity.
+- SeriesDb / joyleebook_series: bảng Series và __EFMigrationsHistory; 5 thể loại và 12 Series (mỗi author 2 xuất bản + 1 bản nháp).
+- ChaptersDb / joyleebook_chapters: bảng Chapters và __EFMigrationsHistory; 25 chương cho hai Series đầu của demo.author, 5 chương cho các Series xuất bản khác, 3 chương nháp cho mỗi bản nháp.
+- LibraryDb / joyleebook_library: tiến độ đọc và chương đã hoàn thành của reader/author demo; Library lấy chapter qua HTTP Chapters API lúc seed.
+- NotificationDb / joyleebook_notification: bảng Notifications và __EFMigrationsHistory; mỗi tài khoản demo có ít nhất 2 thông báo. Project/Dockerfile nằm trong `services/JoyleeBook.Notifications.Api`; tên Compose service vẫn là `notification`.
 - UserDb / joyleebook_user: bảng UserProfiles và __EFMigrationsHistory; không có demo seed; hồ sơ được tạo ở lần truy cập đầu tiên từ danh tính trong JWT.
-- LibraryDb, CommunityDb: login joyleebook_library/community. Hiện chưa có migrations/entities nghiệp vụ, nên chỉ tạo database, không bịa bảng hoặc dữ liệu.
+- CommunityDb / joyleebook_community: đánh giá sao mẫu cho các Series đã xuất bản; không seed bình luận/báo cáo.
 
-Seed dùng ID cố định; chỉ thêm bản ghi thiếu, không sửa bản ghi đã có, kể cả nội dung, mật khẩu, role, trạng thái hoặc soft delete. Username mẫu trùng tài khoản khác ID làm job thất bại thay vì gán truyện nhầm chủ. Authentication và Series dùng cùng ID author mẫu, mỗi job chỉ truy cập database mình sở hữu.
+Seed dùng ID cố định; chỉ thêm bản ghi thiếu, không sửa bản ghi đã có, kể cả nội dung, mật khẩu, role, trạng thái hoặc soft delete (ngoại lệ: Series/Chapters mẫu của bản seed cũ có AuthorId giả `22222222-…` được chuyển sang demo.author). Username mẫu trùng tài khoản khác ID làm Authentication khởi động thất bại thay vì gán truyện nhầm chủ. Authentication, Series, Chapters và Library dùng chung ID mẫu, mỗi service chỉ truy cập database mình sở hữu.
 
-`DEMO_SEED_ENABLED=false` tắt thêm dữ liệu mẫu nhưng vẫn chạy migrations; không xóa dữ liệu đã seed. Đổi DEMO_SEED_PASSWORD không reset mật khẩu của tài khoản tồn tại. Tuỳ chọn ADMIN_PASSWORD/ADMIN_USERNAME tạo thêm admin riêng khi được cấu hình.
+Seed chỉ chạy khi `ASPNETCORE_ENVIRONMENT=Development`, không cần cờ bật/tắt. Tuỳ chọn ADMIN_PASSWORD/ADMIN_USERNAME (truyền vào service `authentication`) tạo thêm admin riêng ở mọi môi trường khi được cấu hình.
 
-Seed chạy qua chế độ `--seed-demo` của từng service, chỉ cho phép Development, không mở HTTP server. Normal API startup không chạy demo seed. Migration bundles áp dụng schema; không dùng EnsureCreated/EnsureDeleted hay tự sinh migrations khi clone.
+Seed chạy lúc API startup trong `if (app.Environment.IsDevelopment())` của từng service. Migration bundles áp dụng schema; không dùng EnsureCreated/EnsureDeleted hay tự sinh migrations khi clone.
 
 ## SQL startup, dữ liệu cũ và bảo mật
 

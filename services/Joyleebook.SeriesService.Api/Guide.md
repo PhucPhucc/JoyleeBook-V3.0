@@ -34,7 +34,7 @@ dotnet ef migrations add <MigrationName> \
 
 Restore tool trước nếu cần; kiểm tra migration/snapshot rồi chạy lại database-only với --build. Không sửa migration đã apply, không tạo FK sang AuthenticationDb hoặc truy vấn database service khác.
 
-Dockerfile có target migrations dùng EF bundle rồi Development demo seed. `series-migrations` chờ Authentication job để có identity mẫu thống nhất; mỗi seeder chỉ truy cập database mình sở hữu. Seed ba Series chỉ thêm bản ghi thiếu, giữ nội dung đã sửa. API startup không tự migrate/demo seed.
+Dockerfile có target migrations dùng EF bundle. `SeriesDataSeeder` chạy lúc API startup ở Development: thêm 5 thể loại và hai Series mẫu của demo.author (`d0000000-0000-4000-8000-000000000002`, cùng ID với Authentication), chỉ thêm bản ghi thiếu, giữ nội dung đã sửa, chỉ truy cập SeriesDb. API startup không tự migrate.
 
 ## 3. Code và quyền truy cập
 

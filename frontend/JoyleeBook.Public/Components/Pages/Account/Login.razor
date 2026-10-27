@@ -1,15 +1,33 @@
 @page "/login"
+@using Microsoft.Extensions.Options
+@using JoyleeBook.Web.Shared.Configuration
 @inject IConfiguration Configuration
+@inject IOptions<AppLinksOptions> Apps
 
 <PageTitle>@T["Auth.Login.Title"]</PageTitle>
 
 <LoginPanel ReturnUrl="@ReturnUrl"
-            DefaultReturnUrl="/series"
+            DefaultReturnUrl="/"
             GoogleClientId="@Configuration["GoogleAuthentication:ClientId"]"
             RegisterHref="/register"
-            ForgotPasswordHref="/forgot-password" />
+            ForgotPasswordHref="/forgot-password"
+            InitialUsername="@Username"
+            Notice="@(From == "admin" ? T["Auth.Login.UsePublicApp"] : null)"
+            OtherAppLoginUrl="AdminLoginUrl" />
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
     public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "username")]
+    public string? Username { get; set; }
+
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    // Admin/Censor mặc định sang trang quản trị; nếu đang mở một trang cụ thể của Public thì vẫn đăng nhập ở đây.
+    private string? AdminLoginUrl(LoginCompletion completion) =>
+        !LocalUrl.IsLocal(ReturnUrl) && completion.Role is UserRoles.Admin or UserRoles.Censor
+            ? Apps.Value.Admin($"/login?from=public&username={Uri.EscapeDataString(completion.Username)}")
+            : null;
 }

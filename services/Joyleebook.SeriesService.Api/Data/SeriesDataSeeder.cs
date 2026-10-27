@@ -4,17 +4,90 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.SeriesService.Api.Data;
 
+/// <summary>
+/// Seed Development: 5 thể loại và 12 Series mẫu (4 author x 3 Series). Danh sách đầy đủ ở docs/Seed-Data.md.
+/// </summary>
 public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDataSeeder> logger)
 {
-    // GUID mẫu khớp với ChapterDataSeeder
+    // GUID mẫu khớp với ChapterDataSeeder; AuthorId khớp với Authentication DemoDataSeeder.
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    public static readonly Guid SampleAuthorId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    public static readonly Guid SampleAuthorId = Guid.Parse("d0000000-0000-4000-8000-000000000002");
+    public static readonly Guid Author2Id = Guid.Parse("d0000000-0000-4000-8000-000000000007");
+    public static readonly Guid Author3Id = Guid.Parse("d0000000-0000-4000-8000-000000000008");
+    public static readonly Guid Author4Id = Guid.Parse("d0000000-0000-4000-8000-000000000009");
+    // AuthorId giả của bản seed cũ, không tồn tại trong AuthenticationDb.
+    private static readonly Guid LegacyAuthorId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     public static readonly Guid GenreActionId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     public static readonly Guid GenreAdventureId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     public static readonly Guid GenreRomanceId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
     public static readonly Guid GenreComedyId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
     public static readonly Guid GenreFantasyId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
+    private sealed record SeriesSeed(
+        Guid Id,
+        Guid AuthorId,
+        string Title,
+        string Description,
+        StatusEnum Status,
+        bool IsPublish,
+        int CreatedDaysAgo,
+        int UpdatedDaysAgo,
+        Guid[] GenreIds,
+        string? CoverImageUrl = null);
+
+    private static Guid SeedSeriesId(int number) => Guid.Parse($"e0000000-0000-4000-8000-{number:D12}");
+
+    private static string Cover(int number) => $"https://picsum.photos/seed/joyleebook-{number:D2}/600/900";
+
+    private static readonly SeriesSeed[] SampleSeries =
+    [
+        // demo.author
+        new(SampleSeriesId, SampleAuthorId, "Bí Mật Cổ Trấn Giữa Sương Mù",
+            "Một chuyến hành trình khám phá những bí ẩn cổ xưa bị lãng quên giữa vùng núi tuyết cực Bắc. Nơi đây từng là ngã tư giao thương sầm uất nhưng giờ chỉ còn lại những tàn tích phủ đầy sương mờ...",
+            StatusEnum.Ongoing, true, 30, 1, [GenreActionId, GenreAdventureId],
+            "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=600&auto=format&fit=crop"),
+        new(Guid.Parse("33333333-3333-3333-3333-333333333333"), SampleAuthorId, "Hồi Ức Người Lữ Khách",
+            "Tập hợp những câu chuyện ngắn được ghi chép lại bởi một lữ khách lang thang qua khắp các miền đất lạ.",
+            StatusEnum.Completed, true, 60, 10, [GenreAdventureId, GenreFantasyId],
+            "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?q=80&w=600&auto=format&fit=crop"),
+        new(SeedSeriesId(1), SampleAuthorId, "Những Lá Thư Chưa Gửi",
+            "Bản nháp: chồng thư cũ tìm thấy trên gác mái hé lộ mối tình dang dở của bà ngoại thời chiến.",
+            StatusEnum.Ongoing, false, 5, 2, [GenreRomanceId]),
+
+        // demo.author2
+        new(SeedSeriesId(2), Author2Id, "Kiếm Khách Phương Nam",
+            "Chàng thiếu niên làng chài mang thanh kiếm gãy của cha lên đường tìm kẻ đã thiêu rụi quê hương, giữa thời loạn lạc khi các môn phái tranh giành bá quyền.",
+            StatusEnum.Ongoing, true, 25, 1, [GenreActionId, GenreAdventureId], Cover(2)),
+        new(SeedSeriesId(3), Author2Id, "Tiệm Sách Cuối Con Đường",
+            "Một tiệm sách nhỏ chỉ mở cửa vào những ngày mưa, nơi mỗi vị khách đều tìm thấy cuốn sách viết về chính cuộc đời mình.",
+            StatusEnum.Completed, true, 45, 8, [GenreRomanceId, GenreFantasyId], Cover(3)),
+        new(SeedSeriesId(4), Author2Id, "Học Viện Tinh Linh",
+            "Bản nháp: cô gái không có phép thuật vô tình được nhận vào học viện dành cho những người khế ước với tinh linh.",
+            StatusEnum.Ongoing, false, 4, 1, [GenreFantasyId]),
+
+        // demo.author3
+        new(SeedSeriesId(5), Author3Id, "Chuyến Tàu Qua Mùa Hạ",
+            "Mùa hè năm mười bảy tuổi, hai người bạn thân lên chuyến tàu đêm xuyên Việt để thực hiện lời hứa với người bạn đã khuất.",
+            StatusEnum.Ongoing, true, 20, 2, [GenreRomanceId, GenreAdventureId], Cover(5)),
+        new(SeedSeriesId(6), Author3Id, "Nhật Ký Quán Cà Phê Mèo",
+            "Những câu chuyện dở khóc dở cười tại quán cà phê có mười hai chú mèo và một ông chủ ghét mèo.",
+            StatusEnum.Completed, true, 50, 12, [GenreComedyId], Cover(6)),
+        new(SeedSeriesId(7), Author3Id, "Vương Quốc Dưới Lòng Biển",
+            "Bản nháp: thợ lặn trẻ phát hiện thành phố cổ dưới đáy biển vẫn còn người sinh sống.",
+            StatusEnum.Ongoing, false, 3, 1, [GenreFantasyId, GenreAdventureId]),
+
+        // demo.author4
+        new(SeedSeriesId(8), Author4Id, "Thợ Săn Rồng Cuối Cùng",
+            "Khi loài rồng trở lại sau ngàn năm, người thợ săn rồng cuối cùng còn sống buộc phải nhận một đệ tử không biết cầm kiếm.",
+            StatusEnum.Ongoing, true, 15, 1, [GenreFantasyId, GenreActionId], Cover(8)),
+        new(SeedSeriesId(9), Author4Id, "Lớp Học Siêu Quậy",
+            "Lớp 11A7 nổi tiếng quậy nhất trường đón cô giáo chủ nhiệm mới, người còn quậy hơn cả học trò.",
+            StatusEnum.Ongoing, true, 18, 3, [GenreComedyId], Cover(9)),
+        new(SeedSeriesId(10), Author4Id, "Bản Tình Ca Mùa Đông",
+            "Bản nháp: nghệ sĩ dương cầm mất thính giác gặp cô gái bán hoa ở ga tàu Đà Lạt.",
+            StatusEnum.Ongoing, false, 2, 1, [GenreRomanceId])
+    ];
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
@@ -49,68 +122,54 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
             logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", missingGenres.Count);
         }
 
-        if (await database.Series.AnyAsync(cancellationToken))
-        {
-            return;
-        }
+        var sampleSeriesIds = SampleSeries.Select(series => series.Id).ToList();
+        var existingSeries = await database.Series
+            .Where(series => sampleSeriesIds.Contains(series.Id))
+            .ToListAsync(cancellationToken);
 
-        logger.LogInformation("Bắt đầu khởi tạo dữ liệu mẫu (Seed Data) cho Series API...");
+        // Volume cũ: chuyển series mẫu từ author giả sang demo.author để hiện trong Author Studio.
+        var legacySeries = existingSeries.Where(series => series.AuthorId == LegacyAuthorId).ToList();
+        legacySeries.ForEach(series => series.AuthorId = SampleAuthorId);
 
-        var sampleSeries = new List<Series>
-        {
-            new()
-            {
-                Id = SampleSeriesId,
-                AuthorId = SampleAuthorId,
-                Title = "Bí Mật Cổ Trấn Giữa Sương Mù",
-                Description = "Một chuyến hành trình khám phá những bí ẩn cổ xưa bị lãng quên giữa vùng núi tuyết cực Bắc. Nơi đây từng là ngã tư giao thương sầm uất nhưng giờ chỉ còn lại những tàn tích phủ đầy sương mờ...",
-                CoverImageUrl = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=600&auto=format&fit=crop",
-                Status = StatusEnum.Ongoing,
-                IsPublish = true,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow.AddDays(-30),
-                UpdatedAt = DateTime.UtcNow.AddHours(-18),
-                SeriesGenres = new List<SeriesGenre>
-                {
-                    new() { SeriesId = SampleSeriesId, GenreId = GenreActionId },
-                    new() { SeriesId = SampleSeriesId, GenreId = GenreAdventureId }
-                }
-            },
-            new()
-            {
-                Id = Guid.Parse("33333333-3333-3333-3333-333333333333"),
-                AuthorId = SampleAuthorId,
-                Title = "Hồi Ức Người Lữ Khách",
-                Description = "Tập hợp những câu chuyện ngắn được ghi chép lại bởi một lữ khách lang thang qua khắp các miền đất lạ.",
-                CoverImageUrl = "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?q=80&w=600&auto=format&fit=crop",
-                Status = StatusEnum.Completed,
-                IsPublish = true,
-                IsDeleted = false,
-                CreatedAt = DateTime.UtcNow.AddDays(-60),
-                UpdatedAt = DateTime.UtcNow.AddDays(-10),
-                SeriesGenres = new List<SeriesGenre>
-                {
-                    new() { SeriesId = Guid.Parse("33333333-3333-3333-3333-333333333333"), GenreId = GenreAdventureId },
-                    new() { SeriesId = Guid.Parse("33333333-3333-3333-3333-333333333333"), GenreId = GenreFantasyId }
-                }
-            }
-        };
-
+        // Chỉ thêm Series mẫu còn thiếu theo Id, không sửa Series đã có.
         // Chỉ liên kết với thể loại mẫu thực sự tồn tại để tránh lỗi FK khi admin đã đổi dữ liệu thể loại.
         var availableGenreIds = await database.Genres
             .Where(genre => sampleGenreIds.Contains(genre.Id) && !genre.IsDeleted)
             .Select(genre => genre.Id)
             .ToListAsync(cancellationToken);
-        foreach (var series in sampleSeries)
+        var existingSeriesIds = existingSeries.Select(series => series.Id).ToHashSet();
+        var now = DateTime.UtcNow;
+        var missingSeries = SampleSeries
+            .Where(seed => !existingSeriesIds.Contains(seed.Id))
+            .Select(seed => new Series
+            {
+                Id = seed.Id,
+                AuthorId = seed.AuthorId,
+                Title = seed.Title,
+                Description = seed.Description,
+                CoverImageUrl = seed.CoverImageUrl ?? string.Empty,
+                Status = seed.Status,
+                IsPublish = seed.IsPublish,
+                IsDeleted = false,
+                CreatedAt = now.AddDays(-seed.CreatedDaysAgo),
+                UpdatedAt = now.AddDays(-seed.UpdatedDaysAgo),
+                SeriesGenres = seed.GenreIds
+                    .Where(availableGenreIds.Contains)
+                    .Select(genreId => new SeriesGenre { SeriesId = seed.Id, GenreId = genreId })
+                    .ToList()
+            })
+            .ToList();
+
+        if (legacySeries.Count == 0 && missingSeries.Count == 0)
         {
-            series.SeriesGenres = series.SeriesGenres
-                .Where(link => availableGenreIds.Contains(link.GenreId))
-                .ToList();
+            return;
         }
 
-        await database.Series.AddRangeAsync(sampleSeries, cancellationToken);
+        await database.Series.AddRangeAsync(missingSeries, cancellationToken);
         await database.SaveChangesAsync(cancellationToken);
-
-        logger.LogInformation("Đã khởi tạo thành công {Count} bộ truyện mẫu cho Series API.", sampleSeries.Count);
+        logger.LogInformation(
+            "Series seed: thêm {Added} bộ truyện mẫu, chuyển {Moved} bộ sang demo.author.",
+            missingSeries.Count,
+            legacySeries.Count);
     }
 }
