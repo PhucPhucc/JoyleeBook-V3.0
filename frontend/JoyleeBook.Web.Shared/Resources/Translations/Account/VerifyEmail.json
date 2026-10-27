@@ -1,0 +1,26 @@
+{
+  "vi": {
+    "VerifyEmail.Title": "Xác minh email - JoyleeBook",
+    "VerifyEmail.Verifying": "Đang xác minh email...",
+    "VerifyEmail.SuccessHeading": "Đã xác minh email",
+    "VerifyEmail.SuccessDescription": "{0} giờ là email đăng nhập và khôi phục mật khẩu của tài khoản.",
+    "VerifyEmail.InvalidHeading": "Liên kết không hợp lệ",
+    "VerifyEmail.InvalidDescription": "Liên kết xác minh đã hết hạn hoặc đã được sử dụng. Hãy nhập lại email trong trang chỉnh sửa hồ sơ để nhận liên kết mới.",
+    "VerifyEmail.TakenDescription": "Email này đã được một tài khoản khác xác minh trước. Hãy dùng email khác.",
+    "VerifyEmail.ErrorDescription": "Chưa thể xác minh email lúc này. Vui lòng thử lại sau.",
+    "VerifyEmail.GoToProfile": "Về trang hồ sơ",
+    "VerifyEmail.GoHome": "Về trang chủ"
+  },
+  "en": {
+    "VerifyEmail.Title": "Verify email - JoyleeBook",
+    "VerifyEmail.Verifying": "Verifying your email...",
+    "VerifyEmail.SuccessHeading": "Email verified",
+    "VerifyEmail.SuccessDescription": "{0} is now the email used to sign in and reset your password.",
+    "VerifyEmail.InvalidHeading": "Invalid link",
+    "VerifyEmail.InvalidDescription": "This verification link has expired or was already used. Enter the email again on the edit profile page to get a new link.",
+    "VerifyEmail.TakenDescription": "This email was already verified by another account. Please use a different email.",
+    "VerifyEmail.ErrorDescription": "We could not verify your email right now. Please try again later.",
+    "VerifyEmail.GoToProfile": "Go to profile",
+    "VerifyEmail.GoHome": "Go to home"
+  }
+}

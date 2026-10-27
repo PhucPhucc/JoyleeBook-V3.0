@@ -122,7 +122,7 @@ Các mục sau phải giữ nguyên hoặc tách rõ label hiển thị với gi
 Dùng `RequestLocalization` của ASP.NET Core cùng catalog JSON trung tâm, theo yêu cầu chỉ có một file lưu bản dịch:
 
 1. Đăng ký `AddLocalization`, `RequestLocalizationOptions` cho `vi` và `en`; mặc định `vi`.
-2. `Resources/translations.json` chứa hai nhóm `vi` và `en`, key dạng `Account.Login.Title`, `Common.Retry`, `Validation.Username.Required`. `JsonTranslationCatalog` là điểm đọc duy nhất của Frontend.
+2. `Resources/Translations/**/*.json` (tách theo khu vực tính năng, mỗi file chứa hai nhóm `vi` và `en`), key dạng `Account.Login.Title`, `Common.Retry`, `Validation.Username.Required`. `JsonTranslationCatalog` là điểm đọc duy nhất của Frontend.
 3. Thêm endpoint đổi culture chỉ ghi cookie an toàn cùng origin rồi reload URL hiện tại. Đặt toggle `VI | EN` ở `Header`, `AuthorStudioLayout` và `AdminLayout`; bảo đảm có label/tooltip đã localize.
 4. Inject `IAppLocalizer` vào Razor; chuyển `PageTitle`, ARIA, dialog/snackbar, enum label và relative time sang key có tham số. Data Annotation dùng `ValidationMessages` để đọc cùng catalog theo culture hiện hành.
 5. Đổi format date/number theo `CurrentCulture`, đổi `App.razor` sang `lang` theo current culture và chuyển Data Annotations sang resource-backed validation.

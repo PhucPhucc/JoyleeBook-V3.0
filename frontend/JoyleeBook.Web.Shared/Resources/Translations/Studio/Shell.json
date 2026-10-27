@@ -1,0 +1,42 @@
+{
+  "vi": {
+    "Studio.OpenNavigation": "Mở điều hướng Studio",
+    "Studio.Account": "Tài khoản Studio",
+    "Studio.Author": "Tác giả JoyleeBook",
+    "Studio.Navigation": "Điều hướng Author Studio",
+    "Studio.Write": "Viết và sáng tác",
+    "Studio.MySeries": "Tác phẩm của tôi",
+    "Studio.ChapterEditor": "Biên tập chương",
+    "Studio.PublishAndCommunity": "Phát hành và cộng đồng",
+    "Studio.Analytics": "Phân tích số liệu",
+    "Studio.Revenue": "Doanh thu",
+    "Studio.Copyright": "Bảo hộ tác quyền",
+    "Studio.MetricsAwaitingApi": "Số liệu tác phẩm đang chờ API",
+    "Studio.Metrics": "Số liệu tác phẩm",
+    "Studio.PublishedChapters": "{0} chương đã xuất bản",
+    "Studio.NoRatings": "Chưa có",
+    "Studio.MetricUnavailable": "Chưa có API cung cấp số liệu này",
+    "Studio.ChapterManagementComingSoon": "Sắp có khi Chapter API được tích hợp",
+    "Studio.ManageChapters": "Quản lý chương"
+  },
+  "en": {
+    "Studio.OpenNavigation": "Open Studio navigation",
+    "Studio.Account": "Studio account",
+    "Studio.Author": "JoyleeBook author",
+    "Studio.Navigation": "Author Studio navigation",
+    "Studio.Write": "Write and create",
+    "Studio.MySeries": "My works",
+    "Studio.ChapterEditor": "Chapter editor",
+    "Studio.PublishAndCommunity": "Publishing and community",
+    "Studio.Analytics": "Analytics",
+    "Studio.Revenue": "Revenue",
+    "Studio.Copyright": "Copyright protection",
+    "Studio.MetricsAwaitingApi": "Work metrics awaiting API",
+    "Studio.Metrics": "Work metrics",
+    "Studio.PublishedChapters": "{0} published chapters",
+    "Studio.NoRatings": "None yet",
+    "Studio.MetricUnavailable": "No API provides this metric yet",
+    "Studio.ChapterManagementComingSoon": "Coming when the Chapter API is integrated",
+    "Studio.ManageChapters": "Manage chapters"
+  }
+}

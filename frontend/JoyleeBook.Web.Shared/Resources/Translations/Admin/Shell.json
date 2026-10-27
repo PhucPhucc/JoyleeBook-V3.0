@@ -1,0 +1,28 @@
+{
+  "vi": {
+    "Admin.BackToDashboard": "Về trang quản trị",
+    "Admin.OpenNavigation": "Mở điều hướng quản trị",
+    "Admin.Account": "Tài khoản quản trị",
+    "Admin.Navigation": "Điều hướng quản trị",
+    "Admin.PlatformManagement": "Quản lý nền tảng",
+    "Admin.Users": "Người dùng",
+    "Admin.Genres": "Thể loại",
+    "Admin.SystemStatistics": "Thống kê hệ thống",
+    "Admin.ViolationReports": "Báo cáo vi phạm",
+    "Admin.ProtectedArea": "Khu vực được bảo vệ",
+    "Admin.AccessChecked": "Quyền truy cập được kiểm tra theo từng chức năng"
+  },
+  "en": {
+    "Admin.BackToDashboard": "Back to the admin dashboard",
+    "Admin.OpenNavigation": "Open administration navigation",
+    "Admin.Account": "Administrator account",
+    "Admin.Navigation": "Administration navigation",
+    "Admin.PlatformManagement": "Platform management",
+    "Admin.Users": "Users",
+    "Admin.Genres": "Genres",
+    "Admin.SystemStatistics": "System statistics",
+    "Admin.ViolationReports": "Violation reports",
+    "Admin.ProtectedArea": "Protected area",
+    "Admin.AccessChecked": "Access is checked for each feature"
+  }
+}

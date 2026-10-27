@@ -1,0 +1,32 @@
+{
+  "vi": {
+    "Rating.None": "Chưa có đánh giá",
+    "Rating.Title": "Đánh giá",
+    "Rating.Count": "{0} lượt đánh giá",
+    "Rating.YourRating": "Đánh giá của bạn:",
+    "Rating.Delete": "Xóa đánh giá",
+    "Rating.YourScore": "Bạn đã chấm {0} sao. Bấm số sao khác để cập nhật.",
+    "Rating.SelectScore": "Bấm vào số sao để đánh giá bộ truyện.",
+    "Rating.SignInRequired": "Đăng nhập để đánh giá bộ truyện này.",
+    "Rating.Updated": "Đã cập nhật đánh giá của bạn.",
+    "Rating.ThankYou": "Cảm ơn bạn đã đánh giá bộ truyện!",
+    "Rating.SubmitError": "Không thể gửi đánh giá.",
+    "Rating.Deleted": "Đã xóa đánh giá của bạn.",
+    "Rating.DeleteError": "Không thể xóa đánh giá."
+  },
+  "en": {
+    "Rating.None": "No ratings yet",
+    "Rating.Title": "Ratings",
+    "Rating.Count": "{0} ratings",
+    "Rating.YourRating": "Your rating:",
+    "Rating.Delete": "Delete rating",
+    "Rating.YourScore": "You gave {0} stars. Select another star to update it.",
+    "Rating.SelectScore": "Select a star to rate this series.",
+    "Rating.SignInRequired": "Sign in to rate this series.",
+    "Rating.Updated": "Your rating was updated.",
+    "Rating.ThankYou": "Thank you for rating this series!",
+    "Rating.SubmitError": "Could not submit your rating.",
+    "Rating.Deleted": "Your rating was deleted.",
+    "Rating.DeleteError": "Could not delete your rating."
+  }
+}
