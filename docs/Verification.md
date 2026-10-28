@@ -1,5 +1,46 @@
 # Kiểm chứng JoyleeBook
 
+## 2026-10-28 — Xuất Series ra PDF/EPUB (service Export mới)
+
+### Phạm vi
+
+- Service mới `services/JoyleeBook.Export.Api` (không database, port local 5110): `POST /api/export/series/{seriesId}` với `format` (`pdf`/`epub`) và `chapterIds` (null = tất cả chương đã xuất bản, tối đa 300). PDF bằng QuestPDF (font Noto Serif nhúng), EPUB 3 bằng `ZipArchive` + `XmlWriter`.
+- Chapters thêm endpoint nội bộ `POST /internal/chapters/export-content` (chỉ chương Published, không đi qua Gateway).
+- Gateway: route `export`/`export-health`, cluster `export` có `ForwardGatewayTrust`; Compose thêm service `export`; Docker image cài `libfontconfig1`.
+- Frontend: `IApiClient.PostForFileAsync`, `IExportClient`, `download.js`, nút "Xuất file" và dialog chọn định dạng/chương trên `/series/{id}` (Public), bản dịch `Reader/Export.json`.
+
+### Build
+
+- `dotnet build JoyleeBook.sln --no-restore -m:1`: thành công, 0 warning/0 error (chạy lại sau lần sửa cuối, xem bên dưới).
+- `docker compose config --quiet`: hợp lệ. `docker compose build export`: thành công; container chạy `/health/live` 200.
+
+### HTTP (service chạy local bằng dotnet: Authentication, Series, Chapters, Gateway, Export; SQL từ `docker compose up -d --build sqlserver`, volume có sẵn dữ liệu seed)
+
+Qua Gateway `http://localhost:5081`, tài khoản seed `demo.reader`, series `33333333-…` (Hồi Ức Người Lữ Khách, 25 chương):
+
+- `GET /api/export/health` → 200 `{"service":"Export","status":"Healthy"}`.
+- `POST /api/export/series/{id}` `{"format":"pdf"}` → 200 `application/pdf`, `Content-Disposition: attachment; filename=hoi-uc-nguoi-lu-khach.pdf`, 77 trang; `pdfinfo` Title đúng, `pdftotext` đủ dấu tiếng Việt, mục lục có số trang, header/footer.
+- `{"format":"epub","chapterIds":[2 id]}` → 200 `application/epub+zip`; `{"format":"epub"}` → 200 (34 entry, có ảnh bìa). Kiểm tra bằng Python `zipfile`: `mimetype` là entry đầu, stored, không extra field; mọi file XML/XHTML/OPF/NCX well-formed. Calibre `ebook-meta`/`ebook-convert` đọc được (Author hiển thị "Không xác định" do hạn chế đã nêu). Chưa chạy `epubcheck` (không có sẵn).
+- Thiếu token → 401; `format: "docx"` → 400 `Export.InvalidFormat`; `chapterIds` lạ → 422 `Export.ChaptersNotInSeries`; `chapterIds: [Guid.Empty]` → 400 `Export.EmptySelection`; series nháp `e…01` → 404 `Export.SeriesNotFound`; gọi thẳng `localhost:5110` không `X-Gateway-Key` → 401; `POST /internal/chapters/export-content` qua Gateway → 404 (không có route).
+- Chưa tái hiện 503 (tắt Chapters) và 400 `Export.TooManyChapters` với dữ liệu thật (seed tối đa 25 chương); hai nhánh này được kiểm tra bằng stub Series/Chapters (Python) khi chạy image Docker `joyleebook-export`: PDF/EPUB sinh đúng trong container, các mã 400/401/404/422 đúng.
+- Lỗi đã phát hiện và sửa trong lúc kiểm chứng: EPUB có ảnh bìa trả 500 (`ZipArchive` chưa đóng entry ảnh trước khi tạo entry kế), tiêu đề seed "Chương 01: …" bị lặp tiền tố "Chương 1:", khoảng trắng thừa do `XmlWriter` thụt lề.
+- Lần tải ảnh bìa đầu tiên bị timeout 5 giây (kết nối lạnh tới Cloudinary) nên file EPUB 2 chương không có bìa; lần sau 343 ms có bìa. Export vẫn trả 200 đúng thiết kế (bỏ bìa, ghi log Warning).
+
+### Container
+
+- `docker run joyleebook-export` với stub Series/Chapters: `/health/live` 200, PDF 200 (QuestPDF/SkiaSharp chạy được với `libfontconfig1`), EPUB 200.
+- Chưa chạy full stack `docker compose up` sau thay đổi này.
+
+### Browser
+
+- Frontend Public chạy local (`dotnet run`), `GET /series/{id}` trả 200 và nạp `_content/JoyleeBook.Web.Shared/js/download.js`. **Chưa thao tác thực tế trên trình duyệt** (môi trường kiểm chứng không có trình duyệt tự động): cần kiểm tra thủ công nút "Xuất file" → dialog → chọn chương → tải PDF/EPUB; đăng xuất → bấm nút chuyển `/login?returnUrl=`.
+
+### Hạn chế ghi nhận
+
+- Endpoint nội bộ của Chapters không xác minh `X-Gateway-Key` (giống phần còn lại của Chapters); chỉ an toàn trong mạng Compose.
+- File xuất không có tên tác giả (Series chỉ có `AuthorId`).
+- Chưa có rate limit riêng cho export; mỗi request giữ toàn bộ file trong bộ nhớ ở Export và Blazor Server.
+
 ## 2026-10-02 — Đăng nhập thành công nhưng Studio/Admin chuyển về login
 
 ### Nguyên nhân và bản sửa

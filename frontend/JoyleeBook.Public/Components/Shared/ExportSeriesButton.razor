@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@if (_ready)
+{
+    <MudButton StartIcon="@Icons.Material.Outlined.Download" Variant="Variant.Text" OnClick="OpenAsync">
+        @T["Export.Action"]
+    </MudButton>
+}
+
+@code {
+    [Parameter] public Guid SeriesId { get; set; }
+    [Parameter] public string SeriesTitle { get; set; } = string.Empty;
+    private bool _ready;
+    private bool _disposed;
+
+    protected override void OnInitialized() => AuthenticationService.SessionChanged += SessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        if (_disposed) return;
+        _ready = true;
+        StateHasChanged();
+    }
+
+    private async Task OpenAsync()
+    {
+        // Export yêu cầu đăng nhập (Gateway policy authenticated); khách được đưa tới trang đăng nhập rồi quay lại.
+        if (!AuthenticationService.IsSignedIn)
+        {
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+            Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}");
+            return;
+        }
+
+        var dialog = await DialogService.ShowAsync<ExportSeriesDialog>(T["Export.DialogTitle"],
+            new DialogParameters<ExportSeriesDialog>
+            {
+                { x => x.SeriesId, SeriesId }, { x => x.SeriesTitle, SeriesTitle }
+            },
+            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Small, CloseOnEscapeKey = false, BackdropClick = false });
+        var result = await dialog.Result;
+        if (!_disposed && result is { Canceled: false, Data: string fileName })
+        {
+            Snackbar.Add(T.Format("Export.Done", fileName), Severity.Success);
+        }
+    }
+
+    private void SessionChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() { _disposed = true; AuthenticationService.SessionChanged -= SessionChanged; }
+}

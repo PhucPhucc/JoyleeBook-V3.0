@@ -138,6 +138,7 @@ else if (_series is not null)
                     {
                         <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
                                              AuthorId="_series.AuthorId" TargetTitle="@_series.Title" @key="_series.Id" />
+                        <ExportSeriesButton SeriesId="_series.Id" SeriesTitle="@_series.Title" @key="@($"export-{_series.Id}")" />
                     }
                     <JoyleeButton Href="/series"
                                   Variant="Variant.Text"

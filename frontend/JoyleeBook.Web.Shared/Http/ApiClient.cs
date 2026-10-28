@@ -264,6 +264,31 @@ public sealed class ApiClient(
         return ApiResponse<T>.Fail(message, 503);
     }
 
+    public async Task<ApiResponse<ApiFile>> PostForFileAsync(string url, object payload, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(payload) },
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ReadErrorAsync<ApiFile>(response, cancellationToken);
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            var disposition = response.Content.Headers.ContentDisposition;
+            var fileName = (disposition?.FileNameStar ?? disposition?.FileName)?.Trim('"');
+            return ApiResponse<ApiFile>.Success(
+                new ApiFile(bytes, contentType, string.IsNullOrWhiteSpace(fileName) ? "download" : fileName),
+                (int)response.StatusCode);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { return ApiResponse<ApiFile>.Fail(text["Api.Timeout"], 504); }
+        catch (HttpRequestException) { return HandleConnectionError<ApiFile>(); }
+    }
+
     public async Task<ApiResponse<T>> PostMultipartAsync<T>(string url, MultipartFormDataContent content, CancellationToken cancellationToken = default)
     {
        try

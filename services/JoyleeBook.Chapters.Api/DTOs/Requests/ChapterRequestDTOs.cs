@@ -42,3 +42,9 @@ public sealed record RejectChapterRequest(
     [Required, StringLength(1000, MinimumLength = 1)]
     string Reason
 );
+
+// Yêu cầu nội bộ từ Export API: null/rỗng ChapterIds nghĩa là lấy mọi chương đã xuất bản của series.
+public sealed record ExportContentRequest(
+    Guid SeriesId,
+    IReadOnlyList<Guid>? ChapterIds
+);

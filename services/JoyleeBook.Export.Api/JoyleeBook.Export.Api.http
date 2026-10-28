@@ -1,0 +1,9 @@
+@JoyleeBook.Export.Api_HostAddress = http://localhost:5110
+
+GET {{JoyleeBook.Export.Api_HostAddress}}/health/live
+
+###
+
+GET {{JoyleeBook.Export.Api_HostAddress}}/api/export/health
+
+###
