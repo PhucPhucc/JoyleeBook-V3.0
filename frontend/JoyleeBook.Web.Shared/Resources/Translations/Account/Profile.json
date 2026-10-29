@@ -1,0 +1,38 @@
+{
+  "vi": {
+    "Profile.PageTitle": "Hồ sơ của tôi | JoyleeBook",
+    "Profile.Heading": "Hồ sơ của tôi",
+    "Profile.Subtitle": "Thông tin tài khoản và hoạt động đọc của bạn.",
+    "Profile.Edit": "Sửa hồ sơ",
+    "Profile.Loading": "Đang tải hồ sơ",
+    "Profile.LoadErrorTitle": "Không tải được hồ sơ",
+    "Profile.LoadError": "Không tải được hồ sơ. Vui lòng thử lại.",
+    "Profile.NoBio": "Bạn chưa viết giới thiệu bản thân.",
+    "Profile.Email": "Email",
+    "Profile.NotProvided": "Chưa cập nhật",
+    "Profile.AccountUnavailable": "Chưa tải được",
+    "Profile.PendingEmail": "Đang chờ xác minh: {0}",
+    "Profile.JoinedAt": "Tham gia",
+    "Profile.ReadingOverview": "Tổng quan đọc 30 ngày",
+    "Profile.ViewStatistics": "Xem thống kê chi tiết",
+    "Profile.SessionExpired": "Phiên đăng nhập đã hết hạn hoặc quyền tài khoản vừa thay đổi. Vui lòng đăng nhập lại."
+  },
+  "en": {
+    "Profile.PageTitle": "My profile | JoyleeBook",
+    "Profile.Heading": "My profile",
+    "Profile.Subtitle": "Your account information and reading activity.",
+    "Profile.Edit": "Edit profile",
+    "Profile.Loading": "Loading profile",
+    "Profile.LoadErrorTitle": "Could not load your profile",
+    "Profile.LoadError": "Could not load your profile. Please try again.",
+    "Profile.NoBio": "You haven't written a bio yet.",
+    "Profile.Email": "Email",
+    "Profile.NotProvided": "Not provided",
+    "Profile.AccountUnavailable": "Unavailable",
+    "Profile.PendingEmail": "Waiting for verification: {0}",
+    "Profile.JoinedAt": "Joined",
+    "Profile.ReadingOverview": "30-day reading overview",
+    "Profile.ViewStatistics": "View detailed statistics",
+    "Profile.SessionExpired": "Your session expired or your account role changed. Please sign in again."
+  }
+}
