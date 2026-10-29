@@ -122,6 +122,81 @@ public class LibraryController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Lấy danh sách các bộ truyện đã lưu vào tủ sách của người dùng hiện tại.</summary>
+    [HttpGet("bookmarks")]
+    [Authorize]
+    [ProducesResponseType(typeof(IReadOnlyList<BookmarkedSeriesResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> GetReadingList(CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _libraryService.GetReadingListAsync(userId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Kiểm tra một bộ truyện đã có trong tủ sách của người dùng hiện tại chưa.</summary>
+    [HttpGet("bookmarks/{seriesId:guid}/status")]
+    [Authorize]
+    [ProducesResponseType(typeof(BookmarkStatusResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult> GetBookmarkStatus(
+        [FromRoute] Guid seriesId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _libraryService.GetBookmarkStatusAsync(userId, seriesId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Thêm một bộ truyện đã xuất bản vào tủ sách; gọi lại khi đã có thì trả về bản ghi hiện có.</summary>
+    [HttpPost("bookmarks")]
+    [Authorize]
+    [ProducesResponseType(typeof(BookmarkedSeriesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> BookmarkSeries(
+        [FromBody] BookmarkSeriesRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _libraryService.BookmarkSeriesAsync(userId, request.SeriesId, cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Bỏ một bộ truyện khỏi tủ sách của người dùng hiện tại.</summary>
+    [HttpDelete("bookmarks/{seriesId:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> UnbookmarkSeries(
+        [FromRoute] Guid seriesId,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var result = await _libraryService.UnbookmarkSeriesAsync(userId, seriesId, cancellationToken);
+        return HandleResult(result);
+    }
+
     private bool TryGetCurrentUserId(out Guid currentUserId)
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

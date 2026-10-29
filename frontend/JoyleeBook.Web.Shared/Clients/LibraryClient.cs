@@ -42,4 +42,32 @@ public sealed class LibraryClient(IApiClient apiClient) : ILibraryClient
         apiClient.GetAuthorizedAsync<IReadOnlyList<CompletedChapterResponse>>(
             $"/api/library/completed-chapters?seriesId={seriesId}",
             cancellationToken);
+
+    public Task<ApiResponse<BookmarkedSeriesResponse>> BookmarkSeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<BookmarkedSeriesResponse>(
+            "/api/library/bookmarks",
+            new BookmarkSeriesRequest(seriesId),
+            cancellationToken);
+
+    public Task<ApiResponse<bool>> UnbookmarkSeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.DeleteAsync(
+            $"/api/library/bookmarks/{seriesId}",
+            cancellationToken);
+
+    public Task<ApiResponse<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(
+        CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<IReadOnlyList<BookmarkedSeriesResponse>>(
+            "/api/library/bookmarks",
+            cancellationToken);
+
+    public Task<ApiResponse<BookmarkStatusResponse>> GetBookmarkStatusAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default) =>
+        apiClient.GetAuthorizedAsync<BookmarkStatusResponse>(
+            $"/api/library/bookmarks/{seriesId}/status",
+            cancellationToken);
 }

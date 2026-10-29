@@ -44,3 +44,19 @@ public sealed record CompletedChapterResponse(
     int ChapterSortOrder,
     DateTime CompletedAtUtc
 );
+
+public sealed record BookmarkedSeriesResponse(
+    Guid Id,
+    Guid SeriesId,
+    DateTime BookmarkedAtUtc,
+    string? Title = null,
+    string? CoverImageUrl = null,
+    ReadingProgressResponse? Progress = null
+);
+
+public sealed record BookmarkStatusResponse(
+    bool IsBookmarked,
+    Guid? BookmarkId = null,
+    DateTime? BookmarkedAtUtc = null
+);
+

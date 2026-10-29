@@ -151,4 +151,73 @@ public sealed class LibraryRepository : ILibraryRepository
             completedInPeriod
         );
     }
+
+    public async Task<Entities.Bookmark?> GetBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Bookmarks
+            .AsNoTracking()
+            .FirstOrDefaultAsync(b => b.UserId == userId && b.SeriesId == seriesId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Entities.Bookmark>> GetBookmarksByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Bookmarks
+            .AsNoTracking()
+            .Where(b => b.UserId == userId)
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Entities.Bookmark> AddBookmarkAsync(Entities.Bookmark bookmark, CancellationToken cancellationToken = default)
+    {
+        var existing = await _context.Bookmarks
+            .FirstOrDefaultAsync(b => b.UserId == bookmark.UserId && b.SeriesId == bookmark.SeriesId, cancellationToken);
+
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        if (bookmark.Id == Guid.Empty)
+        {
+            bookmark.Id = Guid.NewGuid();
+        }
+
+        await _context.Bookmarks.AddAsync(bookmark, cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return bookmark;
+        }
+        catch (DbUpdateException)
+        {
+            // Hai yêu cầu cùng lúc vướng unique index (UserId, SeriesId): trả về bản ghi đã được lưu trước.
+            _context.Entry(bookmark).State = EntityState.Detached;
+            var saved = await _context.Bookmarks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.UserId == bookmark.UserId && b.SeriesId == bookmark.SeriesId, cancellationToken);
+            if (saved is null)
+            {
+                throw;
+            }
+
+            return saved;
+        }
+    }
+
+    public async Task<bool> RemoveBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        var existing = await _context.Bookmarks
+            .FirstOrDefaultAsync(b => b.UserId == userId && b.SeriesId == seriesId, cancellationToken);
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        _context.Bookmarks.Remove(existing);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
+    }
 }
+

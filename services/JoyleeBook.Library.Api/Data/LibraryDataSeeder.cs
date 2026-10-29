@@ -76,6 +76,29 @@ public sealed class LibraryDataSeeder(
                 seed.CurrentScrollPercentage,
                 seed.LastReadMinutesAgo,
                 cancellationToken);
+
+            await SeedBookmarkAsync(seed.UserId, SampleSeriesId, cancellationToken);
+            await SeedBookmarkAsync(seed.UserId, CompletedSeriesId, cancellationToken);
+        }
+    }
+
+    private async Task SeedBookmarkAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken)
+    {
+        if (!await database.Bookmarks.AnyAsync(
+                b => b.UserId == userId && b.SeriesId == seriesId,
+                cancellationToken))
+        {
+            await database.Bookmarks.AddAsync(new Entities.Bookmark
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SeriesId = seriesId,
+                CreatedAt = DateTime.UtcNow.AddDays(-2)
+            }, cancellationToken);
+            await database.SaveChangesAsync(cancellationToken);
         }
     }
 
