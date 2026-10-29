@@ -940,7 +940,7 @@
     "Admin.Moderation.UnlockAction": "Mở khóa",
     "Admin.Moderation.LockSuccess": "Đã khóa chương thành công.",
     "Admin.Moderation.UnlockSuccess": "Đã mở khóa chương thành công.",
-    "Common.Actions": "Thao tác"
+    "Common.Actions": "Thao tác",
     "Navigation.Home": "Trang chủ",
     "Home.Title": "JoyleeBook — Đọc và viết truyện chữ",
     "Home.Heading": "Khám phá truyện trên JoyleeBook",
@@ -1920,7 +1920,7 @@
     "Admin.Moderation.UnlockAction": "Unlock Chapter",
     "Admin.Moderation.LockSuccess": "Chapter locked successfully.",
     "Admin.Moderation.UnlockSuccess": "Chapter unlocked successfully.",
-    "Common.Actions": "Actions"
+    "Common.Actions": "Actions",
     "Navigation.Home": "Home",
     "Home.Title": "JoyleeBook — Read and write web fiction",
     "Home.Heading": "Discover stories on JoyleeBook",

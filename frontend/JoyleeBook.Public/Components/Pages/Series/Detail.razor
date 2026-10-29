@@ -120,12 +120,15 @@ else if (_series is not null)
                     }
 
                     <JoyleeButton Variant="@(_isBookmarked ? Variant.Filled : Variant.Outlined)"
-                                  Color="@(_isBookmarked ? Color.Primary : Color.Default)"
+                                  Color="Color.Default"
                                   StartIcon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
-                                  Disabled="@_bookmarkBusy"
+                                  Disabled="@(_bookmarkBusy || _progressLoading)"
                                   OnClick="ToggleBookmarkAsync"
-                                  Class="library-action-button">
-                        @(_isBookmarked ? T["Series.Detail.Bookmarked"] : T["Series.Detail.AddToLibrary"])
+                                  aria-pressed="@_isBookmarked"
+                                  aria-label="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
+                                  title="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
+                                  Class="@(_isBookmarked ? "library-action-button is-bookmarked" : "library-action-button")">
+                        @(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])
                     </JoyleeButton>
                 </div>
 
@@ -375,6 +378,8 @@ else if (_series is not null)
         _ratingSummary = null;
         _readingProgress = null;
         _completedChapterIds.Clear();
+        _isBookmarked = false;
+        _progressLoading = _authInitialized && AuthenticationService.IsSignedIn;
     }
 
     private async Task LoadData()

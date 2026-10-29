@@ -300,7 +300,10 @@ public sealed class LibraryService : ILibraryService
         return Result<SystemReadingStatisticsResponse>.Success(stats);
     }
 
-    public async Task<Result<BookmarkedSeriesResponse>> BookmarkSeriesAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
+    public async Task<Result<BookmarkedSeriesResponse>> BookmarkSeriesAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty || seriesId == Guid.Empty)
         {
@@ -333,11 +336,13 @@ public sealed class LibraryService : ILibraryService
             AsUtc(saved.CreatedAt),
             series.Title,
             series.CoverImageUrl,
-            progress is null ? null : MapToResponse(progress)
-        ));
+            progress is null ? null : MapToResponse(progress)));
     }
 
-    public async Task<Result> UnbookmarkSeriesAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
+    public async Task<Result> UnbookmarkSeriesAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty || seriesId == Guid.Empty)
         {
@@ -355,7 +360,9 @@ public sealed class LibraryService : ILibraryService
         return Result.Success();
     }
 
-    public async Task<Result<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty)
         {
@@ -366,36 +373,41 @@ public sealed class LibraryService : ILibraryService
         var bookmarks = await _repository.GetBookmarksByUserIdAsync(userId, cancellationToken);
         if (bookmarks.Count == 0)
         {
-            return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Success(Array.Empty<BookmarkedSeriesResponse>());
+            return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Success(
+                Array.Empty<BookmarkedSeriesResponse>());
         }
 
-        var seriesIds = bookmarks.Select(b => b.SeriesId).Distinct().ToList();
+        var seriesIds = bookmarks.Select(bookmark => bookmark.SeriesId).Distinct().ToList();
         var seriesLookup = await _seriesCatalogClient.GetPublishedSeriesAsync(seriesIds, cancellationToken);
-        var seriesMap = seriesLookup.IsSuccess ? seriesLookup.Value! : new Dictionary<Guid, SeriesSummary>();
+        var seriesMap = seriesLookup.IsSuccess
+            ? seriesLookup.Value!
+            : new Dictionary<Guid, SeriesSummary>();
 
-        var userProgressList = await _repository.GetByUserIdAsync(userId, cancellationToken);
-        var progressMap = userProgressList.ToDictionary(p => p.SeriesId);
+        var userProgress = await _repository.GetByUserIdAsync(userId, cancellationToken);
+        var progressMap = userProgress.ToDictionary(progress => progress.SeriesId);
 
-        var responses = bookmarks.Select(b =>
+        var responses = bookmarks.Select(bookmark =>
         {
-            seriesMap.TryGetValue(b.SeriesId, out var series);
-            progressMap.TryGetValue(b.SeriesId, out var progress);
+            seriesMap.TryGetValue(bookmark.SeriesId, out var series);
+            progressMap.TryGetValue(bookmark.SeriesId, out var progress);
 
             return new BookmarkedSeriesResponse(
-                b.Id,
-                b.UserId,
-                b.SeriesId,
-                AsUtc(b.CreatedAt),
+                bookmark.Id,
+                bookmark.UserId,
+                bookmark.SeriesId,
+                AsUtc(bookmark.CreatedAt),
                 series?.Title,
                 series?.CoverImageUrl,
-                progress is null ? null : MapToResponse(progress)
-            );
+                progress is null ? null : MapToResponse(progress));
         }).ToList();
 
         return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Success(responses);
     }
 
-    public async Task<Result<BookmarkStatusResponse>> GetBookmarkStatusAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
+    public async Task<Result<BookmarkStatusResponse>> GetBookmarkStatusAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
     {
         if (userId == Guid.Empty || seriesId == Guid.Empty)
         {
@@ -412,8 +424,7 @@ public sealed class LibraryService : ILibraryService
         return Result<BookmarkStatusResponse>.Success(new BookmarkStatusResponse(
             true,
             bookmark.Id,
-            AsUtc(bookmark.CreatedAt)
-        ));
+            AsUtc(bookmark.CreatedAt)));
     }
 
     private static DateTime? ParsePeriod(string? period) =>

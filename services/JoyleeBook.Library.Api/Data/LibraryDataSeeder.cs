@@ -77,8 +77,8 @@ public sealed class LibraryDataSeeder(
                 seed.LastReadMinutesAgo,
                 cancellationToken);
 
-            await SeedBookmarkAsync(userId, SampleSeriesId, cancellationToken);
-            await SeedBookmarkAsync(userId, CompletedSeriesId, cancellationToken);
+            await SeedBookmarkAsync(seed.UserId, SampleSeriesId, cancellationToken);
+            await SeedBookmarkAsync(seed.UserId, CompletedSeriesId, cancellationToken);
         }
     }
 
