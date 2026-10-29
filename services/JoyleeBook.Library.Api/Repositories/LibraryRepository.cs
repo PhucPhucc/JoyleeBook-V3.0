@@ -184,8 +184,25 @@ public sealed class LibraryRepository : ILibraryRepository
         }
 
         await _context.Bookmarks.AddAsync(bookmark, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
-        return bookmark;
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            return bookmark;
+        }
+        catch (DbUpdateException)
+        {
+            // Hai yêu cầu cùng lúc vướng unique index (UserId, SeriesId): trả về bản ghi đã được lưu trước.
+            _context.Entry(bookmark).State = EntityState.Detached;
+            var saved = await _context.Bookmarks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.UserId == bookmark.UserId && b.SeriesId == bookmark.SeriesId, cancellationToken);
+            if (saved is null)
+            {
+                throw;
+            }
+
+            return saved;
+        }
     }
 
     public async Task<bool> RemoveBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)

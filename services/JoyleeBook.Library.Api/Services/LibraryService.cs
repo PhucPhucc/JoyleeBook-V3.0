@@ -331,7 +331,6 @@ public sealed class LibraryService : ILibraryService
 
         return Result<BookmarkedSeriesResponse>.Success(new BookmarkedSeriesResponse(
             saved.Id,
-            saved.UserId,
             saved.SeriesId,
             AsUtc(saved.CreatedAt),
             series.Title,
@@ -393,7 +392,6 @@ public sealed class LibraryService : ILibraryService
 
             return new BookmarkedSeriesResponse(
                 bookmark.Id,
-                bookmark.UserId,
                 bookmark.SeriesId,
                 AsUtc(bookmark.CreatedAt),
                 series?.Title,

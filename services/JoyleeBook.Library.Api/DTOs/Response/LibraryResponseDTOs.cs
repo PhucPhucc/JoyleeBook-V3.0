@@ -47,7 +47,6 @@ public sealed record CompletedChapterResponse(
 
 public sealed record BookmarkedSeriesResponse(
     Guid Id,
-    Guid UserId,
     Guid SeriesId,
     DateTime BookmarkedAtUtc,
     string? Title = null,

@@ -88,7 +88,8 @@
                            Size="Size.Small"
                            Disabled="@_bookmarkBusy"
                            OnClick="ToggleBookmark"
-                           aria-label="@(_isBookmarked ? T["Reader.Bookmarked"] : T["Reader.Bookmark"])" />
+                           aria-label="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
+                           title="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])" />
 
             <MudIconButton Icon="@Icons.Material.Filled.Settings"
                            Size="Size.Small"
@@ -590,7 +591,8 @@
     {
         if (!AuthenticationService.IsSignedIn)
         {
-            Snackbar.Add(T["Series.Detail.SignInToContinue"], Severity.Warning);
+            var returnUrl = Uri.EscapeDataString($"/series/{EffectiveSeriesId}/chapters/{ChapterId}");
+            NavigationManager.NavigateTo($"/login?returnUrl={returnUrl}");
             return;
         }
 
@@ -610,12 +612,12 @@
                 var response = await LibraryClient.BookmarkSeriesAsync(_chapter.SeriesId);
                 if (response.IsSuccess)
                 {
-                    Snackbar.Add(T["Reader.BookmarkSaved"], Severity.Success);
+                    Snackbar.Add(T["Bookmarks.Added"], Severity.Success);
                 }
                 else
                 {
                     _isBookmarked = previous;
-                    Snackbar.Add(response.ErrorMessage ?? T["Reader.BookmarkError"], Severity.Error);
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
                 }
             }
             else
@@ -623,19 +625,19 @@
                 var response = await LibraryClient.UnbookmarkSeriesAsync(_chapter.SeriesId);
                 if (response.IsSuccess)
                 {
-                    Snackbar.Add(T["Reader.BookmarkRemoved"], Severity.Info);
+                    Snackbar.Add(T["Bookmarks.Removed"], Severity.Info);
                 }
                 else
                 {
                     _isBookmarked = previous;
-                    Snackbar.Add(response.ErrorMessage ?? T["Reader.BookmarkError"], Severity.Error);
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
                 }
             }
         }
         catch
         {
             _isBookmarked = previous;
-            Snackbar.Add(T["Reader.BookmarkError"], Severity.Error);
+            Snackbar.Add(T["Bookmarks.Error"], Severity.Error);
         }
         finally
         {

@@ -506,12 +506,12 @@ else if (_series is not null)
                 var response = await LibraryClient.BookmarkSeriesAsync(Id);
                 if (response.IsSuccess)
                 {
-                    Snackbar.Add(T["Reader.BookmarkSaved"], Severity.Success);
+                    Snackbar.Add(T["Bookmarks.Added"], Severity.Success);
                 }
                 else
                 {
                     _isBookmarked = previous;
-                    Snackbar.Add(response.ErrorMessage ?? T["Series.Detail.BookmarkError"], Severity.Error);
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
                 }
             }
             else
@@ -519,19 +519,19 @@ else if (_series is not null)
                 var response = await LibraryClient.UnbookmarkSeriesAsync(Id);
                 if (response.IsSuccess)
                 {
-                    Snackbar.Add(T["Reader.BookmarkRemoved"], Severity.Info);
+                    Snackbar.Add(T["Bookmarks.Removed"], Severity.Info);
                 }
                 else
                 {
                     _isBookmarked = previous;
-                    Snackbar.Add(response.ErrorMessage ?? T["Series.Detail.BookmarkError"], Severity.Error);
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
                 }
             }
         }
         catch
         {
             _isBookmarked = previous;
-            Snackbar.Add(T["Series.Detail.BookmarkError"], Severity.Error);
+            Snackbar.Add(T["Bookmarks.Error"], Severity.Error);
         }
         finally
         {

@@ -1,6 +1,4 @@
 @page "/bookmarks"
-@page "/reading-list"
-@page "/library"
 @attribute [Authorize]
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
@@ -225,7 +223,7 @@
             var response = await LibraryClient.UnbookmarkSeriesAsync(item.SeriesId);
             if (response.IsSuccess)
             {
-                Snackbar.Add(T["Bookmarks.RemoveSuccess"], Severity.Info);
+                Snackbar.Add(T["Bookmarks.Removed"], Severity.Info);
             }
             else
             {
@@ -238,7 +236,7 @@
                 {
                     _items.Add(item);
                 }
-                Snackbar.Add(response.ErrorMessage ?? T["Reader.BookmarkError"], Severity.Error);
+                Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
             }
         }
         catch
@@ -251,7 +249,7 @@
             {
                 _items.Add(item);
             }
-            Snackbar.Add(T["Reader.BookmarkError"], Severity.Error);
+            Snackbar.Add(T["Bookmarks.Error"], Severity.Error);
         }
         finally
         {
