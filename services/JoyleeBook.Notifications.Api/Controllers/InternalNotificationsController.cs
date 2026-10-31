@@ -17,6 +17,6 @@ public sealed class InternalNotificationsController(INotificationService notific
     [ProducesResponseType(typeof(NotificationResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> Create([FromBody] SendNotificationRequest request, CancellationToken cancellationToken) =>
+    public async Task<ActionResult<NotificationResponse>> Create([FromBody] SendNotificationRequest request, CancellationToken cancellationToken) =>
         HandleResult(await notifications.CreateAsync(request, cancellationToken), StatusCodes.Status201Created);
 }

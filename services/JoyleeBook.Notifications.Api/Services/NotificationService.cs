@@ -2,24 +2,32 @@ using JoyleeBook.Notifications.Api.Common;
 using JoyleeBook.Notifications.Api.DTOs.Requests;
 using JoyleeBook.Notifications.Api.DTOs.Responses;
 using JoyleeBook.Notifications.Api.Entities;
+using JoyleeBook.Notifications.Api.Hubs;
+using JoyleeBook.Notifications.Api.Hubs.Interfaces;
 using JoyleeBook.Notifications.Api.Repositories.Interfaces;
 using JoyleeBook.Notifications.Api.Services.Interfaces;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Notifications.Api.Services;
 
-public sealed class NotificationService(INotificationRepository repository, TimeProvider timeProvider)
+public sealed class NotificationService(
+    INotificationRepository repository,
+    TimeProvider timeProvider,
+    IHubContext<NotificationHub, INotificationHubClient> hubContext,
+    ILogger<NotificationService> logger)
     : INotificationService
 {
     public async Task<Result<PagedNotificationsResponse>> GetByUserIdAsync(
         Guid userId, Guid currentUserId, NotificationListRequest request, CancellationToken cancellationToken)
     {
         if (userId == Guid.Empty)
-            return Result<PagedNotificationsResponse>.Failure(Invalid("UserId không được rỗng."));
+            return Result<PagedNotificationsResponse>.Failure(Invalid("NOTIFICATION_USER_ID_REQUIRED", "UserId không được rỗng."));
         if (currentUserId == Guid.Empty || userId != currentUserId)
-            return Result<PagedNotificationsResponse>.Failure(Forbidden());
+            return Result<PagedNotificationsResponse>.Failure(Forbidden("NOTIFICATION_USER_MISMATCH", "Không có quyền xem thông báo của người dùng khác."));
         if (request.Page < 1 || request.PageSize is < 1 or > 100
             || (long)(request.Page - 1) * request.PageSize > int.MaxValue)
-            return Result<PagedNotificationsResponse>.Failure(Invalid("Thông số phân trang không hợp lệ."));
+            return Result<PagedNotificationsResponse>.Failure(Invalid("NOTIFICATION_PAGING_INVALID", "Thông số phân trang không hợp lệ."));
 
         var (items, totalCount) = await repository.GetByUserIdAsync(
             userId, request.Page, request.PageSize, cancellationToken);
@@ -31,7 +39,7 @@ public sealed class NotificationService(INotificationRepository repository, Time
         SendNotificationRequest request, bool isAdmin, CancellationToken cancellationToken)
     {
         if (!isAdmin)
-            return Result<NotificationResponse>.Failure(Forbidden());
+            return Result<NotificationResponse>.Failure(Forbidden("NOTIFICATION_ADMIN_REQUIRED", "Chỉ quản trị viên mới có quyền gửi thông báo."));
         return await CreateAsync(request, cancellationToken);
     }
 
@@ -39,10 +47,14 @@ public sealed class NotificationService(INotificationRepository repository, Time
     public async Task<Result<NotificationResponse>> CreateAsync(
         SendNotificationRequest request, CancellationToken cancellationToken)
     {
-        if (request.UserId == Guid.Empty || !Enum.IsDefined(request.Type)
-            || string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 200
-            || string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
-            return Result<NotificationResponse>.Failure(Invalid("UserId, Type, Title hoặc Message không hợp lệ."));
+        if (request.UserId == Guid.Empty)
+            return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_USER_ID_REQUIRED", "UserId người nhận không được rỗng."));
+        if (!Enum.IsDefined(request.Type))
+            return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_TYPE_INVALID", "Loại thông báo không hợp lệ."));
+        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 200)
+            return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_TITLE_INVALID", "Tiêu đề không được để trống và tối đa 200 ký tự."));
+        if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
+            return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_MESSAGE_INVALID", "Nội dung không được để trống và tối đa 1000 ký tự."));
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var notification = new Notification
@@ -56,19 +68,30 @@ public sealed class NotificationService(INotificationRepository repository, Time
             UpdatedAt = now
         };
         var saved = await repository.CreateAsync(notification, cancellationToken);
-        return Result<NotificationResponse>.Success(ToResponse(saved));
+        var response = ToResponse(saved);
+
+        try
+        {
+            await hubContext.Clients.User(saved.UserId.ToString()).ReceiveNotification(response);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Không thể gửi realtime notification cho UserId {UserId}", saved.UserId);
+        }
+
+        return Result<NotificationResponse>.Success(response);
     }
 
     public async Task<Result<NotificationResponse>> MarkSeenAsync(
         Guid notificationId, Guid currentUserId, CancellationToken cancellationToken)
     {
         if (notificationId == Guid.Empty)
-            return Result<NotificationResponse>.Failure(Invalid("NotificationId không được rỗng."));
+            return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_ID_REQUIRED", "NotificationId không được rỗng."));
         var notification = await repository.GetByIdAsync(notificationId, cancellationToken);
         if (notification is null)
             return Result<NotificationResponse>.Failure(NotFound());
         if (currentUserId == Guid.Empty || notification.UserId != currentUserId)
-            return Result<NotificationResponse>.Failure(Forbidden());
+            return Result<NotificationResponse>.Failure(Forbidden("NOTIFICATION_NOT_OWNER", "Không có quyền thao tác trên thông báo của người khác."));
         if (notification.ReadAt is not null)
             return Result<NotificationResponse>.Success(ToResponse(notification));
 
@@ -85,7 +108,7 @@ public sealed class NotificationService(INotificationRepository repository, Time
         DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc),
         DateTime.SpecifyKind(n.UpdatedAt, DateTimeKind.Utc));
 
-    private static Error Invalid(string message) => Error.Validation("NOTIFICATION_VALIDATION", message);
-    private static Error Forbidden() => Error.Forbidden("NOTIFICATION_FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
-    private static Error NotFound() => Error.NotFound("NOTIFICATION_NOT_FOUND", "Không tìm thấy thông báo.");
+    private static Error Invalid(string code, string message) => Error.Validation(code, message);
+    private static Error Forbidden(string code = "NOTIFICATION_FORBIDDEN", string message = "Bạn không có quyền thực hiện thao tác này.") => Error.Forbidden(code, message);
+    private static Error NotFound(string code = "NOTIFICATION_NOT_FOUND", string message = "Không tìm thấy thông báo.") => Error.NotFound(code, message);
 }
