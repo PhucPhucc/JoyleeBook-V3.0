@@ -8,3 +8,8 @@ public sealed record UpsertReadingProgressRequest(
     bool IsCompleted = false,
     DateTime? ReadAtUtc = null
 );
+
+public sealed record BookmarkSeriesRequest(
+    Guid SeriesId
+);
+

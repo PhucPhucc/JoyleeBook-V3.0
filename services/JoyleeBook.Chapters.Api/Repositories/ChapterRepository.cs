@@ -50,6 +50,47 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetModerationPageAsync(
+        ChapterStatus? status,
+        string? search = null,
+        int skip = 0,
+        int take = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.DeletedAt == null);
+
+        if (status.HasValue)
+        {
+            query = query.Where(c => c.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var trimmed = search.Trim();
+            if (int.TryParse(trimmed, out var sortOrder))
+            {
+                query = query.Where(c => c.Title.Contains(trimmed) || c.SortOrder == sortOrder);
+            }
+            else
+            {
+                query = query.Where(c => c.Title.Contains(trimmed));
+            }
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(c => c.UpdatedAt)
+            .ThenByDescending(c => c.CreatedAt)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default)
     {
         await dbContext.Chapters.AddAsync(chapter, cancellationToken);
@@ -135,6 +176,35 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         return await dbContext.Chapters
             .Where(c => idList.Contains(c.Id) && c.DeletedAt == null)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalPublished)> GetPublishedForExportAsync(
+        Guid seriesId,
+        IReadOnlyCollection<Guid>? chapterIds,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var published = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.DeletedAt == null && c.Status == ChapterStatus.Published);
+
+        var totalPublished = await published.CountAsync(cancellationToken);
+
+        var query = published;
+        if (chapterIds is { Count: > 0 })
+        {
+            var idList = chapterIds.ToList();
+            query = query.Where(c => idList.Contains(c.Id));
+        }
+
+        // Lấy dư một bản ghi để caller biết danh sách đã bị cắt.
+        var items = await query
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.CreatedAt)
+            .Take(take + 1)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalPublished);
     }
 
     public async Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)

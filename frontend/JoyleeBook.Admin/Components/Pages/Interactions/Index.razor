@@ -1,0 +1,314 @@
+@page "/interactions"
+@using JoyleeBook.Web.Shared.Models.Analytics
+@implements IDisposable
+@inject IAnalyticsClient AnalyticsClient
+@inject ISeriesClient SeriesClient
+@inject IJSRuntime JS
+
+<PageTitle>@T["Admin.Interactions.PageTitle"]</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">@T["Admin.Interactions.Eyebrow"]</p>
+        <h1>@T["Admin.Interactions.Heading"]</h1>
+        <p>@T["Admin.Interactions.Description"]</p>
+    </div>
+    <div class="interactions-controls">
+        <MudSelect T="int"
+                   Value="_days"
+                   ValueChanged="ChangeDaysAsync"
+                   Label="@T["Admin.Interactions.Period"]"
+                   Variant="Variant.Outlined"
+                   Dense="true"
+                   Disabled="_loading">
+            @foreach (var days in PeriodOptions)
+            {
+                <MudSelectItem Value="days">@PeriodLabel(days)</MudSelectItem>
+            }
+        </MudSelect>
+        <JoyleeButton Variant="Variant.Text"
+                      Color="Color.Default"
+                      OnClick="LoadAsync"
+                      Disabled="_loading"
+                      StartIcon="@Icons.Material.Filled.Refresh">
+            @T["Common.Refresh"]
+        </JoyleeButton>
+    </div>
+</header>
+
+@if (_loading && _summary is null)
+{
+    <section class="interactions-stats" aria-label="@T["Admin.Interactions.Loading"]">
+        @for (var index = 0; index < 5; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+        }
+    </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="320px" Class="rounded-lg" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="@T["Admin.Interactions.LoadErrorTitle"]"
+                    Description="@_error"
+                    OnRetry="LoadAsync" />
+}
+else if (_summary is not null)
+{
+    <section class="interactions-stats" aria-label="@T["Admin.Interactions.Overview"]" aria-busy="@(_loading ? "true" : "false")">
+        <JoyleeStatCard Label="@T["Admin.Interactions.Total"]"
+                        Value="@Number(_summary.TotalEvents)"
+                        Icon="@Icons.Material.Outlined.Insights" />
+        <JoyleeStatCard Label="@T["Admin.Interactions.Reads"]"
+                        Value="@Number(_summary.Reads)"
+                        Icon="@Icons.Material.Outlined.MenuBook"
+                        IconColor="Color.Info" />
+        <JoyleeStatCard Label="@T["Admin.Interactions.Clicks"]"
+                        Value="@Number(_summary.Clicks)"
+                        Icon="@Icons.Material.Outlined.AdsClick"
+                        IconColor="Color.Secondary" />
+        <JoyleeStatCard Label="@T["Admin.Interactions.UniqueUsers"]"
+                        Value="@Number(_summary.UniqueUsers)"
+                        Hint="@T.Format("Admin.Interactions.AnonymousHint", Number(_summary.AnonymousEvents))"
+                        Icon="@Icons.Material.Outlined.People"
+                        IconColor="Color.Success" />
+        @if (_summary.Queue is { } queue)
+        {
+            <JoyleeStatCard Label="@T["Admin.Interactions.Queue"]"
+                            Value="@Number(queue.Pending)"
+                            Hint="@T.Format("Admin.Interactions.QueueHint", queue.Consumers, queue.DeadLettered)"
+                            Icon="@Icons.Material.Outlined.Schedule"
+                            IconColor="@(queue.Consumers == 0 || queue.DeadLettered > 0 ? Color.Warning : Color.Primary)" />
+        }
+        else
+        {
+            <JoyleeStatCard Label="@T["Admin.Interactions.Queue"]"
+                            Value="@T["Admin.Interactions.QueueUnavailable"]"
+                            Hint="@T["Admin.Interactions.QueueUnavailableHint"]"
+                            Icon="@Icons.Material.Outlined.CloudOff"
+                            IconColor="Color.Error" />
+        }
+    </section>
+
+    <section class="interactions-panel" aria-labelledby="interactions-daily-title">
+        <div class="interactions-panel__heading">
+            <h2 id="interactions-daily-title">@T["Admin.Interactions.Daily"]</h2>
+            <ul class="interactions-legend" aria-hidden="true">
+                <li><span class="interactions-bar__reads"></span>@T["Admin.Interactions.Reads"]</li>
+                <li><span class="interactions-bar__clicks"></span>@T["Admin.Interactions.Clicks"]</li>
+            </ul>
+        </div>
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="interactions-table">
+            <thead>
+                <tr>
+                    <th scope="col">@T["Admin.Interactions.Date"]</th>
+                    <th scope="col" class="is-number">@T["Admin.Interactions.Reads"]</th>
+                    <th scope="col" class="is-number">@T["Admin.Interactions.Clicks"]</th>
+                    <th scope="col" class="interactions-activity">@T["Admin.Interactions.Activity"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var day in _summary.Daily.Reverse())
+                {
+                    <tr>
+                        <td>@day.Date.ToString("d")</td>
+                        <td class="is-number">@Number(day.Reads)</td>
+                        <td class="is-number">@Number(day.Clicks)</td>
+                        <td class="interactions-activity" aria-hidden="true">
+                            <span class="interactions-bar">
+                                @if (day.Reads > 0)
+                                {
+                                    <span class="interactions-bar__reads" style="width: @Percent(day.Reads, MaxDaily)"></span>
+                                }
+                                @if (day.Clicks > 0)
+                                {
+                                    <span class="interactions-bar__clicks" style="width: @Percent(day.Clicks, MaxDaily)"></span>
+                                }
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </section>
+
+    <div class="interactions-columns">
+        <section class="interactions-panel" aria-labelledby="interactions-targets-title">
+            <h2 id="interactions-targets-title">@T["Admin.Interactions.TopTargets"]</h2>
+            @if (_summary.TopTargets.Count == 0)
+            {
+                <p class="interactions-empty">@T["Admin.Interactions.Empty"]</p>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Elevation="0" Class="interactions-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@T["Admin.Interactions.Target"]</th>
+                            <th scope="col" class="is-number">@T["Admin.Interactions.Clicks"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var target in _summary.TopTargets)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="interactions-name">@TargetLabel(target.Target)</span>
+                                    <code>@target.Target</code>
+                                </td>
+                                <td class="is-number">@Number(target.Clicks)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </section>
+
+        <section class="interactions-panel" aria-labelledby="interactions-series-title">
+            <h2 id="interactions-series-title">@T["Admin.Interactions.TopSeries"]</h2>
+            @if (_summary.TopSeries.Count == 0)
+            {
+                <p class="interactions-empty">@T["Admin.Interactions.Empty"]</p>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Elevation="0" Class="interactions-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@T["Admin.Interactions.Series"]</th>
+                            <th scope="col" class="is-number">@T["Admin.Interactions.Reads"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var series in _summary.TopSeries)
+                        {
+                            <tr>
+                                <td>
+                                    @if (_seriesTitles.TryGetValue(series.SeriesId, out var title))
+                                    {
+                                        <span class="interactions-name">@title</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="interactions-name is-muted">@T["Admin.Interactions.SeriesUnavailable"]</span>
+                                        <code>@series.SeriesId</code>
+                                    }
+                                </td>
+                                <td class="is-number">@Number(series.Reads)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly int[] PeriodOptions = [1, 7, 30, 90];
+
+    private InteractionSummaryResponse? _summary;
+    private Dictionary<Guid, string> _seriesTitles = [];
+    private int _days = 7;
+    private int? _utcOffsetMinutes;
+    private bool _loading = true;
+    private string? _error;
+    private CancellationTokenSource? _loadCts;
+
+    private int MaxDaily => _summary?.Daily.Select(d => Math.Max(d.Reads, d.Clicks)).DefaultIfEmpty().Max() ?? 0;
+
+    // Múi giờ trình duyệt chỉ đọc được sau lần render tương tác đầu tiên.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            _utcOffsetMinutes = await JS.InvokeAsync<int>("joyleeTime.utcOffsetMinutes");
+        }
+        catch (JSException)
+        {
+            _utcOffsetMinutes = 0;
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task ChangeDaysAsync(int days)
+    {
+        _days = days;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var request = _loadCts = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await AnalyticsClient.GetSummaryAsync(_days, _utcOffsetMinutes ?? 0, request.Token);
+            if (request.IsCancellationRequested) return;
+
+            if (!response.IsSuccess || response.Data is null)
+            {
+                _error = response.ErrorMessage ?? T["Admin.Interactions.LoadErrorTitle"];
+                return;
+            }
+
+            _summary = response.Data;
+            _seriesTitles = await LoadSeriesTitlesAsync(_summary.TopSeries, request.Token);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!request.IsCancellationRequested)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    // Tên Series lấy từ Series API; Series đã gỡ/chưa xuất bản không có trong kết quả và hiển thị dạng Id.
+    private async Task<Dictionary<Guid, string>> LoadSeriesTitlesAsync(
+        IReadOnlyList<SeriesInteractionResponse> series,
+        CancellationToken cancellationToken)
+    {
+        if (series.Count == 0) return [];
+
+        var response = await SeriesClient.LookupPublishedAsync(series.Select(s => s.SeriesId).ToList(), cancellationToken);
+        return response is { IsSuccess: true, Data: { } items }
+            ? items.ToDictionary(s => s.Id, s => s.Title)
+            : [];
+    }
+
+    private string PeriodLabel(int days) =>
+        days == 1 ? T["Admin.Interactions.Period.Today"] : T.Format("Admin.Interactions.Period.Days", days);
+
+    private string TargetLabel(string target)
+    {
+        var key = $"Admin.Interactions.Target.{target}";
+        var label = T[key];
+        return label == key ? target : label;
+    }
+
+    private static string Number(long value) => value.ToString("N0");
+
+    private static string Percent(int value, int max) =>
+        max <= 0 ? "0%" : $"{Math.Round(value * 100d / max, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
+
+    public void Dispose()
+    {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+    }
+}

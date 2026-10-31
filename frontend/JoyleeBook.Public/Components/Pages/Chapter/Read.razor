@@ -9,6 +9,7 @@
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @inject IJSRuntime JSRuntime
+@inject JoyleeBook.Web.Shared.Services.IInteractionTracker InteractionTracker
 @using JoyleeBook.Web.Shared.Models.Report
 @using JoyleeBook.Web.Shared.Models.Chapter
 @using JoyleeBook.Web.Shared.Models.Library
@@ -64,6 +65,7 @@
                     {
                         var isSelected = ch.Id == ChapterId;
                         <MudMenuItem OnClick="@(() => NavigateToChapter(ch.Id))"
+                                     data-jl-track="reader-toc" data-jl-series="@EffectiveSeriesId" data-jl-chapter="@ch.Id"
                                      Class="@(isSelected ? "mud-theme-primary" : "")">
                             <span style="@(isSelected ? "font-weight: 700; color: var(--jl-color-text-brand);" : "")">
                                 #@ch.SortOrder.ToString("D2"): @ch.Title
@@ -86,8 +88,11 @@
             <MudIconButton Icon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
                            Color="@(_isBookmarked ? Color.Primary : Color.Default)"
                            Size="Size.Small"
+                           Disabled="@_bookmarkBusy"
                            OnClick="ToggleBookmark"
-                           aria-label="@(_isBookmarked ? T["Reader.Bookmarked"] : T["Reader.Bookmark"])" />
+                           data-jl-track="reader-bookmark" data-jl-series="@_chapter?.SeriesId" data-jl-chapter="@ChapterId"
+                           aria-label="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
+                           title="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])" />
 
             <MudIconButton Icon="@Icons.Material.Filled.Settings"
                            Size="Size.Small"
@@ -198,6 +203,7 @@
                 {
                     <a href="@($"/series/{EffectiveSeriesId}/chapters/{_prevChapter.Id}")"
                        class="reader-nav-card prev"
+                       data-jl-track="reader-prev" data-jl-series="@EffectiveSeriesId" data-jl-chapter="@_prevChapter.Id"
                        @onclick="(() => NavigateToChapter(_prevChapter.Id))"
                        @onclick:preventDefault>
                         <span class="reader-nav-card-label">← @T["Reader.PreviousChapter"]</span>
@@ -213,6 +219,7 @@
                 {
                     <a href="@($"/series/{EffectiveSeriesId}/chapters/{_nextChapter.Id}")"
                        class="reader-nav-card next"
+                       data-jl-track="reader-next" data-jl-series="@EffectiveSeriesId" data-jl-chapter="@_nextChapter.Id"
                        @onclick="(() => NavigateToChapter(_nextChapter.Id))"
                        @onclick:preventDefault>
                         <span class="reader-nav-card-label">@T["Reader.NextChapter"] →</span>
@@ -247,6 +254,7 @@
     private bool _saveErrorShown;
     private float _scrollPercentage;
     private Guid? _requestedChapterId;
+    private Guid? _trackedReadChapterId;
     // Mỗi bản ghi giữ id chương ngay lúc xếp hàng để không lưu nhầm sang chương kế tiếp.
     private readonly List<PendingProgress> _pendingSaves = [];
     private CancellationTokenSource? _loadCts;
@@ -317,6 +325,13 @@
         if (_attachProgressTracker && _chapter is not null && !_loading)
         {
             _attachProgressTracker = false;
+            // Một lượt đọc mỗi lần mở chương ở chế độ tương tác (prerender không chạy OnAfterRender); gửi nền, không chờ.
+            if (_trackedReadChapterId != _chapter.Id)
+            {
+                _trackedReadChapterId = _chapter.Id;
+                InteractionTracker.TrackRead(_chapter.SeriesId, _chapter.Id);
+            }
+
             _dotNetReference ??= DotNetObjectReference.Create(this);
             try
             {
@@ -462,6 +477,12 @@
             {
                 _scrollPercentage = Math.Clamp(response.Data.ScrollPercentage, 0f, 100f);
             }
+
+            var bookmarkResponse = await LibraryClient.GetBookmarkStatusAsync(_chapter.SeriesId, cancellationToken);
+            if (bookmarkResponse.IsSuccess && bookmarkResponse.Data is not null)
+            {
+                _isBookmarked = bookmarkResponse.Data.IsBookmarked;
+            }
         }
 
         _attachProgressTracker = true;
@@ -577,10 +598,64 @@
         catch (JSDisconnectedException) { }
     }
 
-    private void ToggleBookmark()
+    private bool _bookmarkBusy;
+
+    private async Task ToggleBookmark()
     {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            var returnUrl = Uri.EscapeDataString($"/series/{EffectiveSeriesId}/chapters/{ChapterId}");
+            NavigationManager.NavigateTo($"/login?returnUrl={returnUrl}");
+            return;
+        }
+
+        if (_chapter is null || _bookmarkBusy)
+        {
+            return;
+        }
+
+        _bookmarkBusy = true;
+        var previous = _isBookmarked;
         _isBookmarked = !_isBookmarked;
-        Snackbar.Add(_isBookmarked ? T["Reader.BookmarkSaved"] : T["Reader.BookmarkRemoved"], Severity.Info);
+
+        try
+        {
+            if (_isBookmarked)
+            {
+                var response = await LibraryClient.BookmarkSeriesAsync(_chapter.SeriesId);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Bookmarks.Added"], Severity.Success);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
+                }
+            }
+            else
+            {
+                var response = await LibraryClient.UnbookmarkSeriesAsync(_chapter.SeriesId);
+                if (response.IsSuccess)
+                {
+                    Snackbar.Add(T["Bookmarks.Removed"], Severity.Info);
+                }
+                else
+                {
+                    _isBookmarked = previous;
+                    Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
+                }
+            }
+        }
+        catch
+        {
+            _isBookmarked = previous;
+            Snackbar.Add(T["Bookmarks.Error"], Severity.Error);
+        }
+        finally
+        {
+            _bookmarkBusy = false;
+        }
     }
 
     private void ToggleSettingsMenu()

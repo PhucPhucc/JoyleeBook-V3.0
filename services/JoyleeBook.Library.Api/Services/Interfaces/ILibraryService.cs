@@ -29,4 +29,25 @@ public interface ILibraryService
     Task<Result<SystemReadingStatisticsResponse>> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Guid>> GetReadersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Đánh dấu (bookmark) một bộ truyện cho người dùng.
+    /// </summary>
+    Task<Result<BookmarkedSeriesResponse>> BookmarkSeriesAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hủy đánh dấu (unbookmark) một bộ truyện.
+    /// </summary>
+    Task<Result> UnbookmarkSeriesAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy danh sách truyện đã đánh dấu (Tủ sách / Reading list) của người dùng.
+    /// </summary>
+    Task<Result<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy trạng thái đánh dấu của một bộ truyện cho người dùng.
+    /// </summary>
+    Task<Result<BookmarkStatusResponse>> GetBookmarkStatusAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
 }
+

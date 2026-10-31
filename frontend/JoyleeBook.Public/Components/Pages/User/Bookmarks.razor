@@ -1,0 +1,295 @@
+@page "/bookmarks"
+@attribute [Authorize]
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject ILibraryClient LibraryClient
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+@using JoyleeBook.Web.Shared.Models.Library
+
+<PageTitle>@T["Bookmarks.PageTitle"]</PageTitle>
+
+<main class="bookmarks-page" aria-label="@T["Bookmarks.Heading"]">
+    <JoyleePageHeader Title="@T["Bookmarks.Heading"]"
+                      Subtitle="@T["Bookmarks.Subtitle"]" />
+
+    @if (!_ready || _loading)
+    {
+        <section class="bookmarks-list" aria-label="@T["Bookmarks.Loading"]" aria-busy="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <article class="bookmark-card bookmark-card--skeleton" aria-hidden="true">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="92px" Height="138px" />
+                    <div class="bookmark-card__body">
+                        <MudSkeleton Width="120px" Height="18px" />
+                        <MudSkeleton Width="65%" Height="28px" />
+                        <MudSkeleton Width="40%" Height="18px" />
+                        <MudSkeleton Width="100%" Height="6px" />
+                        <MudSkeleton Width="150px" Height="40px" />
+                    </div>
+                </article>
+            }
+        </section>
+    }
+    else if (_error is not null)
+    {
+        <JoyleeFeedback Error="true"
+                        Title="@T["Bookmarks.LoadErrorTitle"]"
+                        Description="@T["Bookmarks.LoadErrorDescription"]"
+                        OnRetry="LoadBookmarksAsync" />
+    }
+    else if (_items.Count == 0)
+    {
+        <JoyleeFeedback Title="@T["Bookmarks.EmptyTitle"]"
+                        Description="@T["Bookmarks.EmptyDescription"]">
+            <JoyleeButton Href="/series"
+                          StartIcon="@Icons.Material.Outlined.Explore">
+                @T["Bookmarks.Explore"]
+            </JoyleeButton>
+        </JoyleeFeedback>
+    }
+    else
+    {
+        <section class="bookmarks-list" aria-label="@T["Bookmarks.ListLabel"]">
+            @foreach (var item in _items)
+            {
+                <article class="bookmark-card">
+                    <a class="bookmark-card__cover"
+                       href="@($"/series/{item.SeriesId}")"
+                       tabindex="-1"
+                       aria-hidden="true">
+                        <JoyleeCover Source="@item.CoverImageUrl"
+                                     Title="@(item.Title ?? T["History.SeriesFallback"])" />
+                    </a>
+
+                    <div class="bookmark-card__body">
+                        <div class="bookmark-card__eyebrow">
+                            <MudIcon Icon="@Icons.Material.Outlined.Bookmark" Size="Size.Small" Color="Color.Primary" aria-hidden="true" />
+                            <span>@T.Format("Bookmarks.SavedAt", FormatSavedAt(item.BookmarkedAtUtc))</span>
+                        </div>
+
+                        <h2>
+                            <a href="@($"/series/{item.SeriesId}")">
+                                @(string.IsNullOrWhiteSpace(item.Title) ? T["History.SeriesFallback"] : item.Title)
+                            </a>
+                        </h2>
+
+                        @if (item.Progress is not null)
+                        {
+                            <div class="bookmark-progress">
+                                <div class="bookmark-progress__labels">
+                                    <span>
+                                        @(item.Progress.IsCompleted ? T["History.ChapterCompleted"] : T.Format("Series.Detail.ContinueLabel", item.Progress.ChapterSortOrder, Math.Round(item.Progress.ScrollPercentage)))
+                                    </span>
+                                    <strong>@Math.Round(item.Progress.ScrollPercentage)%</strong>
+                                </div>
+                                <MudProgressLinear Value="@item.Progress.ScrollPercentage"
+                                                   Color="Color.Primary"
+                                                   Rounded="true"
+                                                   aria-label="@T.Format("History.ProgressAria", Math.Round(item.Progress.ScrollPercentage))" />
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="bookmark-card__hint">
+                                @T["Series.Detail.NoProgress"]
+                            </p>
+                        }
+
+                        <div class="bookmark-card__actions">
+                            @if (item.Progress is not null)
+                            {
+                                <JoyleeButton Href="@($"/series/{item.SeriesId}/chapters/{item.Progress.ChapterId}")"
+                                              StartIcon="@Icons.Material.Filled.PlayArrow">
+                                    @T.Format("Bookmarks.Continue", item.Progress.ChapterSortOrder)
+                                </JoyleeButton>
+                            }
+                            else
+                            {
+                                <JoyleeButton Href="@($"/series/{item.SeriesId}")"
+                                              StartIcon="@Icons.Material.Outlined.AutoStories">
+                                    @T["Bookmarks.StartReading"]
+                                </JoyleeButton>
+                            }
+
+                            <JoyleeButton Href="@($"/series/{item.SeriesId}")"
+                                          Variant="Variant.Text"
+                                          Color="Color.Inherit">
+                                @T["Bookmarks.ViewDetail"]
+                            </JoyleeButton>
+
+                            <JoyleeButton Variant="Variant.Text"
+                                          Color="Color.Error"
+                                          StartIcon="@Icons.Material.Outlined.BookmarkRemove"
+                                          Disabled="@_removingIds.Contains(item.SeriesId)"
+                                          OnClick="() => RemoveBookmarkAsync(item)">
+                                @T["Bookmarks.Remove"]
+                            </JoyleeButton>
+                        </div>
+                    </div>
+                </article>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private readonly List<BookmarkedSeriesResponse> _items = [];
+    private readonly HashSet<Guid> _removingIds = [];
+    private bool _ready;
+    private bool _loading;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    protected override void OnInitialized() =>
+        AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await AuthenticationService.InitializeAsync();
+        _ready = true;
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        await LoadBookmarksAsync();
+    }
+
+    private async Task LoadBookmarksAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await LibraryClient.GetReadingListAsync(request.Token);
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                if (response.IsSuccess && response.Data is not null)
+                {
+                    _items.Clear();
+                    _items.AddRange(response.Data);
+                }
+                else
+                {
+                    _error = response.ErrorMessage ?? T["Bookmarks.LoadErrorTitle"];
+                }
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!_disposed)
+            {
+                _error = T["Bookmarks.LoadErrorTitle"];
+            }
+        }
+        finally
+        {
+            if (!request.IsCancellationRequested && !_disposed)
+            {
+                _loading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task RemoveBookmarkAsync(BookmarkedSeriesResponse item)
+    {
+        if (_removingIds.Contains(item.SeriesId))
+        {
+            return;
+        }
+
+        _removingIds.Add(item.SeriesId);
+        var originalIndex = _items.IndexOf(item);
+        _items.Remove(item);
+        StateHasChanged();
+
+        try
+        {
+            var response = await LibraryClient.UnbookmarkSeriesAsync(item.SeriesId);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Bookmarks.Removed"], Severity.Info);
+            }
+            else
+            {
+                // Rollback
+                if (originalIndex >= 0 && originalIndex <= _items.Count)
+                {
+                    _items.Insert(originalIndex, item);
+                }
+                else
+                {
+                    _items.Add(item);
+                }
+                Snackbar.Add(response.ErrorMessage ?? T["Bookmarks.Error"], Severity.Error);
+            }
+        }
+        catch
+        {
+            if (originalIndex >= 0 && originalIndex <= _items.Count)
+            {
+                _items.Insert(originalIndex, item);
+            }
+            else
+            {
+                _items.Add(item);
+            }
+            Snackbar.Add(T["Bookmarks.Error"], Severity.Error);
+        }
+        finally
+        {
+            _removingIds.Remove(item.SeriesId);
+            StateHasChanged();
+        }
+    }
+
+    private void HandleSessionChanged()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            RedirectToSignIn();
+            return;
+        }
+
+        _ = InvokeAsync(LoadBookmarksAsync);
+    }
+
+    private string FormatSavedAt(DateTime timestamp)
+    {
+        var utc = timestamp.Kind == DateTimeKind.Utc
+            ? timestamp
+            : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
+        var elapsed = DateTime.UtcNow - utc;
+        if (elapsed.TotalMinutes < 1) return T["History.JustRead"];
+        if (elapsed.TotalHours < 1) return T.Format("History.MinutesAgo", Math.Max(1, (int)elapsed.TotalMinutes));
+        if (elapsed.TotalDays < 1) return T.Format("History.HoursAgo", (int)elapsed.TotalHours);
+        if (elapsed.TotalDays < 7) return T.Format("History.DaysAgo", (int)elapsed.TotalDays);
+        return utc.ToString("dd/MM/yyyy");
+    }
+
+    private void RedirectToSignIn() =>
+        NavigationManager.NavigateTo("/login?returnUrl=%2Fbookmarks", replace: true);
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

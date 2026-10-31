@@ -3,6 +3,7 @@
 
 <a href="@($"/series/{SeriesId}/chapters/{Chapter.Id}")"
    class="chapter-row @RowClass"
+   data-jl-track="chapter-list-item" data-jl-series="@SeriesId" data-jl-chapter="@Chapter.Id"
    aria-label="@T.Format("Chapter.Label", Chapter.SortOrder, Chapter.Title)">
 
     <span class="ch-num" aria-hidden="true">#@Chapter.SortOrder.ToString("D2")</span>

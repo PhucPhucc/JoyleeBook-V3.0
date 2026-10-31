@@ -23,6 +23,8 @@ MSSQL_SA_PASSWORD=$(gen)
 SERVICES_DB_PASSWORD=$(gen)
 JWT_SIGNING_KEY=$(gen)$(gen)
 GATEWAY_TRUST_KEY=$(gen)$(gen)
+RABBITMQ_USER=joyleebook
+RABBITMQ_PASSWORD=$(gen)
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=
 CLOUDINARY_CLOUD_NAME=
@@ -45,6 +47,7 @@ nano .env
 | `SERVICES_DB_PASSWORD` | Mật khẩu chung của các SQL login service; mỗi login chỉ truy cập database của mình. |
 | `JWT_SIGNING_KEY` | Khóa ký/xác thực JWT. Lộ khóa này thì có thể giả mạo token. |
 | `GATEWAY_TRUST_KEY` | Khóa để các API nhận biết request đi qua Gateway. Bắt buộc, tối thiểu 32 byte, khác `JWT_SIGNING_KEY`; Gateway không khởi động nếu thiếu. |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Tài khoản RabbitMQ cho hàng đợi tương tác (Analytics). Bắt buộc có `RABBITMQ_PASSWORD`; chỉ áp dụng khi volume `rabbitmq-data` được tạo lần đầu. VM đã có `.env` cũ thì thêm hai dòng này trước khi deploy bản có Analytics. |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Tài khoản admin để đăng nhập web. **Bắt buộc điền** `ADMIN_PASSWORD` khi có `ADMIN_USERNAME`, nếu không service `authentication` không khởi động. |
 | `CLOUDINARY_*` | Thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Để trống thì upload trả 503. |
 
@@ -106,6 +109,9 @@ services:
   notification:   { environment: *dotnet-env, restart: unless-stopped }
   media:          { environment: *dotnet-env, restart: unless-stopped }
   user:           { environment: *dotnet-env, restart: unless-stopped }
+  export:         { environment: *dotnet-env, restart: unless-stopped }
+  analytics:      { environment: *dotnet-env, restart: unless-stopped }
+  rabbitmq:       { restart: unless-stopped }
   gateway:
     restart: unless-stopped
     environment:
@@ -266,7 +272,7 @@ docker compose up -d
 
 `git pull` lấy code mới; vòng `for` build lại image; `up -d` chỉ tạo lại container có image hoặc cấu hình thay đổi và chạy migration mới. Dữ liệu trong volume `sql-data` được giữ nguyên.
 
-Sau khi pull, so sánh `.env.example` với `.env` để thêm biến mới, và thêm service API mới (nếu có) vào `docker-compose.vps.yml`:
+Sau khi pull, so sánh `.env.example` với `.env` để thêm biến mới, và thêm service API mới (nếu có) vào `docker-compose.vps.yml`. Bản thêm Analytics cần `RABBITMQ_USER`/`RABBITMQ_PASSWORD` trong `.env` (script deploy dừng nếu thiếu) và hai dòng `analytics`, `rabbitmq` trong file ghi đè; RabbitMQ dùng thêm khoảng 150 MB RAM, cổng 5672/15672 chỉ bind `127.0.0.1`:
 
 ```sh
 diff <(grep -o '^[A-Z_]*=' .env.example | sort) <(grep -o '^[A-Z_]*=' .env | sort)

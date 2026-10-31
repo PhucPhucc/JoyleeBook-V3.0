@@ -11,4 +11,7 @@ public sealed record ChapterDetailResponse(
     DateTime CreatedAt,
     DateTime? PublishedAt,
     DateTime UpdatedAt,
-    int TotalChapters = 0);
+    int TotalChapters = 0,
+    string? RejectionReason = null,
+    Guid? ReviewedBy = null,
+    DateTime? ReviewedAt = null);

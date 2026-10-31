@@ -1,0 +1,32 @@
+{
+  "vi": {
+    "Report.Action": "Báo cáo",
+    "Report.DialogTitle": "Báo cáo vi phạm",
+    "Report.Submitted": "Đã gửi báo cáo, đang chờ kiểm duyệt.",
+    "Report.Target": "Báo cáo “{0}”",
+    "Report.Reason": "Lý do báo cáo",
+    "Report.ReasonHelp": "Bắt buộc, tối đa 500 ký tự.",
+    "Report.Sending": "Đang gửi…",
+    "Report.Send": "Gửi báo cáo",
+    "Report.ReasonInvalid": "Vui lòng nhập lý do từ 1 đến 500 ký tự.",
+    "Report.AlreadySubmitted": "Bạn đã báo cáo nội dung này rồi.",
+    "Report.VerificationUnavailable": "Chưa thể xác minh nội dung. Vui lòng thử lại sau.",
+    "Report.TargetMissing": "Nội dung này không còn công khai nên không thể báo cáo.",
+    "Report.Error": "Chưa thể gửi báo cáo."
+  },
+  "en": {
+    "Report.Action": "Report",
+    "Report.DialogTitle": "Report a violation",
+    "Report.Submitted": "Report submitted and awaiting moderation.",
+    "Report.Target": "Report “{0}”",
+    "Report.Reason": "Reason for report",
+    "Report.ReasonHelp": "Required, up to 500 characters.",
+    "Report.Sending": "Sending…",
+    "Report.Send": "Send report",
+    "Report.ReasonInvalid": "Enter a reason between 1 and 500 characters.",
+    "Report.AlreadySubmitted": "You have already reported this content.",
+    "Report.VerificationUnavailable": "We could not verify this content. Please try again later.",
+    "Report.TargetMissing": "This content is no longer public, so it cannot be reported.",
+    "Report.Error": "Could not send the report."
+  }
+}

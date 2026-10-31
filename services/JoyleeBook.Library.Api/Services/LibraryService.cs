@@ -300,6 +300,131 @@ public sealed class LibraryService : ILibraryService
         return Result<SystemReadingStatisticsResponse>.Success(stats);
     }
 
+    public async Task<Result<BookmarkedSeriesResponse>> BookmarkSeriesAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || seriesId == Guid.Empty)
+        {
+            return Result<BookmarkedSeriesResponse>.Failure(
+                Error.Validation("Bookmark.InvalidInput", "Thông tin yêu cầu không hợp lệ."));
+        }
+
+        var seriesResult = await _seriesCatalogClient.GetPublishedSeriesByIdAsync(seriesId, cancellationToken);
+        if (seriesResult.IsFailure)
+        {
+            return Result<BookmarkedSeriesResponse>.Failure(seriesResult.Error);
+        }
+
+        var series = seriesResult.Value!;
+        var bookmark = new Entities.Bookmark
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            SeriesId = seriesId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var saved = await _repository.AddBookmarkAsync(bookmark, cancellationToken);
+        var progress = await _repository.GetByUserAndSeriesAsync(userId, seriesId, cancellationToken);
+
+        return Result<BookmarkedSeriesResponse>.Success(new BookmarkedSeriesResponse(
+            saved.Id,
+            saved.SeriesId,
+            AsUtc(saved.CreatedAt),
+            series.Title,
+            series.CoverImageUrl,
+            progress is null ? null : MapToResponse(progress)));
+    }
+
+    public async Task<Result> UnbookmarkSeriesAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || seriesId == Guid.Empty)
+        {
+            return Result.Failure(
+                Error.Validation("Bookmark.InvalidInput", "Thông tin yêu cầu không hợp lệ."));
+        }
+
+        var removed = await _repository.RemoveBookmarkAsync(userId, seriesId, cancellationToken);
+        if (!removed)
+        {
+            return Result.Failure(
+                Error.NotFound("Bookmark.NotFound", "Không tìm thấy đánh dấu cho bộ truyện này."));
+        }
+
+        return Result.Success();
+    }
+
+    public async Task<Result<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Failure(
+                Error.Validation("Bookmark.InvalidRequest", "Yêu cầu không hợp lệ."));
+        }
+
+        var bookmarks = await _repository.GetBookmarksByUserIdAsync(userId, cancellationToken);
+        if (bookmarks.Count == 0)
+        {
+            return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Success(
+                Array.Empty<BookmarkedSeriesResponse>());
+        }
+
+        var seriesIds = bookmarks.Select(bookmark => bookmark.SeriesId).Distinct().ToList();
+        var seriesLookup = await _seriesCatalogClient.GetPublishedSeriesAsync(seriesIds, cancellationToken);
+        var seriesMap = seriesLookup.IsSuccess
+            ? seriesLookup.Value!
+            : new Dictionary<Guid, SeriesSummary>();
+
+        var userProgress = await _repository.GetByUserIdAsync(userId, cancellationToken);
+        var progressMap = userProgress.ToDictionary(progress => progress.SeriesId);
+
+        var responses = bookmarks.Select(bookmark =>
+        {
+            seriesMap.TryGetValue(bookmark.SeriesId, out var series);
+            progressMap.TryGetValue(bookmark.SeriesId, out var progress);
+
+            return new BookmarkedSeriesResponse(
+                bookmark.Id,
+                bookmark.SeriesId,
+                AsUtc(bookmark.CreatedAt),
+                series?.Title,
+                series?.CoverImageUrl,
+                progress is null ? null : MapToResponse(progress));
+        }).ToList();
+
+        return Result<IReadOnlyList<BookmarkedSeriesResponse>>.Success(responses);
+    }
+
+    public async Task<Result<BookmarkStatusResponse>> GetBookmarkStatusAsync(
+        Guid userId,
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty || seriesId == Guid.Empty)
+        {
+            return Result<BookmarkStatusResponse>.Failure(
+                Error.Validation("Bookmark.InvalidInput", "Thông tin yêu cầu không hợp lệ."));
+        }
+
+        var bookmark = await _repository.GetBookmarkAsync(userId, seriesId, cancellationToken);
+        if (bookmark is null)
+        {
+            return Result<BookmarkStatusResponse>.Success(new BookmarkStatusResponse(false));
+        }
+
+        return Result<BookmarkStatusResponse>.Success(new BookmarkStatusResponse(
+            true,
+            bookmark.Id,
+            AsUtc(bookmark.CreatedAt)));
+    }
+
     private static DateTime? ParsePeriod(string? period) =>
         period?.ToLowerInvariant() switch
         {

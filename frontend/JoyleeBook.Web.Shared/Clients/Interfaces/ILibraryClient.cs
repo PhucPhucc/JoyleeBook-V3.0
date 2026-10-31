@@ -24,4 +24,20 @@ public interface ILibraryClient
     Task<ApiResponse<IReadOnlyList<CompletedChapterResponse>>> GetCompletedChaptersAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<BookmarkedSeriesResponse>> BookmarkSeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<bool>> UnbookmarkSeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiResponse<BookmarkStatusResponse>> GetBookmarkStatusAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
 }
+

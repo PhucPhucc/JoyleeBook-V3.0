@@ -6,6 +6,7 @@ public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options)
 {
     public DbSet<Entities.Library> Libraries => Set<Entities.Library>();
     public DbSet<Entities.CompletedChapter> CompletedChapters => Set<Entities.CompletedChapter>();
+    public DbSet<Entities.Bookmark> Bookmarks => Set<Entities.Bookmark>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,5 +38,17 @@ public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options)
 
         completedChapter.HasIndex(c => new { c.UserId, c.ChapterId }).IsUnique();
         completedChapter.HasIndex(c => new { c.UserId, c.SeriesId, c.ChapterSortOrder });
+
+        var bookmark = modelBuilder.Entity<Entities.Bookmark>();
+
+        bookmark.ToTable("Bookmarks");
+        bookmark.HasKey(b => b.Id);
+        bookmark.Property(b => b.Id).ValueGeneratedNever();
+        bookmark.Property(b => b.UserId).IsRequired();
+        bookmark.Property(b => b.SeriesId).IsRequired();
+        bookmark.Property(b => b.CreatedAt).IsRequired();
+
+        bookmark.HasIndex(b => new { b.UserId, b.SeriesId }).IsUnique();
+        bookmark.HasIndex(b => new { b.UserId, b.CreatedAt });
     }
 }

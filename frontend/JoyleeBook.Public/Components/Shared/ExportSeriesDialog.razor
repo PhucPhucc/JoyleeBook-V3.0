@@ -1,0 +1,198 @@
+@using JoyleeBook.Web.Shared.Models.Chapter
+@using JoyleeBook.Web.Shared.Models.Export
+@implements IDisposable
+@inject IChapterClient ChapterClient
+@inject IExportClient ExportClient
+@inject IJSRuntime JS
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-1">@SeriesTitle</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3 export-hint">@T.Format("Export.PublishedOnlyHint", MaxChapters)</MudText>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3" role="alert">@_error</MudAlert>
+        }
+
+        <MudRadioGroup T="ExportFormat" @bind-Value="_format" Class="mb-3" aria-label="@T["Export.Format"]">
+            <MudRadio T="ExportFormat" Value="ExportFormat.Pdf" Color="Color.Primary" Disabled="_exporting">@T["Export.FormatPdf"]</MudRadio>
+            <MudRadio T="ExportFormat" Value="ExportFormat.Epub" Color="Color.Primary" Disabled="_exporting">@T["Export.FormatEpub"]</MudRadio>
+        </MudRadioGroup>
+
+        <MudText Typo="Typo.subtitle2" Class="mb-1">@T["Export.Chapters"]</MudText>
+
+        @if (_loading)
+        {
+            <div class="export-loading" aria-busy="true">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" aria-hidden="true" />
+                <span>@T["Common.Loading"]</span>
+            </div>
+        }
+        else if (_loadError is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2" role="alert">@_loadError</MudAlert>
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadChaptersAsync">@T["Common.Retry"]</MudButton>
+        }
+        else if (_chapters.Count == 0)
+        {
+            <MudText Typo="Typo.body2">@T["Export.NoChaptersAvailable"]</MudText>
+        }
+        else
+        {
+            <MudCheckBox T="bool" Value="AllSelected" ValueChanged="ToggleAll" Color="Color.Primary"
+                         Dense="true" Disabled="_exporting" Label="@T["Export.SelectAll"]" />
+            <div class="export-chapter-list" role="group" aria-label="@T["Export.Chapters"]">
+                @foreach (var chapter in _chapters)
+                {
+                    var id = chapter.Id;
+                    <MudCheckBox T="bool" Value="_selected.Contains(id)" ValueChanged="value => Toggle(id, value)"
+                                 Color="Color.Primary" Dense="true" Disabled="_exporting"
+                                 Label="@T.Format("Export.ChapterItem", chapter.SortOrder, chapter.Title)" />
+                }
+            </div>
+            <MudText Typo="Typo.caption" Class="@(TooMany ? "export-count is-error" : "export-count")">
+                @T.Format("Export.SelectedCount", _selected.Count, _chapters.Count)
+            </MudText>
+            @if (TooMany)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2" role="alert">@T.Format("Export.TooMany", MaxChapters)</MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_exporting">@T["Common.Cancel"]</MudButton>
+        <JoyleeButton OnClick="ExportAsync" Loading="_exporting" StartIcon="@Icons.Material.Outlined.Download"
+                      Disabled="@(_loading || _selected.Count == 0 || TooMany)">
+            @(_exporting ? T["Export.Exporting"] : T["Export.Submit"])
+        </JoyleeButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    // Khớp Export:MaxChapters của Export API; backend vẫn là nơi quyết định cuối cùng.
+    private const int MaxChapters = 300;
+    private const int PageSize = 100;
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter] public Guid SeriesId { get; set; }
+    [Parameter] public string SeriesTitle { get; set; } = string.Empty;
+
+    private readonly List<ChapterSummaryResponse> _chapters = [];
+    private readonly HashSet<Guid> _selected = [];
+    private readonly CancellationTokenSource _cts = new();
+    private ExportFormat _format = ExportFormat.Pdf;
+    private bool _loading = true;
+    private bool _exporting;
+    private string? _loadError;
+    private string? _error;
+
+    private bool AllSelected => _chapters.Count > 0 && _selected.Count == _chapters.Count;
+    private bool TooMany => _selected.Count > MaxChapters;
+
+    protected override Task OnInitializedAsync() => LoadChaptersAsync();
+
+    // Trang chi tiết chỉ giữ vài chương mỗi lần, nên dialog tự tải trọn danh sách theo trang 100.
+    private async Task LoadChaptersAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _chapters.Clear();
+        _selected.Clear();
+        try
+        {
+            var page = 1;
+            while (true)
+            {
+                var response = await ChapterClient.GetPublishedPageBySeriesAsync(
+                    SeriesId, search: null, sortDescending: false, page: page, pageSize: PageSize, _cts.Token);
+                if (_cts.IsCancellationRequested) return;
+                if (!response.IsSuccess || response.Data is null)
+                {
+                    _loadError = response.ErrorMessage ?? T["Export.LoadError"];
+                    _chapters.Clear();
+                    return;
+                }
+
+                // Tác giả xem truyện của mình thấy cả chương nháp trong danh sách; chỉ chương Published mới xuất được.
+                _chapters.AddRange(response.Data.Items.Where(chapter => chapter.Status == ChapterStatus.Published));
+                if (page >= response.Data.TotalPages || response.Data.Items.Count == 0) break;
+                page++;
+            }
+
+            // Mặc định chọn tất cả nhưng không vượt giới hạn.
+            foreach (var chapter in _chapters.Take(MaxChapters))
+            {
+                _selected.Add(chapter.Id);
+            }
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Toggle(Guid chapterId, bool value)
+    {
+        if (value) _selected.Add(chapterId);
+        else _selected.Remove(chapterId);
+    }
+
+    private void ToggleAll(bool value)
+    {
+        _selected.Clear();
+        if (value)
+        {
+            foreach (var chapter in _chapters)
+            {
+                _selected.Add(chapter.Id);
+            }
+        }
+    }
+
+    private async Task ExportAsync()
+    {
+        if (_exporting || _selected.Count == 0 || TooMany) return;
+        _exporting = true;
+        _error = null;
+        try
+        {
+            var chapterIds = AllSelected
+                ? null
+                : _chapters.Where(chapter => _selected.Contains(chapter.Id)).Select(chapter => chapter.Id).ToList();
+            var result = await ExportClient.ExportSeriesAsync(SeriesId, _format, chapterIds, _cts.Token);
+            if (_cts.IsCancellationRequested) return;
+
+            if (!result.IsSuccess || result.Data is null)
+            {
+                _error = result.ErrorMessage ?? T["Export.Error"];
+                if (result.StatusCode == 422)
+                {
+                    await LoadChaptersAsync();
+                }
+                return;
+            }
+
+            var file = result.Data;
+            // File đi từ Blazor Server xuống trình duyệt qua SignalR; trình duyệt không bao giờ gọi Gateway.
+            using var stream = new MemoryStream(file.Content);
+            using var streamRef = new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("joyleeDownload.fromStream", _cts.Token, file.FileName, streamRef, file.ContentType);
+            MudDialog.Close(DialogResult.Ok(file.FileName));
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
+        catch (JSDisconnectedException) { }
+        catch (JSException)
+        {
+            _error = T["Export.Error"];
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+    public void Dispose() { _cts.Cancel(); _cts.Dispose(); }
+}
