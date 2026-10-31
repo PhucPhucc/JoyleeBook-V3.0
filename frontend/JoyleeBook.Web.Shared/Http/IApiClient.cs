@@ -13,4 +13,6 @@ public interface IApiClient
     Task<ApiResponse<T>> PatchAsync<T>(string url, object? payload = null, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> DeleteAsync(string url, CancellationToken cancellationToken = default);
     Task<ApiResponse<T>> PostMultipartAsync<T>(string url, MultipartFormDataContent content, CancellationToken cancellationToken = default);
+    // POST JSON và nhận file nhị phân (ví dụ xuất PDF/EPUB); lỗi vẫn đọc theo ProblemDetails.
+    Task<ApiResponse<ApiFile>> PostForFileAsync(string url, object payload, CancellationToken cancellationToken = default);
 }

@@ -41,7 +41,7 @@ frontend/
 │   ├── Models/                   # DTO request/response
 │   ├── Resources/Translations/   # Bản dịch vi/en tách theo khu vực (embedded resource)
 │   ├── Theme/                    # Theme MudBlazor, ThemeState
-│   ├── wwwroot/                  # tokens/base/layout/mud-overrides/auth.css, theme/time-zone/google-sign-in.js
+│   ├── wwwroot/                  # tokens/base/layout/mud-overrides/auth.css, theme/time-zone/google-sign-in/download.js
 │   └── Design-System.md
 │
 ├── JoyleeBook.Public/            # App Reader + Studio
@@ -81,7 +81,7 @@ Thư mục `Services/` (logic UI không gọi HTTP) tạo khi app cần; hiện 
 | `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. Bản dịch nằm trong `Resources/Translations/<Khu vực>/<Nhóm>.json` (embedded resource, mỗi file có dạng `{ "vi": {...}, "en": {...} }`); `JsonTranslationCatalog` gộp tất cả file và báo lỗi khi một key bị khai báo ở hai file. Thư mục: `Shared` (chung, layout, validation), `Account` (đăng nhập, hồ sơ, điều khoản tác giả), `Reader` (trang công khai và độc giả), `Studio` (Author Studio), `Admin`. Thêm key mới vào file khớp với tiền tố của key, nhớ thêm cả `vi` lẫn `en`. | `IAppLocalizer`, `JsonTranslationCatalog` |
 | `Theme/` | Theme MudBlazor, palette và trạng thái sáng/tối. Token `--jl-*` ở `wwwroot/css/tokens.css`. | `JoyleeTheme`, `ThemeState` |
 | `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `LoginPanel`, `AccountMenu`, `AuthRedirect`, `ThemePicker`, `LanguagePicker` |
-| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/layout.css`, `css/auth.css`, `js/theme.js`, `js/google-sign-in.js` |
+| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/layout.css`, `css/auth.css`, `js/theme.js`, `js/google-sign-in.js`, `js/download.js` (tải file nhị phân từ `DotNetStreamReference`) |
 
 ### Trong mỗi app (`Public`, `Admin`)
 

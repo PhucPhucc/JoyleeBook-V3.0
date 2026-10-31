@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn chạy và phát triển
 
-JoyleeBook dùng .NET 8: Blazor Web App (Interactive Server) → YARP Gateway → bảy API → SQL Server. Bảy API hiện có là Authentication, Series, Chapters, Library, Community, Notification và User (xem/sửa hồ sơ cá nhân). Series là tên chính thức; thư mục thực tế là `services/Joyleebook.SeriesService.Api` (chú ý chữ hoa/thường).
+JoyleeBook dùng .NET 8: Blazor Web App (Interactive Server) → YARP Gateway → bảy API → SQL Server. Bảy API có database là Authentication, Series, Chapters, Library, Community, Notification và User (xem/sửa hồ sơ cá nhân); Media (upload ảnh) và Export (xuất PDF/EPUB) không có database. Series là tên chính thức; thư mục thực tế là `services/Joyleebook.SeriesService.Api` (chú ý chữ hoa/thường).
 
 JWT của request từ FE được xác thực tập trung tại Gateway để giảm xử lý và cấu hình lặp ở các service nghiệp vụ. Service nhận danh tính từ Gateway và kiểm tra quyền nghiệp vụ/ownership; không cần thêm bộ xác thực JWT vào từng service. Đường truyền danh tính nội bộ vẫn cần bảo đảm caller không thể giả làm Gateway; xem giới hạn hiện tại trong review.
 
@@ -30,7 +30,7 @@ Mở `.env` và điền:
 - `SERVICES_DB_PASSWORD`: mật khẩu chung Development của bảy login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
 - Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa, chữ thường, số; chỉ dùng `A-Z a-z 0-9 _ ! @ # % -`.
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
-- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User và Series; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
+- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User, Series và Export; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Bỏ trống thì stack vẫn chạy nhưng upload trả HTTP 503. Khi chạy Media bằng dotnet, điền section `Cloudinary` trong `appsettings.Local.json`.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
 
@@ -91,7 +91,7 @@ Các project sau có sẵn mẫu; sao chép nếu file local chưa tồn tại:
 [ -f services/JoyleeBook.UserService.Api/appsettings.Local.json ] || cp services/JoyleeBook.UserService.Api/appsettings.Local.example.json services/JoyleeBook.UserService.Api/appsettings.Local.json
 ```
 
-Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User và Series (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
+Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User, Series và Export (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
 
 Chapters và Library chưa có file mẫu. Community có mẫu khóa trust/URL HTTP tại `services/JoyleeBook.Community.Api/appsettings.Local.example.json`; bổ sung connection string theo cấu hình dưới đây. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
 
@@ -134,7 +134,7 @@ dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Admin run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
 
 Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Frontend nghiệp vụ dùng Gateway.
 
@@ -147,7 +147,9 @@ curl -i http://localhost:5081/docs/series/swagger/v1/swagger.json
 curl -i http://localhost:5081/api/series
 ```
 
-Health API khác dùng `auth`, `chapters`, `library`, `comments`, `notifications`, `profiles`. Swagger Gateway dùng `/docs/<service>/swagger/index.html`, với service là authentication, series, chapters, library, community, notification, user; chỉ có trong Development.
+Health API khác dùng `auth`, `chapters`, `library`, `comments`, `notifications`, `profiles`, `export`. Swagger Gateway dùng `/docs/<service>/swagger/index.html`, với service là authentication, series, chapters, library, community, notification, user, export; chỉ có trong Development.
+
+Xuất bộ truyện ra PDF/EPUB: `POST /api/export/series/{seriesId}` (cần đăng nhập) với body `{ "format": "pdf" | "epub", "chapterIds": [...] | null }`; `chapterIds` rỗng nghĩa là mọi chương đã xuất bản, tối đa 300 chương mỗi lần. Xem [Export API](services/JoyleeBook.Export.Api/README.md).
 
 Để test tạo chapter bằng Swagger khi chạy local:
 
@@ -182,7 +184,7 @@ Notification đã có migration `InitialNotifications`: bảng `Notifications` c
 <a id="new-service"></a>
 ## 5. Khi thêm service hoặc thêm schema cho service còn rỗng
 
-Hiện hệ thống có bảy API. Checklist này áp dụng khi triển khai schema cho Library, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations.
+Hiện hệ thống có bảy API có database cùng Media và Export không có database. Checklist này áp dụng khi triển khai schema cho Library, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations. Service không có database (Media, Export) bỏ qua bước 2, 3 và phần migration job của bước 5.
 
 1. **Project:** API .NET 8 thuộc `services`, thêm vào solution, cổng local riêng, health live/ready, Swagger Development, DTO/service/repository và DbContext riêng. Không tham chiếu project/database của API khác.
 2. **Schema:** thiết kế entity/Fluent API; tạo migration có tên rõ ràng, kiểm tra diff và snapshot rồi commit. Không thêm SQL tạo bảng nghiệp vụ vào script initialization dùng chung.

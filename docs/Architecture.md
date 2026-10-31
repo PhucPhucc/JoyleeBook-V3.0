@@ -44,7 +44,7 @@ Authentication API hiện cũng tự kiểm tra JWT cho endpoint bảo vệ củ
 
 Policy `admin` áp dụng cho `/api/users` và POST `/api/notifications`; `moderation` (Admin/Censor) áp dụng cho PUT `/api/chapters/{id}/approve` và `/reject`, Chapters API cũng kiểm tra role này; `series-authoring` cho route author và POST/PUT/DELETE Series. Notification GET/PATCH dùng `authenticated` tại Gateway và service kiểm tra người nhận khớp người gọi, kể cả Admin. Sign-up/sign-in, `POST /api/auth/google`, `POST /api/auth/refresh` và đọc Series đã xuất bản là public; Gateway giới hạn tần suất toàn cục cho sign-up (30/phút) và Google sign-in (60/phút); sign-out được bảo vệ tại Authentication API. Health Notification vẫn public.
 
-Gateway, Community, Notification, Media, User và Series dùng chung `GatewayTrust:Key` để kiểm tra trust qua `X-Gateway-Key`. Compose lấy giá trị từ `GATEWAY_TRUST_KEY`; khóa này khác JWT signing key, không cần cho migration jobs. Gateway xóa khóa do caller gửi và chỉ gắn khóa thật cho các cluster Community/Notification/Media/User/Series. Các API này kiểm tra khóa trước khi đọc X-User-Id/Role, không xác thực JWT người dùng lần nữa. Các service còn lại chưa được bổ sung kiểm tra trust trong đợt này.
+Gateway, Community, Notification, Media, User, Series và Export dùng chung `GatewayTrust:Key` để kiểm tra trust qua `X-Gateway-Key`. Compose lấy giá trị từ `GATEWAY_TRUST_KEY`; khóa này khác JWT signing key, không cần cho migration jobs. Gateway xóa khóa do caller gửi và chỉ gắn khóa thật cho các cluster Community/Notification/Media/User/Series. Các API này kiểm tra khóa trước khi đọc X-User-Id/Role, không xác thực JWT người dùng lần nữa. Các service còn lại chưa được bổ sung kiểm tra trust trong đợt này.
 
 Community tiếp tục kiểm tra role/ownership. Route gửi content report yêu cầu đăng nhập; danh sách report yêu cầu Admin/Censor ở cả Gateway và Community. Swagger Community dùng Bearer qua Gateway. Khóa chung giúp đơn giản cấu hình; các bên giữ khóa thuộc cùng ranh giới tin cậy, khi thay khóa phải đồng bộ cả ba runtime.
 
@@ -75,7 +75,7 @@ Chuỗi startup: sqlserver-db healthy → `sql-init` chạy lại `init.sql` (id
 
 Full stack có các container chạy lâu dài (SQL, các API, Gateway, FE) và các job chạy một lần (`sql-init`, bảy migration jobs và coordinator). Database-only chỉ giữ sqlserver-db chạy lâu dài nếu trước đó không có ứng dụng Docker đang chạy. Named volumes giữ SQL và Data Protection keys của FE; không xóa volume để cập nhật schema.
 
-Cổng local: FE Public 5080, FE Admin 5082, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109. Container ứng dụng nghe 8080; Compose không publish port API.
+Cổng local: FE Public 5080, FE Admin 5082, Gateway 5081, SQL 14333; Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110. Container ứng dụng nghe 8080; Compose không publish port API.
 
 `/health/live` độc lập SQL; readiness và health API trả 503 khi database không truy cập được, không lộ chi tiết lỗi. Kiểm tra kết nối thành công không xác nhận đủ bảng.
 
@@ -106,8 +106,12 @@ Các API được phép gọi nhau qua HTTP nhưng không tham chiếu project h
 | Series | Community `GET api/ratings/series?ids=` | Đánh giá cho Author Studio | Ẩn danh | `metrics.averageRating` null |
 | Community | Series/Chapters `api/series/{id}`, `api/chapters/{id}` | Xác minh đối tượng report | Ẩn danh | 503, không tạo report |
 | Community | Notification `POST internal/notifications` | Báo kết quả xử lý report | `X-Gateway-Key` (không có `X-User-*`) | Bỏ qua, ghi log |
+| Export | Series `GET api/series/{id}` | Tiêu đề, mô tả, thể loại, ảnh bìa cho file xuất | Ẩn danh (truyện chưa xuất bản trả 404) | 503, không tạo file |
+| Export | Chapters `POST internal/chapters/export-content` | Nội dung nhiều chương đã xuất bản (tối đa 300) | Ẩn danh (endpoint nội bộ, không qua Gateway) | 503, không tạo file |
 
-`/internal/notifications` dùng chính `GatewayTrust:Key`. Gateway tự gắn khóa này khi proxy tới cluster `notification`, vì vậy Gateway tuyệt đối không được có route tới `/internal/**`.
+`/internal/notifications` dùng chính `GatewayTrust:Key`. Gateway tự gắn khóa này khi proxy tới cluster `notification`, vì vậy Gateway tuyệt đối không được có route tới `/internal/**`. `/internal/chapters/export-content` của Chapters chỉ trả chương đã xuất bản (dữ liệu vốn public qua `GET api/chapters/{id}`) và chưa xác minh khóa trust như phần còn lại của Chapters; endpoint chỉ an toàn trong mạng Compose.
+
+Export (`services/JoyleeBook.Export.Api`, không database) nhận `POST /api/export/series/{id}` qua Gateway (policy `authenticated`, cluster có `ForwardGatewayTrust`), gọi Series rồi Chapters, tải ảnh bìa công khai (giới hạn 5 giây/5 MB, chỉ JPEG/PNG, lỗi thì bỏ bìa), chuyển HTML đã sanitize của chương thành mô hình block trung gian và dựng PDF (QuestPDF, font Noto Serif nhúng) hoặc EPUB 3 (ZipArchive + XmlWriter) trong bộ nhớ rồi trả `File(...)`. File không ghi tên tác giả vì Series chỉ lưu `AuthorId` và chưa có endpoint public tra tên.
 
 Compose khai `depends_on` (`service_started`) theo chiều gọi nhưng không được tạo vòng: Community đã phụ thuộc Series nên Series không khai phụ thuộc Community. Mọi lời gọi chịu được service đích chưa sẵn sàng.
 

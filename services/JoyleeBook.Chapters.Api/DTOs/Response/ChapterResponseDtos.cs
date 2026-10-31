@@ -30,3 +30,13 @@ public sealed record ChapterDetailResponse(
     Guid? ReviewedBy = null,
     DateTime? ReviewedAt = null
 );
+
+public sealed record ChapterExportItem(Guid Id, int SortOrder, string Title, string Content, DateTime? PublishedAt);
+
+// Truncated = true khi series có nhiều chương đã xuất bản hơn giới hạn và danh sách đã bị cắt.
+public sealed record ExportContentResponse(
+    Guid SeriesId,
+    IReadOnlyList<ChapterExportItem> Chapters,
+    int TotalPublished,
+    bool Truncated
+);

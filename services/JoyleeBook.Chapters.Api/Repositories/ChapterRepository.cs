@@ -178,6 +178,35 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(IReadOnlyList<Chapter> Items, int TotalPublished)> GetPublishedForExportAsync(
+        Guid seriesId,
+        IReadOnlyCollection<Guid>? chapterIds,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        var published = dbContext.Chapters
+            .AsNoTracking()
+            .Where(c => c.SeriesId == seriesId && c.DeletedAt == null && c.Status == ChapterStatus.Published);
+
+        var totalPublished = await published.CountAsync(cancellationToken);
+
+        var query = published;
+        if (chapterIds is { Count: > 0 })
+        {
+            var idList = chapterIds.ToList();
+            query = query.Where(c => idList.Contains(c.Id));
+        }
+
+        // Lấy dư một bản ghi để caller biết danh sách đã bị cắt.
+        var items = await query
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.CreatedAt)
+            .Take(take + 1)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalPublished);
+    }
+
     public async Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         var items = await dbContext.Chapters

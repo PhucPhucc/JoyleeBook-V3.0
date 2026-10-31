@@ -106,6 +106,7 @@ services:
   notification:   { environment: *dotnet-env, restart: unless-stopped }
   media:          { environment: *dotnet-env, restart: unless-stopped }
   user:           { environment: *dotnet-env, restart: unless-stopped }
+  export:         { environment: *dotnet-env, restart: unless-stopped }
   gateway:
     restart: unless-stopped
     environment:

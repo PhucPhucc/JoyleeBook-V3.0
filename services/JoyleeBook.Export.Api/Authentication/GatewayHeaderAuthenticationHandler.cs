@@ -1,0 +1,52 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+
+namespace JoyleeBook.Export.Api.Authentication;
+
+public sealed class GatewayHeaderAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder,
+    IOptions<GatewayTrustOptions> trustOptions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    public const string SchemeName = "TrustedGateway";
+    public const string HeaderGatewayKey = "X-Gateway-Key";
+    public const string HeaderUserId = "X-User-Id";
+    public const string HeaderUserRole = "X-User-Role";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var expectedKey = trustOptions.Value.Key;
+        if (string.IsNullOrWhiteSpace(expectedKey) || Encoding.UTF8.GetByteCount(expectedKey) < 32
+            || !Request.Headers.TryGetValue(HeaderGatewayKey, out var keys) || keys.Count != 1
+            || string.IsNullOrWhiteSpace(keys[0])
+            || !CryptographicOperations.FixedTimeEquals(
+                SHA256.HashData(Encoding.UTF8.GetBytes(expectedKey)),
+                SHA256.HashData(Encoding.UTF8.GetBytes(keys[0]!))))
+            return Task.FromResult(AuthenticateResult.Fail("Request did not originate from the trusted Gateway."));
+
+        if (!Request.Headers.TryGetValue(HeaderUserId, out var userIds) || userIds.Count != 1
+            || !Guid.TryParse(userIds[0], out var userId) || userId == Guid.Empty
+            || !Request.Headers.TryGetValue(HeaderUserRole, out var roles) || roles.Count != 1
+            || string.IsNullOrWhiteSpace(roles[0]))
+            return Task.FromResult(AuthenticateResult.Fail("Forwarded identity is invalid."));
+
+        var identity = new ClaimsIdentity(
+        [
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(ClaimTypes.Role, roles[0]!)
+        ], SchemeName);
+        return Task.FromResult(AuthenticateResult.Success(
+            new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties) =>
+        Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized").ExecuteAsync(Context);
+
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties) =>
+        Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden").ExecuteAsync(Context);
+}
