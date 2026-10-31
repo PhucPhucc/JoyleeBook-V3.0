@@ -5,10 +5,16 @@ using JoyleeBook.Community.Api.Entities;
 using JoyleeBook.Community.Api.Repositories.Interfaces;
 using JoyleeBook.Community.Api.Services.Interfaces;
 
+using JoyleeBook.Community.Api.Services.Notifications;
+using JoyleeBook.Community.Api.Services.Notifications.Interfaces;
+
 namespace JoyleeBook.Community.Api.Services;
 
 // Service: nghiệp vụ bình luận (validate nội dung, kiểm tra quyền chủ sở hữu)
-public class CommentService(ICommentRepository commentRepository) : ICommentService
+public class CommentService(
+    ICommentRepository commentRepository,
+    IReportTargetClient targetClient,
+    ICommunityNotificationQueue notificationQueue) : ICommentService
 {
     private const int MaxContentLength = 1000;
     private const int MaxPageSize = 50;
@@ -81,7 +87,32 @@ public class CommentService(ICommentRepository commentRepository) : ICommentServ
         await commentRepository.AddAsync(comment, cancellationToken);
         await commentRepository.SaveChangesAsync(cancellationToken);
 
+        NotifyAuthor(request.SeriesId, userId, comment.Username);
+
         return Result<CommentResponse>.Success(MapToResponse(comment));
+    }
+
+    private void NotifyAuthor(Guid seriesId, Guid commenterUserId, string commenterName)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var target = await targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
+                if (target.IsSuccess && target.Value.AuthorId != Guid.Empty && target.Value.AuthorId != commenterUserId)
+                {
+                    notificationQueue.TryEnqueue(new CommunityNotificationPayload(
+                        target.Value.AuthorId,
+                        0, // System
+                        "💬 Tác phẩm của bạn có bình luận mới!",
+                        $"Độc giả {commenterName} vừa bình luận trên tác phẩm \"{target.Value.Title}\"."));
+                }
+            }
+            catch
+            {
+                // Best effort
+            }
+        });
     }
 
     // US-38: sửa bình luận

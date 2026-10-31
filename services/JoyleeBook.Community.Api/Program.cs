@@ -10,6 +10,8 @@ using JoyleeBook.Community.Api.Repositories;
 using JoyleeBook.Community.Api.Repositories.Interfaces;
 using JoyleeBook.Community.Api.Services;
 using JoyleeBook.Community.Api.Services.Interfaces;
+using JoyleeBook.Community.Api.Services.Notifications;
+using JoyleeBook.Community.Api.Services.Notifications.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment())
@@ -51,6 +53,16 @@ builder.Services.AddHttpClient<IReportNotificationClient, ReportNotificationClie
 builder.Services.AddSingleton<ReportNotificationDispatcher>();
 builder.Services.AddSingleton<IReportNotificationQueue>(sp => sp.GetRequiredService<ReportNotificationDispatcher>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ReportNotificationDispatcher>());
+
+builder.Services.AddHttpClient<ICommunityNotificationClient, CommunityNotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddSingleton<CommunityNotificationDispatcher>();
+builder.Services.AddSingleton<ICommunityNotificationQueue>(sp => sp.GetRequiredService<CommunityNotificationDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<CommunityNotificationDispatcher>());
+
 builder.Services.AddScoped<IContentReportRepository, ContentReportRepository>();
 builder.Services.AddScoped<IContentReportService, ContentReportService>();
 
