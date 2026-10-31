@@ -1,5 +1,80 @@
 # Kiểm chứng JoyleeBook
 
+## 2026-10-31 — Ghi nhận tương tác bất đồng bộ qua RabbitMQ (service Analytics mới)
+
+### Phạm vi
+
+- Service mới `services/JoyleeBook.Analytics.Api` (AnalyticsDb, port local 5111): `POST /api/analytics/events` chỉ publish `interaction.recorded.v1` lên RabbitMQ rồi trả 202; `InteractionConsumerWorker` ghi `InteractionEvents` theo lô; `GET /api/analytics/summary` cho Admin. Migration `InitialInteractionEvents`.
+- Compose thêm `rabbitmq` (volume `rabbitmq-data`), `analytics`, `analytics-migrations`; coordinator `sqlserver` chờ thêm hai service này. `init.sql` thêm AnalyticsDb/login. `.env.example` thêm `RABBITMQ_USER`/`RABBITMQ_PASSWORD`; CI thêm placeholder cho `docker compose config`.
+- Gateway: route `analytics-health`, `analytics-events` (public, rate limit chung 1200/phút), `analytics` (policy `admin`), cluster có `ForwardGatewayTrust`, Swagger `/docs/analytics`.
+- Frontend: `IApiClient.PostInBackgroundAsync`, `IAnalyticsClient`, `ISeriesClient.LookupPublishedAsync`, `IInteractionTracker` + `InteractionTracking` + `interactions.js`; thuộc tính `data-jl-track` trên thẻ Series, nút đọc/đọc tiếp/lưu ở trang Series, mục lục chương, Xuất file, điều hướng/mục lục/lưu trong trình đọc; trình đọc ghi lượt đọc. Admin thêm trang `/interactions` và bản dịch `Admin/Interactions.json`.
+
+### Build
+
+- `dotnet build JoyleeBook.sln -c Release -m:1` (SDK 8 trong container `mcr.microsoft.com/dotnet/sdk:8.0`, máy không cài SDK): thành công, 0 warning/0 error. `dotnet ef migrations has-pending-model-changes` cho Analytics: không có thay đổi chưa migration.
+- `docker compose config --quiet`: hợp lệ (với `RABBITMQ_PASSWORD` đặt qua biến môi trường).
+
+### Database / container (Compose project riêng `jlanalyticstest`, volume mới, không dùng volume/`.env` dữ liệu thật; `RABBITMQ_PASSWORD` truyền qua biến môi trường shell)
+
+- `docker compose -p jlanalyticstest up -d --build`: tám migration job, `sql-init` và `sqlserver` thoát 0; `rabbitmq` và `sqlserver-db` healthy. AnalyticsDb có `InteractionEvents` và `__EFMigrationsHistory` chứa `20261031082010_InitialInteractionEvents`. Log Analytics: consumer đã nhận từ `joyleebook.analytics.interactions`.
+- Chưa chạy lại trên volume dữ liệu thật đã có (cần thêm `RABBITMQ_PASSWORD` vào `.env` trước).
+
+### HTTP (qua Gateway `http://localhost:5081`)
+
+- `GET /api/analytics/health` → 200 Healthy. Khách gửi 2 click → 202 `{"accepted":2}`; `demo.reader` gửi Read + Click → 202 trong 6–9 ms. Target sai → 400 `Analytics.InvalidTarget`; Read thiếu `chapterId` → 400 `Analytics.ChapterRequired`; `type` lạ → 400. Summary không token → 401, `demo.reader` → 403, `demo.admin` → 200 với số liệu khớp DB (`uniqueUsers` 1, `anonymousEvents`, `topSeries`, queue `consumers: 1`). Gọi thẳng `analytics:8080` trong mạng Compose không có `X-Gateway-Key` (kèm `X-User-*` giả) → 401.
+- `RecordedAtUtc − OccurredAtUtc` ≈ 1 giây (cửa sổ gom lô của consumer).
+- Dừng `sqlserver-db`: ingest ẩn danh vẫn 202 trong ~3 ms, health Analytics 503, message nằm trong queue (unacked, consumer retry). Request có token mất ~3 giây do Gateway gọi Authentication kiểm tra thu hồi token (Authentication cần SQL) — hành vi có sẵn, không thuộc Analytics. Bật lại SQL: 8/8 sự kiện được ghi, queue về 0, không trùng.
+- Message sai hợp đồng publish qua Management API → consumer nack, vào `joyleebook.analytics.interactions.dead` (1 message).
+- Dừng `rabbitmq`: ingest 503 `Analytics.QueueUnavailable` trong ~3 ms, health 503. Bật lại: ingest 202 và consumer tự đăng ký lại queue.
+- Dừng SQL, gửi 3 sự kiện, restart `rabbitmq`, bật SQL: queue vẫn giữ 3 message (persistent) và cả 3 được ghi.
+
+### Browser (Chrome, project `jlanalyticstest`)
+
+- Public `/series` (khách): click thẻ Series → "Đọc từ chương đầu" → "Chương sau". DB nhận đúng 5 sự kiện: `series-card`, `series-read-first`, Read chương 1, `reader-next`, Read chương 2 (độ trễ tới DB ~4 giây = 3 giây gom ở frontend + 1 giây ở consumer); điều hướng không bị chặn.
+- Admin `/interactions` (`demo.admin`): thẻ tổng quan, bảng theo ngày, top target có nhãn đã dịch, top Series hiển thị tên tra từ Series API, trạng thái queue. Đã sửa sau khi xem: ngày có giá trị 0 không vẽ vạch, chuỗi tiếng Anh của gợi ý queue.
+- Chưa kiểm tra giao diện tiếng Việt và màn hình hẹp trên trình duyệt.
+
+## 2026-10-28 — Xuất Series ra PDF/EPUB (service Export mới)
+
+### Phạm vi
+
+- Service mới `services/JoyleeBook.Export.Api` (không database, port local 5110): `POST /api/export/series/{seriesId}` với `format` (`pdf`/`epub`) và `chapterIds` (null = tất cả chương đã xuất bản, tối đa 300). PDF bằng QuestPDF (font Noto Serif nhúng), EPUB 3 bằng `ZipArchive` + `XmlWriter`.
+- Chapters thêm endpoint nội bộ `POST /internal/chapters/export-content` (chỉ chương Published, không đi qua Gateway).
+- Gateway: route `export`/`export-health`, cluster `export` có `ForwardGatewayTrust`; Compose thêm service `export`; Docker image cài `libfontconfig1`.
+- Frontend: `IApiClient.PostForFileAsync`, `IExportClient`, `download.js`, nút "Xuất file" và dialog chọn định dạng/chương trên `/series/{id}` (Public), bản dịch `Reader/Export.json`.
+
+### Build
+
+- `dotnet build JoyleeBook.sln --no-restore -m:1`: thành công, 0 warning/0 error (chạy lại sau lần sửa cuối, xem bên dưới).
+- `docker compose config --quiet`: hợp lệ. `docker compose build export`: thành công; container chạy `/health/live` 200.
+
+### HTTP (service chạy local bằng dotnet: Authentication, Series, Chapters, Gateway, Export; SQL từ `docker compose up -d --build sqlserver`, volume có sẵn dữ liệu seed)
+
+Qua Gateway `http://localhost:5081`, tài khoản seed `demo.reader`, series `33333333-…` (Hồi Ức Người Lữ Khách, 25 chương):
+
+- `GET /api/export/health` → 200 `{"service":"Export","status":"Healthy"}`.
+- `POST /api/export/series/{id}` `{"format":"pdf"}` → 200 `application/pdf`, `Content-Disposition: attachment; filename=hoi-uc-nguoi-lu-khach.pdf`, 77 trang; `pdfinfo` Title đúng, `pdftotext` đủ dấu tiếng Việt, mục lục có số trang, header/footer.
+- `{"format":"epub","chapterIds":[2 id]}` → 200 `application/epub+zip`; `{"format":"epub"}` → 200 (34 entry, có ảnh bìa). Kiểm tra bằng Python `zipfile`: `mimetype` là entry đầu, stored, không extra field; mọi file XML/XHTML/OPF/NCX well-formed. Calibre `ebook-meta`/`ebook-convert` đọc được (Author hiển thị "Không xác định" do hạn chế đã nêu). Chưa chạy `epubcheck` (không có sẵn).
+- Thiếu token → 401; `format: "docx"` → 400 `Export.InvalidFormat`; `chapterIds` lạ → 422 `Export.ChaptersNotInSeries`; `chapterIds: [Guid.Empty]` → 400 `Export.EmptySelection`; series nháp `e…01` → 404 `Export.SeriesNotFound`; gọi thẳng `localhost:5110` không `X-Gateway-Key` → 401; `POST /internal/chapters/export-content` qua Gateway → 404 (không có route).
+- Chưa tái hiện 503 (tắt Chapters) và 400 `Export.TooManyChapters` với dữ liệu thật (seed tối đa 25 chương); hai nhánh này được kiểm tra bằng stub Series/Chapters (Python) khi chạy image Docker `joyleebook-export`: PDF/EPUB sinh đúng trong container, các mã 400/401/404/422 đúng.
+- Lỗi đã phát hiện và sửa trong lúc kiểm chứng: EPUB có ảnh bìa trả 500 (`ZipArchive` chưa đóng entry ảnh trước khi tạo entry kế), tiêu đề seed "Chương 01: …" bị lặp tiền tố "Chương 1:", khoảng trắng thừa do `XmlWriter` thụt lề.
+- Lần tải ảnh bìa đầu tiên bị timeout 5 giây (kết nối lạnh tới Cloudinary) nên file EPUB 2 chương không có bìa; lần sau 343 ms có bìa. Export vẫn trả 200 đúng thiết kế (bỏ bìa, ghi log Warning).
+
+### Container
+
+- `docker run joyleebook-export` với stub Series/Chapters: `/health/live` 200, PDF 200 (QuestPDF/SkiaSharp chạy được với `libfontconfig1`), EPUB 200.
+- Chưa chạy full stack `docker compose up` sau thay đổi này.
+
+### Browser
+
+- Frontend Public chạy local (`dotnet run`), `GET /series/{id}` trả 200 và nạp `_content/JoyleeBook.Web.Shared/js/download.js`. **Chưa thao tác thực tế trên trình duyệt** (môi trường kiểm chứng không có trình duyệt tự động): cần kiểm tra thủ công nút "Xuất file" → dialog → chọn chương → tải PDF/EPUB; đăng xuất → bấm nút chuyển `/login?returnUrl=`.
+
+### Hạn chế ghi nhận
+
+- Endpoint nội bộ của Chapters không xác minh `X-Gateway-Key` (giống phần còn lại của Chapters); chỉ an toàn trong mạng Compose.
+- File xuất không có tên tác giả (Series chỉ có `AuthorId`).
+- Chưa có rate limit riêng cho export; mỗi request giữ toàn bộ file trong bộ nhớ ở Export và Blazor Server.
+
 ## 2026-10-02 — Đăng nhập thành công nhưng Studio/Admin chuyển về login
 
 ### Nguyên nhân và bản sửa

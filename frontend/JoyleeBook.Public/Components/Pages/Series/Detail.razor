@@ -81,6 +81,7 @@ else if (_series is not null)
 
                 <div class="reading-actions" aria-label="@T["Series.Detail.ReadingActions"]">
                     <JoyleeButton Href="@FirstChapterHref"
+                                  data-jl-track="series-read-first" data-jl-series="@_series.Id"
                                   Disabled="@(FirstPublishedChapter is null)"
                                   StartIcon="@Icons.Material.Outlined.MenuBook"
                                   Class="start-reading-button">
@@ -98,6 +99,7 @@ else if (_series is not null)
                     {
                         <a class="continue-reading-card is-active"
                            href="@ContinueReadingHref"
+                           data-jl-track="series-continue-reading" data-jl-series="@_series.Id"
                            aria-label="@ContinueReadingLabel">
                             <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
                             <span>
@@ -129,6 +131,7 @@ else if (_series is not null)
                                   StartIcon="@(_isBookmarked ? Icons.Material.Filled.Bookmark : Icons.Material.Outlined.BookmarkBorder)"
                                   Disabled="@(_bookmarkBusy || _progressLoading)"
                                   OnClick="ToggleBookmarkAsync"
+                                  data-jl-track="series-bookmark" data-jl-series="@_series.Id"
                                   aria-pressed="@_isBookmarked"
                                   aria-label="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
                                   title="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
@@ -162,6 +165,7 @@ else if (_series is not null)
                     {
                         <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
                                              AuthorId="_series.AuthorId" TargetTitle="@_series.Title" @key="_series.Id" />
+                        <ExportSeriesButton SeriesId="_series.Id" SeriesTitle="@_series.Title" @key="@($"export-{_series.Id}")" />
                     }
                     <JoyleeButton Href="/series"
                                   Variant="Variant.Text"

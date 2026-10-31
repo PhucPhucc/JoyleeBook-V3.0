@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="1.8.6" />
+    <PackageReference Include="QuestPDF" Version="2026.9.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Noto Serif (SIL OFL 1.1) nhúng vào assembly để PDF hiển thị đủ dấu tiếng Việt trong container không có font hệ thống. -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="JoyleeBook.Export.Api.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -24,7 +24,7 @@ services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     network_mode: none
-    entrypoint: ["/bin/bash", "-c", "echo 'Databases, migrations and demo seed are ready.'"]
+    entrypoint: ["/bin/bash", "-c", "echo 'Databases, migrations, message broker and demo seed are ready.'"]
     depends_on:
       authentication-migrations:
         condition: service_completed_successfully
@@ -42,6 +42,11 @@ services:
         condition: service_completed_successfully
       payment-migrations:
         condition: service_completed_successfully
+      analytics-migrations:
+        condition: service_completed_successfully
+      # Infrastructure flow also prepares the broker that Analytics publishes to and consumes from.
+      rabbitmq:
+        condition: service_healthy
     restart: "no"
   # Runs the idempotent init.sql on every `up`, so databases/logins added later reach an existing volume
   # without recreating sqlserver-db. Migration jobs wait for it.
@@ -218,6 +223,20 @@ services:
       Cloudinary__CloudName: ${CLOUDINARY_CLOUD_NAME:-}
       Cloudinary__ApiKey: ${CLOUDINARY_API_KEY:-}
       Cloudinary__ApiSecret: ${CLOUDINARY_API_SECRET:-}
+  export:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Export.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Series__BaseUrl: http://series:8080/
+      Chapters__BaseUrl: http://chapters:8080/
+    depends_on:
+      series:
+        condition: service_started
+      chapters:
+        condition: service_started
   chapters-migrations:
     build:
       context: .
@@ -285,6 +304,51 @@ services:
       sql-init:
         condition: service_completed_successfully
     restart: "no"
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      # Only applied when the rabbitmq-data volume is created; changing it later needs rabbitmqctl change_password.
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-joyleebook}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+  analytics:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Analytics.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=AnalyticsDb;User Id=joyleebook_analytics;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:-joyleebook}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    depends_on:
+      sqlserver:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+  analytics-migrations:
+    build:
+      context: .
+      dockerfile: services/JoyleeBook.Analytics.Api/Dockerfile
+      target: migrations
+    environment:
+      ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=AnalyticsDb;User Id=joyleebook_analytics;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+    depends_on:
+      sql-init:
+        condition: service_completed_successfully
+    restart: "no"
   gateway:
     build:
       context: .
@@ -306,6 +370,8 @@ services:
       ReverseProxy__Clusters__media__Destinations__primary__Address: http://media:8080/
       ReverseProxy__Clusters__user__Destinations__primary__Address: http://user:8080/
       ReverseProxy__Clusters__payment__Destinations__primary__Address: http://payment:8080/
+      ReverseProxy__Clusters__export__Destinations__primary__Address: http://export:8080/
+      ReverseProxy__Clusters__analytics__Destinations__primary__Address: http://analytics:8080/
     depends_on:
       authentication:
         condition: service_started
@@ -324,6 +390,10 @@ services:
       user:
         condition: service_started
       payment:
+        condition: service_started
+      export:
+        condition: service_started
+      analytics:
         condition: service_started
   frontend:
     build:
@@ -355,5 +425,6 @@ services:
         condition: service_started
 volumes:
   sql-data:
+  rabbitmq-data:
   frontend-data-protection:
   admin-data-protection:

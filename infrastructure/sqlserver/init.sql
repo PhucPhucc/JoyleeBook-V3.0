@@ -133,3 +133,20 @@ IF USER_ID(N'joyleebook_payment') IS NULL
 IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_payment') <> 1
     ALTER ROLE [db_owner] ADD MEMBER [joyleebook_payment];
 GO
+
+USE [master];
+GO
+IF DB_ID(N'AnalyticsDb') IS NULL CREATE DATABASE [AnalyticsDb];
+GO
+IF SUSER_ID(N'joyleebook_analytics') IS NULL
+    CREATE LOGIN [joyleebook_analytics] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)', CHECK_POLICY = ON;
+ELSE IF PWDCOMPARE('$(SERVICES_DB_PASSWORD)', CONVERT(varbinary(256), LOGINPROPERTY(N'joyleebook_analytics', 'PasswordHash'))) = 0
+    ALTER LOGIN [joyleebook_analytics] WITH PASSWORD = '$(SERVICES_DB_PASSWORD)';
+GO
+USE [AnalyticsDb];
+GO
+IF USER_ID(N'joyleebook_analytics') IS NULL
+    CREATE USER [joyleebook_analytics] FOR LOGIN [joyleebook_analytics];
+IF IS_ROLEMEMBER(N'db_owner', N'joyleebook_analytics') <> 1
+    ALTER ROLE [db_owner] ADD MEMBER [joyleebook_analytics];
+GO

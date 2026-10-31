@@ -1,0 +1,13 @@
+.export-hint { color: var(--jl-color-text-secondary); }
+.export-loading { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--jl-color-text-secondary); }
+.export-chapter-list {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-md, 10px);
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+}
+.export-count { display: block; margin-top: 8px; color: var(--jl-color-text-secondary); }
+.export-count.is-error { color: var(--jl-color-border-danger); }

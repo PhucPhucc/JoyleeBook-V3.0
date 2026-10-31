@@ -16,6 +16,8 @@ public sealed class ChapterService(
     private const int MinContentLength = 10;
     private const int MaxContentLength = 200_000;
     private const int MaxSeriesStatsIds = 100;
+    // Giới hạn số chương trong một lần xuất file; khớp với Export API.
+    private const int MaxExportChapters = 300;
 
     public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
@@ -552,4 +554,41 @@ public sealed class ChapterService(
             "90d" => DateTime.UtcNow.AddDays(-90),
             _ => null
         };
+
+    public async Task<Result<ExportContentResponse>> GetExportContentAsync(
+        ExportContentRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.SeriesId == Guid.Empty)
+        {
+            return Result<ExportContentResponse>.Failure(
+                Error.Validation("CHAPTERS_SERIES_ID_REQUIRED", "seriesId không hợp lệ."));
+        }
+
+        IReadOnlyCollection<Guid>? chapterIds = null;
+        if (request.ChapterIds is { Count: > 0 })
+        {
+            chapterIds = request.ChapterIds.Where(id => id != Guid.Empty).Distinct().ToList();
+            if (chapterIds.Count == 0)
+            {
+                return Result<ExportContentResponse>.Failure(
+                    Error.Validation("CHAPTERS_EXPORT_IDS_INVALID", "Danh sách chapterIds không hợp lệ."));
+            }
+
+            if (chapterIds.Count > MaxExportChapters)
+            {
+                return Result<ExportContentResponse>.Failure(
+                    Error.Validation("CHAPTERS_EXPORT_TOO_MANY", $"Chỉ xuất tối đa {MaxExportChapters} chương mỗi lần."));
+            }
+        }
+
+        var (items, totalPublished) = await repository.GetPublishedForExportAsync(
+            request.SeriesId, chapterIds, MaxExportChapters, cancellationToken);
+
+        var truncated = items.Count > MaxExportChapters;
+        var limited = truncated ? items.Take(MaxExportChapters).ToList() : items;
+        var responses = mapper.Map<IReadOnlyList<ChapterExportItem>>(limited);
+
+        return Result<ExportContentResponse>.Success(
+            new ExportContentResponse(request.SeriesId, responses, totalPublished, truncated));
+    }
 }
