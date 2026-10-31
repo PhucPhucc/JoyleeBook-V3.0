@@ -5,13 +5,18 @@
 @inject IRatingClient RatingClient
 @inject ICommentClient CommentClient
 @inject ILibraryClient LibraryClient
+@inject IPaymentClient PaymentClient
+@inject IDialogService DialogService
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
+@using JoyleeBook.Web.Shared.Clients.Interfaces
 @using JoyleeBook.Web.Shared.Models.Chapter
 @using JoyleeBook.Web.Shared.Models.Library
+@using JoyleeBook.Web.Shared.Models.Payment
 @using JoyleeBook.Web.Shared.Models.Report
 @using JoyleeBook.Web.Shared.Models.Rating
+@using JoyleeBook.Public.Components.Shared
 
 <PageTitle>@(_series is null ? T["Series.Detail.Title"] : _series.Title) — JoyleeBook</PageTitle>
 
@@ -130,6 +135,18 @@ else if (_series is not null)
                                   Class="@(_isBookmarked ? "library-action-button is-bookmarked" : "library-action-button")">
                         @(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])
                     </JoyleeButton>
+
+                    @if (_series.IsPublish && !_series.IsDeleted)
+                    {
+                        <JoyleeButton Variant="Variant.Outlined"
+                                      Color="Color.Secondary"
+                                      StartIcon="@Icons.Material.Filled.VolunteerActivism"
+                                      OnClick="OpenDonateDialogAsync"
+                                      title="Ủng hộ tác giả & truyện"
+                                      Class="donate-action-button">
+                            Ủng hộ
+                        </JoyleeButton>
+                    }
                 </div>
 
                 <div class="secondary-actions" aria-label="@T["Series.Detail.SecondaryActions"]">
@@ -303,6 +320,75 @@ else if (_series is not null)
             }
 
         </section>
+
+        <!-- US060: Bảng vàng độc giả ủng hộ truyện -->
+        <section class="donations-section mt-8 mb-6" aria-labelledby="donations-title">
+            <div class="d-flex justify-space-between align-center mb-3">
+                <div class="d-flex align-center gap-2">
+                    <MudIcon Icon="@Icons.Material.Filled.VolunteerActivism" Color="Color.Secondary" />
+                    <h2 id="donations-title" style="font-size: 1.25rem; font-weight: 700; margin: 0;">Bảng Vàng Độc Giả Ủng Hộ</h2>
+                </div>
+                @if (_series.IsPublish && !_series.IsDeleted)
+                {
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Secondary"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.VolunteerActivism"
+                               OnClick="OpenDonateDialogAsync">
+                        Ủng hộ truyện
+                    </MudButton>
+                }
+            </div>
+
+            @if (_donationsLoading)
+            {
+                <div class="d-flex justify-center py-4">
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Secondary" />
+                </div>
+            }
+            else if (_donations.Count == 0)
+            {
+                <MudCard Outlined="true" Class="pa-6 text-center" Style="border-radius: 8px;">
+                    <MudIcon Icon="@Icons.Material.Outlined.VolunteerActivism" Color="Color.Secondary" Style="font-size: 2.5rem; opacity: 0.5;" />
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
+                        Chưa có lượt ủng hộ nào cho tác phẩm này. Hãy là người đầu tiên ủng hộ tác giả nhé!
+                    </MudText>
+                </MudCard>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var donation in _donations)
+                    {
+                        <div class="pa-3 d-flex justify-space-between align-center"
+                             style="background: var(--mud-palette-background-grey); border-radius: 8px; border: 1px solid rgba(0,0,0,0.06);">
+                            <div class="d-flex align-center gap-3">
+                                <MudAvatar Color="Color.Secondary" Size="Size.Small">
+                                    <MudIcon Icon="@Icons.Material.Filled.Favorite" Size="Size.Small" />
+                                </MudAvatar>
+                                <div>
+                                    <div class="d-flex align-center gap-2">
+                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">Độc giả JoyleeBook</MudText>
+                                        <MudChip T="string" Color="Color.Secondary" Size="Size.Small" Variant="Variant.Filled">
+                                            +@donation.Coins.ToString("N0") Xu
+                                        </MudChip>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(donation.Message))
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mt-1" Style="font-style: italic; color: var(--mud-palette-text-primary);">
+                                            "@donation.Message"
+                                        </MudText>
+                                    }
+                                </div>
+                            </div>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @donation.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            </MudText>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
     </article>
 }
 
@@ -321,6 +407,8 @@ else if (_series is not null)
     private CancellationTokenSource? _progressLoad;
     private ReadingProgressResponse? _readingProgress;
     private readonly HashSet<Guid> _completedChapterIds = [];
+    private List<StoryDonationItemResponse> _donations = [];
+    private bool _donationsLoading;
 
     private IReadOnlyList<BreadcrumbItem> BreadcrumbItems =>
     [
@@ -410,6 +498,7 @@ else if (_series is not null)
                 {
                     await LoadChapters();
                     await LoadRatingAsync(request.Token);
+                    await LoadDonationsAsync();
                 }
             }
         }
@@ -765,6 +854,65 @@ else if (_series is not null)
         }
         catch (Exception)
         {
+        }
+    }
+
+    private async Task LoadDonationsAsync()
+    {
+        _donationsLoading = true;
+        try
+        {
+            var res = await PaymentClient.GetStoryDonationsAsync(Id);
+            if (res.IsSuccess && res.Data != null)
+            {
+                _donations = res.Data.ToList();
+            }
+        }
+        catch
+        {
+            // Bỏ qua lỗi hiển thị bảng vàng ủng hộ
+        }
+        finally
+        {
+            _donationsLoading = false;
+        }
+    }
+
+    private async Task OpenDonateDialogAsync()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            var path = "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+            NavigationManager.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(path)}");
+            return;
+        }
+
+        if (_series == null) return;
+
+        if (AuthenticationService.UserId == _series.AuthorId)
+        {
+            Snackbar.Add("Bạn không thể tự ủng hộ truyện của chính mình.", Severity.Warning);
+            return;
+        }
+
+        var parameters = new DialogParameters<DonateDialog>
+        {
+            { x => x.StoryId, _series.Id },
+            { x => x.StoryTitle, _series.Title }
+        };
+
+        var options = new DialogOptions
+        {
+            FullWidth = true,
+            MaxWidth = MaxWidth.Small,
+            CloseButton = true
+        };
+
+        var dialog = await DialogService.ShowAsync<DonateDialog>("Ủng hộ tác giả", parameters, options);
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            await LoadDonationsAsync();
         }
     }
 }
