@@ -1,0 +1,108 @@
+using System.Text.Json;
+using JoyleeBook.Analytics.Api.Services.Interfaces;
+using RabbitMQ.Client;
+
+namespace JoyleeBook.Analytics.Api.Messaging;
+
+/// <summary>
+/// Publisher bật publisher confirms + <c>mandatory</c>: chỉ báo thành công khi broker đã lưu và route message tới queue.
+/// Channel không dùng song song cho publish nên các request lần lượt dùng chung một channel.
+/// </summary>
+public sealed class RabbitMqInteractionPublisher(
+    RabbitMqConnectionProvider connections,
+    ILogger<RabbitMqInteractionPublisher> logger) : IInteractionPublisher, IAsyncDisposable
+{
+    private static readonly TimeSpan PublishTimeout = TimeSpan.FromSeconds(5);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private IChannel? _channel;
+
+    public async Task<bool> PublishAsync(
+        IReadOnlyList<InteractionRecordedMessage> messages,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(PublishTimeout);
+        try
+        {
+            await _gate.WaitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+
+        try
+        {
+            var channel = await GetChannelAsync(timeout.Token);
+            // Gửi cả lô rồi chờ xác nhận chung, thay vì chờ từng message một.
+            var confirmations = messages.Select(message => channel.BasicPublishAsync(
+                RabbitMqTopology.Exchange,
+                RabbitMqTopology.InteractionRecordedRoutingKey,
+                mandatory: true,
+                basicProperties: new BasicProperties
+                {
+                    MessageId = message.EventId.ToString(),
+                    Type = message.Type,
+                    ContentType = "application/json",
+                    DeliveryMode = DeliveryModes.Persistent,
+                    Timestamp = new AmqpTimestamp(new DateTimeOffset(message.OccurredAt).ToUnixTimeSeconds())
+                },
+                body: JsonSerializer.SerializeToUtf8Bytes(message, InteractionRecordedMessage.SerializerOptions),
+                cancellationToken: timeout.Token).AsTask());
+            await Task.WhenAll(confirmations);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "RabbitMQ không nhận {Count} tương tác.", messages.Count);
+            await ResetChannelAsync();
+            return false;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<IChannel> GetChannelAsync(CancellationToken cancellationToken)
+    {
+        if (_channel is { IsOpen: true } channel)
+            return channel;
+
+        await ResetChannelAsync();
+        var connection = await connections.GetConnectionAsync(cancellationToken);
+        channel = await connection.CreateChannelAsync(
+            new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
+            cancellationToken);
+        await RabbitMqTopology.DeclareAsync(channel, cancellationToken);
+        _channel = channel;
+        return channel;
+    }
+
+    private async Task ResetChannelAsync()
+    {
+        if (_channel is null)
+            return;
+
+        try
+        {
+            await _channel.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            logger.LogDebug(exception, "Bỏ qua lỗi khi đóng channel publisher.");
+        }
+
+        _channel = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await ResetChannelAsync();
+        _gate.Dispose();
+    }
+}

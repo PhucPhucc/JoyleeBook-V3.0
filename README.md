@@ -1,6 +1,6 @@
 # JoyleeBook — hướng dẫn chạy và phát triển
 
-JoyleeBook dùng .NET 8: Blazor Web App (Interactive Server) → YARP Gateway → bảy API → SQL Server. Bảy API có database là Authentication, Series, Chapters, Library, Community, Notification và User (xem/sửa hồ sơ cá nhân); Media (upload ảnh) và Export (xuất PDF/EPUB) không có database. Series là tên chính thức; thư mục thực tế là `services/Joyleebook.SeriesService.Api` (chú ý chữ hoa/thường).
+JoyleeBook dùng .NET 8: Blazor Web App (Interactive Server) → YARP Gateway → các API → SQL Server. Tám API có database là Authentication, Series, Chapters, Library, Community, Notification, User (xem/sửa hồ sơ cá nhân) và Analytics (ghi nhận lượt đọc/lượt click bất đồng bộ qua RabbitMQ); Media (upload ảnh) và Export (xuất PDF/EPUB) không có database. Series là tên chính thức; thư mục thực tế là `services/Joyleebook.SeriesService.Api` (chú ý chữ hoa/thường).
 
 JWT của request từ FE được xác thực tập trung tại Gateway để giảm xử lý và cấu hình lặp ở các service nghiệp vụ. Service nhận danh tính từ Gateway và kiểm tra quyền nghiệp vụ/ownership; không cần thêm bộ xác thực JWT vào từng service. Đường truyền danh tính nội bộ vẫn cần bảo đảm caller không thể giả làm Gateway; xem giới hạn hiện tại trong review.
 
@@ -27,10 +27,11 @@ chmod 600 .env
 Mở `.env` và điền:
 
 - `MSSQL_SA_PASSWORD`: mật khẩu quản trị SQL, chỉ dùng cho initialization.
-- `SERVICES_DB_PASSWORD`: mật khẩu chung Development của bảy login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
+- `SERVICES_DB_PASSWORD`: mật khẩu chung Development của tám login riêng, mỗi login chỉ có quyền trên database mình sở hữu.
 - Hai mật khẩu SQL dài 16–128 ký tự, có chữ hoa, chữ thường, số; chỉ dùng `A-Z a-z 0-9 _ ! @ # % -`.
 - `JWT_SIGNING_KEY`: ít nhất 32 UTF-8 byte; Authentication và Gateway dùng cùng giá trị.
-- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User, Series và Export; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
+- `GATEWAY_TRUST_KEY`: khóa chung ít nhất 32 UTF-8 byte cho Gateway, Community, Notification, Media, User, Series, Export và Analytics; chỉ cần khi chạy HTTP runtime, database-only không cần. Khóa này phải khác `JWT_SIGNING_KEY`. Xem [Community report](services/JoyleeBook.Community.Api/README.md).
+- `RABBITMQ_PASSWORD` (bắt buộc) và `RABBITMQ_USER` (mặc định `joyleebook`): tài khoản RabbitMQ cho hàng đợi tương tác của Analytics. Chỉ được áp dụng khi volume `rabbitmq-data` được tạo lần đầu; đổi sau đó xem [Analytics](services/JoyleeBook.Analytics.Api/README.md#cấu-hình). Có thể sinh bằng `tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: thông tin Cloudinary cho Media API (upload ảnh bìa/avatar). Bỏ trống thì stack vẫn chạy nhưng upload trả HTTP 503. Khi chạy Media bằng dotnet, điền section `Cloudinary` trong `appsettings.Local.json`.
 - `ADMIN_USERNAME`/`ADMIN_PASSWORD`: tùy chọn tạo thêm admin riêng; để mật khẩu trống nếu không dùng.
 
@@ -45,7 +46,7 @@ docker compose up
 
 Lần đầu Compose build image còn thiếu. SQL engine `sqlserver-db` tạo database/login trước khi healthy; job Authentication chạy migrations và seed, tiếp đến Series. Chapters, Notification, Community, Library và User có migration jobs riêng. Coordinator `sqlserver` chờ tất cả migration jobs hoàn tất rồi các API, Gateway và FE được khởi động.
 
-`authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
+`authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations`, `analytics-migrations` và `sqlserver` có trạng thái `Exited (0)` là thành công. `rabbitmq` là broker chạy lâu dài; coordinator chờ nó healthy. `sqlserver` là job điều phối, không phải SQL engine. API được khởi động sau migrations; Gateway chờ API started, chưa có bảo đảm API ready ngay lập tức.
 
 - FE Public: http://localhost:5080 — danh sách truyện (cũng ở `/series`).
 - FE Admin: http://localhost:5082 — quản lý người dùng, thể loại, báo cáo vi phạm (Admin, Censor).
@@ -70,10 +71,10 @@ Chờ coordinator `sqlserver` thoát 0. Trong lần chạy riêng này chỉ SQL
 
 ```bash
 docker compose ps -a
-docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations sqlserver
+docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations analytics-migrations rabbitmq sqlserver
 ```
 
-Lệnh tạo bảy database/login và áp dụng migrations đã commit. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`, `RefreshTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
+Lệnh tạo tám database/login, áp dụng migrations đã commit và bật RabbitMQ (`localhost:5672`, Management UI http://localhost:15672) cho Analytics. AnalyticsDb có `InteractionEvents`. UserDb có `UserProfiles` (hồ sơ được tạo lần đầu khi người dùng mở hồ sơ, từ Id/Username trong JWT; không chuyển dữ liệu hồ sơ cũ từ AuthenticationDb). AuthenticationDb có `UserAccounts`, `RevokedAccessTokens`, `RefreshTokens`; SeriesDb có `Series`; ChaptersDb có `Chapters`; NotificationDb có `Notifications`. Cả bốn database có `__EFMigrationsHistory`. CommunityDb có `Ratings`, `Comments`, `CommentReports`, `ContentReports` và migration history; LibraryDb chưa có bảng nghiệp vụ. Docker không tự tạo bảng chỉ vì có class entity.
 
 Nếu trước đó đã chạy toàn bộ stack, chuyển chế độ theo [bảo trì](#maintenance); chọn `sqlserver` không tự dừng container khác.
 
@@ -89,9 +90,10 @@ Các project sau có sẵn mẫu; sao chép nếu file local chưa tồn tại:
 [ -f gateway/JoyleeBook.Gateway/appsettings.Local.json ] || cp gateway/JoyleeBook.Gateway/appsettings.Local.example.json gateway/JoyleeBook.Gateway/appsettings.Local.json
 [ -f services/JoyleeBook.Notifications.Api/appsettings.Local.json ] || cp services/JoyleeBook.Notifications.Api/appsettings.Local.example.json services/JoyleeBook.Notifications.Api/appsettings.Local.json
 [ -f services/JoyleeBook.UserService.Api/appsettings.Local.json ] || cp services/JoyleeBook.UserService.Api/appsettings.Local.example.json services/JoyleeBook.UserService.Api/appsettings.Local.json
+[ -f services/JoyleeBook.Analytics.Api/appsettings.Local.json ] || cp services/JoyleeBook.Analytics.Api/appsettings.Local.example.json services/JoyleeBook.Analytics.Api/appsettings.Local.json
 ```
 
-Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User, Series và Export (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
+Thay placeholder mật khẩu SQL bằng `SERVICES_DB_PASSWORD`; điền cùng `JWT_SIGNING_KEY` vào `Jwt:Key` của Authentication và Gateway. Điền cùng `GATEWAY_TRUST_KEY` vào `GatewayTrust:Key` của Gateway, Community, Notification, Media, User, Series, Export và Analytics (trong file local ignored hoặc biến môi trường `GatewayTrust__Key` của từng process). Series hiện không tự xác thực JWT, không cần JWT key trong cấu hình local.
 
 Chapters và Library chưa có file mẫu. Community có mẫu khóa trust/URL HTTP tại `services/JoyleeBook.Community.Api/appsettings.Local.example.json`; bổ sung connection string theo cấu hình dưới đây. Tạo `appsettings.Local.json` trong project tương ứng, dùng mẫu sau và thay ba placeholder trước khi chạy:
 
@@ -112,6 +114,7 @@ Database/login tương ứng:
 - Community: `CommunityDb` / `joyleebook_community`.
 - Notification: `NotificationDb` / `joyleebook_notification`.
 - User: `UserDb` / `joyleebook_user`.
+- Analytics: `AnalyticsDb` / `joyleebook_analytics` (đã có mẫu, kèm `RabbitMq:Password` = `RABBITMQ_PASSWORD`).
 
 Authentication, Chapters và Library chỉ nạp file local trong Development khi chưa có connection string. Community, Notification và User nạp local trong Development và ưu tiên biến môi trường. Gateway ưu tiên biến môi trường sau file local; Gateway/Series hiện vẫn nạp file local kể cả ngoài Development, và Series có thể ghi đè biến môi trường; xem [review](docs/Project-Review.md). Không sao chép file local sang môi trường triển khai.
 
@@ -129,14 +132,15 @@ dotnet watch --project services/JoyleeBook.Library.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.Community.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.Notifications.Api run --launch-profile http
 dotnet watch --project services/JoyleeBook.UserService.Api run --launch-profile http
+dotnet watch --project services/JoyleeBook.Analytics.Api run --launch-profile http
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Admin run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Analytics 5111, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
 
-Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Frontend nghiệp vụ dùng Gateway.
+Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Ghi nhận tương tác và trang Admin `/interactions` cần RabbitMQ (đã bật bởi lệnh ở bước 1), Analytics, Gateway và FE; thiếu Analytics thì frontend vẫn chạy, chỉ bỏ qua việc ghi nhận. Frontend nghiệp vụ dùng Gateway.
 
 ### Bước 4 — kiểm tra luồng
 
@@ -147,7 +151,7 @@ curl -i http://localhost:5081/docs/series/swagger/v1/swagger.json
 curl -i http://localhost:5081/api/series
 ```
 
-Health API khác dùng `auth`, `chapters`, `library`, `comments`, `notifications`, `profiles`, `export`. Swagger Gateway dùng `/docs/<service>/swagger/index.html`, với service là authentication, series, chapters, library, community, notification, user, export; chỉ có trong Development.
+Health API khác dùng `auth`, `chapters`, `library`, `comments`, `notifications`, `profiles`, `export`, `analytics`. Swagger Gateway dùng `/docs/<service>/swagger/index.html`, với service là authentication, series, chapters, library, community, notification, user, export, analytics; chỉ có trong Development.
 
 Xuất bộ truyện ra PDF/EPUB: `POST /api/export/series/{seriesId}` (cần đăng nhập) với body `{ "format": "pdf" | "epub", "chapterIds": [...] | null }`; `chapterIds` rỗng nghĩa là mọi chương đã xuất bản, tối đa 300 chương mỗi lần. Xem [Export API](services/JoyleeBook.Export.Api/README.md).
 
@@ -184,7 +188,7 @@ Notification đã có migration `InitialNotifications`: bảng `Notifications` c
 <a id="new-service"></a>
 ## 5. Khi thêm service hoặc thêm schema cho service còn rỗng
 
-Hiện hệ thống có bảy API có database cùng Media và Export không có database. Checklist này áp dụng khi triển khai schema cho Library, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations. Service không có database (Media, Export) bỏ qua bước 2, 3 và phần migration job của bước 5.
+Hiện hệ thống có tám API có database cùng Media và Export không có database. Checklist này áp dụng khi triển khai schema cho Library, hoặc khi team thống nhất mở rộng số service; không cần tạo lại các service đã có migrations. Service không có database (Media, Export) bỏ qua bước 2, 3 và phần migration job của bước 5.
 
 1. **Project:** API .NET 8 thuộc `services`, thêm vào solution, cổng local riêng, health live/ready, Swagger Development, DTO/service/repository và DbContext riêng. Không tham chiếu project/database của API khác.
 2. **Schema:** thiết kế entity/Fluent API; tạo migration có tên rõ ràng, kiểm tra diff và snapshot rồi commit. Không thêm SQL tạo bảng nghiệp vụ vào script initialization dùng chung.

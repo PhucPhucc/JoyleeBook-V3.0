@@ -15,9 +15,9 @@ Phát triển: chuẩn bị SQL bằng `docker compose up -d --build sqlserver`,
 dotnet watch --project gateway/JoyleeBook.Gateway run --launch-profile http
 ```
 
-Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community, Notification, Media, User, Series và Export; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key. Gateway chỉ gắn `X-Gateway-Key` cho cluster có `"Metadata": { "ForwardGatewayTrust": "true" }` trong `appsettings.json`; khi thêm service xác minh Gateway, bật metadata này cho cluster của nó thay vì sửa code.
+Trước khi chạy, thay `Jwt:Key` trong file local bằng cùng signing key của Authentication, ít nhất 32 UTF-8 byte. `.env` không được dotnet tự nạp. Gateway không cần connection string SQL. Đặt `GatewayTrust:Key` cùng giá trị với Community, Notification, Media, User, Series, Export và Analytics; Compose lấy từ `GATEWAY_TRUST_KEY`, local dùng file ignored hoặc `GatewayTrust__Key`. Khóa trust ít nhất 32 UTF-8 byte và khác JWT signing key. Gateway chỉ gắn `X-Gateway-Key` cho cluster có `"Metadata": { "ForwardGatewayTrust": "true" }` trong `appsettings.json`; khi thêm service xác minh Gateway, bật metadata này cho cluster của nó thay vì sửa code.
 
-Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
+Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Analytics 5111. Gateway kiểm tra token qua `Authentication:BaseUrl`, local là `http://localhost:5101/`; Compose đặt `http://authentication:8080/`.
 
 `Frontend:Origin` phải khớp FE, mặc định `http://localhost:5080`. Địa chỉ cluster là địa chỉ Gateway truy cập được; localhost trong container không phải host.
 
@@ -26,10 +26,11 @@ Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103
 - `/api/auth` → Authentication; sign-in/sign-up/refresh public, sign-out có Authorize tại API.
 - `/api/users` → Authentication, Gateway yêu cầu Admin.
 - `/api/profiles` → User; health public, `/api/profiles/me` (xem/sửa hồ sơ) yêu cầu đăng nhập.
+- `/api/analytics` → Analytics; `GET /api/analytics/health` và `POST /api/analytics/events` public (giới hạn chung 1200 request/phút cho route ghi nhận), còn lại (`/summary`) yêu cầu Admin.
 - `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
 - `/api/chapters`, `/api/library`, `/api/comments|reviews|ratings|reports`, `/api/notifications` → API tương ứng. Gửi content report yêu cầu đăng nhập; xem report yêu cầu Admin/Censor. Notification POST yêu cầu Admin, GET/PATCH yêu cầu đăng nhập và service kiểm tra người nhận.
 
-Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ X-User-* và X-Gateway-Key do caller gửi, lấy danh tính từ claims. Gateway chỉ gắn khóa trust chung cho cluster Community, Notification, Media, User, Series và Export; các cluster khác không nhận khóa này. Route `/api/export/**` yêu cầu policy `authenticated` (trừ `GET /api/export/health`).
+Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi internal endpoint Authentication để kiểm tra revocation/trạng thái tài khoản. Khi chuyển request, Gateway bỏ X-User-* và X-Gateway-Key do caller gửi, lấy danh tính từ claims. Gateway chỉ gắn khóa trust chung cho cluster Community, Notification, Media, User, Series, Export và Analytics; các cluster khác không nhận khóa này. Route `/api/export/**` yêu cầu policy `authenticated` (trừ `GET /api/export/health`).
 
 Series hiện tin trực tiếp header nếu bị gọi bỏ qua Gateway. Xác thực tại Gateway không khắc phục được đường vào trực tiếp này; xem [review](../../docs/Project-Review.md).
 
@@ -46,7 +47,7 @@ curl -i -H 'Origin: http://localhost:5080' http://localhost:5081/api/series/heal
 
 Gateway live chỉ phản ánh chính Gateway. Health API cần API và SQL hoạt động. Header CORS cho phép đúng origin FE; CORS không thay thế xác thực.
 
-Swagger Development dùng `/docs/<service>/swagger/index.html`, với service authentication, series, chapters, library, community, notification, user. Proxy bỏ prefix docs của service, giữ JSON tương đối và OpenAPI server `/`. Production không có các route docs.
+Swagger Development dùng `/docs/<service>/swagger/index.html`, với service authentication, series, chapters, library, community, notification, user, export, analytics. Proxy bỏ prefix docs của service, giữ JSON tương đối và OpenAPI server `/`. Production không có các route docs.
 
 ## Cấu hình và giới hạn
 

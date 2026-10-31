@@ -1,5 +1,6 @@
 <article class="series-card">
-    <a class="series-card__cover" href="@DetailHref" tabindex="-1" aria-hidden="true">
+    <a class="series-card__cover" href="@DetailHref" tabindex="-1" aria-hidden="true"
+       data-jl-track="series-card" data-jl-series="@Item.Series.Id">
         <JoyleeCover Source="@Item.Series.CoverImageUrl" Title="@Item.Series.Title" />
         @if (Rank is { } rank)
         {
@@ -55,5 +56,5 @@
 
     private string DetailHref => $"/series/{Item.Series.Id}";
 
-    private RenderFragment TitleLink => @<a href="@DetailHref">@Item.Series.Title</a>;
+    private RenderFragment TitleLink => @<a href="@DetailHref" data-jl-track="series-card" data-jl-series="@Item.Series.Id">@Item.Series.Title</a>;
 }

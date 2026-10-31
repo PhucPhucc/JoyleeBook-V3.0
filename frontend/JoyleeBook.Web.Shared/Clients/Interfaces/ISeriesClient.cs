@@ -9,6 +9,8 @@ public interface ISeriesClient
     Task<ApiResponse<List<SeriesResponse>>> GetAllManagedAsync(CancellationToken cancellationToken = default);
     Task<ApiResponse<List<SeriesResponse>>> GetMySeriesAsync(Guid authorId, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Tra cứu nhiều Series đã xuất bản theo Id (tối đa giới hạn của Series API); Id không tồn tại bị bỏ qua.</summary>
+    Task<ApiResponse<List<SeriesResponse>>> LookupPublishedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> GetManagedByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request);

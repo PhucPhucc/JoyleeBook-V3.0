@@ -8,6 +8,7 @@
     "Admin.Users": "Người dùng",
     "Admin.Genres": "Thể loại",
     "Admin.SystemStatistics": "Thống kê hệ thống",
+    "Admin.UserInteractions": "Tương tác người dùng",
     "Admin.ViolationReports": "Báo cáo vi phạm",
     "Admin.ProtectedArea": "Khu vực được bảo vệ",
     "Admin.AccessChecked": "Quyền truy cập được kiểm tra theo từng chức năng"
@@ -21,6 +22,7 @@
     "Admin.Users": "Users",
     "Admin.Genres": "Genres",
     "Admin.SystemStatistics": "System statistics",
+    "Admin.UserInteractions": "User interactions",
     "Admin.ViolationReports": "Violation reports",
     "Admin.ProtectedArea": "Protected area",
     "Admin.AccessChecked": "Access is checked for each feature"

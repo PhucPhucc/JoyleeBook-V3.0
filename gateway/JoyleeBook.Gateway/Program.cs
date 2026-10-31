@@ -28,7 +28,10 @@ builder.Services.AddRateLimiter(options =>
             // Google sign-in cũng tự tạo tài khoản mới nên cần giới hạn riêng.
             : IsPath(httpContext.Request.Path, "/api/auth/google")
                 ? CreateFixedWindow("google-sign-in-global", permitLimit: 60)
-                : RateLimitPartition.GetNoLimiter("unlimited"));
+                // Ghi nhận tương tác là route public; giới hạn chung để request giả không làm ngập queue/database.
+                : IsPath(httpContext.Request.Path, "/api/analytics/events")
+                    ? CreateFixedWindow("analytics-events-global", permitLimit: 1200)
+                    : RateLimitPartition.GetNoLimiter("unlimited"));
 
     static bool IsPath(PathString path, string route) =>
         path.Equals(route, StringComparison.OrdinalIgnoreCase)
