@@ -9,8 +9,9 @@ namespace JoyleeBook.Analytics.Api.Messaging;
 
 /// <summary>
 /// Đọc <c>interaction.recorded.v1</c> từ queue rồi ghi AnalyticsDb theo lô, tách hẳn khỏi request đã trả 202.
-/// Chỉ ack sau khi database commit; database lỗi thì message được trả lại queue sau một khoảng chờ, broker giữ tới khi ghi được.
-/// Message sai hợp đồng đi sang dead-letter. Giao lại cùng message không tạo bản ghi trùng vì Id = EventId.
+/// Chỉ ack sau khi database commit; database mất kết nối thì message được trả lại queue sau một khoảng chờ, broker giữ tới
+/// khi ghi được. Message sai hợp đồng, hoặc vẫn ghi lỗi sau <see cref="MaxWriteAttempts"/> lần dù database vẫn kết nối được,
+/// đi sang dead-letter để không chặn các message phía sau. Giao lại cùng message không tạo bản ghi trùng vì Id = EventId.
 /// </summary>
 public sealed class InteractionConsumerWorker(
     RabbitMqConnectionProvider connections,
@@ -19,7 +20,11 @@ public sealed class InteractionConsumerWorker(
     TimeProvider time,
     ILogger<InteractionConsumerWorker> logger) : BackgroundService
 {
+    private const int MaxWriteAttempts = 5;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
+    // Số lần ghi lỗi của từng EventId khi database vẫn kết nối được; chỉ vòng đọc duy nhất truy cập nên không cần khóa.
+    private readonly Dictionary<Guid, int> _failedAttempts = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -135,15 +140,68 @@ public sealed class InteractionConsumerWorker(
 
         // Lô theo đúng thứ tự giao nên ack/nack "multiple" tới tag cuối chỉ chạm các message của lô này.
         var lastTag = valid[^1].Tag;
+        if (await TryWriteAsync(valid, stoppingToken))
+        {
+            await channel.BasicAckAsync(lastTag, multiple: true, stoppingToken);
+            foreach (var delivery in valid)
+                _failedAttempts.Remove(delivery.Message!.EventId);
+            return;
+        }
+
+        // Database không kết nối được là lỗi tạm thời: trả cả lô lại queue, không tính vào số lần thử.
+        if (!await IsDatabaseAvailableAsync(stoppingToken))
+        {
+            logger.LogError("Không ghi được {Count} tương tác vì database không kết nối được; trả lại queue sau {Seconds} giây.",
+                valid.Count, RetryDelay.TotalSeconds);
+            await Task.Delay(RetryDelay, time, stoppingToken);
+            await channel.BasicNackAsync(lastTag, multiple: true, requeue: true, stoppingToken);
+            return;
+        }
+
+        // Database vẫn chạy nên lỗi nằm ở dữ liệu: ghi từng message để cô lập message hỏng, phần còn lại vẫn được ghi.
+        var retry = new List<Delivery>();
+        foreach (var delivery in valid)
+        {
+            var eventId = delivery.Message!.EventId;
+            if (await TryWriteAsync([delivery], stoppingToken))
+            {
+                await channel.BasicAckAsync(delivery.Tag, multiple: false, stoppingToken);
+                _failedAttempts.Remove(eventId);
+                continue;
+            }
+
+            var attempts = _failedAttempts.GetValueOrDefault(eventId) + 1;
+            if (attempts < MaxWriteAttempts)
+            {
+                _failedAttempts[eventId] = attempts;
+                retry.Add(delivery);
+                continue;
+            }
+
+            logger.LogError("Tương tác {EventId} ghi lỗi {Attempts} lần; chuyển sang dead-letter.", eventId, attempts);
+            _failedAttempts.Remove(eventId);
+            await channel.BasicNackAsync(delivery.Tag, multiple: false, requeue: false, stoppingToken);
+        }
+
+        if (retry.Count == 0)
+            return;
+
+        await Task.Delay(RetryDelay, time, stoppingToken);
+        foreach (var delivery in retry)
+            await channel.BasicNackAsync(delivery.Tag, multiple: false, requeue: true, stoppingToken);
+    }
+
+    private async Task<bool> TryWriteAsync(IReadOnlyList<Delivery> deliveries, CancellationToken stoppingToken)
+    {
         try
         {
             var recordedAt = time.GetUtcNow().UtcDateTime;
-            var events = valid.Select(d => ToEntity(d.Message!, recordedAt)).ToList();
+            var events = deliveries.Select(d => ToEntity(d.Message!, recordedAt)).ToList();
             await using var scope = scopes.CreateAsyncScope();
             var repository = scope.ServiceProvider.GetRequiredService<IInteractionEventRepository>();
             var added = await repository.AddMissingAsync(events, stoppingToken);
-            await channel.BasicAckAsync(lastTag, multiple: true, stoppingToken);
-            logger.LogDebug("Đã ghi {Added}/{Received} tương tác.", added, valid.Count);
+            logger.LogDebug("Đã ghi {Added}/{Received} tương tác.", added, deliveries.Count);
+            return true;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -152,10 +210,26 @@ public sealed class InteractionConsumerWorker(
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Không ghi được {Count} tương tác; trả lại queue sau {Seconds} giây.",
-                valid.Count, RetryDelay.TotalSeconds);
-            await Task.Delay(RetryDelay, time, stoppingToken);
-            await channel.BasicNackAsync(lastTag, multiple: true, requeue: true, stoppingToken);
+            logger.LogWarning(exception, "Không ghi được {Count} tương tác.", deliveries.Count);
+            return false;
+        }
+    }
+
+    private async Task<bool> IsDatabaseAvailableAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IInteractionEventRepository>();
+            return await repository.CanConnectAsync(stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

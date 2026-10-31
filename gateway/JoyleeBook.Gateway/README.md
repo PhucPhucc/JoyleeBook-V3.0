@@ -26,7 +26,7 @@ Cấu hình local mặc định: Authentication 5101, Series 5107, Chapters 5103
 - `/api/auth` → Authentication; sign-in/sign-up/refresh public, sign-out có Authorize tại API.
 - `/api/users` → Authentication, Gateway yêu cầu Admin.
 - `/api/profiles` → User; health public, `/api/profiles/me` (xem/sửa hồ sơ) yêu cầu đăng nhập.
-- `/api/analytics` → Analytics; `GET /api/analytics/health` và `POST /api/analytics/events` public (giới hạn chung 1200 request/phút cho route ghi nhận), còn lại (`/summary`) yêu cầu Admin.
+- `/api/analytics` → Analytics; `GET /api/analytics/health` và `POST /api/analytics/events` public (route ghi nhận giới hạn 120 request/phút mỗi user đăng nhập, 1200 request/phút chung cho khách; rate limiter chạy sau Authentication để đọc được user), còn lại (`/summary`) yêu cầu Admin.
 - `/api/series` → Series; đọc public, author routes và POST/PUT/DELETE yêu cầu Author/Admin.
 - `/api/chapters`, `/api/library`, `/api/comments|reviews|ratings|reports`, `/api/notifications` → API tương ứng. Gửi content report yêu cầu đăng nhập; xem report yêu cầu Admin/Censor. Notification POST yêu cầu Admin, GET/PATCH yêu cầu đăng nhập và service kiểm tra người nhận.
 

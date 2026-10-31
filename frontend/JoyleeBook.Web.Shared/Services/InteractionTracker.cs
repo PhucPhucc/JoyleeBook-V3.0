@@ -43,7 +43,7 @@ public sealed partial class InteractionTracker(
 
     private void Enqueue(string type, string target, Guid? seriesId, Guid? chapterId)
     {
-        var item = new InteractionEventRequest(type, target, seriesId, chapterId, time.GetUtcNow().UtcDateTime);
+        var item = new InteractionEventRequest(type, target, seriesId, chapterId, time.GetUtcNow().UtcDateTime, Guid.NewGuid());
         lock (_sync)
         {
             if (_disposed || _pending.Count >= MaxPending)

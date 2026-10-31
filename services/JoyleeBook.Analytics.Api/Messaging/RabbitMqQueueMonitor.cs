@@ -14,7 +14,7 @@ public sealed class RabbitMqQueueMonitor(
         {
             var connection = await connections.GetConnectionAsync(timeout.Token);
             await using var channel = await connection.CreateChannelAsync(cancellationToken: timeout.Token);
-            await RabbitMqTopology.DeclareAsync(channel, timeout.Token);
+            // Topology do consumer/publisher khai báo; queue chưa tồn tại thì passive declare lỗi và trả null.
             var queue = await channel.QueueDeclarePassiveAsync(RabbitMqTopology.InteractionQueue, timeout.Token);
             var deadLetter = await channel.QueueDeclarePassiveAsync(RabbitMqTopology.InteractionDeadLetterQueue, timeout.Token);
             return new InteractionQueueStatus(queue.MessageCount, queue.ConsumerCount, deadLetter.MessageCount);

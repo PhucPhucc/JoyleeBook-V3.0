@@ -27,12 +27,15 @@
 
     public async ValueTask DisposeAsync()
     {
+        // Lượt prerender không chạy OnAfterRenderAsync nên chưa attach; gọi JS lúc này sẽ ném InvalidOperationException.
+        if (_reference is null) return;
+
         try
         {
             await JS.InvokeVoidAsync("joyleeInteractions.detach");
         }
         catch (JSDisconnectedException) { }
 
-        _reference?.Dispose();
+        _reference.Dispose();
     }
 }

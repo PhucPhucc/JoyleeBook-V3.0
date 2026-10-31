@@ -24,35 +24,32 @@ public sealed class InteractionEventRepository(AnalyticsDbContext database) : II
         return added.Count;
     }
 
-    public async Task<IReadOnlyDictionary<InteractionType, int>> CountByTypeAsync(
-        DateTime fromUtc,
-        CancellationToken cancellationToken) =>
-        await Since(fromUtc)
-            .GroupBy(e => e.Type)
-            .Select(g => new { Type = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Type, x => x.Count, cancellationToken);
+    public Task<bool> CanConnectAsync(CancellationToken cancellationToken) =>
+        database.Database.CanConnectAsync(cancellationToken);
 
-    public Task<int> CountDistinctUsersAsync(DateTime fromUtc, CancellationToken cancellationToken) =>
-        Since(fromUtc).Where(e => e.UserId != null).Select(e => e.UserId).Distinct().CountAsync(cancellationToken);
+    public Task<int> CountDistinctUsersAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
+        Between(fromUtc, toUtc).Where(e => e.UserId != null).Select(e => e.UserId).Distinct().CountAsync(cancellationToken);
 
-    public Task<int> CountAnonymousAsync(DateTime fromUtc, CancellationToken cancellationToken) =>
-        Since(fromUtc).CountAsync(e => e.UserId == null, cancellationToken);
+    public Task<int> CountAnonymousAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
+        Between(fromUtc, toUtc).CountAsync(e => e.UserId == null, cancellationToken);
 
     public async Task<IReadOnlyList<DailyInteractionCount>> CountDailyAsync(
         DateTime fromUtc,
+        DateTime toUtc,
         int utcOffsetMinutes,
         CancellationToken cancellationToken) =>
-        await Since(fromUtc)
+        await Between(fromUtc, toUtc)
             .GroupBy(e => new { Day = e.OccurredAtUtc.AddMinutes(utcOffsetMinutes).Date, e.Type })
             .Select(g => new DailyInteractionCount(g.Key.Day, g.Key.Type, g.Count()))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<(string Target, int Count)>> TopClickTargetsAsync(
         DateTime fromUtc,
+        DateTime toUtc,
         int take,
         CancellationToken cancellationToken)
     {
-        var rows = await Since(fromUtc)
+        var rows = await Between(fromUtc, toUtc)
             .Where(e => e.Type == InteractionType.Click)
             .GroupBy(e => e.Target)
             .Select(g => new { Target = g.Key, Count = g.Count() })
@@ -64,10 +61,11 @@ public sealed class InteractionEventRepository(AnalyticsDbContext database) : II
 
     public async Task<IReadOnlyList<(Guid SeriesId, int Count)>> TopReadSeriesAsync(
         DateTime fromUtc,
+        DateTime toUtc,
         int take,
         CancellationToken cancellationToken)
     {
-        var rows = await Since(fromUtc)
+        var rows = await Between(fromUtc, toUtc)
             .Where(e => e.Type == InteractionType.Read && e.SeriesId != null)
             .GroupBy(e => e.SeriesId!.Value)
             .Select(g => new { SeriesId = g.Key, Count = g.Count() })
@@ -77,6 +75,7 @@ public sealed class InteractionEventRepository(AnalyticsDbContext database) : II
         return rows.Select(x => (x.SeriesId, x.Count)).ToList();
     }
 
-    private IQueryable<InteractionEvent> Since(DateTime fromUtc) =>
-        database.InteractionEvents.AsNoTracking().Where(e => e.OccurredAtUtc >= fromUtc);
+    // Có cận trên để sự kiện có OccurredAt hơi ở tương lai (đồng hồ client lệch) không lọt vào tổng mà thiếu ở bảng theo ngày.
+    private IQueryable<InteractionEvent> Between(DateTime fromUtc, DateTime toUtc) =>
+        database.InteractionEvents.AsNoTracking().Where(e => e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < toUtc);
 }

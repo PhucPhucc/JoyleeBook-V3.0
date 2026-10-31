@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JoyleeBook.Analytics.Api.Common;
 using JoyleeBook.Analytics.Api.Entities;
 
 namespace JoyleeBook.Analytics.Api.Messaging;
@@ -22,10 +23,13 @@ public sealed record InteractionRecordedMessage(
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public static InteractionRecordedMessage Create(DateTime occurredAt, InteractionRecordedData data) =>
-        new(Guid.NewGuid(), EventType, CurrentVersion, occurredAt, data);
+    public static InteractionRecordedMessage Create(Guid eventId, DateTime occurredAt, InteractionRecordedData data) =>
+        new(eventId, EventType, CurrentVersion, occurredAt, data);
 
-    /// <summary>Trả null khi body không đúng hợp đồng v1; consumer chuyển message đó sang dead-letter.</summary>
+    /// <summary>
+    /// Trả null khi body không đúng hợp đồng v1, kể cả khi dữ liệu vượt ràng buộc cột database; consumer chuyển message
+    /// đó sang dead-letter thay vì để nó làm hỏng cả lô ghi.
+    /// </summary>
     public static InteractionRecordedMessage? TryDeserialize(ReadOnlySpan<byte> body)
     {
         try
@@ -34,7 +38,7 @@ public sealed record InteractionRecordedMessage(
             return message is { Type: EventType, Version: CurrentVersion, Data: not null }
                 && message.EventId != Guid.Empty
                 && Enum.IsDefined(message.Data.Kind)
-                && !string.IsNullOrWhiteSpace(message.Data.Target)
+                && InteractionTarget.IsValid(message.Data.Target)
                 ? message
                 : null;
         }

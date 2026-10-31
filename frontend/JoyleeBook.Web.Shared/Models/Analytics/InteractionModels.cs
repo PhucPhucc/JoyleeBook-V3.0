@@ -8,12 +8,14 @@ public static class InteractionTypes
 }
 
 /// <param name="Target">Chữ thường, số, dấu gạch ngang, tối đa 64 ký tự; ví dụ <c>series-card</c>.</param>
+/// <param name="EventId">Sinh một lần cho mỗi sự kiện; gửi lại cùng giá trị thì Analytics không ghi trùng.</param>
 public sealed record InteractionEventRequest(
     string Type,
     string Target,
     Guid? SeriesId,
     Guid? ChapterId,
-    DateTime OccurredAtUtc);
+    DateTime OccurredAtUtc,
+    Guid EventId);
 
 public sealed record TrackInteractionsRequest(IReadOnlyList<InteractionEventRequest> Events);
 

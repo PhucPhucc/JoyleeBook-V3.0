@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using JoyleeBook.Analytics.Api.Common;
 using JoyleeBook.Analytics.Api.DTOs.Requests;
 using JoyleeBook.Analytics.Api.DTOs.Responses;
@@ -9,7 +8,7 @@ using JoyleeBook.Analytics.Api.Services.Interfaces;
 
 namespace JoyleeBook.Analytics.Api.Services;
 
-public sealed partial class InteractionService(
+public sealed class InteractionService(
     IInteractionPublisher publisher,
     IInteractionQueueMonitor queueMonitor,
     IInteractionEventRepository repository,
@@ -38,15 +37,17 @@ public sealed partial class InteractionService(
         {
             if (item?.Type is not { } type || !Enum.IsDefined(type))
                 return Invalid("Analytics.InvalidType", "Loại tương tác phải là Read hoặc Click.");
-            if (item.Target is not { } target || !TargetPattern().IsMatch(target))
+            if (item.Target is not { } target || !InteractionTarget.IsValid(target))
                 return Invalid("Analytics.InvalidTarget",
                     "Target chỉ gồm chữ thường, số, dấu gạch ngang và dài tối đa 64 ký tự.");
-            if (item.SeriesId == Guid.Empty || item.ChapterId == Guid.Empty)
-                return Invalid("Analytics.InvalidReference", "SeriesId/ChapterId không được là Guid rỗng.");
+            if (item.SeriesId == Guid.Empty || item.ChapterId == Guid.Empty || item.EventId == Guid.Empty)
+                return Invalid("Analytics.InvalidReference", "EventId/SeriesId/ChapterId không được là Guid rỗng.");
             if (type == InteractionType.Read && item.ChapterId is null)
                 return Invalid("Analytics.ChapterRequired", "Lượt đọc phải có ChapterId.");
 
+            // EventId của caller giúp retry sau khi publish được một phần lô không sinh bản ghi trùng.
             messages.Add(InteractionRecordedMessage.Create(
+                item.EventId ?? Guid.NewGuid(),
                 OccurredAt(item.OccurredAtUtc, now),
                 new InteractionRecordedData(type, target, item.SeriesId, item.ChapterId, userId)));
         }
@@ -73,17 +74,20 @@ public sealed partial class InteractionService(
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var firstDay = (time.GetUtcNow().UtcDateTime + offset).Date.AddDays(1 - days);
         var fromUtc = DateTime.SpecifyKind(firstDay - offset, DateTimeKind.Utc);
+        var toUtc = fromUtc.AddDays(days);
 
-        var byType = await repository.CountByTypeAsync(fromUtc, cancellationToken);
-        var uniqueUsers = await repository.CountDistinctUsersAsync(fromUtc, cancellationToken);
-        var anonymous = await repository.CountAnonymousAsync(fromUtc, cancellationToken);
-        var daily = await repository.CountDailyAsync(fromUtc, utcOffsetMinutes, cancellationToken);
-        var topTargets = await repository.TopClickTargetsAsync(fromUtc, TopCount, cancellationToken);
-        var topSeries = await repository.TopReadSeriesAsync(fromUtc, TopCount, cancellationToken);
-        var queue = await queueMonitor.GetStatusAsync(cancellationToken);
+        // Trạng thái queue đọc từ broker nên chạy song song với SQL; các truy vấn SQL dùng chung DbContext nên phải tuần tự.
+        var queueTask = queueMonitor.GetStatusAsync(cancellationToken);
+        var daily = await repository.CountDailyAsync(fromUtc, toUtc, utcOffsetMinutes, cancellationToken);
+        var uniqueUsers = await repository.CountDistinctUsersAsync(fromUtc, toUtc, cancellationToken);
+        var anonymous = await repository.CountAnonymousAsync(fromUtc, toUtc, cancellationToken);
+        var topTargets = await repository.TopClickTargetsAsync(fromUtc, toUtc, TopCount, cancellationToken);
+        var topSeries = await repository.TopReadSeriesAsync(fromUtc, toUtc, TopCount, cancellationToken);
+        var queue = await queueTask;
 
-        var reads = byType.GetValueOrDefault(InteractionType.Read);
-        var clicks = byType.GetValueOrDefault(InteractionType.Click);
+        // Tổng tính từ cùng dữ liệu theo ngày nên luôn khớp với bảng Daily.
+        var reads = daily.Where(d => d.Type == InteractionType.Read).Sum(d => d.Count);
+        var clicks = daily.Where(d => d.Type == InteractionType.Click).Sum(d => d.Count);
         var dailyRows = Enumerable.Range(0, days)
             .Select(index => firstDay.AddDays(index))
             .Select(day => new DailyInteractionResponse(
@@ -95,7 +99,7 @@ public sealed partial class InteractionService(
         return Result<InteractionSummaryResponse>.Success(new InteractionSummaryResponse(
             days,
             fromUtc,
-            byType.Values.Sum(),
+            reads + clicks,
             reads,
             clicks,
             uniqueUsers,
@@ -117,7 +121,4 @@ public sealed partial class InteractionService(
 
     private static Result<TrackInteractionsResponse> Invalid(string code, string description) =>
         Result<TrackInteractionsResponse>.Failure(Error.Validation(code, description));
-
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,63}$")]
-    private static partial Regex TargetPattern();
 }

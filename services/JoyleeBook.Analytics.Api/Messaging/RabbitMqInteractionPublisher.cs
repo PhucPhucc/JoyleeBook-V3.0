@@ -6,7 +6,9 @@ namespace JoyleeBook.Analytics.Api.Messaging;
 
 /// <summary>
 /// Publisher bật publisher confirms + <c>mandatory</c>: chỉ báo thành công khi broker đã lưu và route message tới queue.
-/// Channel không dùng song song cho publish nên các request lần lượt dùng chung một channel.
+/// Các request lần lượt dùng chung một channel (khóa <c>_gate</c>); trong một request, cả lô được publish liên tiếp rồi
+/// chờ xác nhận chung. Lỗi giữa lô có thể để lại một phần message đã vào queue dù trả false, nên caller retry phải gửi lại
+/// cùng EventId để consumer bỏ qua bản trùng.
 /// </summary>
 public sealed class RabbitMqInteractionPublisher(
     RabbitMqConnectionProvider connections,

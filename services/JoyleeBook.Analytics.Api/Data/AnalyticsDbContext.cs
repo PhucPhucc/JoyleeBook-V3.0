@@ -1,3 +1,4 @@
+using JoyleeBook.Analytics.Api.Common;
 using JoyleeBook.Analytics.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,7 @@ public sealed class AnalyticsDbContext(DbContextOptions<AnalyticsDbContext> opti
         interaction.HasKey(e => e.Id);
         interaction.Property(e => e.Id).ValueGeneratedNever();
         interaction.Property(e => e.Type).HasConversion<int>();
-        interaction.Property(e => e.Target).HasMaxLength(64).IsRequired();
+        interaction.Property(e => e.Target).HasMaxLength(InteractionTarget.MaxLength).IsRequired();
         interaction.Property(e => e.OccurredAtUtc).HasColumnType("datetime2");
         interaction.Property(e => e.RecordedAtUtc).HasColumnType("datetime2");
         // Báo cáo Admin luôn lọc theo khoảng thời gian rồi gom theo loại, đối tượng hoặc Series.

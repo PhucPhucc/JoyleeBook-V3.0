@@ -28,10 +28,20 @@ builder.Services.AddRateLimiter(options =>
             // Google sign-in cũng tự tạo tài khoản mới nên cần giới hạn riêng.
             : IsPath(httpContext.Request.Path, "/api/auth/google")
                 ? CreateFixedWindow("google-sign-in-global", permitLimit: 60)
-                // Ghi nhận tương tác là route public; giới hạn chung để request giả không làm ngập queue/database.
+                // Ghi nhận tương tác là route public. Mọi request đến từ máy chủ Blazor nên không chia theo IP được:
+                // người đăng nhập có partition riêng theo user, khách dùng chung một partition, để một client bất thường
+                // không làm người đọc khác bị 429.
                 : IsPath(httpContext.Request.Path, "/api/analytics/events")
-                    ? CreateFixedWindow("analytics-events-global", permitLimit: 1200)
+                    ? GetUserId(httpContext.User) is { } userId
+                        ? CreateFixedWindow("analytics-events-user:" + userId, permitLimit: 120)
+                        : CreateFixedWindow("analytics-events-guest", permitLimit: 1200)
                     : RateLimitPartition.GetNoLimiter("unlimited"));
+
+    // Chỉ có giá trị khi UseRateLimiter chạy sau UseAuthentication.
+    static string? GetUserId(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+            ? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+            : null;
 
     static bool IsPath(PathString path, string route) =>
         path.Equals(route, StringComparison.OrdinalIgnoreCase)
@@ -195,8 +205,9 @@ builder.Services.AddReverseProxy()
 var app = builder.Build();
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
+// Sau Authentication để partition analytics đọc được user; trước Authorization để request bị chặn không tới backend.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));
