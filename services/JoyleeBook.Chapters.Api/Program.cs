@@ -11,6 +11,11 @@ using JoyleeBook.Chapters.Api.Repositories;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
 using JoyleeBook.Chapters.Api.Services;
 
+using JoyleeBook.Chapters.Api.Options;
+using JoyleeBook.Chapters.Api.Services.Library;
+using JoyleeBook.Chapters.Api.Services.Notifications;
+using JoyleeBook.Chapters.Api.Services.Notifications.Interfaces;
+
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment()
     && string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("Database")))
@@ -23,6 +28,24 @@ builder.Services.AddSingleton<IChapterHtmlSanitizer, ChapterHtmlSanitizer>();
 builder.Services.AddScoped<IChapterRepository, ChapterRepository>();
 builder.Services.AddScoped<IChapterService, ChapterService>();
 builder.Services.AddScoped<ChapterDataSeeder>();
+
+builder.Services.AddOptions<GatewayTrustOptions>()
+    .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName));
+
+builder.Services.AddHttpClient<IChapterNotificationClient, ChapterNotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddSingleton<ChapterNotificationDispatcher>();
+builder.Services.AddSingleton<IChapterNotificationQueue>(sp => sp.GetRequiredService<ChapterNotificationDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ChapterNotificationDispatcher>());
+
+builder.Services.AddHttpClient<ILibraryCatalogClient, LibraryCatalogClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Library:BaseUrl"] ?? "http://localhost:5104/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Database");
 if (string.IsNullOrWhiteSpace(connectionString))

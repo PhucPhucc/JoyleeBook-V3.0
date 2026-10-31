@@ -35,4 +35,8 @@ public interface ILibraryRepository
     Task<JoyleeBook.Library.Api.DTOs.Response.SystemReadingStatisticsResponse> GetSystemStatisticsAsync(
         DateTime? fromDate,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Guid>> GetReaderUserIdsBySeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
 }

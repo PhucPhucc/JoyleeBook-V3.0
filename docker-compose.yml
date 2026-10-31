@@ -74,9 +74,13 @@ services:
       Smtp__FromName: ${SMTP_FROM_NAME:-JoyleeBook}
       AdminSeed__Username: ${ADMIN_USERNAME:-admin}
       AdminSeed__Password: ${ADMIN_PASSWORD:-}
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Notifications__BaseUrl: http://notification:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      notification:
+        condition: service_started
   authentication-migrations:
     build:
       context: .
@@ -97,9 +101,14 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=ChaptersDb;User Id=joyleebook_chapters;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
+      GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
+      Notifications__BaseUrl: http://notification:8080/
+      Library__BaseUrl: http://library:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
+      notification:
+        condition: service_started
   library:
     build:
       context: .
