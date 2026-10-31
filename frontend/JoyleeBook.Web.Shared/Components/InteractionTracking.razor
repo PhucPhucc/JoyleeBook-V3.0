@@ -1,0 +1,41 @@
+@* Đặt một lần ở Routes: click trên phần tử có data-jl-track (kèm data-jl-series/data-jl-chapter nếu có) được chuyển về
+   IInteractionTracker để gửi nền tới Analytics. Trang không cần tự gọi tracker cho các click này. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject JoyleeBook.Web.Shared.Services.IInteractionTracker Tracker
+
+@code {
+    private DotNetObjectReference<InteractionTracking>? _reference;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _reference = DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("joyleeInteractions.attach", _reference);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public void TrackClick(string target, string? seriesId, string? chapterId) =>
+        Tracker.TrackClick(target, ParseId(seriesId), ParseId(chapterId));
+
+    private static Guid? ParseId(string? value) => Guid.TryParse(value, out var id) ? id : null;
+
+    public async ValueTask DisposeAsync()
+    {
+        // Lượt prerender không chạy OnAfterRenderAsync nên chưa attach; gọi JS lúc này sẽ ném InvalidOperationException.
+        if (_reference is null) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("joyleeInteractions.detach");
+        }
+        catch (JSDisconnectedException) { }
+
+        _reference.Dispose();
+    }
+}

@@ -6,7 +6,8 @@
 
 @if (_ready)
 {
-    <MudButton StartIcon="@Icons.Material.Outlined.Download" Variant="Variant.Text" OnClick="OpenAsync">
+    <MudButton StartIcon="@Icons.Material.Outlined.Download" Variant="Variant.Text" OnClick="OpenAsync"
+               data-jl-track="export-series" data-jl-series="@SeriesId">
         @T["Export.Action"]
     </MudButton>
 }

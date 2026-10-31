@@ -1,5 +1,39 @@
 # Kiểm chứng JoyleeBook
 
+## 2026-10-31 — Ghi nhận tương tác bất đồng bộ qua RabbitMQ (service Analytics mới)
+
+### Phạm vi
+
+- Service mới `services/JoyleeBook.Analytics.Api` (AnalyticsDb, port local 5111): `POST /api/analytics/events` chỉ publish `interaction.recorded.v1` lên RabbitMQ rồi trả 202; `InteractionConsumerWorker` ghi `InteractionEvents` theo lô; `GET /api/analytics/summary` cho Admin. Migration `InitialInteractionEvents`.
+- Compose thêm `rabbitmq` (volume `rabbitmq-data`), `analytics`, `analytics-migrations`; coordinator `sqlserver` chờ thêm hai service này. `init.sql` thêm AnalyticsDb/login. `.env.example` thêm `RABBITMQ_USER`/`RABBITMQ_PASSWORD`; CI thêm placeholder cho `docker compose config`.
+- Gateway: route `analytics-health`, `analytics-events` (public, rate limit chung 1200/phút), `analytics` (policy `admin`), cluster có `ForwardGatewayTrust`, Swagger `/docs/analytics`.
+- Frontend: `IApiClient.PostInBackgroundAsync`, `IAnalyticsClient`, `ISeriesClient.LookupPublishedAsync`, `IInteractionTracker` + `InteractionTracking` + `interactions.js`; thuộc tính `data-jl-track` trên thẻ Series, nút đọc/đọc tiếp/lưu ở trang Series, mục lục chương, Xuất file, điều hướng/mục lục/lưu trong trình đọc; trình đọc ghi lượt đọc. Admin thêm trang `/interactions` và bản dịch `Admin/Interactions.json`.
+
+### Build
+
+- `dotnet build JoyleeBook.sln -c Release -m:1` (SDK 8 trong container `mcr.microsoft.com/dotnet/sdk:8.0`, máy không cài SDK): thành công, 0 warning/0 error. `dotnet ef migrations has-pending-model-changes` cho Analytics: không có thay đổi chưa migration.
+- `docker compose config --quiet`: hợp lệ (với `RABBITMQ_PASSWORD` đặt qua biến môi trường).
+
+### Database / container (Compose project riêng `jlanalyticstest`, volume mới, không dùng volume/`.env` dữ liệu thật; `RABBITMQ_PASSWORD` truyền qua biến môi trường shell)
+
+- `docker compose -p jlanalyticstest up -d --build`: tám migration job, `sql-init` và `sqlserver` thoát 0; `rabbitmq` và `sqlserver-db` healthy. AnalyticsDb có `InteractionEvents` và `__EFMigrationsHistory` chứa `20261031082010_InitialInteractionEvents`. Log Analytics: consumer đã nhận từ `joyleebook.analytics.interactions`.
+- Chưa chạy lại trên volume dữ liệu thật đã có (cần thêm `RABBITMQ_PASSWORD` vào `.env` trước).
+
+### HTTP (qua Gateway `http://localhost:5081`)
+
+- `GET /api/analytics/health` → 200 Healthy. Khách gửi 2 click → 202 `{"accepted":2}`; `demo.reader` gửi Read + Click → 202 trong 6–9 ms. Target sai → 400 `Analytics.InvalidTarget`; Read thiếu `chapterId` → 400 `Analytics.ChapterRequired`; `type` lạ → 400. Summary không token → 401, `demo.reader` → 403, `demo.admin` → 200 với số liệu khớp DB (`uniqueUsers` 1, `anonymousEvents`, `topSeries`, queue `consumers: 1`). Gọi thẳng `analytics:8080` trong mạng Compose không có `X-Gateway-Key` (kèm `X-User-*` giả) → 401.
+- `RecordedAtUtc − OccurredAtUtc` ≈ 1 giây (cửa sổ gom lô của consumer).
+- Dừng `sqlserver-db`: ingest ẩn danh vẫn 202 trong ~3 ms, health Analytics 503, message nằm trong queue (unacked, consumer retry). Request có token mất ~3 giây do Gateway gọi Authentication kiểm tra thu hồi token (Authentication cần SQL) — hành vi có sẵn, không thuộc Analytics. Bật lại SQL: 8/8 sự kiện được ghi, queue về 0, không trùng.
+- Message sai hợp đồng publish qua Management API → consumer nack, vào `joyleebook.analytics.interactions.dead` (1 message).
+- Dừng `rabbitmq`: ingest 503 `Analytics.QueueUnavailable` trong ~3 ms, health 503. Bật lại: ingest 202 và consumer tự đăng ký lại queue.
+- Dừng SQL, gửi 3 sự kiện, restart `rabbitmq`, bật SQL: queue vẫn giữ 3 message (persistent) và cả 3 được ghi.
+
+### Browser (Chrome, project `jlanalyticstest`)
+
+- Public `/series` (khách): click thẻ Series → "Đọc từ chương đầu" → "Chương sau". DB nhận đúng 5 sự kiện: `series-card`, `series-read-first`, Read chương 1, `reader-next`, Read chương 2 (độ trễ tới DB ~4 giây = 3 giây gom ở frontend + 1 giây ở consumer); điều hướng không bị chặn.
+- Admin `/interactions` (`demo.admin`): thẻ tổng quan, bảng theo ngày, top target có nhãn đã dịch, top Series hiển thị tên tra từ Series API, trạng thái queue. Đã sửa sau khi xem: ngày có giá trị 0 không vẽ vạch, chuỗi tiếng Anh của gợi ý queue.
+- Chưa kiểm tra giao diện tiếng Việt và màn hình hẹp trên trình duyệt.
+
 ## 2026-10-28 — Xuất Series ra PDF/EPUB (service Export mới)
 
 ### Phạm vi

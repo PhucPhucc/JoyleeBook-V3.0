@@ -70,6 +70,7 @@ jobs:
           SERVICES_DB_PASSWORD: CiPlaceholder_Passw0rd
           JWT_SIGNING_KEY: ci-placeholder-signing-key-at-least-32-bytes
           GATEWAY_TRUST_KEY: ci-placeholder-trust-key-at-least-32-bytes
+          RABBITMQ_PASSWORD: ci-placeholder-rabbitmq-password
         run: docker compose config --quiet
 
   changes:

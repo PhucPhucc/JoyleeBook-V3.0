@@ -18,13 +18,13 @@ Compose tự build image chưa có, chuẩn bị database/schema/data rồi bậ
 docker compose up -d --build sqlserver
 ```
 
-Một lệnh tạo bảy database/login và áp dụng migrations đã commit; dữ liệu mẫu được thêm khi các API khởi động ở Development (Docker hoặc dotnet/IDE). Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
+Một lệnh tạo tám database/login, áp dụng migrations đã commit và bật RabbitMQ cho Analytics; dữ liệu mẫu được thêm khi các API khởi động ở Development (Docker hoặc dotnet/IDE). Không bật API/gateway/Blazor mới; nếu các ứng dụng đã chạy từ trước, lệnh này không tự dừng chúng. Giữ `--build` để không dùng migration image cũ sau khi pull.
 
-Chuỗi phụ thuộc: `sqlserver-db` healthy → `sql-init` → `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations` và `user-migrations` chạy độc lập. `sqlserver` chờ tất cả migration jobs thành công rồi thoát 0; các API container chỉ khởi động sau coordinator. Kiểm tra khi cần:
+Chuỗi phụ thuộc: `sqlserver-db` healthy → `sql-init` → `authentication-migrations`, `series-migrations`, `chapters-migrations`, `notification-migrations`, `community-migrations`, `library-migrations`, `user-migrations` và `analytics-migrations` chạy độc lập. `sqlserver` chờ tất cả migration jobs thành công và `rabbitmq` healthy rồi thoát 0; các API container chỉ khởi động sau coordinator. Kiểm tra khi cần:
 
 ```bash
 docker compose ps -a
-docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations sqlserver
+docker compose logs --tail=80 sqlserver-db authentication-migrations series-migrations chapters-migrations notification-migrations community-migrations library-migrations user-migrations analytics-migrations rabbitmq sqlserver
 ```
 
 `sqlserver` là service điều phối chạy một lần, không phải SQL engine; `Exited (0)` là thành công. Lỗi migration/seed chặn hoàn tất và chặn API startup. SQL thật là `sqlserver-db`, giữ cổng host `localhost,14333`; container dùng `sqlserver-db,1433`.

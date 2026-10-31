@@ -65,6 +65,21 @@ public sealed class ApiClient(
         catch (JsonException) { return ApiResponse<T>.Fail(text["Api.InvalidResponse"], 502); }
     }
 
+    public async Task<bool> PostInBackgroundAsync(string url, object payload, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(payload) },
+                cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     public async Task<ApiResponse<bool>> PostNoContentAsync(
         string url,
         string bearerToken,
