@@ -285,6 +285,63 @@ public sealed class QdrantVectorStoreService(
         }
     }
 
+    public async Task<Result<IReadOnlyList<VectorScoredMatch>>> SearchByVectorAsync(
+        float[] queryVector,
+        int limit,
+        float scoreThreshold,
+        Guid? genreId,
+        CancellationToken cancellationToken)
+    {
+        var ensureResult = await EnsureCollectionAsync(cancellationToken);
+        if (ensureResult.IsFailure)
+        {
+            return Result<IReadOnlyList<VectorScoredMatch>>.Failure(ensureResult.Error);
+        }
+
+        var cfg = options.Value;
+        var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points/search";
+        var body = new SearchPointsRequest(
+            Vector: queryVector,
+            Limit: Math.Clamp(limit, 1, 50),
+            ScoreThreshold: scoreThreshold,
+            Filter: BuildPublishedFilter(genreId),
+            WithPayload: false,
+            WithVector: false);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    _collectionInitialized = false;
+                }
+
+                logger.LogWarning(
+                    "Qdrant trả mã {StatusCode} khi tìm kiếm ngữ nghĩa trên collection '{Collection}'.",
+                    (int)response.StatusCode,
+                    cfg.CollectionName);
+                return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
+                    Error.Unavailable("VECTOR_DB_SEARCH_FAILED", $"Tìm kiếm trên Vector DB thất bại (HTTP {(int)response.StatusCode})."));
+            }
+
+            var envelope = await response.Content.ReadFromJsonAsync<QdrantScoredPointsEnvelope>(JsonOptions, cancellationToken);
+            var matches = ParseScoredMatches(envelope?.Result);
+            return Result<IReadOnlyList<VectorScoredMatch>>.Success(matches);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogError(ex, "Không thể kết nối tới Vector DB khi tìm kiếm ngữ nghĩa.");
+            return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
+                Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
+        }
+    }
+
     private static QdrantFilter BuildPublishedFilter(Guid? genreId)
     {
         var must = new List<QdrantFieldCondition>(capacity: genreId.HasValue ? 2 : 1)
@@ -363,6 +420,13 @@ public sealed class QdrantVectorStoreService(
     private sealed record QdrantFilter(IReadOnlyList<QdrantFieldCondition> Must);
     private sealed record RecommendPointsRequest(
         IReadOnlyList<string> Positive,
+        int Limit,
+        [property: JsonPropertyName("score_threshold")] float ScoreThreshold,
+        QdrantFilter Filter,
+        [property: JsonPropertyName("with_payload")] bool WithPayload,
+        [property: JsonPropertyName("with_vector")] bool WithVector);
+    private sealed record SearchPointsRequest(
+        float[] Vector,
         int Limit,
         [property: JsonPropertyName("score_threshold")] float ScoreThreshold,
         QdrantFilter Filter,

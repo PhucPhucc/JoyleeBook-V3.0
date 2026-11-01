@@ -16,12 +16,16 @@ public class SeriesService : ISeriesService
     private const int MaxLookupIds = 100;
     private const int DefaultSimilarLimit = 6;
     private const int MaxSimilarLimit = 24;
+    private const int DefaultSearchLimit = 12;
+    private const int MaxSearchLimit = 50;
+    private const int MaxSemanticQueryLength = 500;
 
     private readonly ISeriesRepository _seriesRepository;
     private readonly IGenreRepository _genreRepository;
     private readonly IChapterStatsClient _chapterStatsClient;
     private readonly ISeriesRatingClient _seriesRatingClient;
     private readonly ISeriesVectorSyncService _vectorSyncService;
+    private readonly IEmbeddingService _embeddingService;
     private readonly IVectorStoreService _vectorStoreService;
     private readonly VectorSearchOptions _vectorOptions;
     private readonly IMapper _mapper;
@@ -33,6 +37,7 @@ public class SeriesService : ISeriesService
         IChapterStatsClient chapterStatsClient,
         ISeriesRatingClient seriesRatingClient,
         ISeriesVectorSyncService vectorSyncService,
+        IEmbeddingService embeddingService,
         IVectorStoreService vectorStoreService,
         IOptions<VectorSearchOptions> vectorOptions,
         IMapper mapper,
@@ -43,6 +48,7 @@ public class SeriesService : ISeriesService
         _chapterStatsClient = chapterStatsClient;
         _seriesRatingClient = seriesRatingClient;
         _vectorSyncService = vectorSyncService;
+        _embeddingService = embeddingService;
         _vectorStoreService = vectorStoreService;
         _vectorOptions = vectorOptions.Value;
         _mapper = mapper;
@@ -193,6 +199,89 @@ public class SeriesService : ISeriesService
 
         return Result<SimilarSeriesListResponse>.Success(
             new SimilarSeriesListResponse(id, IsFallbackByGenre: true, rankedFallback));
+    }
+
+    public async Task<Result<SemanticSearchResponse>> SemanticSearchAsync(
+        string? query,
+        int limit,
+        Guid? genreId,
+        CancellationToken cancellationToken)
+    {
+        // AC-02: Từ chối truy vấn rỗng hoặc chỉ chứa khoảng trắng với lỗi Validation (HTTP 400).
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return Result<SemanticSearchResponse>.Failure(
+                Error.Validation("SEARCH_QUERY_REQUIRED", "Vui lòng nhập từ khóa hoặc câu mô tả tìm kiếm."));
+        }
+
+        var normalizedQuery = query.Trim();
+        if (normalizedQuery.Length > MaxSemanticQueryLength)
+        {
+            return Result<SemanticSearchResponse>.Failure(
+                Error.Validation(
+                    "SEARCH_QUERY_TOO_LONG",
+                    $"Nội dung tìm kiếm không được vượt quá {MaxSemanticQueryLength} ký tự."));
+        }
+
+        var clampedLimit = Math.Clamp(limit <= 0 ? DefaultSearchLimit : limit, 1, MaxSearchLimit);
+
+        // AC-01: Sinh query vector bằng mô hình embedding (RETRIEVAL_QUERY) và tìm kiếm trên Vector DB.
+        var embeddingResult = await _embeddingService.GenerateQueryEmbeddingAsync(normalizedQuery, cancellationToken);
+        if (embeddingResult.IsFailure)
+        {
+            return Result<SemanticSearchResponse>.Failure(embeddingResult.Error);
+        }
+
+        var searchResult = await _vectorStoreService.SearchByVectorAsync(
+            embeddingResult.Value!,
+            clampedLimit,
+            _vectorOptions.SearchScoreThreshold,
+            genreId,
+            cancellationToken);
+
+        if (searchResult.IsFailure)
+        {
+            return Result<SemanticSearchResponse>.Failure(searchResult.Error);
+        }
+
+        var matches = searchResult.Value!;
+        if (matches.Count == 0)
+        {
+            return Result<SemanticSearchResponse>.Success(
+                new SemanticSearchResponse(normalizedQuery, TotalFound: 0, []));
+        }
+
+        var matchedIds = matches.Select(m => m.SeriesId).Distinct().ToList();
+        var entities = await _seriesRepository.GetPublishedByIdsAsync(matchedIds, cancellationToken);
+        if (entities.Count == 0)
+        {
+            return Result<SemanticSearchResponse>.Success(
+                new SemanticSearchResponse(normalizedQuery, TotalFound: 0, []));
+        }
+
+        var entityMap = entities.ToDictionary(s => s.Id);
+        var ratingsMap = await TryGetRatingsAsync(entityMap.Keys.ToList(), cancellationToken);
+
+        var items = new List<SemanticSearchItemResponse>(entities.Count);
+        foreach (var match in matches)
+        {
+            if (!entityMap.TryGetValue(match.SeriesId, out var entity))
+            {
+                continue;
+            }
+
+            items.Add(new SemanticSearchItemResponse(
+                MapSeriesWithRatings(entity, ratingsMap),
+                match.Score));
+
+            if (items.Count >= clampedLimit)
+            {
+                break;
+            }
+        }
+
+        return Result<SemanticSearchResponse>.Success(
+            new SemanticSearchResponse(normalizedQuery, items.Count, items));
     }
 
     // Tra cứu theo lô cho các service khác (Library...); chỉ trả Series đã xuất bản, Id không hợp lệ bị bỏ qua.

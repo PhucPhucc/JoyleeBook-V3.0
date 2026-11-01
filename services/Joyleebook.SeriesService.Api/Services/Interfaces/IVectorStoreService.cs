@@ -29,4 +29,10 @@ public interface IVectorStoreService
         int limit,
         float scoreThreshold,
         CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<VectorScoredMatch>>> SearchByVectorAsync(
+        float[] queryVector,
+        int limit,
+        float scoreThreshold,
+        Guid? genreId,
+        CancellationToken cancellationToken);
 }
