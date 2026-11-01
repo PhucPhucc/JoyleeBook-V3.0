@@ -17,6 +17,7 @@ public class SeriesService : ISeriesService
     private readonly IGenreRepository _genreRepository;
     private readonly IChapterStatsClient _chapterStatsClient;
     private readonly ISeriesRatingClient _seriesRatingClient;
+    private readonly ISeriesVectorSyncService _vectorSyncService;
     private readonly IMapper _mapper;
     private readonly ILogger<SeriesService> _logger;
 
@@ -25,6 +26,7 @@ public class SeriesService : ISeriesService
         IGenreRepository genreRepository,
         IChapterStatsClient chapterStatsClient,
         ISeriesRatingClient seriesRatingClient,
+        ISeriesVectorSyncService vectorSyncService,
         IMapper mapper,
         ILogger<SeriesService> logger)
     {
@@ -32,6 +34,7 @@ public class SeriesService : ISeriesService
         _genreRepository = genreRepository;
         _chapterStatsClient = chapterStatsClient;
         _seriesRatingClient = seriesRatingClient;
+        _vectorSyncService = vectorSyncService;
         _mapper = mapper;
         _logger = logger;
     }
@@ -189,6 +192,11 @@ public class SeriesService : ISeriesService
 
         await _seriesRepository.CreateAsync(series, cancellationToken);
 
+        if (series.IsPublish)
+        {
+            await _vectorSyncService.ScheduleUpsertAsync(series.Id, cancellationToken);
+        }
+
         _logger.LogInformation("Tạo Series thành công: {SeriesId} - {Title}", series.Id, series.Title);
 
         var created = await _seriesRepository.GetByIdAsync(series.Id, cancellationToken);
@@ -230,6 +238,15 @@ public class SeriesService : ISeriesService
 
         await _seriesRepository.UpdateAsync(series, request.GenreIds, cancellationToken);
 
+        if (series.IsPublish)
+        {
+            await _vectorSyncService.ScheduleUpsertAsync(series.Id, cancellationToken);
+        }
+        else
+        {
+            await _vectorSyncService.ScheduleDeleteAsync(series.Id, cancellationToken);
+        }
+
         _logger.LogInformation("Cập nhật Series thành công: {SeriesId}", id);
 
         var updated = await _seriesRepository.GetByIdAsync(id, cancellationToken);
@@ -257,6 +274,7 @@ public class SeriesService : ISeriesService
         }
 
         await _seriesRepository.DeleteAsync(series, cancellationToken);
+        await _vectorSyncService.ScheduleDeleteAsync(id, cancellationToken);
 
         _logger.LogInformation("Xóa Series (soft delete) thành công: {SeriesId}", id);
 

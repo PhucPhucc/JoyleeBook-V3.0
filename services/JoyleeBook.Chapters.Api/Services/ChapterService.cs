@@ -9,6 +9,7 @@ using JoyleeBook.Chapters.Api.Services.Interfaces;
 using JoyleeBook.Chapters.Api.Services.Library;
 using JoyleeBook.Chapters.Api.Services.Notifications;
 using JoyleeBook.Chapters.Api.Services.Notifications.Interfaces;
+using JoyleeBook.Chapters.Api.Services.VectorSync.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Chapters.Api.Services;
@@ -18,6 +19,7 @@ public sealed class ChapterService(
     IMapper mapper,
     IChapterHtmlSanitizer htmlSanitizer,
     IChapterNotificationQueue notificationQueue,
+    ISeriesVectorSyncQueue vectorSyncQueue,
     ILibraryCatalogClient libraryClient,
     ILogger<ChapterService> logger) : IChapterService
 {
@@ -166,6 +168,7 @@ public sealed class ChapterService(
         };
 
         await repository.AddAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         var response = mapper.Map<ChapterSummaryResponse>(chapter);
         return Result<ChapterSummaryResponse>.Success(response);
@@ -321,6 +324,7 @@ public sealed class ChapterService(
         chapter.UpdatedAt = DateTime.UtcNow;
 
         await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
         var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
@@ -347,6 +351,7 @@ public sealed class ChapterService(
 
         chapter.DeletedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         return Result.Success();
     }
@@ -394,6 +399,7 @@ public sealed class ChapterService(
             chapter.Status = ChapterStatus.Draft;
             chapter.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(chapter, cancellationToken);
+            vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         }
         return Result.Success();
     }
@@ -417,6 +423,7 @@ public sealed class ChapterService(
         chapter.RejectionReason = null;
         if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         notificationQueue.TryEnqueue(new ChapterNotificationPayload(
             chapter.AuthorId,
@@ -507,6 +514,7 @@ public sealed class ChapterService(
         chapter.UpdatedAt = DateTime.UtcNow;
 
         await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         return Result.Success();
     }
 
@@ -527,6 +535,7 @@ public sealed class ChapterService(
         chapter.UpdatedAt = DateTime.UtcNow;
 
         await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         return Result.Success();
     }
 
@@ -590,6 +599,7 @@ public sealed class ChapterService(
 
         var reorderedItems = request.Chapters.Select(c => (c.ChapterId, c.SortOrder)).ToList();
         await repository.UpdateSortOrdersAsync(reorderedItems, cancellationToken);
+        vectorSyncQueue.TryEnqueue(request.SeriesId);
 
         return Result.Success();
     }

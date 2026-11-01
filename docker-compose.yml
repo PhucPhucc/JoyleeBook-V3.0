@@ -111,6 +111,8 @@ services:
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       Notifications__BaseUrl: http://notification:8080/
       Library__BaseUrl: http://library:8080/
+      # Không khai depends_on series: series đã phụ thuộc chapters, Compose không cho vòng phụ thuộc.
+      Series__BaseUrl: http://series:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
@@ -205,10 +207,15 @@ services:
       Chapters__BaseUrl: http://chapters:8080/
       # Không khai depends_on community: community đã phụ thuộc series, Compose không cho vòng phụ thuộc.
       Community__BaseUrl: http://community:8080/
+      VectorDb__BaseUrl: http://qdrant:6333/
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      Gemini__EmbeddingModel: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
     depends_on:
       sqlserver:
         condition: service_completed_successfully
       chapters:
+        condition: service_started
+      qdrant:
         condition: service_started
   series-migrations:
     build:
@@ -313,6 +320,12 @@ services:
       sql-init:
         condition: service_completed_successfully
     restart: "no"
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
   rabbitmq:
     image: rabbitmq:4-management
     hostname: rabbitmq
@@ -434,6 +447,7 @@ services:
         condition: service_started
 volumes:
   sql-data:
+  qdrant-data:
   rabbitmq-data:
   frontend-data-protection:
   admin-data-protection:

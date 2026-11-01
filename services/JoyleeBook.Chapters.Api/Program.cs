@@ -15,6 +15,8 @@ using JoyleeBook.Chapters.Api.Options;
 using JoyleeBook.Chapters.Api.Services.Library;
 using JoyleeBook.Chapters.Api.Services.Notifications;
 using JoyleeBook.Chapters.Api.Services.Notifications.Interfaces;
+using JoyleeBook.Chapters.Api.Services.VectorSync;
+using JoyleeBook.Chapters.Api.Services.VectorSync.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment()
@@ -40,6 +42,15 @@ builder.Services.AddHttpClient<IChapterNotificationClient, ChapterNotificationCl
 builder.Services.AddSingleton<ChapterNotificationDispatcher>();
 builder.Services.AddSingleton<IChapterNotificationQueue>(sp => sp.GetRequiredService<ChapterNotificationDispatcher>());
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ChapterNotificationDispatcher>());
+
+builder.Services.AddHttpClient<ISeriesVectorSyncClient, SeriesVectorSyncClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Series:BaseUrl"] ?? "http://localhost:5107/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddSingleton<SeriesVectorSyncDispatcher>();
+builder.Services.AddSingleton<ISeriesVectorSyncQueue>(sp => sp.GetRequiredService<SeriesVectorSyncDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SeriesVectorSyncDispatcher>());
 
 builder.Services.AddHttpClient<ILibraryCatalogClient, LibraryCatalogClient>(client =>
 {
