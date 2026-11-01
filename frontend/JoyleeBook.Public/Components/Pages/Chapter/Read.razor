@@ -151,6 +151,52 @@
 
                 <h1 class="reader-hero-title">@_chapter.Title</h1>
 
+                <div class="reader-tts-controls" aria-label="@T["Reader.SpeechControls"]">
+                    @if (!_speechPlaying && !_speechPaused)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.VolumeUp"
+                                   OnClick="StartSpeechAsync">
+                            @T["Reader.SpeechPlay"]
+                        </MudButton>
+                    }
+                    @if (_speechPlaying)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Pause"
+                                   OnClick="PauseSpeechAsync">
+                            @T["Reader.SpeechPause"]
+                        </MudButton>
+                    }
+                    @if (_speechPaused)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.PlayArrow"
+                                   OnClick="ResumeSpeechAsync">
+                            @T["Reader.SpeechResume"]
+                        </MudButton>
+                    }
+                    @if (_speechPlaying || _speechPaused)
+                    {
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Default"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.Stop"
+                                   OnClick="StopSpeechAsync">
+                            @T["Reader.SpeechStop"]
+                        </MudButton>
+                        <span class="reader-tts-status" role="status" aria-live="polite">
+                            @(_speechPaused ? T["Reader.SpeechPaused"] : T["Reader.SpeechPlaying"])
+                        </span>
+                    }
+                </div>
+
                 <div class="reader-hero-meta">
                     @if (_chapter.PublishedAt.HasValue)
                     {
@@ -252,6 +298,8 @@
     private bool _attachProgressTracker;
     private bool _savingProgress;
     private bool _saveErrorShown;
+    private bool _speechPlaying;
+    private bool _speechPaused;
     private float _scrollPercentage;
     private Guid? _requestedChapterId;
     private Guid? _trackedReadChapterId;
@@ -352,6 +400,8 @@
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         var request = _loadCts = new CancellationTokenSource();
+
+        await StopSpeechAsync();
 
         // Chốt vị trí của chương đang mở (kể cả khi đi bằng Back/Forward) rồi gỡ bộ theo dõi
         // trước khi DOM chuyển sang skeleton của chương mới.
@@ -505,6 +555,83 @@
         StateHasChanged();
         QueueProgressSave(_chapter, _scrollPercentage, completed);
         return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public async Task OnSpeechEnded(bool failed)
+    {
+        await InvokeAsync(() =>
+        {
+            _speechPlaying = false;
+            _speechPaused = false;
+            if (failed && !_disposed)
+            {
+                Snackbar.Add(T["Reader.SpeechError"], Severity.Error);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task StartSpeechAsync()
+    {
+        if (_chapter is null) return;
+
+        _dotNetReference ??= DotNetObjectReference.Create(this);
+        _speechPlaying = true;
+        try
+        {
+            var result = await JSRuntime.InvokeAsync<string>(
+                "joyleeTextToSpeech.start",
+                _dotNetReference,
+                _chapter.Title,
+                "reader-progress-surface");
+
+            if (result != "started")
+            {
+                _speechPlaying = false;
+                var messageKey = result == "unsupported"
+                    ? "Reader.SpeechUnavailable"
+                    : "Reader.SpeechEmpty";
+                Snackbar.Add(T[messageKey], Severity.Warning);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            _speechPlaying = false;
+        }
+        catch (JSException)
+        {
+            _speechPlaying = false;
+            Snackbar.Add(T["Reader.SpeechError"], Severity.Error);
+        }
+    }
+
+    private async Task PauseSpeechAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("joyleeTextToSpeech.pause");
+        _speechPlaying = false;
+        _speechPaused = true;
+    }
+
+    private async Task ResumeSpeechAsync()
+    {
+        await JSRuntime.InvokeVoidAsync("joyleeTextToSpeech.resume");
+        _speechPlaying = true;
+        _speechPaused = false;
+    }
+
+    private async Task StopSpeechAsync()
+    {
+        _speechPlaying = false;
+        _speechPaused = false;
+        if (!_rendered) return;
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("joyleeTextToSpeech.stop");
+        }
+        catch (JSDisconnectedException) { }
     }
 
     private void QueueProgressSave(ChapterDetailResponse chapter, float percentage, bool completed)
@@ -669,6 +796,7 @@
         _disposed = true;
         _loadCts?.Cancel();
         _loadCts?.Dispose();
+        await StopSpeechAsync();
         await DetachProgressTrackerAsync();
         _dotNetReference?.Dispose();
     }

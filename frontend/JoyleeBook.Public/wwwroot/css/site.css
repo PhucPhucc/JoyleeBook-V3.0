@@ -722,6 +722,19 @@ h1[tabindex="-1"]:focus {
     margin: 0 0 var(--jl-space-4);
 }
 
+.reader-tts-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--jl-space-2);
+    flex-wrap: wrap;
+    margin-bottom: var(--jl-space-4);
+}
+
+.reader-tts-status {
+    color: var(--jl-color-text-muted);
+    font-size: 13px;
+}
+
 .reader-hero-meta {
     display: flex;
     align-items: center;
