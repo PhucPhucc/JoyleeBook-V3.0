@@ -152,6 +152,18 @@ public sealed class LibraryRepository : ILibraryRepository
         );
     }
 
+    public async Task<IReadOnlyList<Guid>> GetReaderUserIdsBySeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Libraries
+            .AsNoTracking()
+            .Where(l => l.SeriesId == seriesId)
+            .Select(l => l.UserId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Entities.Bookmark?> GetBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default)
     {
         return await _context.Bookmarks

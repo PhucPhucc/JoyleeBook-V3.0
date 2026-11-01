@@ -6,12 +6,20 @@ using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
 
+using JoyleeBook.Chapters.Api.Services.Library;
+using JoyleeBook.Chapters.Api.Services.Notifications;
+using JoyleeBook.Chapters.Api.Services.Notifications.Interfaces;
+using Microsoft.Extensions.Logging;
+
 namespace JoyleeBook.Chapters.Api.Services;
 
 public sealed class ChapterService(
     IChapterRepository repository,
     IMapper mapper,
-    IChapterHtmlSanitizer htmlSanitizer) : IChapterService
+    IChapterHtmlSanitizer htmlSanitizer,
+    IChapterNotificationQueue notificationQueue,
+    ILibraryCatalogClient libraryClient,
+    ILogger<ChapterService> logger) : IChapterService
 {
     private const int MinContentLength = 10;
     private const int MaxContentLength = 200_000;
@@ -360,6 +368,12 @@ public sealed class ChapterService(
             chapter.RejectionReason = null;
             chapter.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(chapter, cancellationToken);
+
+            notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+                chapter.AuthorId,
+                1,
+                "Chương truyện đã gửi duyệt ⏳",
+                $"Chương \"{chapter.Title}\" đã được gửi vào hàng chờ kiểm duyệt."));
         }
         return Result.Success();
     }
@@ -403,7 +417,42 @@ public sealed class ChapterService(
         chapter.RejectionReason = null;
         if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
+
+        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+            chapter.AuthorId,
+            1,
+            "Chương truyện đã được duyệt xuất bản 🎉",
+            $"Chương \"{chapter.Title}\" của bạn đã được phê duyệt và xuất bản thành công."));
+
+        NotifyReaders(chapter.SeriesId, chapter.AuthorId, chapter.Title);
+
         return Result.Success();
+    }
+
+    private void NotifyReaders(Guid seriesId, Guid authorId, string chapterTitle)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var readers = await libraryClient.GetReadersBySeriesIdAsync(seriesId, CancellationToken.None);
+                foreach (var readerId in readers)
+                {
+                    if (readerId != authorId)
+                    {
+                        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+                            readerId,
+                            0, // System
+                            "📖 Chương mới vừa ra mắt!",
+                            $"Bộ truyện bạn đang đọc vừa có chương mới: \"{chapterTitle}\". Đọc ngay!"));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Lỗi khi gửi thông báo chương mới cho độc giả Series {SeriesId}", seriesId);
+            }
+        });
     }
 
     public async Task<Result> RejectAsync(Guid chapterId, Guid reviewerId, RejectChapterRequest request, CancellationToken cancellationToken = default)
@@ -431,6 +480,13 @@ public sealed class ChapterService(
         chapter.ReviewedAt = DateTime.UtcNow;
         chapter.UpdatedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
+
+        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+            chapter.AuthorId,
+            1,
+            "Chương truyện bị từ chối phê duyệt ⚠️",
+            $"Chương \"{chapter.Title}\" của bạn không được phê duyệt xuất bản. Lý do: {chapter.RejectionReason}"));
+
         return Result.Success();
     }
 

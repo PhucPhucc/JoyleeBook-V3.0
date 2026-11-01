@@ -1,6 +1,8 @@
+@using JoyleeBook.Web.Shared.Notifications
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject IAccountSessionMonitor SessionMonitor
+@inject INotificationRealtimeMonitor NotificationMonitor
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
@@ -17,9 +19,14 @@
 
         await AuthenticationService.InitializeAsync();
         await SessionMonitor.SyncAsync();
+        await NotificationMonitor.SyncAsync();
     }
 
-    private void HandleSessionChanged() => _ = InvokeAsync(() => SessionMonitor.SyncAsync());
+    private void HandleSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        await SessionMonitor.SyncAsync();
+        await NotificationMonitor.SyncAsync();
+    });
 
     // Raised on a SignalR thread: hand off to the circuit and return so the hub connection is never blocked.
     private void HandleForcedLogout(string reason) => _ = InvokeAsync(async () =>

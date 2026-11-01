@@ -1,6 +1,7 @@
 using JoyleeBook.Web.Shared.Auth;
 using JoyleeBook.Web.Shared.Configuration;
 using JoyleeBook.Web.Shared.Http;
+using JoyleeBook.Web.Shared.Notifications;
 using JoyleeBook.Web.Shared.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -53,6 +54,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<UserSession>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
+        services.AddScoped<INotificationRealtimeMonitor, NotificationRealtimeMonitor>();
         services.AddCascadingAuthenticationState();
         services.AddAuthorization(AuthorizationPolicies.Configure);
 

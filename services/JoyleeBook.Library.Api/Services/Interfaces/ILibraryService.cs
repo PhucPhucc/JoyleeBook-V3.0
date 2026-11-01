@@ -28,6 +28,8 @@ public interface ILibraryService
 
     Task<Result<SystemReadingStatisticsResponse>> GetSystemStatisticsAsync(string? period, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Guid>> GetReadersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Đánh dấu (bookmark) một bộ truyện cho người dùng.
     /// </summary>

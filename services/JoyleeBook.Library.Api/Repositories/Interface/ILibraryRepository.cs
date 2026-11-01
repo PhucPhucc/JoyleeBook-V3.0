@@ -36,6 +36,10 @@ public interface ILibraryRepository
         DateTime? fromDate,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Guid>> GetReaderUserIdsBySeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Lấy bookmark của người dùng theo bộ truyện (Series).
     /// </summary>
@@ -55,5 +59,4 @@ public interface ILibraryRepository
     /// Xóa bookmark của người dùng cho một bộ truyện.
     /// </summary>
     Task<bool> RemoveBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
-
 }

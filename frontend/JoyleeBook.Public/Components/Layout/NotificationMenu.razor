@@ -1,9 +1,11 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject INotificationClient NotificationClient
+@inject INotificationRealtimeMonitor NotificationMonitor
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
 @using JoyleeBook.Web.Shared.Models.Notification
+@using JoyleeBook.Web.Shared.Notifications
 
 @if (AuthenticationService.IsSignedIn)
 {
@@ -32,112 +34,112 @@
                      role="dialog"
                      aria-labelledby="@($"{PanelId}-title")"
                      @onkeydown="HandleKeyDownAsync">
-                <header class="notification-panel__header">
-                    <h2 id="@($"{PanelId}-title")">@T["Notifications.Heading"]</h2>
-                    <MudIconButton Icon="@Icons.Material.Outlined.Close"
-                                   Size="Size.Small"
-                                   OnClick="CloseAsync"
-                                   aria-label="@T["Common.Close"]" />
-                </header>
+                 <header class="notification-panel__header">
+                     <h2 id="@($"{PanelId}-title")">@T["Notifications.Heading"]</h2>
+                     <MudIconButton Icon="@Icons.Material.Outlined.Close"
+                                    Size="Size.Small"
+                                    OnClick="CloseAsync"
+                                    aria-label="@T["Common.Close"]" />
+                 </header>
 
-                @* Thông báo cho trình đọc màn hình khi nút đánh dấu biến mất sau thao tác. *@
-                <p class="notification-panel__live" role="status" aria-live="polite">@_announcement</p>
+                 @* Thông báo cho trình đọc màn hình khi nút đánh dấu biến mất sau thao tác. *@
+                 <p class="notification-panel__live" role="status" aria-live="polite">@_announcement</p>
 
-                <div class="notification-panel__body">
-                    @if (_loading && _items.Count == 0)
-                    {
-                        <ul class="notification-list" aria-label="@T["Notifications.Loading"]" aria-busy="true">
-                            @for (var i = 0; i < 3; i++)
-                            {
-                                <li class="notification-item" aria-hidden="true">
-                                    <MudSkeleton SkeletonType="SkeletonType.Circle" Width="32px" Height="32px" />
-                                    <div class="notification-item__body">
-                                        <MudSkeleton Width="45%" Height="16px" />
-                                        <MudSkeleton Width="85%" Height="20px" />
-                                        <MudSkeleton Width="70%" Height="16px" />
-                                    </div>
-                                </li>
-                            }
-                        </ul>
-                    }
-                    else if (_error is not null && _items.Count == 0)
-                    {
-                        <div class="notification-panel__state" role="alert">
-                            <p>@_error</p>
-                            <JoyleeButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ReloadAsync">
-                                @T["Common.Retry"]
-                            </JoyleeButton>
-                        </div>
-                    }
-                    else if (_items.Count == 0)
-                    {
-                        <div class="notification-panel__state">
-                            <MudIcon Icon="@Icons.Material.Outlined.NotificationsNone" aria-hidden="true" />
-                            <p><strong>@T["Notifications.EmptyTitle"]</strong></p>
-                            <p>@T["Notifications.EmptyDescription"]</p>
-                        </div>
-                    }
-                    else
-                    {
-                        <ul class="notification-list" aria-label="@T["Notifications.ListLabel"]">
-                            @foreach (var item in _items)
-                            {
-                                <li class="notification-item @(item.IsSeen ? null : "notification-item--unread")" @key="item.Id">
-                                    <span class="notification-item__icon" aria-hidden="true">
-                                        <MudIcon Icon="@TypeIcon(item.Type)" Size="Size.Small" />
-                                    </span>
-                                    <div class="notification-item__body">
-                                        <div class="notification-item__meta">
-                                            @if (!item.IsSeen)
-                                            {
-                                                <span class="notification-item__dot" role="img" aria-label="@T["Notifications.Unread"]"></span>
-                                            }
-                                            <span>@TypeLabel(item.Type)</span>
-                                            <span aria-hidden="true">·</span>
-                                            <time datetime="@AsUtc(item.CreatedAt).ToString("O")">@FormatCreated(item.CreatedAt)</time>
-                                        </div>
-                                        <h3 class="notification-item__title">@item.Title</h3>
-                                        <p class="notification-item__message">@item.Message</p>
-                                        @if (!item.IsSeen)
-                                        {
-                                            <JoyleeButton Variant="Variant.Text"
-                                                          Size="Size.Small"
-                                                          Class="notification-item__action"
-                                                          StartIcon="@Icons.Material.Outlined.Done"
-                                                          Loading="@_marking.Contains(item.Id)"
-                                                          OnClick="() => MarkSeenAsync(item)"
-                                                          aria-label="@T.Format("Notifications.MarkSeenAria", item.Title)">
-                                                @T["Notifications.MarkSeen"]
-                                            </JoyleeButton>
-                                        }
-                                    </div>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </div>
+                 <div class="notification-panel__body">
+                     @if (_loading && _items.Count == 0)
+                     {
+                         <ul class="notification-list" aria-label="@T["Notifications.Loading"]" aria-busy="true">
+                             @for (var i = 0; i < 3; i++)
+                             {
+                                 <li class="notification-item" aria-hidden="true">
+                                     <MudSkeleton SkeletonType="SkeletonType.Circle" Width="32px" Height="32px" />
+                                     <div class="notification-item__body">
+                                         <MudSkeleton Width="45%" Height="16px" />
+                                         <MudSkeleton Width="85%" Height="20px" />
+                                         <MudSkeleton Width="70%" Height="16px" />
+                                     </div>
+                                 </li>
+                             }
+                         </ul>
+                     }
+                     else if (_error is not null && _items.Count == 0)
+                     {
+                         <div class="notification-panel__state" role="alert">
+                             <p>@_error</p>
+                             <JoyleeButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ReloadAsync">
+                                 @T["Common.Retry"]
+                             </JoyleeButton>
+                         </div>
+                     }
+                     else if (_items.Count == 0)
+                     {
+                         <div class="notification-panel__state">
+                             <MudIcon Icon="@Icons.Material.Outlined.NotificationsNone" aria-hidden="true" />
+                             <p><strong>@T["Notifications.EmptyTitle"]</strong></p>
+                             <p>@T["Notifications.EmptyDescription"]</p>
+                         </div>
+                     }
+                     else
+                     {
+                         <ul class="notification-list" aria-label="@T["Notifications.ListLabel"]">
+                             @foreach (var item in _items)
+                             {
+                                 <li class="notification-item @(item.IsSeen ? null : "notification-item--unread")" @key="item.Id">
+                                     <span class="notification-item__icon" aria-hidden="true">
+                                         <MudIcon Icon="@TypeIcon(item.Type)" Size="Size.Small" />
+                                     </span>
+                                     <div class="notification-item__body">
+                                         <div class="notification-item__meta">
+                                             @if (!item.IsSeen)
+                                             {
+                                                 <span class="notification-item__dot" role="img" aria-label="@T["Notifications.Unread"]"></span>
+                                             }
+                                             <span>@TypeLabel(item.Type)</span>
+                                             <span aria-hidden="true">·</span>
+                                             <time datetime="@AsUtc(item.CreatedAt).ToString("O")">@FormatCreated(item.CreatedAt)</time>
+                                         </div>
+                                         <h3 class="notification-item__title">@item.Title</h3>
+                                         <p class="notification-item__message">@item.Message</p>
+                                         @if (!item.IsSeen)
+                                         {
+                                             <JoyleeButton Variant="Variant.Text"
+                                                           Size="Size.Small"
+                                                           Class="notification-item__action"
+                                                           StartIcon="@Icons.Material.Outlined.Done"
+                                                           Loading="@_marking.Contains(item.Id)"
+                                                           OnClick="() => MarkSeenAsync(item)"
+                                                           aria-label="@T.Format("Notifications.MarkSeenAria", item.Title)">
+                                                 @T["Notifications.MarkSeen"]
+                                             </JoyleeButton>
+                                         }
+                                     </div>
+                                 </li>
+                             }
+                         </ul>
+                     }
+                 </div>
 
-                @if (_items.Count > 0 && (HasMore || _error is not null))
-                {
-                    <footer class="notification-panel__footer">
-                        @if (_error is not null)
-                        {
-                            <span class="notification-panel__footer-error" role="alert">@_error</span>
-                        }
-                        <JoyleeButton Variant="Variant.Text"
-                                      Size="Size.Small"
-                                      Loading="_loading"
-                                      OnClick="LoadMoreAsync">
-                            @T["Notifications.LoadMore"]
-                        </JoyleeButton>
-                    </footer>
-                }
-            </section>
-        </MudPopover>
+                 @if (_items.Count > 0 && (HasMore || _error is not null))
+                 {
+                     <footer class="notification-panel__footer">
+                         @if (_error is not null)
+                         {
+                             <span class="notification-panel__footer-error" role="alert">@_error</span>
+                         }
+                         <JoyleeButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Loading="_loading"
+                                       OnClick="LoadMoreAsync">
+                             @T["Notifications.LoadMore"]
+                         </JoyleeButton>
+                     </footer>
+                 }
+             </section>
+         </MudPopover>
 
-        @* Bấm ra ngoài khung để đóng; class mud-overlay-popover đặt overlay ngay dưới popover như MudMenu. *@
-        <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" Class="mud-overlay-popover" />
-    </div>
+         @* Bấm ra ngoài khung để đóng; class mud-overlay-popover đặt overlay ngay dưới popover như MudMenu. *@
+         <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" Class="mud-overlay-popover" />
+     </div>
 }
 
 @code {
@@ -160,8 +162,11 @@
     private bool HasUnread => _items.Any(item => !item.IsSeen);
     private bool HasMore => _items.Count < _totalCount;
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         AuthenticationService.SessionChanged += HandleSessionChanged;
+        NotificationMonitor.NotificationReceived += HandleNotificationReceived;
+    }
 
     // Header gọi InitializeAsync trước khi render menu này nên phiên đã sẵn sàng.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -185,6 +190,24 @@
         {
             await ReloadAsync();
         }
+    });
+
+    private void HandleNotificationReceived(NotificationResponse notification) => _ = InvokeAsync(() =>
+    {
+        if (_disposed || !AuthenticationService.IsSignedIn)
+        {
+            return;
+        }
+
+        if (_items.Any(item => item.Id == notification.Id))
+        {
+            return;
+        }
+
+        _items.Insert(0, notification);
+        _totalCount++;
+        Snackbar.Add(notification.Title, Severity.Info);
+        StateHasChanged();
     });
 
     private async Task ToggleAsync()
@@ -375,6 +398,7 @@
     {
         _disposed = true;
         AuthenticationService.SessionChanged -= HandleSessionChanged;
+        NotificationMonitor.NotificationReceived -= HandleNotificationReceived;
         CancelLoad();
     }
 }

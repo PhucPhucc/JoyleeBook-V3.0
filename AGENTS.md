@@ -1,12 +1,21 @@
 # Working Guidelines for JoyleeBook
 
-## Repository and documentation
+## Core Principles & Repository
+- **Solution Root**: Chạy mọi câu lệnh từ thư mục chứa `JoyleeBook.sln`.
+- **Communication**: Giao tiếp với người dùng bằng Tiếng Việt. Giữ nguyên tên project, API path, field name và technical terms.
+- **Tech Stack**: .NET 8 (`global.json`), Blazor Web App (Interactive Server), YARP Gateway, APIs, SQL Server.
 
-- The solution root is the directory containing this file and `JoyleeBook.sln`. Run commands from this directory, not from the parent directory containing `PLAN.md`.
-- Read `README.md` for setup and runtime instructions, `docs/Architecture.md` for the system design, and `docs/Verification.md` for previously verified behavior. Never treat old verification results as evidence for a new change.
-- Communicate with the user in Vietnamese. Keep project names, API paths, field names, and required technical terms unchanged.
+## Architecture & Service Boundaries
+- **Microservices**: Authentication (5101), Series (5107 - `services/Joyleebook.SeriesService.Api`), Chapters (5103), Library (5104), Community (5105), Notification (5106), Media (5108), User (5109).
+- **Data Isolation**: Mỗi API sở hữu DbContext, database và migration riêng. Tuyệt đối không join bảng chéo, không reference chéo project. Dùng `StoryId` khi tham chiếu giữa các service qua HTTP.
+- **Contract & Security**: Không expose EF Entities ra HTTP (luôn dùng DTO). JWT validate tập trung tại Gateway. Gateway chuyển danh tính qua header `X-User-*` và service xác thực qua `X-Gateway-Key`.
+- **Frontend**: `Public` (5080) và `Admin` (5082) chỉ reference `Web.Shared`. Blazor Server gọi Gateway qua `IApiClient` (browser không gọi trực tiếp Gateway, frontend không truy cập database trực tiếp).
 
-## Architecture and scope
+## Database & Data Safety (Golden Rules)
+- **Code First**: Sử dụng EF Core migrations. Tuyệt đối **không** dùng `EnsureCreated` hoặc `EnsureDeleted`.
+- **Applied Migrations là bất biến**: Không sửa/xóa migration đã apply, luôn tạo migration mới để điều chỉnh.
+- **Bảo mật**: Không bao giờ log, in ra console hoặc commit connection string, password, secret.
+- **Volume Safety**: Tuyệt đối **không** chạy `docker compose down -v` nếu người dùng không yêu cầu rõ ràng.
 
 - Use .NET 8 as pinned by `global.json`: Blazor Web App (Interactive Server) + JavaScript -> YARP -> APIs -> SQL Server.
 - The frontend is two Blazor apps split by audience, plus a shared library: `frontend/JoyleeBook.Public` (guests, readers, authors and Author Studio) and `frontend/JoyleeBook.Admin` (Admin and Censor: users, genres, violation reports). Each app keeps Razor components under `Components` and assets under `wwwroot`; cross-app links use the `Apps:PublicUrl`/`Apps:AdminUrl` settings. Blazor pages call typed clients in `frontend/JoyleeBook.Web.Shared/Clients` (`XxxClient`), which send requests through `Http/IApiClient`; do not build gateway URLs in pages. Only the Blazor server calls the gateway; the browser never calls the gateway or receives tokens. The frontend never accesses a database directly. See `docs/Frontend-Architecture.md` for the frontend structure and sign-in design.
@@ -77,3 +86,11 @@ docker compose up -d --build
 - Docker reads `.env`. Locally running APIs use ignored `appsettings.Local.json` files or environment variables. Never print passwords, commit local configuration, store secrets in tracked appsettings files, bake secrets into images, or overwrite an existing `.env` file.
 - Preserve the SQL named volume and keep initialization scripts safe to rerun. Never run `docker compose down -v`, delete databases, or remove data unless the user explicitly requests it.
 - `MSSQL_SA_PASSWORD` is only for administration. The service logins share `SERVICES_DB_PASSWORD` in Development but each login is restricted to its own database. `sql-init` may synchronize existing service login passwords but must not change the `sa` password of an existing volume.
+
+## Specialized Skills (Progressive Disclosure)
+Quy trình và lệnh thao tác chi tiết được tách thành On-Demand Skills trong thư mục `.agents/skills/`:
+- `ef-migration`: Chi tiết lệnh `dotnet ef` và quy trình migrate database cho từng service.
+- `blazor-frontend`: Quy chuẩn MudBlazor, Design System `--jl-*`, phân quyền `[Authorize]`.
+- `docker-verification`: Port topology, startup workflows và lệnh manual verification.
+- `microservice-scaffold`: Cấu trúc thư mục API service, cấu hình YARP Gateway, Swagger.
+

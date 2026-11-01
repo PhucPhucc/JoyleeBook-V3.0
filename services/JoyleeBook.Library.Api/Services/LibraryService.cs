@@ -434,4 +434,14 @@ public sealed class LibraryService : ILibraryService
             "90d" => DateTime.UtcNow.AddDays(-90),
             _ => null
         };
+
+    public async Task<IReadOnlyList<Guid>> GetReadersBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        if (seriesId == Guid.Empty)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        return await _repository.GetReaderUserIdsBySeriesAsync(seriesId, cancellationToken);
+    }
 }

@@ -14,3 +14,7 @@ TestResults/
 .impeccable
 # Per-developer IDE state
 *.user
+
+
+# Local AI agent skills and customizations
+.agents/
