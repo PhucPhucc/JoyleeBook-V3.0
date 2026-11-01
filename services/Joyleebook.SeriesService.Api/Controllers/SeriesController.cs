@@ -68,6 +68,20 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Gợi ý các bộ truyện tương tự dựa trên Vector DB hoặc thể loại phổ biến (US-64).</summary>
+    [HttpGet("{id:guid}/similar")]
+    [ProducesResponseType(typeof(SimilarSeriesListResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> GetSimilar(
+        Guid id,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        Guid? currentUserId = TryGetCurrentUserId(out var userId) ? userId : null;
+        var result = await _seriesService.GetSimilarAsync(id, limit, currentUserId, IsAdmin(), cancellationToken);
+        return HandleResult(result);
+    }
+
     /// <summary>Tra cứu nhiều Series đã xuất bản theo Id (dùng cho service khác).</summary>
     [HttpGet("lookup")]
     [ProducesResponseType(typeof(IReadOnlyList<SeriesResponse>), StatusCodes.Status200OK)]

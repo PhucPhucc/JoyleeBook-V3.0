@@ -10,6 +10,10 @@ public sealed record StoryVectorPayload(
     IReadOnlyList<Guid> GenreIds,
     DateTime UpdatedAtUtc);
 
+public sealed record VectorScoredMatch(
+    Guid SeriesId,
+    double Score);
+
 public interface IVectorStoreService
 {
     Task<Result> EnsureCollectionAsync(CancellationToken cancellationToken);
@@ -20,4 +24,9 @@ public interface IVectorStoreService
         StoryVectorPayload payload,
         CancellationToken cancellationToken);
     Task<Result> DeleteStoryPointAsync(Guid seriesId, CancellationToken cancellationToken);
+    Task<Result<IReadOnlyList<VectorScoredMatch>>> RecommendSimilarStoriesAsync(
+        Guid seriesId,
+        int limit,
+        float scoreThreshold,
+        CancellationToken cancellationToken);
 }

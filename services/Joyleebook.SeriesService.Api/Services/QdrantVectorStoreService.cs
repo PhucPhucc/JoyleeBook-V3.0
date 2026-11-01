@@ -227,6 +227,102 @@ public sealed class QdrantVectorStoreService(
         }
     }
 
+    public async Task<Result<IReadOnlyList<VectorScoredMatch>>> RecommendSimilarStoriesAsync(
+        Guid seriesId,
+        int limit,
+        float scoreThreshold,
+        CancellationToken cancellationToken)
+    {
+        var ensureResult = await EnsureCollectionAsync(cancellationToken);
+        if (ensureResult.IsFailure)
+        {
+            return Result<IReadOnlyList<VectorScoredMatch>>.Failure(ensureResult.Error);
+        }
+
+        var cfg = options.Value;
+        var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points/recommend";
+        var body = new RecommendPointsRequest(
+            Positive: [seriesId.ToString()],
+            Limit: Math.Clamp(limit, 1, 50),
+            ScoreThreshold: scoreThreshold,
+            Filter: BuildPublishedFilter(genreId: null),
+            WithPayload: false,
+            WithVector: false);
+
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+
+            // Khi truyện nguồn chưa có vector trong Qdrant (404/400), trả danh sách rỗng để kích hoạt fallback theo thể loại (AC-02).
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+            {
+                return Result<IReadOnlyList<VectorScoredMatch>>.Success([]);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning(
+                    "Qdrant trả mã {StatusCode} khi gợi ý truyện tương tự cho Series {SeriesId}.",
+                    (int)response.StatusCode,
+                    seriesId);
+                return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
+                    Error.Unavailable("VECTOR_DB_RECOMMEND_FAILED", $"Truy vấn Vector DB thất bại (HTTP {(int)response.StatusCode})."));
+            }
+
+            var envelope = await response.Content.ReadFromJsonAsync<QdrantScoredPointsEnvelope>(JsonOptions, cancellationToken);
+            var matches = ParseScoredMatches(envelope?.Result, excludeSeriesId: seriesId);
+            return Result<IReadOnlyList<VectorScoredMatch>>.Success(matches);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning(ex, "Không thể kết nối tới Vector DB khi tìm truyện tương tự cho Series {SeriesId}.", seriesId);
+            return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
+                Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
+        }
+    }
+
+    private static QdrantFilter BuildPublishedFilter(Guid? genreId)
+    {
+        var must = new List<QdrantFieldCondition>(capacity: genreId.HasValue ? 2 : 1)
+        {
+            new("isPublish", new QdrantMatchValue(true))
+        };
+
+        if (genreId.HasValue && genreId.Value != Guid.Empty)
+        {
+            must.Add(new QdrantFieldCondition("genreIds", new QdrantMatchValue(genreId.Value.ToString())));
+        }
+
+        return new QdrantFilter(must);
+    }
+
+    private static IReadOnlyList<VectorScoredMatch> ParseScoredMatches(
+        IReadOnlyList<QdrantScoredPoint>? points,
+        Guid? excludeSeriesId = null)
+    {
+        if (points is null || points.Count == 0)
+        {
+            return [];
+        }
+
+        var results = new List<VectorScoredMatch>(points.Count);
+        foreach (var point in points)
+        {
+            if (Guid.TryParse(point.Id, out var id)
+                && id != Guid.Empty
+                && (!excludeSeriesId.HasValue || id != excludeSeriesId.Value))
+            {
+                results.Add(new VectorScoredMatch(id, Math.Round(point.Score, 4)));
+            }
+        }
+
+        return results;
+    }
+
     private async Task CreatePayloadIndexSafeAsync(
         string collectionPath,
         string fieldName,
@@ -262,6 +358,18 @@ public sealed class QdrantVectorStoreService(
     private sealed record QdrantPoint(string Id, float[] Vector, QdrantStoryPayload Payload);
     private sealed record UpsertPointsRequest(IReadOnlyList<QdrantPoint> Points);
     private sealed record DeletePointsRequest(IReadOnlyList<string> Points);
+    private sealed record QdrantMatchValue(object Value);
+    private sealed record QdrantFieldCondition(string Key, QdrantMatchValue Match);
+    private sealed record QdrantFilter(IReadOnlyList<QdrantFieldCondition> Must);
+    private sealed record RecommendPointsRequest(
+        IReadOnlyList<string> Positive,
+        int Limit,
+        [property: JsonPropertyName("score_threshold")] float ScoreThreshold,
+        QdrantFilter Filter,
+        [property: JsonPropertyName("with_payload")] bool WithPayload,
+        [property: JsonPropertyName("with_vector")] bool WithVector);
+    private sealed record QdrantScoredPoint(string? Id, double Score);
+    private sealed record QdrantScoredPointsEnvelope(IReadOnlyList<QdrantScoredPoint>? Result);
     private sealed record QdrantCollectionResult(
         [property: JsonPropertyName("points_count")] long? PointsCount);
     private sealed record QdrantCollectionEnvelope(QdrantCollectionResult? Result);

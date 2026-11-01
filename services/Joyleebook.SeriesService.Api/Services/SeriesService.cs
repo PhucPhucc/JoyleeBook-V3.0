@@ -2,22 +2,28 @@ using AutoMapper;
 using JoyleeBook.SeriesService.Api.Common;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
+using JoyleeBook.SeriesService.Api.Options;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
+using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
 public class SeriesService : ISeriesService
 {
     private const int MaxLookupIds = 100;
+    private const int DefaultSimilarLimit = 6;
+    private const int MaxSimilarLimit = 24;
 
     private readonly ISeriesRepository _seriesRepository;
     private readonly IGenreRepository _genreRepository;
     private readonly IChapterStatsClient _chapterStatsClient;
     private readonly ISeriesRatingClient _seriesRatingClient;
     private readonly ISeriesVectorSyncService _vectorSyncService;
+    private readonly IVectorStoreService _vectorStoreService;
+    private readonly VectorSearchOptions _vectorOptions;
     private readonly IMapper _mapper;
     private readonly ILogger<SeriesService> _logger;
 
@@ -27,6 +33,8 @@ public class SeriesService : ISeriesService
         IChapterStatsClient chapterStatsClient,
         ISeriesRatingClient seriesRatingClient,
         ISeriesVectorSyncService vectorSyncService,
+        IVectorStoreService vectorStoreService,
+        IOptions<VectorSearchOptions> vectorOptions,
         IMapper mapper,
         ILogger<SeriesService> logger)
     {
@@ -35,6 +43,8 @@ public class SeriesService : ISeriesService
         _chapterStatsClient = chapterStatsClient;
         _seriesRatingClient = seriesRatingClient;
         _vectorSyncService = vectorSyncService;
+        _vectorStoreService = vectorStoreService;
+        _vectorOptions = vectorOptions.Value;
         _mapper = mapper;
         _logger = logger;
     }
@@ -81,6 +91,110 @@ public class SeriesService : ISeriesService
         return Result<SeriesResponse>.Success(_mapper.Map<SeriesResponse>(series));
     }
 
+    public async Task<Result<SimilarSeriesListResponse>> GetSimilarAsync(
+        Guid id,
+        int limit,
+        Guid? currentUserId,
+        bool canManageAll,
+        CancellationToken cancellationToken)
+    {
+        var sourceSeries = await _seriesRepository.GetByIdAsync(id, cancellationToken);
+        if (sourceSeries is null
+            || (!sourceSeries.IsPublish && !canManageAll && sourceSeries.AuthorId != currentUserId))
+        {
+            return Result<SimilarSeriesListResponse>.Failure(
+                Error.NotFound("SERIES_NOT_FOUND", $"Không tìm thấy Series với Id '{id}'."));
+        }
+
+        var clampedLimit = Math.Clamp(limit <= 0 ? DefaultSimilarLimit : limit, 1, MaxSimilarLimit);
+
+        // AC-01: Truy vấn Vector DB theo khoảng cách vector để tìm các truyện đã xuất bản tương đồng.
+        var vectorResult = await _vectorStoreService.RecommendSimilarStoriesAsync(
+            id,
+            clampedLimit,
+            _vectorOptions.SimilarScoreThreshold,
+            cancellationToken);
+
+        if (vectorResult.IsSuccess && vectorResult.Value is { Count: > 0 } vectorMatches)
+        {
+            var matchedIds = vectorMatches.Select(m => m.SeriesId).Distinct().ToList();
+            var matchedEntities = await _seriesRepository.GetPublishedByIdsAsync(matchedIds, cancellationToken);
+
+            if (matchedEntities.Count > 0)
+            {
+                var entityMap = matchedEntities.ToDictionary(s => s.Id);
+                var ratingsMap = await TryGetRatingsAsync(entityMap.Keys.ToList(), cancellationToken);
+
+                var vectorItems = new List<SimilarSeriesItemResponse>(matchedEntities.Count);
+                foreach (var match in vectorMatches)
+                {
+                    if (!entityMap.TryGetValue(match.SeriesId, out var entity))
+                    {
+                        continue;
+                    }
+
+                    var dto = MapSeriesWithRatings(entity, ratingsMap);
+                    vectorItems.Add(new SimilarSeriesItemResponse(dto, match.Score));
+                    if (vectorItems.Count >= clampedLimit)
+                    {
+                        break;
+                    }
+                }
+
+                if (vectorItems.Count > 0)
+                {
+                    return Result<SimilarSeriesListResponse>.Success(
+                        new SimilarSeriesListResponse(id, IsFallbackByGenre: false, vectorItems));
+                }
+            }
+        }
+        else if (vectorResult.IsFailure)
+        {
+            _logger.LogWarning(
+                "Không thể truy vấn Vector DB cho Series {SeriesId} ({ErrorCode}), chuyển sang fallback theo thể loại.",
+                id,
+                vectorResult.Error.Code);
+        }
+
+        // AC-02: Fallback hiển thị truyện phổ biến cùng thể loại khi Vector DB không có kết quả trên ngưỡng.
+        var sourceGenreIds = sourceSeries.SeriesGenres
+            .Select(sg => sg.GenreId)
+            .Distinct()
+            .ToHashSet();
+
+        var candidateTake = Math.Min(MaxLookupIds, Math.Max(clampedLimit * 4, 24));
+        var fallbackCandidates = await _seriesRepository.GetPublishedFallbackCandidatesAsync(
+            sourceGenreIds,
+            id,
+            candidateTake,
+            cancellationToken);
+
+        if (fallbackCandidates.Count == 0)
+        {
+            return Result<SimilarSeriesListResponse>.Success(
+                new SimilarSeriesListResponse(id, IsFallbackByGenre: true, []));
+        }
+
+        var candidateIds = fallbackCandidates.Select(s => s.Id).ToList();
+        var fallbackRatings = await TryGetRatingsAsync(candidateIds, cancellationToken);
+
+        var rankedFallback = fallbackCandidates
+            .OrderByDescending(s => sourceGenreIds.Count == 0
+                ? 0
+                : s.SeriesGenres.Count(sg => sourceGenreIds.Contains(sg.GenreId)))
+            .ThenByDescending(s => fallbackRatings.GetValueOrDefault(s.Id)?.AverageRating ?? 0d)
+            .ThenByDescending(s => fallbackRatings.GetValueOrDefault(s.Id)?.TotalRatings ?? 0)
+            .ThenByDescending(s => s.UpdatedAt)
+            .Take(clampedLimit)
+            .Select(s => new SimilarSeriesItemResponse(
+                MapSeriesWithRatings(s, fallbackRatings),
+                SimilarityScore: null))
+            .ToList();
+
+        return Result<SimilarSeriesListResponse>.Success(
+            new SimilarSeriesListResponse(id, IsFallbackByGenre: true, rankedFallback));
+    }
+
     // Tra cứu theo lô cho các service khác (Library...); chỉ trả Series đã xuất bản, Id không hợp lệ bị bỏ qua.
     public async Task<Result<IReadOnlyList<SeriesResponse>>> GetPublishedByIdsAsync(
         IReadOnlyCollection<Guid> ids,
@@ -119,6 +233,47 @@ public class SeriesService : ISeriesService
 
         var response = await AttachMetricsAsync([_mapper.Map<SeriesResponse>(series)], viewer, cancellationToken);
         return Result<SeriesResponse>.Success(response[0]);
+    }
+
+    private SeriesResponse MapSeriesWithRatings(
+        Series entity,
+        IReadOnlyDictionary<Guid, SeriesRatingBrief> ratingsMap)
+    {
+        var dto = _mapper.Map<SeriesResponse>(entity);
+        if (!ratingsMap.TryGetValue(entity.Id, out var rating))
+        {
+            return dto;
+        }
+
+        return dto with
+        {
+            Metrics = new SeriesMetricsResponse(
+                ChapterCount: null,
+                PublishedChapterCount: null,
+                AverageRating: rating.AverageRating,
+                RatingCount: rating.TotalRatings)
+        };
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, SeriesRatingBrief>> TryGetRatingsAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken)
+    {
+        if (seriesIds.Count == 0)
+        {
+            return new Dictionary<Guid, SeriesRatingBrief>();
+        }
+
+        var ratingsResult = await _seriesRatingClient.GetRatingBriefsAsync(seriesIds, cancellationToken);
+        if (ratingsResult.IsSuccess && ratingsResult.Value is not null)
+        {
+            return ratingsResult.Value;
+        }
+
+        _logger.LogDebug(
+            "Không lấy được điểm đánh giá từ Community API ({ErrorCode}), xếp hạng fallback theo thể loại và thời gian cập nhật.",
+            ratingsResult.IsFailure ? ratingsResult.Error.Code : "empty");
+        return new Dictionary<Guid, SeriesRatingBrief>();
     }
 
     // Lấy số chapter (Chapters API) và đánh giá (Community API) song song; nguồn nào lỗi thì để null

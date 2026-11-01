@@ -67,6 +67,29 @@ public class SeriesRepository : ISeriesRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Series>> GetPublishedFallbackCandidatesAsync(
+        IReadOnlyCollection<Guid> genreIds,
+        Guid excludeSeriesId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbContext.Series
+            .AsNoTracking()
+            .Where(s => s.Id != excludeSeriesId && s.IsPublish && !s.IsDeleted);
+
+        if (genreIds.Count > 0)
+        {
+            query = query.Where(s => s.SeriesGenres.Any(sg => genreIds.Contains(sg.GenreId)));
+        }
+
+        return await query
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
+            .OrderByDescending(s => s.UpdatedAt)
+            .Take(Math.Max(1, take))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Series> CreateAsync(Series series, CancellationToken cancellationToken)
     {
         _dbContext.Series.Add(series);
