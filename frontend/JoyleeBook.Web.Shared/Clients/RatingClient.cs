@@ -18,6 +18,17 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
             cancellationToken);
     }
 
+    // Thống kê rút gọn nhiều truyện (không cần đăng nhập), tối đa 100 Id mỗi lần
+    public async Task<ApiResponse<IReadOnlyList<SeriesRatingBriefResponse>>> GetSeriesRatingBriefsAsync(
+        IReadOnlyCollection<Guid> seriesIds,
+        CancellationToken cancellationToken = default)
+    {
+        var query = string.Join("&", seriesIds.Select(id => $"ids={id}"));
+        return await apiClient.GetAsync<IReadOnlyList<SeriesRatingBriefResponse>>(
+            $"/api/ratings/series?{query}",
+            cancellationToken);
+    }
+
     // Đánh giá của mình: GetAuthorizedAsync trả 401 ngay nếu chưa đăng nhập
     public async Task<ApiResponse<RatingResponse>> GetMyRatingAsync(
         Guid seriesId,

@@ -15,6 +15,14 @@ public interface IChapterRepository
         int take = 20,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<Chapter> Items, int TotalCount)>
+    GetModerationPageAsync(
+        ChapterStatus? status,
+        string? search = null,
+        int skip = 0,
+        int take = 20,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default);
     Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default);
 
@@ -25,6 +33,8 @@ public interface IChapterRepository
     Task<bool> ExistsSortOrderAsync(Guid seriesId, int sortOrder, Guid? excludeChapterId = null, CancellationToken cancellationToken = default);
     Task<int> GetNextSortOrderAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Chapter>> GetChaptersByIdsAsync(IEnumerable<Guid> chapterIds, CancellationToken cancellationToken = default);
+    Task<(IReadOnlyList<Chapter> Items, int TotalPublished)> GetPublishedForExportAsync(
+        Guid seriesId, IReadOnlyCollection<Guid>? chapterIds, int take, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default);
     Task<JoyleeBook.Chapters.Api.DTOs.Response.ChapterStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken = default);

@@ -1,0 +1,334 @@
+@page "/moderation/chapters"
+@layout AdminLayout
+@attribute [Authorize(Policy = AuthorizationPolicies.CanModerate)]
+@using JoyleeBook.Web.Shared.Clients.Interfaces
+@using JoyleeBook.Web.Shared.Models.Chapter
+@using JoyleeBook.Web.Shared.Auth
+@implements IDisposable
+@inject IChapterClient ChapterClient
+@inject ISeriesClient SeriesClient
+@inject IUserClient UserClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>@T["Admin.Moderation.Chapters"] — JoyleeBook</PageTitle>
+
+<div class="moderation-header mb-4">
+    <div>
+        <MudText Typo="Typo.h4" Class="font-weight-bold">@T["Admin.Moderation.ChapterReview"]</MudText>
+        <MudText Typo="Typo.body2" Class="text-secondary">@T["Admin.Moderation.ChapterList"]</MudText>
+    </div>
+</div>
+
+<div class="moderation-toolbar mb-4 d-flex flex-wrap align-center gap-3">
+    <MudTabs ActivePanelIndex="_tabIndex" ActivePanelIndexChanged="OnTabChangedAsync" Class="flex-grow-1">
+        <MudTabPanel Text="@T["Admin.Moderation.Pending"]" />
+        <MudTabPanel Text="@T["Admin.Moderation.AllStatus"]" />
+        <MudTabPanel Text="@T["Admin.Moderation.Rejected"]" />
+        <MudTabPanel Text="@T["Admin.Moderation.Approved"]" />
+        <MudTabPanel Text="@T["Admin.Moderation.Locked"]" />
+    </MudTabs>
+
+    <div class="d-flex align-center gap-2">
+        <MudTextField T="string"
+                      Value="_search"
+                      ValueChanged="OnSearchChangedAsync"
+                      Placeholder="@T["Common.Search"]"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Outlined.Search"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      Clearable="true"
+                      DebounceInterval="400" />
+    </div>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-3" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true" Title="@T["Admin.Moderation.LoadError"]" Description="@_error" OnRetry="LoadAsync" />
+}
+else if (_items.Count == 0)
+{
+    <JoyleeFeedback Title="@T["Admin.Moderation.EmptyChapters"]" Description="" />
+}
+else
+{
+    <MudTable Items="_items" Hover="true" Elevation="0" Class="moderation-table">
+        <HeaderContent>
+            <MudTh>@T["Admin.Moderation.SortOrder"]</MudTh>
+            <MudTh>@T["Field.Title"]</MudTh>
+            <MudTh>@T["Admin.Moderation.Series"]</MudTh>
+            <MudTh>@T["Admin.Moderation.Author"]</MudTh>
+            <MudTh>@T["Field.Status"]</MudTh>
+            <MudTh>@T["Admin.Moderation.SubmittedAt"]</MudTh>
+            <MudTh Class="text-right">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">#@context.SortOrder</MudChip>
+            </MudTd>
+            <MudTd DataLabel="@T["Field.Title"]">
+                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium">
+                    @context.Title
+                </MudLink>
+            </MudTd>
+            <MudTd DataLabel="@T["Admin.Moderation.Series"]">
+                @(GetSeriesTitle(context.SeriesId))
+            </MudTd>
+            <MudTd DataLabel="@T["Admin.Moderation.Author"]">
+                @(GetAuthorName(context.AuthorId))
+            </MudTd>
+            <MudTd DataLabel="@T["Field.Status"]">
+                <JoyleeStatusBadge Tone="@GetStatusTone(context.Status)">
+                    @GetStatusLabel(context.Status)
+                </JoyleeStatusBadge>
+            </MudTd>
+            <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]">
+                @(context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
+            </MudTd>
+            <MudTd Class="text-right" DataLabel="Actions">
+                <div class="d-flex justify-end align-center gap-1">
+                    <MudTooltip Text="@T["Admin.Moderation.ReviewAction"]">
+                        <MudIconButton Icon="@Icons.Material.Outlined.Visibility"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       aria-label="@T["Admin.Moderation.ReviewAction"]"
+                                       OnClick="@(() => Navigation.NavigateTo($"/moderation/chapters/{context.Id}"))" />
+                    </MudTooltip>
+                    @if (context.Status == ChapterStatus.Pending)
+                    {
+                        <MudTooltip Text="@T["Admin.Moderation.ApproveAction"]">
+                            <MudIconButton Icon="@Icons.Material.Outlined.CheckCircle"
+                                           Color="Color.Success"
+                                           Size="Size.Small"
+                                           aria-label="@T["Admin.Moderation.ApproveAction"]"
+                                           OnClick="@(() => QuickApproveAsync(context))" />
+                        </MudTooltip>
+                        <MudTooltip Text="@T["Admin.Moderation.RejectAction"]">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Cancel"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           aria-label="@T["Admin.Moderation.RejectAction"]"
+                                           OnClick="@(() => QuickRejectAsync(context))" />
+                        </MudTooltip>
+                    }
+                </div>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+
+    @if (_totalPages > 1)
+    {
+        <div class="d-flex justify-center mt-4">
+            <MudPagination Selected="_page" SelectedChanged="OnPageChangedAsync" Count="_totalPages" Color="Color.Primary" />
+        </div>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource _cts = new();
+    private readonly Dictionary<Guid, string> _seriesNames = new();
+    private readonly Dictionary<Guid, string> _authorNames = new();
+
+    private List<ChapterSummaryResponse> _items = new();
+    private int _tabIndex = 0;
+    private string? _search;
+    private int _page = 1;
+    private const int PageSize = 15;
+    private int _totalPages = 1;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private ChapterStatus? CurrentFilterStatus => _tabIndex switch
+    {
+        0 => ChapterStatus.Pending,
+        1 => null, // All
+        2 => ChapterStatus.Rejected,
+        3 => ChapterStatus.Published,
+        4 => ChapterStatus.Locked,
+        _ => ChapterStatus.Pending
+    };
+
+    private async Task OnTabChangedAsync(int tab)
+    {
+        _tabIndex = tab;
+        _page = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnSearchChangedAsync(string? search)
+    {
+        _search = search;
+        _page = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnPageChangedAsync(int page)
+    {
+        _page = page;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        try
+        {
+            var response = await ChapterClient.GetModerationChaptersAsync(
+                CurrentFilterStatus, _search, _page, PageSize, _cts.Token);
+
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _items = response.Data.Items.ToList();
+                _totalPages = response.Data.TotalPages;
+                await LookupMissingEntitiesAsync();
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? T["Admin.Moderation.LoadError"];
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LookupMissingEntitiesAsync()
+    {
+        var missingAuthorIds = _items
+            .Select(c => c.AuthorId)
+            .Where(id => !_authorNames.ContainsKey(id))
+            .Distinct()
+            .ToList();
+
+        if (missingAuthorIds.Count > 0)
+        {
+            try
+            {
+                var usersResponse = await UserClient.LookupAsync(missingAuthorIds, _cts.Token);
+                if (usersResponse.IsSuccess && usersResponse.Data is not null)
+                {
+                    foreach (var u in usersResponse.Data)
+                    {
+                        _authorNames[u.Id] = u.Username;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        var missingSeriesIds = _items
+            .Select(c => c.SeriesId)
+            .Where(id => !_seriesNames.ContainsKey(id))
+            .Distinct()
+            .ToList();
+
+        foreach (var seriesId in missingSeriesIds)
+        {
+            try
+            {
+                var seriesResponse = await SeriesClient.GetByIdAsync(seriesId, _cts.Token);
+                if (seriesResponse.IsSuccess && seriesResponse.Data is not null)
+                {
+                    _seriesNames[seriesId] = seriesResponse.Data.Title;
+                }
+            }
+            catch { }
+        }
+    }
+
+    private string GetAuthorName(Guid authorId) =>
+        _authorNames.TryGetValue(authorId, out var name) ? name : authorId.ToString()[..8];
+
+    private string GetSeriesTitle(Guid seriesId) =>
+        _seriesNames.TryGetValue(seriesId, out var title) ? title : seriesId.ToString()[..8];
+
+    private string GetStatusLabel(ChapterStatus status) => status switch
+    {
+        ChapterStatus.Pending => T["Admin.Moderation.Pending"],
+        ChapterStatus.Published => T["Admin.Moderation.Published"],
+        ChapterStatus.Rejected => T["Admin.Moderation.Rejected"],
+        ChapterStatus.Locked => T["Admin.Moderation.Locked"],
+        ChapterStatus.Draft => T["Admin.Moderation.Draft"],
+        _ => status.ToString()
+    };
+
+    private string GetStatusTone(ChapterStatus status) => status switch
+    {
+        ChapterStatus.Pending => "warning",
+        ChapterStatus.Published => "success",
+        ChapterStatus.Rejected => "danger",
+        ChapterStatus.Locked => "danger",
+        _ => "neutral"
+    };
+
+    private async Task QuickApproveAsync(ChapterSummaryResponse chapter)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            T["Admin.Moderation.ApproveConfirmTitle"],
+            T.Format("Admin.Moderation.ApproveConfirmMessage", chapter.Title),
+            yesText: T["Admin.Moderation.ApproveAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            var response = await ChapterClient.ApproveChapterAsync(chapter.Id, _cts.Token);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Admin.Moderation.ApproveSuccess"], Severity.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Admin.Moderation.LoadError"], Severity.Error);
+                await LoadAsync();
+            }
+        }
+    }
+
+    private async Task QuickRejectAsync(ChapterSummaryResponse chapter)
+    {
+        var parameters = new DialogParameters<RejectChapterDialog>
+        {
+            { x => x.ChapterId, chapter.Id },
+            { x => x.ChapterTitle, chapter.Title }
+        };
+
+        var dialog = await DialogService.ShowAsync<RejectChapterDialog>(
+            T["Admin.Moderation.RejectTitle"], parameters,
+            new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true });
+
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled)
+        {
+            Snackbar.Add(T["Admin.Moderation.RejectSuccess"], Severity.Success);
+            await LoadAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

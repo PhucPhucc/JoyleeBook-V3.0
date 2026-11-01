@@ -39,9 +39,9 @@ frontend/
 │   ├── Http/                     # IApiClient, ApiClient, LocalUrl
 │   ├── Localization/             # Đa ngôn ngữ
 │   ├── Models/                   # DTO request/response
-│   ├── Resources/                # translations.json (embedded resource)
+│   ├── Resources/Translations/   # Bản dịch vi/en tách theo khu vực (embedded resource)
 │   ├── Theme/                    # Theme MudBlazor, ThemeState
-│   ├── wwwroot/                  # tokens/base/layout/mud-overrides/auth.css, theme/time-zone/google-sign-in.js
+│   ├── wwwroot/                  # tokens/base/layout/mud-overrides/auth.css, theme/time-zone/google-sign-in/download.js
 │   └── Design-System.md
 │
 ├── JoyleeBook.Public/            # App Reader + Studio
@@ -78,10 +78,10 @@ Thư mục `Services/` (logic UI không gọi HTTP) tạo khi app cần; hiện 
 | `Configuration/` | Class đọc cấu hình từ `appsettings`. | `GatewayOptions` (`Gateway`), `AppLinksOptions` (`Apps`) |
 | `Extensions/` | Đăng ký service và endpoint dùng chung, gọi từ `Program.cs` của từng app. | `AddJoyleeWebShared()`, `AddJoyleeGateway()`, `AddJoyleeAuthentication()`, `MapCultureEndpoint()`, `MapAccountEndpoints()` |
 | `Models/` | DTO khớp contract của API. Chỉ chứa dữ liệu, không chứa logic. | `SeriesResponse`, `CreateSeriesRequest` |
-| `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. `translations.json` là embedded resource. | `IAppLocalizer`, `translations.json` |
+| `Localization/` | Dịch `vi`/`en`, dùng `@T["..."]`. Bản dịch nằm trong `Resources/Translations/<Khu vực>/<Nhóm>.json` (embedded resource, mỗi file có dạng `{ "vi": {...}, "en": {...} }`); `JsonTranslationCatalog` gộp tất cả file và báo lỗi khi một key bị khai báo ở hai file. Thư mục: `Shared` (chung, layout, validation), `Account` (đăng nhập, hồ sơ, điều khoản tác giả), `Reader` (trang công khai và độc giả), `Studio` (Author Studio), `Admin`. Thêm key mới vào file khớp với tiền tố của key, nhớ thêm cả `vi` lẫn `en`. | `IAppLocalizer`, `JsonTranslationCatalog` |
 | `Theme/` | Theme MudBlazor, palette và trạng thái sáng/tối. Token `--jl-*` ở `wwwroot/css/tokens.css`. | `JoyleeTheme`, `ThemeState` |
 | `Components/` | Component cả hai app dùng. Nhận dữ liệu qua `[Parameter]`. | `JoyleeButton`, `JoyleeDialog`, `LoginPanel`, `AccountMenu`, `AuthRedirect`, `ThemePicker`, `LanguagePicker` |
-| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/layout.css`, `css/auth.css`, `js/theme.js`, `js/google-sign-in.js` |
+| `wwwroot/` | CSS/JS dùng chung, app nạp qua `_content/JoyleeBook.Web.Shared/...`. | `css/tokens.css`, `css/layout.css`, `css/auth.css`, `js/theme.js`, `js/google-sign-in.js`, `js/download.js` (tải file nhị phân từ `DotNetStreamReference`) |
 
 ### Trong mỗi app (`Public`, `Admin`)
 
@@ -140,6 +140,13 @@ POST /account/complete  (HTTP request thật)
 ```
 
 `returnUrl` chỉ nhận đường dẫn nội bộ (`LocalUrl.IsLocal`). Mã sai hoặc hết hạn thì quay lại trang đăng nhập. Endpoint chỉ nhận POST có antiforgery token của chính trình duyệt đã đăng nhập, nên không thể gửi link chứa mã của tài khoản khác để ép người dùng vào tài khoản đó (login CSRF). Trang reload một lần sau khi đăng nhập là chấp nhận được.
+
+**Trang mặc định theo role:** không có `returnUrl` thì Public mở trang chủ `/`, Admin mở `/`. Mỗi app giữ phiên riêng nên tài khoản thuộc app kia không được mở phiên ở app hiện tại: `LoginPanel` gọi `OtherAppLoginUrl` của trang Login; nếu trả URL thì `DiscardLoginAsync` bỏ mã và thu hồi token vừa cấp, rồi chuyển sang `/login?from=...&username=...` của app kia (điền sẵn username, hiện ghi chú, người dùng nhập lại mật khẩu).
+
+| Đăng nhập ở | Reader/Author | Admin/Censor |
+|---|---|---|
+| Public | Trang chủ (hoặc `returnUrl`) | Trang đăng nhập Admin; có `returnUrl` nội bộ thì ở lại Public |
+| Admin | Trang đăng nhập Public | Trang quản trị (hoặc `returnUrl`) |
 
 **Refresh token:** `SessionStore` gọi `/api/auth/refresh`, ghi cặp token mới vào phiên. Authentication API xoay vòng refresh token và thu hồi cả phiên nếu token cũ bị dùng lại, nên phiên chỉ được refresh ở một nơi (khóa theo session id) và request refresh không bị hủy giữa chừng.
 

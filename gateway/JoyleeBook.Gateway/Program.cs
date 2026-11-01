@@ -28,7 +28,20 @@ builder.Services.AddRateLimiter(options =>
             // Google sign-in cũng tự tạo tài khoản mới nên cần giới hạn riêng.
             : IsPath(httpContext.Request.Path, "/api/auth/google")
                 ? CreateFixedWindow("google-sign-in-global", permitLimit: 60)
-                : RateLimitPartition.GetNoLimiter("unlimited"));
+                // Ghi nhận tương tác là route public. Mọi request đến từ máy chủ Blazor nên không chia theo IP được:
+                // người đăng nhập có partition riêng theo user, khách dùng chung một partition, để một client bất thường
+                // không làm người đọc khác bị 429.
+                : IsPath(httpContext.Request.Path, "/api/analytics/events")
+                    ? GetUserId(httpContext.User) is { } userId
+                        ? CreateFixedWindow("analytics-events-user:" + userId, permitLimit: 120)
+                        : CreateFixedWindow("analytics-events-guest", permitLimit: 1200)
+                    : RateLimitPartition.GetNoLimiter("unlimited"));
+
+    // Chỉ có giá trị khi UseRateLimiter chạy sau UseAuthentication.
+    static string? GetUserId(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true
+            ? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+            : null;
 
     static bool IsPath(PathString path, string route) =>
         path.Equals(route, StringComparison.OrdinalIgnoreCase)
@@ -91,6 +104,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async context =>
             {
                 var jwtId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
@@ -192,8 +215,9 @@ builder.Services.AddReverseProxy()
 var app = builder.Build();
 
 app.UseCors();
-app.UseRateLimiter();
 app.UseAuthentication();
+// Sau Authentication để partition analytics đọc được user; trước Authorization để request bị chặn không tới backend.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "Healthy" }));

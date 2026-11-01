@@ -1,6 +1,8 @@
 using JoyleeBook.Web.Shared.Auth;
 using JoyleeBook.Web.Shared.Configuration;
 using JoyleeBook.Web.Shared.Http;
+using JoyleeBook.Web.Shared.Notifications;
+using JoyleeBook.Web.Shared.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -25,6 +27,9 @@ public static class AuthServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(15);
         });
         services.AddJoyleeClients();
+        services.TryAddSingleton(TimeProvider.System);
+        // Lượt đọc/click được gom theo circuit rồi gửi nền tới Analytics.
+        services.AddScoped<IInteractionTracker, InteractionTracker>();
 
         return services;
     }
@@ -49,6 +54,7 @@ public static class AuthServiceCollectionExtensions
         services.AddScoped<UserSession>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IAccountSessionMonitor, AccountSessionMonitor>();
+        services.AddScoped<INotificationRealtimeMonitor, NotificationRealtimeMonitor>();
         services.AddCascadingAuthenticationState();
         services.AddAuthorization(AuthorizationPolicies.Configure);
 

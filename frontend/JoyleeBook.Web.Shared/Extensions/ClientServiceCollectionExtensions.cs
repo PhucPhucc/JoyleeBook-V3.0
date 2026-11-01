@@ -21,6 +21,9 @@ public static class ClientServiceCollectionExtensions
         services.AddScoped<IPasswordResetClient, PasswordResetClient>();
         services.AddScoped<ISystemStatisticsClient, SystemStatisticsClient>();
         services.AddScoped<INotificationClient, NotificationClient>();
+        services.AddScoped<IPaymentClient, PaymentClient>();
+        services.AddScoped<IExportClient, ExportClient>();
+        services.AddScoped<IAnalyticsClient, AnalyticsClient>();
 
         return services;
     }

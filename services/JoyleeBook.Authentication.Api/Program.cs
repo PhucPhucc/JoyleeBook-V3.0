@@ -19,6 +19,8 @@ using JoyleeBook.Authentication.Api.Repositories;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
+using JoyleeBook.Authentication.Api.Services.Notifications;
+using JoyleeBook.Authentication.Api.Services.Notifications.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsDevelopment()
@@ -110,6 +112,19 @@ builder.Services.AddSingleton<IAccountSessionNotifier, AccountSessionNotifier>()
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IEmailVerificationService, EmailVerificationService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
+
+builder.Services.AddOptions<GatewayTrustOptions>()
+    .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName));
+
+builder.Services.AddHttpClient<IAuthNotificationClient, AuthNotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
+builder.Services.AddSingleton<AuthNotificationDispatcher>();
+builder.Services.AddSingleton<IAuthNotificationQueue>(sp => sp.GetRequiredService<AuthNotificationDispatcher>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AuthNotificationDispatcher>());
+
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options =>
 {
@@ -129,12 +144,11 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var adminSeeder = scope.ServiceProvider.GetRequiredService<AdminAccountSeeder>();
     await adminSeeder.SeedAsync();
-    var dbContext = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-    await DemoDataSeeder.SeedAsync(dbContext, app.Configuration);
-}
-if (args.Contains("--seed-demo"))
-{
-    return;
+    if (app.Environment.IsDevelopment())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
+        await DemoDataSeeder.SeedAsync(dbContext);
+    }
 }
 if (app.Environment.IsDevelopment())
 {

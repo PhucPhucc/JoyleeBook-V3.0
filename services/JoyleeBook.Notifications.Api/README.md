@@ -28,7 +28,7 @@ Health `GET /api/notifications/health` public; `/health/live` độc lập SQL; 
 
 ## Cấu trúc và kiểm thử
 
-Controller → Service → Repository → NotificationDbContext. DTO và Result/Error thuộc project này, mapping bằng code, không tham chiếu project application khác. Không migrate/seed trong HTTP startup; chưa có delivery email, SignalR hoặc RabbitMQ.
+Controller → Service → Repository → NotificationDbContext. DTO và Result/Error thuộc project này, mapping bằng code, không tham chiếu project application khác. Không migrate trong HTTP startup; Development seed thông báo mẫu bằng `Data/NotificationDataSeeder` ([Seed data](../../docs/Seed-Data.md)); chưa có delivery email, SignalR hoặc RabbitMQ.
 
 Ví dụ request nằm trong [file HTTP](JoyleeBook.Notifications.Api.http), chỉ chứa placeholder token. Kiểm thử tự động:
 

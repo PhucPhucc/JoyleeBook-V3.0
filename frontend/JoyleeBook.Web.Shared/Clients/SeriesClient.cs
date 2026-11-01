@@ -39,6 +39,14 @@ public class SeriesClient : ISeriesClient
         return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
     }
 
+    public async Task<ApiResponse<List<SeriesResponse>>> LookupPublishedAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var query = string.Join("&", ids.Select(id => $"ids={id}"));
+        return await _apiClient.GetAsync<List<SeriesResponse>>($"/api/series/lookup?{query}", cancellationToken);
+    }
+
     public async Task<ApiResponse<SeriesResponse>> GetManagedByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)

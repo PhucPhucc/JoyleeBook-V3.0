@@ -6,7 +6,8 @@
   <PackageReference Include="MudBlazor" Version="9.9.0" />
 </ItemGroup>
 <ItemGroup>
-  <EmbeddedResource Include="Resources\translations.json" LogicalName="JoyleeBook.Web.Shared.translations.json" />
+  <!-- Mỗi file trong Resources/Translations là một nhóm bản dịch; JsonTranslationCatalog gộp chúng khi khởi động. -->
+  <EmbeddedResource Include="Resources\Translations\**\*.json" LogicalName="JoyleeBook.Web.Shared.Translations.%(RecursiveDir)%(Filename)%(Extension)" />
 </ItemGroup>
 
 </Project>

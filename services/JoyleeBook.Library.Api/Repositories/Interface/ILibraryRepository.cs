@@ -35,4 +35,28 @@ public interface ILibraryRepository
     Task<JoyleeBook.Library.Api.DTOs.Response.SystemReadingStatisticsResponse> GetSystemStatisticsAsync(
         DateTime? fromDate,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Guid>> GetReaderUserIdsBySeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy bookmark của người dùng theo bộ truyện (Series).
+    /// </summary>
+    Task<Entities.Bookmark?> GetBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lấy toàn bộ danh sách bookmark (danh sách đọc) của người dùng, sắp xếp mới nhất trước.
+    /// </summary>
+    Task<IReadOnlyList<Entities.Bookmark>> GetBookmarksByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Thêm bookmark cho bộ truyện. Nếu đã tồn tại thì trả về bản ghi hiện có.
+    /// </summary>
+    Task<Entities.Bookmark> AddBookmarkAsync(Entities.Bookmark bookmark, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Xóa bookmark của người dùng cho một bộ truyện.
+    /// </summary>
+    Task<bool> RemoveBookmarkAsync(Guid userId, Guid seriesId, CancellationToken cancellationToken = default);
 }

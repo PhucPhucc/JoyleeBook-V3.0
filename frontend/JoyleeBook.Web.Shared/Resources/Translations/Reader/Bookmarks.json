@@ -1,0 +1,42 @@
+{
+  "vi": {
+    "Bookmarks.PageTitle": "Tủ sách — JoyleeBook",
+    "Bookmarks.Heading": "Tủ sách",
+    "Bookmarks.Subtitle": "Những bộ truyện bạn đã lưu lại để đọc dần.",
+    "Bookmarks.Loading": "Đang tải tủ sách",
+    "Bookmarks.ListLabel": "Các truyện đã lưu",
+    "Bookmarks.EmptyTitle": "Tủ sách của bạn còn trống",
+    "Bookmarks.EmptyDescription": "Nhấn “Thêm vào tủ sách” ở trang truyện để lưu lại những bộ bạn muốn theo dõi.",
+    "Bookmarks.Explore": "Khám phá truyện",
+    "Bookmarks.LoadErrorTitle": "Chưa thể tải tủ sách",
+    "Bookmarks.LoadErrorDescription": "Kết nối tới thư viện đang gián đoạn. Các truyện đã lưu vẫn được giữ nguyên.",
+    "Bookmarks.SavedAt": "Đã lưu {0}",
+    "Bookmarks.Continue": "Đọc tiếp chương {0}",
+    "Bookmarks.StartReading": "Bắt đầu đọc",
+    "Bookmarks.ViewDetail": "Xem tác phẩm",
+    "Bookmarks.Remove": "Bỏ khỏi tủ sách",
+    "Bookmarks.Added": "Đã thêm vào tủ sách.",
+    "Bookmarks.Removed": "Đã bỏ khỏi tủ sách.",
+    "Bookmarks.Error": "Chưa thể cập nhật tủ sách. Vui lòng thử lại."
+  },
+  "en": {
+    "Bookmarks.PageTitle": "Library — JoyleeBook",
+    "Bookmarks.Heading": "Library",
+    "Bookmarks.Subtitle": "Series you saved to read at your own pace.",
+    "Bookmarks.Loading": "Loading your library",
+    "Bookmarks.ListLabel": "Saved series",
+    "Bookmarks.EmptyTitle": "Your library is empty",
+    "Bookmarks.EmptyDescription": "Use “Add to library” on a series page to save the ones you want to follow.",
+    "Bookmarks.Explore": "Explore series",
+    "Bookmarks.LoadErrorTitle": "Couldn't load your library",
+    "Bookmarks.LoadErrorDescription": "The connection to the library is interrupted. Your saved series are still kept.",
+    "Bookmarks.SavedAt": "Saved {0}",
+    "Bookmarks.Continue": "Continue chapter {0}",
+    "Bookmarks.StartReading": "Start reading",
+    "Bookmarks.ViewDetail": "View series",
+    "Bookmarks.Remove": "Remove from library",
+    "Bookmarks.Added": "Added to your library.",
+    "Bookmarks.Removed": "Removed from your library.",
+    "Bookmarks.Error": "Couldn't update your library. Please try again."
+  }
+}

@@ -7,16 +7,11 @@ namespace JoyleeBook.Authentication.Api.Data.Seeders;
 
 public static class DemoDataSeeder
 {
-    public static async Task SeedAsync(AuthenticationDbContext database, IConfiguration configuration,
-        CancellationToken cancellationToken = default)
-    {
-        if (!configuration.GetValue<bool>("DemoSeed:Enabled")) return;
+    // Mật khẩu chung của các tài khoản demo (chỉ seed ở Development).
+    public const string Password = "DemoPassword123@";
 
-        var password = configuration["DemoSeed:Password"];
-        if (string.IsNullOrWhiteSpace(password) || password.Length < 12 || password.Length > 256)
-        {
-            password = "DemoPassword123@";
-        }
+    public static async Task SeedAsync(AuthenticationDbContext database, CancellationToken cancellationToken = default)
+    {
 
         var samples = new[]
         {
@@ -25,7 +20,12 @@ public static class DemoDataSeeder
             (Guid.Parse("d0000000-0000-4000-8000-000000000002"), "demo.author", UserRoles.Author, "author@joyleebook.local"),
             (Guid.Parse("d0000000-0000-4000-8000-000000000003"), "demo.admin", UserRoles.Admin, "admin@joyleebook.local"),
             (Guid.Parse("d0000000-0000-4000-8000-000000000004"), "tktoan", UserRoles.Reader, "tktoan10a1@gmail.com"),
-            (Guid.Parse("d0000000-0000-4000-8000-000000000005"), "toantk", UserRoles.Reader, "toantk.ce190173@gmail.com")
+            (Guid.Parse("d0000000-0000-4000-8000-000000000005"), "toantk", UserRoles.Reader, "toantk.ce190173@gmail.com"),
+            (Guid.Parse("d0000000-0000-4000-8000-000000000006"), "demo.censor", UserRoles.Censor, "censor@joyleebook.local"),
+            // Các author bổ sung, mỗi người sở hữu 3 Series mẫu bên Series API.
+            (Guid.Parse("d0000000-0000-4000-8000-000000000007"), "demo.author2", UserRoles.Author, "author2@joyleebook.local"),
+            (Guid.Parse("d0000000-0000-4000-8000-000000000008"), "demo.author3", UserRoles.Author, "author3@joyleebook.local"),
+            (Guid.Parse("d0000000-0000-4000-8000-000000000009"), "demo.author4", UserRoles.Author, "author4@joyleebook.local")
         };
         var hasher = new PasswordHasher<UserAccount>();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -59,7 +59,7 @@ public static class DemoDataSeeder
                 IsActive = true,
                 CreatedAtUtc = DateTimeOffset.UtcNow
             };
-            account.PasswordHash = hasher.HashPassword(account, password);
+            account.PasswordHash = hasher.HashPassword(account, Password);
             database.UserAccounts.Add(account);
         }
         await database.SaveChangesAsync(cancellationToken);

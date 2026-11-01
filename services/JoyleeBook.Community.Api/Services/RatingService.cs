@@ -5,10 +5,16 @@ using JoyleeBook.Community.Api.Entities;
 using JoyleeBook.Community.Api.Repositories.Interfaces;
 using JoyleeBook.Community.Api.Services.Interfaces;
 
+using JoyleeBook.Community.Api.Services.Notifications;
+using JoyleeBook.Community.Api.Services.Notifications.Interfaces;
+
 namespace JoyleeBook.Community.Api.Services;
 
 // Service: chứa nghiệp vụ đánh giá (validate, quyết định tạo mới hay cập nhật)
-public class RatingService(IRatingRepository ratingRepository) : IRatingService
+public class RatingService(
+    IRatingRepository ratingRepository,
+    IReportTargetClient targetClient,
+    ICommunityNotificationQueue notificationQueue) : IRatingService
 {
     private const int MaxBriefSeriesIds = 100;
 
@@ -61,7 +67,32 @@ public class RatingService(IRatingRepository ratingRepository) : IRatingService
         await ratingRepository.AddAsync(rating, cancellationToken);
         await ratingRepository.SaveChangesAsync(cancellationToken);
 
+        NotifyAuthor(request.SeriesId, userId, request.Score);
+
         return Result<RatingResponse>.Success(MapToResponse(rating));
+    }
+
+    private void NotifyAuthor(Guid seriesId, Guid voterUserId, int score)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var target = await targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
+                if (target.IsSuccess && target.Value.AuthorId != Guid.Empty && target.Value.AuthorId != voterUserId)
+                {
+                    notificationQueue.TryEnqueue(new CommunityNotificationPayload(
+                        target.Value.AuthorId,
+                        0, // System
+                        "⭐ Tác phẩm của bạn có đánh giá mới!",
+                        $"Độc giả vừa đánh giá {score} sao cho tác phẩm \"{target.Value.Title}\" của bạn."));
+                }
+            }
+            catch
+            {
+                // Best effort
+            }
+        });
     }
 
     // US-36: cập nhật điểm; chưa từng đánh giá => 404

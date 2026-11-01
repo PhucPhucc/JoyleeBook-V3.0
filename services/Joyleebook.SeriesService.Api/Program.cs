@@ -120,11 +120,6 @@ if (app.Environment.IsDevelopment())
         await seeder.SeedAsync();
     }
 
-    if (args.Contains("--seed-demo"))
-    {
-        return;
-    }
-
     app.UseSwagger(options =>
         options.PreSerializeFilters.Add((document, _) =>
             document.Servers = [new OpenApiServer { Url = "/" }]));

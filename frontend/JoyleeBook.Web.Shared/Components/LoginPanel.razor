@@ -28,6 +28,11 @@
             <LoginCompletionForm Completion="_completion" />
         }
 
+        @if (!string.IsNullOrWhiteSpace(Notice))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">@Notice</MudAlert>
+        }
+
         <EditForm Model="@_request" OnValidSubmit="SignInAsync" class="auth-form" FormName="sign-in">
             <DataAnnotationsValidator />
 
@@ -123,6 +128,7 @@
     private bool _showPassword;
     private string? _errorMessage;
     private LoginCompletion? _completion;
+    private bool _redirecting;
     private ElementReference _googleButton;
     private DotNetObjectReference<LoginPanel>? _dotNetReference;
 
@@ -144,6 +150,29 @@
     /// <summary>Link trang quên mật khẩu (nằm ở app Public); null thì không hiện.</summary>
     [Parameter]
     public string? ForgotPasswordHref { get; set; }
+
+    /// <summary>Username điền sẵn, ví dụ khi được chuyển từ app khác sang.</summary>
+    [Parameter]
+    public string? InitialUsername { get; set; }
+
+    /// <summary>Ghi chú hiện trên form, ví dụ lý do phải đăng nhập lại.</summary>
+    [Parameter]
+    public string? Notice { get; set; }
+
+    /// <summary>
+    /// Trả về URL trang đăng nhập của app khác khi tài khoản không dùng app này; null thì mở phiên như thường.
+    /// Phiên không được tạo ở app này vì mỗi app giữ phiên riêng.
+    /// </summary>
+    [Parameter]
+    public Func<LoginCompletion, string?>? OtherAppLoginUrl { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrWhiteSpace(InitialUsername))
+        {
+            _request.Username = InitialUsername.Trim();
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -198,8 +227,7 @@
             var response = await AuthenticationService.SignInWithGoogleAsync(credential, GetSafeReturnUrl());
             if (response.IsSuccess)
             {
-                // Form ẩn POST mã hoàn tất để HTTP request đó ghi cookie; giữ trạng thái bận tới khi trang tải lại.
-                _completion = response.Data;
+                await CompleteAsync(response.Data!);
                 return;
             }
 
@@ -209,7 +237,7 @@
         }
         finally
         {
-            _submitting = _completion is not null;
+            _submitting = _completion is not null || _redirecting;
             StateHasChanged();
         }
     }
@@ -230,8 +258,7 @@
             var response = await AuthenticationService.SignInAsync(_request, GetSafeReturnUrl());
             if (response.IsSuccess)
             {
-                // Form ẩn POST mã hoàn tất để HTTP request đó ghi cookie; giữ trạng thái bận tới khi trang tải lại.
-                _completion = response.Data;
+                await CompleteAsync(response.Data!);
                 return;
             }
 
@@ -245,8 +272,22 @@
         }
         finally
         {
-            _submitting = _completion is not null;
+            _submitting = _completion is not null || _redirecting;
         }
+    }
+
+    private async Task CompleteAsync(LoginCompletion completion)
+    {
+        if (OtherAppLoginUrl?.Invoke(completion) is { } otherAppLoginUrl)
+        {
+            _redirecting = true;
+            await AuthenticationService.DiscardLoginAsync(completion);
+            NavigationManager.NavigateTo(otherAppLoginUrl, forceLoad: true);
+            return;
+        }
+
+        // Form ẩn POST mã hoàn tất để HTTP request đó ghi cookie; giữ trạng thái bận tới khi trang tải lại.
+        _completion = completion;
     }
 
     private string GetSafeReturnUrl() => LocalUrl.OrDefault(ReturnUrl, DefaultReturnUrl);

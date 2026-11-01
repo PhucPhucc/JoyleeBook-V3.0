@@ -8,6 +8,9 @@ using JoyleeBook.Authentication.Api.Entities;
 using JoyleeBook.Authentication.Api.Repositories.Interfaces;
 using JoyleeBook.Authentication.Api.Services.Interfaces;
 
+using JoyleeBook.Authentication.Api.Services.Notifications;
+using JoyleeBook.Authentication.Api.Services.Notifications.Interfaces;
+
 namespace JoyleeBook.Authentication.Api.Services;
 
 public sealed class ProfileService : IProfileService
@@ -24,6 +27,7 @@ public sealed class ProfileService : IProfileService
     private readonly IMemoryCache _memoryCache;
     private readonly IMapper _mapper;
     private readonly TimeProvider _timeProvider;
+    private readonly IAuthNotificationQueue _notificationQueue;
 
     public ProfileService(
         IUserAccountRepository userAccounts,
@@ -33,7 +37,8 @@ public sealed class ProfileService : IProfileService
         IEmailVerificationService emailVerification,
         IMemoryCache memoryCache,
         IMapper mapper,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IAuthNotificationQueue notificationQueue)
     {
         _userAccounts = userAccounts;
         _passwordHasher = passwordHasher;
@@ -43,6 +48,7 @@ public sealed class ProfileService : IProfileService
         _memoryCache = memoryCache;
         _mapper = mapper;
         _timeProvider = timeProvider;
+        _notificationQueue = notificationQueue;
     }
 
     public async Task<AccountResponse?> GetAccountAsync(Guid userId, CancellationToken cancellationToken)
@@ -213,6 +219,12 @@ public sealed class ProfileService : IProfileService
         {
             await _refreshTokenService.RevokeSessionAsync(sessionId, cancellationToken);
         }
+
+        _notificationQueue.TryEnqueue(new AuthNotificationPayload(
+            userId,
+            0, // System
+            "🎉 Chúc mừng bạn đã trở thành Tác giả!",
+            "Tài khoản của bạn đã được nâng cấp thành công lên quyền Tác giả. Bạn có thể bắt đầu sáng tác và quản lý tác phẩm tại Author Studio."));
 
         return new BecomeAuthorResult(
             await _refreshTokenService.IssueAsync(account, cancellationToken),

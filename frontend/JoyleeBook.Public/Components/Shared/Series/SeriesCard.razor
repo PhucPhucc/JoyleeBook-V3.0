@@ -1,41 +1,60 @@
-@using JoyleeBook.Web.Shared.Models.Series
-
 <article class="series-card">
-    <a class="cover-link" href="@($"/series/{Series.Id}")" aria-label="@($"Xem {Series.Title}")" tabindex="-1">
-        <JoyleeCover Source="@Series.CoverImageUrl" Title="@Series.Title" />
+    <a class="series-card__cover" href="@DetailHref" tabindex="-1" aria-hidden="true"
+       data-jl-track="series-card" data-jl-series="@Item.Series.Id">
+        <JoyleeCover Source="@Item.Series.CoverImageUrl" Title="@Item.Series.Title" />
+        @if (Rank is { } rank)
+        {
+            <span class="series-card__rank">@T.Format("Series.Rank", rank)</span>
+        }
     </a>
-    <div class="card-content">
-        <div class="jl-badges">
-            <JoyleeStatusBadge Tone="@(Series.Status == 0 ? "success" : "brand")">@Series.StatusLabel</JoyleeStatusBadge>
-            @if (!Series.IsPublish) { <JoyleeStatusBadge Tone="warning">@T["Series.Unpublished"]</JoyleeStatusBadge> }
-            else { <JoyleeStatusBadge>@T["Series.Published"]</JoyleeStatusBadge> }
-            @if (Series.Genres is not null && Series.Genres.Count > 0)
+    <div class="series-card__body">
+        <p class="series-card__rating">
+            @if (Item.HasRating)
             {
-                @foreach (var genre in Series.Genres.Take(2))
-                {
-                    <span class="jl-badge genre-badge">
-                        @genre.Name
-                    </span>
-                }
-                @if (Series.Genres.Count > 2)
-                {
-                    <span class="jl-badge genre-more">
-                        +@(Series.Genres.Count - 2)
-                    </span>
-                }
+                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Class="series-card__star" aria-hidden="true" />
+                <strong>@Item.AverageRating!.Value.ToString("0.0")</strong>
+                <span>· @T.Format("Rating.Count", Item.RatingCount)</span>
             }
-        </div>
-        <h2><a href="@($"/series/{Series.Id}")" title="@Series.Title">@Series.Title</a></h2>
-        <p class="card-description">@(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)</p>
-        <div class="card-bottom">
-            <span>@T.Format("Series.Updated", Series.UpdatedAt.ToString("d"))</span>
-            <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" AriaLabel="@T.Format("Series.ActionsFor", Series.Title)" Class="jl-series-menu">
-                <MudMenuItem Href="@($"/series/{Series.Id}")">@T["Common.ViewDetails"]</MudMenuItem>
-            </MudMenu>
-        </div>
+            else
+            {
+                <span>@T["Rating.None"]</span>
+            }
+        </p>
+        @if (HeadingLevel == 2)
+        {
+            <h2 class="series-card__title">@TitleLink</h2>
+        }
+        else
+        {
+            <h3 class="series-card__title">@TitleLink</h3>
+        }
+        <p class="series-card__status">@Item.Series.StatusLabel</p>
+    </div>
+    <div class="series-card__footer">
+        @if (Item.Series.Genres.Count > 0)
+        {
+            <ul class="jl-tags" aria-label="@T["Series.GenresLabel"]">
+                @foreach (var genre in Item.Series.Genres.Take(2))
+                {
+                    <li class="jl-tag">@genre.Name</li>
+                }
+            </ul>
+        }
+        <p class="series-card__meta">
+            <span>@(Item.ChapterCount is { } count ? T.Format("Series.ChapterCount", count) : null)</span>
+            <span class="@(RelativeTime.IsNew(Item.Series.UpdatedAt) ? "is-new" : null)">@RelativeTime.Ago(T, Item.Series.UpdatedAt)</span>
+        </p>
     </div>
 </article>
 
 @code {
-    [Parameter, EditorRequired] public SeriesResponse Series { get; set; } = default!;
+    [Parameter, EditorRequired] public SeriesOverview Item { get; set; } = default!;
+    /// <summary>Thứ hạng hiển thị trên bìa; null khi truyện chưa có đánh giá để xếp hạng.</summary>
+    [Parameter] public int? Rank { get; set; }
+    /// <summary>Cấp heading của tiêu đề: 3 khi thẻ nằm dưới một section h2 (trang chủ), 2 khi nằm ngay dưới h1 (/series).</summary>
+    [Parameter] public int HeadingLevel { get; set; } = 3;
+
+    private string DetailHref => $"/series/{Item.Series.Id}";
+
+    private RenderFragment TitleLink => @<a href="@DetailHref" data-jl-track="series-card" data-jl-series="@Item.Series.Id">@Item.Series.Title</a>;
 }

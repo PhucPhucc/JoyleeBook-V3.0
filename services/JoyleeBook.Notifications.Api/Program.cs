@@ -7,6 +7,7 @@ using JoyleeBook.Notifications.Api.Data;
 using JoyleeBook.Notifications.Api.HealthChecks;
 using JoyleeBook.Notifications.Api.Authentication;
 using JoyleeBook.Notifications.Api.Authorization;
+using JoyleeBook.Notifications.Api.Hubs;
 using JoyleeBook.Notifications.Api.Repositories;
 using JoyleeBook.Notifications.Api.Repositories.Interfaces;
 using JoyleeBook.Notifications.Api.Services;
@@ -27,6 +28,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.AddSignalR();
 builder.Services.AddOptions<GatewayTrustOptions>()
     .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName))
     .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
@@ -54,18 +56,46 @@ builder.Services.AddDbContext<NotificationDbContext>(options => options.UseSqlSe
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<NotificationDataSeeder>();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
-builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook Notification API", Version = "v1" }));
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook Notification API", Version = "v1" });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token được Gateway xác thực. Gọi Swagger qua Gateway."
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 var app = builder.Build();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var seeder = scope.ServiceProvider.GetRequiredService<NotificationDataSeeder>();
+        await seeder.SeedAsync();
+    }
+
     app.UseSwagger(options => options.PreSerializeFilters.Add((document, _) => document.Servers = [new OpenApiServer { Url = "/" }]));
     app.UseSwaggerUI(options => options.SwaggerEndpoint("./v1/swagger.json", "JoyleeBook Notification API v1"));
 }
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<NotificationHub>(NotificationHub.Path);
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.Run();

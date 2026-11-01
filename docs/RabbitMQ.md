@@ -1,6 +1,6 @@
 # RabbitMQ cho JoyleeBook
 
-> Định hướng triển khai, chưa phải tính năng có sẵn. Chỉ thêm broker khi có nhu cầu thật.
+> **Đã triển khai:** broker `rabbitmq` trong Compose và luồng ghi nhận tương tác `interaction.recorded.v1` của [Analytics](../services/JoyleeBook.Analytics.Api/README.md) (publisher và consumer cùng nằm trong Analytics; publish không qua outbox vì request không ghi database — chỉ trả 202 sau khi broker xác nhận). Các luồng còn lại trong tài liệu này vẫn là định hướng, chỉ thêm khi có nhu cầu thật.
 
 Service quản lý truyện hiện có tên Series. Các field StoryId và routing key story.* bên dưới là hợp đồng đề xuất, chưa triển khai; tên này không chỉ tới một Story API riêng.
 
@@ -30,6 +30,7 @@ Event chỉ mang `EventId`, `OccurredAt`, `StoryId`, `ChapterId` — không đư
 | `comment.replied.v1` | Community | Notification | `CommentId`, `ParentCommentId`, `RecipientUserId` |
 | `report.resolved.v1` | Community | Notification | `ReportId`, `ReporterUserId`, `ResultCode`, lần xử lý |
 | `account.created.v1` | Authentication | Notification | `UserId` |
+| `interaction.recorded.v1` (đã triển khai) | Analytics | Analytics (consumer nền) | `Kind`, `Target`, `SeriesId`, `ChapterId`, `UserId` |
 
 ## Các luồng mở rộng (chỉ khi có nhu cầu)
 
@@ -42,7 +43,7 @@ Mỗi event cần version, khóa nguồn và quy tắc ai được nhận. Khôn
 
 ## Hạ tầng (Docker + Topology)
 
-Thêm `rabbitmq` vào `docker-compose.yml` (gộp vào khối `services` và `volumes` sẵn có):
+`docker-compose.yml` đã có service `rabbitmq` (`rabbitmq:4-management`, volume `rabbitmq-data`, healthcheck `check_port_connectivity`, cổng `127.0.0.1:5672` và Management UI `127.0.0.1:15672`); `RABBITMQ_PASSWORD` bắt buộc, `RABBITMQ_USER` mặc định `joyleebook`. Cấu hình gốc của đề xuất:
 
 ```yaml
 services:
@@ -68,7 +69,7 @@ volumes:
 ```
 
 - Thêm biến rỗng vào `.env.example`, không chép đè `.env`. API container nhận `RabbitMq__Host=rabbitmq`; API local dùng `localhost`. Không đưa password vào `appsettings.json`.
-- **Topology:** 1 topic exchange durable `joyleebook.events`; queue durable `joyleebook.library.events` (bind 2 key đầu bảng trên), `joyleebook.notification.events` (bind 4 key còn lại); mỗi queue có dead-letter riêng.
+- **Topology:** 1 topic exchange durable `joyleebook.events`; đã có queue `joyleebook.analytics.interactions` (bind `interaction.recorded.v1`, dead-letter qua `joyleebook.events.dlx` → `joyleebook.analytics.interactions.dead`). Đề xuất thêm: queue durable `joyleebook.library.events` (bind 2 key đầu bảng trên), `joyleebook.notification.events` (bind 4 key còn lại); mỗi queue có dead-letter riêng.
 - Publisher bật `PublisherConfirmationsEnabled` + `mandatory=true`; chỉ đánh dấu outbox đã gửi khi broker xác nhận **và đã route** tới queue.
 
 ## Outbox (Code First / EF Core Migrations)
