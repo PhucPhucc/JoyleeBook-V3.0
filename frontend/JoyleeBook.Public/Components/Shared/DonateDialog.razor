@@ -1,0 +1,202 @@
+@using JoyleeBook.Web.Shared.Clients.Interfaces
+@using JoyleeBook.Web.Shared.Models.Payment
+@inject IPaymentClient PaymentClient
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <div class="mb-4">
+            <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Truyện:</MudText>
+            <MudText Typo="Typo.h6" Style="font-weight: 700; color: var(--mud-palette-primary);">
+                @StoryTitle
+            </MudText>
+        </div>
+
+        @if (_loadingWallet)
+        {
+            <div class="d-flex justify-center my-4">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+            </div>
+        }
+        else
+        {
+            <div class="pa-3 mb-4 d-flex justify-space-between align-center"
+                 style="background-color: var(--mud-palette-background-grey); border-radius: 8px;">
+                <div>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">SỐ DƯ VÍ HIỆN TẠI</MudText>
+                    <MudText Typo="Typo.h6" Style="font-weight: 700;">
+                        @(_wallet?.Balance.ToString("N0") ?? "0") <span style="font-size: 0.9rem;">Xu</span>
+                    </MudText>
+                </div>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Filled.AddCard"
+                           Href="/wallet"
+                           Target="_blank">
+                    Nạp thêm xu
+                </MudButton>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3" ShowCloseIcon="true" CloseIconClicked="() => _errorMessage = null">
+                    @_errorMessage
+                </MudAlert>
+            }
+
+            @if (_wallet != null && _wallet.Balance < _coins)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+                    Số dư ví của bạn (@(_wallet.Balance.ToString("N0")) xu) không đủ để ủng hộ @_coins.ToString("N0") xu. Vui lòng nạp thêm xu.
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.body2" Class="mb-2" Color="Color.Secondary">Chọn nhanh mức xu:</MudText>
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                @foreach (var amount in _presetCoins)
+                {
+                    <MudChip T="long"
+                             Color="@(_coins == amount ? Color.Secondary : Color.Default)"
+                             Variant="@(_coins == amount ? Variant.Filled : Variant.Outlined)"
+                             OnClick="() => _coins = amount">
+                        @($"{amount:N0} Xu")
+                    </MudChip>
+                }
+            </div>
+
+            <MudNumericField @bind-Value="_coins"
+                             Label="Số xu ủng hộ"
+                             Variant="Variant.Outlined"
+                             Min="10"
+                             Step="10"
+                             Format="N0"
+                             Adornment="Adornment.End"
+                             AdornmentText="Xu"
+                             Immediate="true"
+                             HelperText="Tối thiểu 10 Xu"
+                             Class="mb-4" />
+
+            <MudTextField @bind-Value="_message"
+                          Label="Lời nhắn gửi tác giả (tùy chọn)"
+                          Variant="Variant.Outlined"
+                          Lines="3"
+                          MaxLength="500"
+                          Counter="500"
+                          Immediate="true"
+                          HelperText="Tối đa 500 ký tự"
+                          Placeholder="Chúc tác giả viết hay và ra chương đều đặn nhé!" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_submitting">Hủy</MudButton>
+        <MudButton OnClick="SubmitDonateAsync"
+                   Variant="Variant.Filled"
+                   Color="Color.Secondary"
+                   StartIcon="@Icons.Material.Filled.VolunteerActivism"
+                   Disabled="@(_submitting || _loadingWallet || _coins < 10 || (_wallet != null && _wallet.Balance < _coins))">
+            @if (_submitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                <span>Đang xử lý...</span>
+            }
+            else
+            {
+                <span>Ủng hộ @_coins.ToString("N0") Xu</span>
+            }
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public Guid StoryId { get; set; }
+
+    [Parameter]
+    public string StoryTitle { get; set; } = string.Empty;
+
+    private WalletResponse? _wallet;
+    private bool _loadingWallet = true;
+    private bool _submitting;
+    private string? _errorMessage;
+
+    private long _coins = 50;
+    private string? _message;
+    private readonly long[] _presetCoins = [20, 50, 100, 200, 500, 1000];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var walletRes = await PaymentClient.GetWalletAsync();
+            if (walletRes.IsSuccess && walletRes.Data != null)
+            {
+                _wallet = walletRes.Data;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Không thể tải số dư ví: " + ex.Message;
+        }
+        finally
+        {
+            _loadingWallet = false;
+        }
+    }
+
+    private async Task SubmitDonateAsync()
+    {
+        if (_coins < 10)
+        {
+            _errorMessage = "Số xu ủng hộ tối thiểu là 10 xu.";
+            return;
+        }
+
+        if (_wallet != null && _wallet.Balance < _coins)
+        {
+            _errorMessage = $"Số dư ví không đủ ({_wallet.Balance:N0} xu). Vui lòng nạp thêm.";
+            return;
+        }
+
+        _submitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            var request = new DonateRequest
+            {
+                StoryId = StoryId,
+                Coins = _coins,
+                Message = _message
+            };
+
+            var response = await PaymentClient.DonateToStoryAsync(request);
+            if (response.IsSuccess && response.Data != null)
+            {
+                Snackbar.Add($"Ủng hộ thành công {_coins:N0} xu cho truyện \"{StoryTitle}\"!", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(response.Data));
+            }
+            else
+            {
+                _errorMessage = response.ErrorMessage ?? "Không thể thực hiện ủng hộ, vui lòng thử lại sau.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = "Đã xảy ra lỗi: " + ex.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+}
