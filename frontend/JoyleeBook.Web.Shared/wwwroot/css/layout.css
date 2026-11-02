@@ -2,7 +2,7 @@
 .jl-container { width: min(100% - 32px, 1280px); margin-inline: auto; }
 .jl-main { flex: 1; padding-block: var(--jl-space-10) var(--jl-space-16); min-width: 0; }
 .jl-site-header { background: var(--jl-color-bg-canvas); border-bottom: 1px solid var(--jl-color-border-default); }
-.jl-header-inner { min-height: 80px; display: flex; align-items: center; gap: var(--jl-space-8); flex-wrap: wrap; padding-block: 12px; }
+.jl-header-inner { min-height: 80px; display: flex; align-items: center; gap: var(--jl-space-4); flex-wrap: wrap; padding-block: 12px; }
 .jl-wordmark { display: inline-flex; align-items: center; gap: 10px; color: var(--jl-color-text-primary); font-weight: 700; font-size: 1.25rem; letter-spacing: -.05em; text-decoration: none; }
 .jl-wordmark-dot { color: var(--jl-color-bg-brand); }
 .jl-nav { flex: 1; display: flex; align-items: center; gap: var(--jl-space-6); }
