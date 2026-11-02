@@ -1,8 +1,5 @@
 @page "/login"
-@using Microsoft.Extensions.Options
-@using JoyleeBook.Web.Shared.Configuration
 @inject IConfiguration Configuration
-@inject IOptions<AppLinksOptions> Apps
 
 <PageTitle>@T["Auth.Login.Title"]</PageTitle>
 
@@ -12,8 +9,7 @@
             RegisterHref="/register"
             ForgotPasswordHref="/forgot-password"
             InitialUsername="@Username"
-            Notice="@(From == "admin" ? T["Auth.Login.UsePublicApp"] : null)"
-            OtherAppLoginUrl="AdminLoginUrl" />
+            Notice="@(From == "admin" ? T["Auth.Login.UsePublicApp"] : null)" />
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
@@ -24,10 +20,4 @@
 
     [SupplyParameterFromQuery(Name = "from")]
     public string? From { get; set; }
-
-    // Admin/Censor mặc định sang trang quản trị; nếu đang mở một trang cụ thể của Public thì vẫn đăng nhập ở đây.
-    private string? AdminLoginUrl(LoginCompletion completion) =>
-        !LocalUrl.IsLocal(ReturnUrl) && completion.Role is UserRoles.Admin or UserRoles.Censor
-            ? Apps.Value.Admin($"/login?from=public&username={Uri.EscapeDataString(completion.Username)}")
-            : null;
 }
