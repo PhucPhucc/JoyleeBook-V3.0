@@ -21,7 +21,7 @@
         @if (SuggestedReasons is { Count: > 0 })
         {
             <div class="mb-3">
-                <MudText Typo="Typo.caption" Class="text-secondary d-block mb-1">Gợi ý lý do nhanh:</MudText>
+                <MudText Typo="Typo.caption" Class="text-secondary d-block mb-1">@T["Admin.Moderation.QuickReasons"]</MudText>
                 <div class="d-flex flex-wrap gap-1">
                     @foreach (var suggestion in SuggestedReasons)
                     {

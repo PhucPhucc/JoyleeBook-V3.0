@@ -33,6 +33,10 @@ public static class ValidationMessages
     public static string ChapterTitleRequired => Get("Validation.Chapter.TitleRequired");
     public static string ChapterTitleLength => Get("Validation.Chapter.TitleLength");
     public static string ChapterContentRequired => Get("Validation.Chapter.ContentRequired");
+    public static string DepositAmountRequired => Get("Validation.Deposit.AmountRequired");
+    public static string DepositAmountRange => Get("Validation.Deposit.AmountRange");
+    public static string DonationMinCoins => Get("Validation.Donation.MinCoins");
+    public static string DonationMessageLength => Get("Validation.Donation.MessageLength");
 
     private static string Get(string key) => JsonTranslationCatalog.Get(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, key);
 }

@@ -7,11 +7,11 @@
 @inject ISnackbar Snackbar
 @using JoyleeBook.Web.Shared.Models.Payment
 
-<PageTitle>Ví của tôi & Nạp xu - JoyleeBook</PageTitle>
+<PageTitle>@T["Wallet.PageTitle"]</PageTitle>
 
 <main class="wallet-page" style="max-width: 960px; margin: 0 auto; padding: 2rem 1rem;">
-    <JoyleePageHeader Title="Ví của tôi"
-                      Subtitle="Quản lý số dư xu và nạp xu đọc truyện / ủng hộ tác giả qua PayOS (VietQR)" />
+    <JoyleePageHeader Title="@T["Wallet.Title"]"
+                      Subtitle="@T["Wallet.Subtitle"]" />
 
     @if (_loading && _wallet == null)
     {
@@ -29,15 +29,15 @@
                     <MudCardContent>
                         <div class="d-flex align-center justify-space-between">
                             <div>
-                                <MudText Typo="Typo.subtitle2" Style="color: rgba(255,255,255,0.8);">SỐ DƯ HIỆN TẠI</MudText>
+                                <MudText Typo="Typo.subtitle2" Style="color: rgba(255,255,255,0.8);">@T["Wallet.CurrentBalance"]</MudText>
                                 <MudText Typo="Typo.h3" Style="font-weight: 700; color: white;">
-                                    @(_wallet?.Balance.ToString("N0") ?? "0") <span style="font-size: 1.25rem;">Xu</span>
+                                    @(_wallet?.Balance.ToString("N0") ?? "0") <span style="font-size: 1.25rem;">@T["Wallet.CoinsUnit"]</span>
                                 </MudText>
                             </div>
                             <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Style="font-size: 3.5rem; opacity: 0.85;" />
                         </div>
                         <MudText Typo="Typo.caption" Class="mt-2" Style="color: rgba(255,255,255,0.75);">
-                            Tỷ lệ quy đổi: 1.000 VNĐ = 100 Xu (10 VNĐ = 1 Xu)
+                            @T["Wallet.ExchangeRate"]
                         </MudText>
                     </MudCardContent>
                 </MudCard>
@@ -46,7 +46,7 @@
                 <MudCard Elevation="1" Style="border-radius: 12px;">
                     <MudCardHeader>
                         <CardHeaderContent>
-                            <MudText Typo="Typo.h6" Style="font-weight: 600;">Nạp Xu vào Ví</MudText>
+                            <MudText Typo="Typo.h6" Style="font-weight: 600;">@T["Wallet.DepositHeading"]</MudText>
                         </CardHeaderContent>
                     </MudCardHeader>
                     <MudCardContent>
@@ -58,7 +58,7 @@
                         }
 
                         <MudText Typo="Typo.body2" Class="mb-2" Color="Color.Secondary">
-                            Chọn nhanh số tiền nạp:
+                            @T["Wallet.QuickAmounts"]
                         </MudText>
                         <div class="d-flex flex-wrap gap-2 mb-4">
                             @foreach (var amount in _presetAmounts)
@@ -67,29 +67,29 @@
                                          Color="@(_depositRequest.AmountVnd == amount ? Color.Primary : Color.Default)"
                                          Variant="@(_depositRequest.AmountVnd == amount ? Variant.Filled : Variant.Outlined)"
                                          OnClick="() => SelectAmount(amount)">
-                                    @($"{amount:N0} đ")
+                                    @T.Format("Wallet.AmountChipFormat", amount.ToString("N0"))
                                 </MudChip>
                             }
                         </div>
 
                         <MudNumericField @bind-Value="_depositRequest.AmountVnd"
-                                         Label="Số tiền nạp (VNĐ)"
+                                         Label="@T["Wallet.AmountLabel"]"
                                          Variant="Variant.Outlined"
                                          Min="10000"
                                          Max="50000000"
                                          Step="10000"
                                          Format="N0"
                                          Adornment="Adornment.End"
-                                         AdornmentText="VNĐ"
+                                         AdornmentText="@T["Wallet.AmountAdornment"]"
                                          Immediate="true"
-                                         HelperText="Tối thiểu 10.000 VNĐ - Tối đa 50.000.000 VNĐ"
+                                         HelperText="@T["Wallet.AmountHelper"]"
                                          Class="mb-4" />
 
                         <div class="pa-3 mb-4" style="background-color: var(--mud-palette-background-grey); border-radius: 8px;">
                             <div class="d-flex justify-space-between align-center">
-                                <MudText Typo="Typo.body2">Số xu nhận được:</MudText>
+                                <MudText Typo="Typo.body2">@T["Wallet.CoinsReceived"]</MudText>
                                 <MudText Typo="Typo.subtitle1" Color="Color.Success" Style="font-weight: 700;">
-                                    +@((_depositRequest.AmountVnd / 10).ToString("N0")) Xu
+                                    +@((_depositRequest.AmountVnd / 10).ToString("N0")) @T["Wallet.CoinsUnit"]
                                 </MudText>
                             </div>
                         </div>
@@ -104,11 +104,11 @@
                             @if (_processingDeposit)
                             {
                                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                                <span>Đang kết nối cổng PayOS...</span>
+                                <span>@T["Wallet.Connecting"]</span>
                             }
                             else
                             {
-                                <span>Tạo yêu cầu nạp tiền</span>
+                                <span>@T["Wallet.CreateRequest"]</span>
                             }
                         </JoyleeButton>
                     </MudCardContent>
@@ -124,29 +124,29 @@
                         <MudCardContent Class="text-center py-6">
                             <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Style="font-size: 4.5rem;" />
                             <MudText Typo="Typo.h5" Color="Color.Success" Class="mt-2" Style="font-weight: 700;">
-                                Nạp Tiền Thành Công!
+                                @T["Wallet.SuccessTitle"]
                             </MudText>
                             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
-                                Giao dịch của bạn đã được xác nhận và số dư đã được cộng vào ví.
+                                @T["Wallet.SuccessDescription"]
                             </MudText>
 
                             @if (successTx != null)
                             {
                                 <div class="pa-4 my-3 text-left" style="background: white; border-radius: 10px; border: 1px solid rgba(0,0,0,0.08); font-size: 0.95rem;">
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Mã đơn hàng:</span>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.OrderCode"]</span>
                                         <strong>@successTx.OrderCode</strong>
                                     </div>
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Số tiền:</span>
-                                        <strong>@successTx.AmountVnd.ToString("N0") VNĐ</strong>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.Amount"]</span>
+                                        <strong>@successTx.AmountVnd.ToString("N0") @T["Wallet.AmountAdornment"]</strong>
                                     </div>
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Số xu nhận:</span>
-                                        <strong style="color: var(--mud-palette-success); font-size: 1.1rem;">+@successTx.Coins.ToString("N0") Xu</strong>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.CoinsReceivedLabel"]</span>
+                                        <strong style="color: var(--mud-palette-success); font-size: 1.1rem;">+@successTx.Coins.ToString("N0") @T["Wallet.CoinsUnit"]</strong>
                                     </div>
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Thời gian:</span>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.Time"]</span>
                                         <span>@(successTx.CompletedAtUtc?.ToLocalTime().ToString("HH:mm:ss dd/MM/yyyy") ?? DateTime.Now.ToString("HH:mm:ss dd/MM/yyyy"))</span>
                                     </div>
                                 </div>
@@ -157,13 +157,13 @@
                                            Color="Color.Success"
                                            StartIcon="@Icons.Material.Filled.AddCard"
                                            OnClick="ResetDepositForm">
-                                    Nạp tiếp
+                                    @T["Wallet.DepositMore"]
                                 </MudButton>
                                 <MudButton Variant="Variant.Outlined"
                                            Color="Color.Primary"
                                            StartIcon="@Icons.Material.Filled.MenuBook"
                                            Href="/series">
-                                    Đọc truyện ngay
+                                    @T["Wallet.ReadNow"]
                                 </MudButton>
                             </div>
                         </MudCardContent>
@@ -176,11 +176,11 @@
                             <CardHeaderContent>
                                 <div class="d-flex justify-space-between align-center">
                                     <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 700;">
-                                        Mã QR Thanh Toán (VietQR)
+                                        @T["Wallet.QrTitle"]
                                     </MudText>
                                     <div class="d-flex align-center gap-1">
                                         <MudProgressCircular Size="Size.Small" Color="Color.Warning" Indeterminate="true" Style="width: 16px; height: 16px;" />
-                                        <MudChip T="string" Color="Color.Warning" Size="Size.Small">Chờ thanh toán</MudChip>
+                                        <MudChip T="string" Color="Color.Warning" Size="Size.Small">@T["Wallet.AwaitingPayment"]</MudChip>
                                     </div>
                                 </div>
                             </CardHeaderContent>
@@ -196,10 +196,10 @@
                                 {
                                     <div class="d-flex flex-column align-center justify-center my-3 pa-3" style="background: white; border-radius: 12px; border: 1px dashed var(--mud-palette-primary);">
                                         <img src="@deposit.QrCodeDataUrl"
-                                             alt="VietQR Code"
+                                             alt="@T["Wallet.QrAlt"]"
                                              style="width: 240px; height: 240px; object-fit: contain;" />
                                         <MudText Typo="Typo.caption" Class="mt-1" Color="Color.Secondary">
-                                            Mở app ngân hàng bất kỳ để quét mã VietQR
+                                            @T["Wallet.ScanHint"]
                                         </MudText>
                                     </div>
                                 }
@@ -209,27 +209,27 @@
                                     @if (!string.IsNullOrEmpty(deposit.AccountName))
                                     {
                                         <div class="d-flex justify-space-between py-1">
-                                            <span style="color: var(--mud-palette-text-secondary);">Chủ tài khoản:</span>
+                                            <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.AccountHolder"]</span>
                                             <strong>@deposit.AccountName</strong>
                                         </div>
                                     }
                                     @if (!string.IsNullOrEmpty(deposit.AccountNumber))
                                     {
                                         <div class="d-flex justify-space-between py-1 align-center">
-                                            <span style="color: var(--mud-palette-text-secondary);">Số tài khoản:</span>
+                                            <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.AccountNumber"]</span>
                                             <strong>@deposit.AccountNumber</strong>
                                         </div>
                                     }
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Số tiền:</span>
-                                        <strong style="color: var(--mud-palette-primary); font-size: 1.05rem;">@deposit.AmountVnd.ToString("N0") VNĐ (+@deposit.Coins.ToString("N0") Xu)</strong>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.Amount"]</span>
+                                        <strong style="color: var(--mud-palette-primary); font-size: 1.05rem;">@deposit.AmountVnd.ToString("N0") @T["Wallet.AmountAdornment"] (+@deposit.Coins.ToString("N0") @T["Wallet.CoinsUnit"])</strong>
                                     </div>
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Nội dung CK:</span>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.TransferContent"]</span>
                                         <strong>@(deposit.Description ?? deposit.OrderCode.ToString())</strong>
                                     </div>
                                     <div class="d-flex justify-space-between py-1">
-                                        <span style="color: var(--mud-palette-text-secondary);">Hạn thanh toán:</span>
+                                        <span style="color: var(--mud-palette-text-secondary);">@T["Wallet.ExpiresAt"]</span>
                                         <span>@deposit.ExpiredAtUtc.ToLocalTime().ToString("HH:mm:ss dd/MM/yyyy")</span>
                                     </div>
                                 </div>
@@ -243,11 +243,11 @@
                                         @if (_checkingStatus)
                                         {
                                             <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
-                                            <span>Đang kiểm tra...</span>
+                                            <span>@T["Wallet.Checking"]</span>
                                         }
                                         else
                                         {
-                                            <span>Kiểm tra trạng thái</span>
+                                            <span>@T["Wallet.CheckStatus"]</span>
                                         }
                                     </MudButton>
                                     @if (!string.IsNullOrEmpty(deposit.CheckoutUrl))
@@ -257,7 +257,7 @@
                                                    StartIcon="@Icons.Material.Filled.OpenInNew"
                                                    Href="@deposit.CheckoutUrl"
                                                    Target="_blank">
-                                            Mở PayOS Web
+                                            @T["Wallet.OpenPayOs"]
                                         </MudButton>
                                     }
                                     <MudButton Variant="Variant.Outlined"
@@ -265,7 +265,7 @@
                                                StartIcon="@Icons.Material.Filled.Cancel"
                                                OnClick="() => CancelDepositAsync(deposit.OrderCode)"
                                                Disabled="_cancelling">
-                                        Hủy đơn
+                                        @T["Wallet.CancelOrder"]
                                     </MudButton>
                                 </div>
                             }
@@ -285,11 +285,11 @@
                             </div>
 
                             <MudText Typo="Typo.h6" Align="Align.Center" Style="font-weight: 700; text-align: center;" Class="mb-2">
-                                Nạp Xu Nhanh Chóng
+                                @T["Wallet.QuickDepositTitle"]
                             </MudText>
 
                             <MudText Typo="Typo.body2" Color="Color.Secondary" Align="Align.Center" Style="text-align: center;" Class="mb-6">
-                                Chọn số tiền nạp ở cột bên trái và bấm <strong>Tạo yêu cầu nạp tiền</strong> để hiển thị mã VietQR thanh toán tự động 24/7.
+                                @T["Wallet.QuickDepositPrefix"] <strong>@T["Wallet.QuickDepositCreate"]</strong> @T["Wallet.QuickDepositSuffix"]
                             </MudText>
 
                             <!-- 3 Bước tiện ích trực quan -->
@@ -297,22 +297,22 @@
                                  style="background-color: var(--mud-palette-background-grey); border-radius: 10px; padding: 14px 16px;">
                                 <div class="d-flex align-center gap-3">
                                     <MudAvatar Color="Color.Primary" Size="Size.Small" Style="font-size: 0.8rem; font-weight: 700; width: 24px; height: 24px; min-width: 24px;">1</MudAvatar>
-                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem;">Chọn mức xu muốn nạp</MudText>
+                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem;">@T["Wallet.Step1"]</MudText>
                                 </div>
                                 <div class="d-flex align-center gap-3">
                                     <MudAvatar Color="Color.Primary" Size="Size.Small" Style="font-size: 0.8rem; font-weight: 700; width: 24px; height: 24px; min-width: 24px;">2</MudAvatar>
-                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem;">Quét mã VietQR trên ứng dụng ngân hàng</MudText>
+                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem;">@T["Wallet.Step2"]</MudText>
                                 </div>
                                 <div class="d-flex align-center gap-3">
                                     <MudAvatar Color="Color.Success" Size="Size.Small" Style="font-size: 0.8rem; font-weight: 700; width: 24px; height: 24px; min-width: 24px;">3</MudAvatar>
-                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem; font-weight: 600; color: var(--mud-palette-success);">Xu cộng vào ví ngay sau vài giây</MudText>
+                                    <MudText Typo="Typo.body2" Style="font-size: 0.875rem; font-weight: 600; color: var(--mud-palette-success);">@T["Wallet.Step3"]</MudText>
                                 </div>
                             </div>
 
                             <!-- Badges cam kết -->
                             <div class="d-flex justify-center gap-2 flex-wrap">
-                                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Check" Color="Color.Success" Variant="Variant.Outlined">Tự động duyệt 24/7</MudChip>
-                                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Check" Color="Color.Success" Variant="Variant.Outlined">Miễn phí giao dịch</MudChip>
+                                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Check" Color="Color.Success" Variant="Variant.Outlined">@T["Wallet.AutoApprove"]</MudChip>
+                                <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.Check" Color="Color.Success" Variant="Variant.Outlined">@T["Wallet.FreeFee"]</MudChip>
                             </div>
                         </div>
                     </MudCard>
@@ -327,14 +327,14 @@
                             <div class="d-flex justify-space-between align-center">
                                 <div class="d-flex align-center gap-2">
                                     <MudIcon Icon="@Icons.Material.Filled.History" Color="Color.Primary" />
-                                    <MudText Typo="Typo.h6" Style="font-weight: 600;">Lịch sử nạp xu & Giao dịch</MudText>
+                                    <MudText Typo="Typo.h6" Style="font-weight: 600;">@T["Wallet.HistoryTitle"]</MudText>
                                 </div>
                                 <MudButton Variant="Variant.Text"
                                            Color="Color.Primary"
                                            StartIcon="@Icons.Material.Filled.Refresh"
                                            Size="Size.Small"
                                            OnClick="LoadWalletDataAsync">
-                                    Làm mới
+                                    @T["Wallet.Refresh"]
                                 </MudButton>
                             </div>
                         </CardHeaderContent>
@@ -344,50 +344,50 @@
                         {
                             <div class="pa-6 text-center">
                                 <MudIcon Icon="@Icons.Material.Outlined.ReceiptLong" Style="font-size: 3rem; opacity: 0.3;" />
-                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">Chưa có giao dịch nạp tiền nào.</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">@T["Wallet.EmptyHistory"]</MudText>
                             </div>
                         }
                         else
                         {
                             <MudTable Items="_transactions" Hover="true" Elevation="0">
                                 <HeaderContent>
-                                    <MudTh>Mã đơn hàng</MudTh>
-                                    <MudTh>Số tiền nạp</MudTh>
-                                    <MudTh>Số xu nhận</MudTh>
-                                    <MudTh>Trạng thái</MudTh>
-                                    <MudTh>Thời gian tạo</MudTh>
-                                    <MudTh Style="text-align: right;">Thao tác</MudTh>
+                                    <MudTh>@T["Wallet.OrderCodeColumn"]</MudTh>
+                                    <MudTh>@T["Wallet.AmountColumn"]</MudTh>
+                                    <MudTh>@T["Wallet.CoinsColumn"]</MudTh>
+                                    <MudTh>@T["Wallet.StatusColumn"]</MudTh>
+                                    <MudTh>@T["Wallet.CreatedAtColumn"]</MudTh>
+                                    <MudTh Style="text-align: right;">@T["Wallet.ActionsColumn"]</MudTh>
                                 </HeaderContent>
                                 <RowTemplate>
-                                    <MudTd DataLabel="Mã đơn hàng"><strong>@context.OrderCode</strong></MudTd>
-                                    <MudTd DataLabel="Số tiền nạp">@context.AmountVnd.ToString("N0") VNĐ</MudTd>
-                                    <MudTd DataLabel="Số xu nhận">
-                                        <span style="color: var(--mud-palette-success); font-weight: 700;">+@context.Coins.ToString("N0") Xu</span>
+                                    <MudTd DataLabel="@T["Wallet.OrderCodeColumn"]"><strong>@context.OrderCode</strong></MudTd>
+                                    <MudTd DataLabel="@T["Wallet.AmountColumn"]">@context.AmountVnd.ToString("N0") @T["Wallet.AmountAdornment"]</MudTd>
+                                    <MudTd DataLabel="@T["Wallet.CoinsColumn"]">
+                                        <span style="color: var(--mud-palette-success); font-weight: 700;">+@context.Coins.ToString("N0") @T["Wallet.CoinsUnit"]</span>
                                     </MudTd>
-                                    <MudTd DataLabel="Trạng thái">
+                                    <MudTd DataLabel="@T["Wallet.StatusColumn"]">
                                         @if (IsSuccessStatus(context.Status))
                                         {
-                                            <MudChip T="string" Color="Color.Success" Size="Size.Small">Thành công</MudChip>
+                                            <MudChip T="string" Color="Color.Success" Size="Size.Small">@T["Wallet.StatusSuccess"]</MudChip>
                                         }
                                         else if (string.Equals(context.Status, "Pending", StringComparison.OrdinalIgnoreCase))
                                         {
-                                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">Đang chờ</MudChip>
+                                            <MudChip T="string" Color="Color.Warning" Size="Size.Small">@T["Wallet.StatusPending"]</MudChip>
                                         }
                                         else if (string.Equals(context.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
                                         {
-                                            <MudChip T="string" Color="Color.Default" Size="Size.Small">Đã hủy</MudChip>
+                                            <MudChip T="string" Color="Color.Default" Size="Size.Small">@T["Wallet.StatusCancelled"]</MudChip>
                                         }
                                         else if (string.Equals(context.Status, "Failed", StringComparison.OrdinalIgnoreCase))
                                         {
-                                            <MudChip T="string" Color="Color.Error" Size="Size.Small">Thất bại</MudChip>
+                                            <MudChip T="string" Color="Color.Error" Size="Size.Small">@T["Wallet.StatusFailed"]</MudChip>
                                         }
                                         else
                                         {
                                             <MudChip T="string" Color="Color.Default" Size="Size.Small">@context.Status</MudChip>
                                         }
                                     </MudTd>
-                                    <MudTd DataLabel="Thời gian tạo">@context.CreatedAtUtc.ToLocalTime().ToString("HH:mm - dd/MM/yyyy")</MudTd>
-                                    <MudTd DataLabel="Thao tác" Style="text-align: right;">
+                                    <MudTd DataLabel="@T["Wallet.CreatedAtColumn"]">@context.CreatedAtUtc.ToLocalTime().ToString("HH:mm - dd/MM/yyyy")</MudTd>
+                                    <MudTd DataLabel="@T["Wallet.ActionsColumn"]" Style="text-align: right;">
                                         <div class="d-flex justify-end gap-1">
                                             @if (string.Equals(context.Status, "Pending", StringComparison.OrdinalIgnoreCase))
                                             {
@@ -396,7 +396,7 @@
                                                            Size="Size.Small"
                                                            StartIcon="@Icons.Material.Filled.QrCodeScanner"
                                                            OnClick="() => ViewDepositAsync(context.OrderCode)">
-                                                    Thanh toán
+                                                    @T["Wallet.Pay"]
                                                 </MudButton>
                                                 <MudButton Variant="Variant.Outlined"
                                                            Color="Color.Error"
@@ -404,7 +404,7 @@
                                                            StartIcon="@Icons.Material.Filled.Close"
                                                            Disabled="_cancelling"
                                                            OnClick="() => CancelDepositAsync(context.OrderCode)">
-                                                    Hủy
+                                                    @T["Wallet.Cancel"]
                                                 </MudButton>
                                             }
                                             else if (IsSuccessStatus(context.Status))
@@ -414,7 +414,7 @@
                                                            Size="Size.Small"
                                                            StartIcon="@Icons.Material.Filled.Receipt"
                                                            OnClick="() => ViewSuccessDetail(context)">
-                                                    Xem lại
+                                                    @T["Wallet.ViewAgain"]
                                                 </MudButton>
                                             }
                                         </div>
@@ -508,7 +508,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add("Không thể tải thông tin ví: " + ex.Message, Severity.Error);
+            Snackbar.Add(T["Wallet.LoadError"] + " " + ex.Message, Severity.Error);
         }
         finally
         {
@@ -528,14 +528,14 @@
         // AC-02: Validation
         if (_depositRequest.AmountVnd < 10000)
         {
-            _errorMessage = "Số tiền nạp tối thiểu là 10.000 VNĐ.";
+            _errorMessage = T["Wallet.ErrorMinAmount"];
             Snackbar.Add(_errorMessage, Severity.Warning);
             return;
         }
 
         if (_depositRequest.AmountVnd > 50000000)
         {
-            _errorMessage = "Số tiền nạp tối đa là 50.000.000 VNĐ.";
+            _errorMessage = T["Wallet.ErrorMaxAmount"];
             Snackbar.Add(_errorMessage, Severity.Warning);
             return;
         }
@@ -551,7 +551,7 @@
                 _currentDeposit = response.Data;
                 _isPaymentSuccess = false;
                 _successTransaction = null;
-                Snackbar.Add("Đã tạo yêu cầu nạp tiền! Vui lòng quét mã VietQR để thanh toán.", Severity.Success);
+                Snackbar.Add(T["Wallet.SuccessDepositCreated"], Severity.Success);
 
                 // Tải lại lịch sử
                 var txRes = await PaymentClient.GetTransactionsAsync();
@@ -565,13 +565,13 @@
             }
             else
             {
-                _errorMessage = response.ErrorMessage ?? "Cổng thanh toán tạm thời không khả dụng, vui lòng thử lại sau ít phút.";
+                _errorMessage = response.ErrorMessage ?? T["Wallet.ErrorCreateUnavailable"];
                 Snackbar.Add(_errorMessage, Severity.Error);
             }
         }
         catch (Exception)
         {
-            _errorMessage = "Không thể kết nối đến cổng thanh toán. Vui lòng thử lại sau ít phút.";
+            _errorMessage = T["Wallet.ErrorConnection"];
             Snackbar.Add(_errorMessage, Severity.Error);
         }
         finally
@@ -602,7 +602,7 @@
                         {
                             SwitchToSuccess(statusRes.Data!);
                             await LoadWalletDataAsync();
-                            Snackbar.Add($"Thanh toán thành công! Đã cộng +{statusRes.Data!.Coins:N0} Xu vào ví.", Severity.Success);
+                            Snackbar.Add(T.Format("Wallet.SuccessPaymentFormat", statusRes.Data!.Coins.ToString("N0")), Severity.Success);
                             StateHasChanged();
                         });
                         break;
@@ -630,11 +630,11 @@
                 {
                     SwitchToSuccess(statusRes.Data);
                     await LoadWalletDataAsync();
-                    Snackbar.Add($"Thanh toán thành công! Đã cộng +{statusRes.Data.Coins:N0} Xu vào ví.", Severity.Success);
+                    Snackbar.Add(T.Format("Wallet.SuccessPaymentFormat", statusRes.Data.Coins.ToString("N0")), Severity.Success);
                 }
                 else
                 {
-                    Snackbar.Add("Giao dịch đang chờ thanh toán qua PayOS (VietQR)...", Severity.Info);
+                    Snackbar.Add(T["Wallet.PendingPayment"], Severity.Info);
                 }
             }
         }
@@ -673,12 +673,12 @@
             }
             else
             {
-                Snackbar.Add(res.ErrorMessage ?? "Không thể lấy thông tin đơn nạp.", Severity.Error);
+                Snackbar.Add(res.ErrorMessage ?? T["Wallet.ErrorLoadDeposit"], Severity.Error);
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add("Lỗi kết nối cổng thanh toán: " + ex.Message, Severity.Error);
+            Snackbar.Add(T["Wallet.ErrorConnectionShort"] + " " + ex.Message, Severity.Error);
         }
         finally
         {
@@ -709,17 +709,17 @@
                     StopPolling();
                     _currentDeposit = null;
                 }
-                Snackbar.Add(res.Data?.Message ?? $"Đã hủy đơn nạp #{orderCode}.", Severity.Info);
+                Snackbar.Add(res.Data?.Message ?? T.Format("Wallet.InfoDepositCancelledFormat", orderCode), Severity.Info);
                 await LoadWalletDataAsync();
             }
             else
             {
-                Snackbar.Add(res.ErrorMessage ?? "Không thể hủy đơn nạp.", Severity.Error);
+                Snackbar.Add(res.ErrorMessage ?? T["Wallet.ErrorCancelDeposit"], Severity.Error);
             }
         }
         catch (Exception ex)
         {
-            Snackbar.Add("Lỗi khi hủy đơn nạp: " + ex.Message, Severity.Error);
+            Snackbar.Add(T["Wallet.ErrorCancelConnection"] + " " + ex.Message, Severity.Error);
         }
         finally
         {

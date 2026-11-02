@@ -145,9 +145,9 @@ else if (_series is not null)
                                       Color="Color.Secondary"
                                       StartIcon="@Icons.Material.Filled.VolunteerActivism"
                                       OnClick="OpenDonateDialogAsync"
-                                      title="Ủng hộ tác giả & truyện"
+                                      title="@T["Donation.SupportTitle"]"
                                       Class="donate-action-button">
-                            Ủng hộ
+                            @T["Donation.SupportButton"]
                         </JoyleeButton>
                     }
                 </div>
@@ -157,10 +157,6 @@ else if (_series is not null)
                                    Variant="Variant.Outlined"
                                    OnClick="() => _showCommunity = true"
                                    aria-label="@T["Series.Detail.OpenCommunity"]" />
-                    <MudIconButton Icon="@Icons.Material.Outlined.Share"
-                                   Variant="Variant.Outlined"
-                                   Disabled="true"
-                                   aria-label="@T["Series.Detail.ShareComingSoon"]" />
                     @if (_series.IsPublish && !_series.IsDeleted)
                     {
                         <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
@@ -330,7 +326,7 @@ else if (_series is not null)
             <div class="d-flex justify-space-between align-center mb-3">
                 <div class="d-flex align-center gap-2">
                     <MudIcon Icon="@Icons.Material.Filled.VolunteerActivism" Color="Color.Secondary" />
-                    <h2 id="donations-title" style="font-size: 1.25rem; font-weight: 700; margin: 0;">Bảng Vàng Độc Giả Ủng Hộ</h2>
+                    <h2 id="donations-title" style="font-size: 1.25rem; font-weight: 700; margin: 0;">@T["Donation.SectionTitle"]</h2>
                 </div>
                 @if (_series.IsPublish && !_series.IsDeleted)
                 {
@@ -339,7 +335,7 @@ else if (_series is not null)
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Filled.VolunteerActivism"
                                OnClick="OpenDonateDialogAsync">
-                        Ủng hộ truyện
+                        @T["Donation.SectionButton"]
                     </MudButton>
                 }
             </div>
@@ -355,7 +351,7 @@ else if (_series is not null)
                 <MudCard Outlined="true" Class="pa-6 text-center" Style="border-radius: 8px;">
                     <MudIcon Icon="@Icons.Material.Outlined.VolunteerActivism" Color="Color.Secondary" Style="font-size: 2.5rem; opacity: 0.5;" />
                     <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mt-2">
-                        Chưa có lượt ủng hộ nào cho tác phẩm này. Hãy là người đầu tiên ủng hộ tác giả nhé!
+                        @T["Donation.Empty"]
                     </MudText>
                 </MudCard>
             }
@@ -372,9 +368,9 @@ else if (_series is not null)
                                 </MudAvatar>
                                 <div>
                                     <div class="d-flex align-center gap-2">
-                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">Độc giả JoyleeBook</MudText>
+                                        <MudText Typo="Typo.subtitle2" Style="font-weight: 600;">@T["Donation.ReaderName"]</MudText>
                                         <MudChip T="string" Color="Color.Secondary" Size="Size.Small" Variant="Variant.Filled">
-                                            +@donation.Coins.ToString("N0") Xu
+                                            +@donation.Coins.ToString("N0") @T["Donation.CoinsUnit"]
                                         </MudChip>
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(donation.Message))
@@ -895,7 +891,7 @@ else if (_series is not null)
 
         if (AuthenticationService.UserId == _series.AuthorId)
         {
-            Snackbar.Add("Bạn không thể tự ủng hộ truyện của chính mình.", Severity.Warning);
+            Snackbar.Add(T["Donation.SelfDonateError"], Severity.Warning);
             return;
         }
 
@@ -912,7 +908,7 @@ else if (_series is not null)
             CloseButton = true
         };
 
-        var dialog = await DialogService.ShowAsync<DonateDialog>("Ủng hộ tác giả", parameters, options);
+        var dialog = await DialogService.ShowAsync<DonateDialog>(T["Donation.DialogTitle"], parameters, options);
         var result = await dialog.Result;
         if (result != null && !result.Canceled)
         {
