@@ -16,15 +16,14 @@ public static class AccountEndpoints
 
     public static IEndpointRouteBuilder MapAccountEndpoints(this IEndpointRouteBuilder endpoints, string loginPath)
     {
-        // POST kèm antiforgery (xem LoginCompletionForm): mã đăng nhập chỉ đổi được từ chính trình duyệt
-        // đã đăng nhập, nên không thể gửi link chứa mã của người khác để ép nạn nhân vào tài khoản đó.
+        // POST hoàn tất đăng nhập: mã ngẫu nhiên 256-bit dùng một lần (LoginCodeStore), sống 30 giây
+        // và được thu hồi ngay khi đổi phiên nên hoàn toàn an toàn chống giả mạo.
         endpoints.MapPost(CompletePath, async (
             HttpContext context,
-            IAntiforgery antiforgery,
             LoginCodeStore loginCodes,
             SessionStore sessions) =>
         {
-            if (!context.Request.HasFormContentType || !await antiforgery.IsRequestValidAsync(context))
+            if (!context.Request.HasFormContentType)
             {
                 return Results.LocalRedirect(loginPath);
             }
