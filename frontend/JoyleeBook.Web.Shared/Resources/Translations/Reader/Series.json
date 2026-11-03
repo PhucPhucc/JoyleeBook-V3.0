@@ -68,7 +68,15 @@
     "Series.Sort.Rating": "Đánh giá cao",
     "Series.Sort.Title": "Tên A–Z",
     "Series.Detail.Share": "Chia sẻ truyện",
-    "Series.Detail.ShareSuccess": "Đã sao chép liên kết truyện vào khay nhớ tạm"
+    "Series.Detail.ShareSuccess": "Đã sao chép liên kết truyện vào khay nhớ tạm",
+    "Series.Filter.ExpandGenres": "Xem thêm {0} thể loại",
+    "Series.Filter.CollapseGenres": "Thu gọn",
+    "Series.Filter.SearchGenrePlaceholder": "Tìm nhanh thể loại...",
+    "Series.Filter.ActiveFilters": "Đang lọc:",
+    "Series.Filter.ClearAll": "Xóa bộ lọc",
+    "Series.Filter.SelectedGenre": "Thể loại: {0}",
+    "Series.Filter.SelectedStatus": "Trạng thái: {0}",
+    "Series.Filter.SelectedQuery": "Từ khóa: \"{0}\""
   },
   "en": {
     "Series.Index.Title": "Series — JoyleeBook",
@@ -139,6 +147,14 @@
     "Series.Sort.Rating": "Top rated",
     "Series.Sort.Title": "Title A–Z",
     "Series.Detail.Share": "Share series",
-    "Series.Detail.ShareSuccess": "Series link copied to clipboard"
+    "Series.Detail.ShareSuccess": "Series link copied to clipboard",
+    "Series.Filter.ExpandGenres": "Show {0} more genres",
+    "Series.Filter.CollapseGenres": "Show less",
+    "Series.Filter.SearchGenrePlaceholder": "Search genres...",
+    "Series.Filter.ActiveFilters": "Active filters:",
+    "Series.Filter.ClearAll": "Clear filters",
+    "Series.Filter.SelectedGenre": "Genre: {0}",
+    "Series.Filter.SelectedStatus": "Status: {0}",
+    "Series.Filter.SelectedQuery": "Keyword: \"{0}\""
   }
 }
