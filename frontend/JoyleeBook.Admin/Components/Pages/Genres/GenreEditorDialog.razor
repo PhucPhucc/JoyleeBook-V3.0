@@ -5,18 +5,19 @@
 <EditForm Model="_model" OnValidSubmit="SaveAsync">
     <DataAnnotationsValidator />
     <MudDialog>
-        <DialogContent>
-            <div class="genre-editor-intro d-flex align-center gap-3 mb-4">
+        <TitleContent>
+            <div class="d-flex align-center gap-2">
                 <MudIcon Icon="@(IsEdit ? Icons.Material.Outlined.EditNote : Icons.Material.Outlined.Category)"
-                         Color="Color.Primary"
-                         Size="Size.Large" />
-                <div>
-                    <MudText Typo="Typo.h6">@(IsEdit ? T["Admin.Genre.EditTitle"] : T["Admin.Genre.CreateTitle"])</MudText>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        @(IsEdit ? T["Admin.Genre.DialogEditDescription"] : T["Admin.Genre.DialogCreateDescription"])
-                    </MudText>
-                </div>
+                         Color="Color.Primary" />
+                <MudText Typo="Typo.h6">
+                    @(IsEdit ? T["Admin.Genre.EditTitle"] : T["Admin.Genre.CreateTitle"])
+                </MudText>
             </div>
+        </TitleContent>
+        <DialogContent>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+                @(IsEdit ? T["Admin.Genre.DialogEditDescription"] : T["Admin.Genre.DialogCreateDescription"])
+            </MudText>
 
             @if (_error is not null)
             {
@@ -52,7 +53,7 @@
             </JoyleeButton>
             <JoyleeButton ButtonType="ButtonType.Submit"
                           Loading="_saving"
-                          StartIcon="@Icons.Material.Filled.Save">
+                          StartIcon="@(IsEdit ? Icons.Material.Filled.Save : Icons.Material.Filled.Add)">
                 @(IsEdit ? T["Admin.Genre.SaveChanges"] : T["Admin.Genre.Create"])
             </JoyleeButton>
         </DialogActions>

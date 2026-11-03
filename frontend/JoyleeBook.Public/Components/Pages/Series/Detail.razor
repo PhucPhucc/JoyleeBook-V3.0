@@ -10,6 +10,7 @@
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 @using JoyleeBook.Web.Shared.Clients.Interfaces
 @using JoyleeBook.Web.Shared.Models.Chapter
 @using JoyleeBook.Web.Shared.Models.Library
@@ -157,6 +158,11 @@ else if (_series is not null)
                                    Variant="Variant.Outlined"
                                    OnClick="() => _showCommunity = true"
                                    aria-label="@T["Series.Detail.OpenCommunity"]" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Share"
+                                   Variant="Variant.Outlined"
+                                   OnClick="ShareSeriesAsync"
+                                   aria-label="@T["Series.Detail.Share"]" />
+
                     @if (_series.IsPublish && !_series.IsDeleted)
                     {
                         <ReportContentButton TargetType="ReportTargetType.Series" TargetId="_series.Id"
@@ -913,6 +919,19 @@ else if (_series is not null)
         if (result != null && !result.Canceled)
         {
             await LoadDonationsAsync();
+        }
+    }
+
+    private async Task ShareSeriesAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", NavigationManager.Uri);
+            Snackbar.Add(T["Series.Detail.ShareSuccess"], Severity.Success);
+        }
+        catch
+        {
+            Snackbar.Add(NavigationManager.Uri, Severity.Info);
         }
     }
 }

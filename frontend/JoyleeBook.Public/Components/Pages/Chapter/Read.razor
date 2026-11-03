@@ -94,10 +94,6 @@
                            aria-label="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])"
                            title="@(_isBookmarked ? T["Bookmarks.Remove"] : T["Series.Detail.AddToLibrary"])" />
 
-            <MudIconButton Icon="@Icons.Material.Filled.Settings"
-                           Size="Size.Small"
-                           OnClick="ToggleSettingsMenu"
-                           aria-label="@T["Reader.Settings"]" />
         </div>
     </header>
 
@@ -785,10 +781,6 @@
         }
     }
 
-    private void ToggleSettingsMenu()
-    {
-        Snackbar.Add(T["Reader.SettingsComingSoon"], Severity.Normal);
-    }
 
     public async ValueTask DisposeAsync()
     {

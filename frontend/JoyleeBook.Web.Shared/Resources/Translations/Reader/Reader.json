@@ -28,7 +28,6 @@
     "Reader.Navigation": "Điều hướng chương",
     "Reader.NotFound": "Không tìm thấy nội dung chương. Chương có thể chưa được xuất bản hoặc đã bị xóa.",
     "Reader.ConnectionError": "Đã xảy ra lỗi kết nối khi tải chương. Vui lòng thử lại.",
-    "Reader.SettingsComingSoon": "Cài đặt kích thước font và chế độ đọc sẽ được mở rộng trong phiên bản tiếp theo.",
     "Reader.ScrollProgress": "Tiến độ đọc chương",
     "Reader.ProgressSyncError": "Chưa thể đồng bộ tiến độ đọc. Hệ thống sẽ thử lại khi bạn tiếp tục đọc."
   },
@@ -61,7 +60,6 @@
     "Reader.Navigation": "Chapter navigation",
     "Reader.NotFound": "Chapter content was not found. It may not be published or may have been deleted.",
     "Reader.ConnectionError": "A connection error occurred while loading the chapter. Please try again.",
-    "Reader.SettingsComingSoon": "Font size and reading-mode settings will be expanded in a future version.",
     "Reader.ScrollProgress": "Chapter reading progress",
     "Reader.ProgressSyncError": "Couldn't sync your reading progress. We'll retry as you keep reading."
   }

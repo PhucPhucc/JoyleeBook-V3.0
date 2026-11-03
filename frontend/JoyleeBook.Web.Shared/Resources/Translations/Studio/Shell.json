@@ -16,7 +16,6 @@
     "Studio.PublishedChapters": "{0} chương đã xuất bản",
     "Studio.NoRatings": "Chưa có",
     "Studio.MetricUnavailable": "Chưa có API cung cấp số liệu này",
-    "Studio.ChapterManagementComingSoon": "Sắp có khi Chapter API được tích hợp",
     "Studio.ManageChapters": "Quản lý chương"
   },
   "en": {
@@ -36,7 +35,6 @@
     "Studio.PublishedChapters": "{0} published chapters",
     "Studio.NoRatings": "None yet",
     "Studio.MetricUnavailable": "No API provides this metric yet",
-    "Studio.ChapterManagementComingSoon": "Coming when the Chapter API is integrated",
     "Studio.ManageChapters": "Manage chapters"
   }
 }

@@ -3,12 +3,11 @@
 .studio-page-header > div:first-child > p:last-child { max-width: 62ch; margin: 0; color: var(--jl-color-text-secondary); }
 .studio-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--jl-space-3); }
 .studio-loading, .studio-series-list { display: grid; gap: var(--jl-space-4); }
-.studio-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--jl-space-4); margin-bottom: var(--jl-space-8); }
+.studio-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--jl-space-4); margin-bottom: var(--jl-space-8); }
 .studio-stats ::deep .studio-stat { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 10px; min-height: 124px; padding: var(--jl-space-5); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
 .studio-stat > span { align-self: center; color: var(--jl-color-text-secondary); font-size: .75rem; }
 .studio-stat > strong { grid-column: 1 / -1; font-size: 1.5rem; }
 .studio-stat > small { grid-column: 1 / -1; color: var(--jl-color-text-muted); font-size: .6875rem; }
-.studio-stat.is-locked > strong { color: var(--jl-color-text-disabled); }
 .studio-list-panel { padding: var(--jl-space-5); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
 .studio-list-panel ::deep .studio-tabs { margin-bottom: var(--jl-space-5); }
 .studio-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(190px, 260px); gap: var(--jl-space-4); margin-bottom: var(--jl-space-5); }
@@ -16,7 +15,6 @@
 .studio-pagination > span { color: var(--jl-color-text-secondary); font-size: .75rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 959px) { .studio-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599px) {
     .studio-header-actions, .studio-header-actions ::deep .jl-button { width: 100%; }
     .studio-stats { grid-template-columns: minmax(0, 1fr); }

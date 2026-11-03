@@ -1,5 +1,6 @@
 @page "/studio/series/{Id:guid}"
 @implements IDisposable
+@using JoyleeBook.Public.Components.Shared.Studio
 @inject ISeriesClient SeriesClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
@@ -116,7 +117,7 @@ else if (_series is not null)
             <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
                 <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
                 <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
-                <MudButton Disabled="true" FullWidth="true" StartIcon="@Icons.Material.Outlined.EditNote">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="#chapters">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
                 <div class="studio-locked-metrics">
                     @if (_series.Metrics?.ChapterCount is int chapterCount)
@@ -127,7 +128,6 @@ else if (_series is not null)
                     {
                         <span>@T["Studio.SeriesDetail.Chapters"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
                     }
-                    <span>@T["Studio.SeriesDetail.Reads"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
                     @if (_series.Metrics?.RatingCount is int ratingCount)
                     {
                         <span>@T["Studio.SeriesDetail.Rating"]<strong class="is-live">@(ratingCount == 0 ? T["Studio.NoRatings"] : $"{_series.Metrics.AverageRating:0.0} ({ratingCount})")</strong></span>
@@ -139,6 +139,10 @@ else if (_series is not null)
                 </div>
             </aside>
         </div>
+
+        <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
+            <StudioChapterManager SeriesId="Id" OnChapterChanged="LoadData" />
+        </section>
 
         <details class="studio-technical">
             <summary>@T["Studio.SeriesDetail.Technical"]</summary>

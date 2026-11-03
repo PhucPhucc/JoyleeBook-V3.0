@@ -17,6 +17,7 @@
 .genre-table ::deep .genre-actions { text-align: right; white-space: nowrap; }
 
 .genre-name-badge { display: inline-flex; align-items: center; gap: var(--jl-space-2); font-weight: 600; color: var(--jl-color-text-primary); }
+.genre-description-text { color: var(--jl-color-text-secondary); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 @media (max-width: 959px) {
     .genre-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

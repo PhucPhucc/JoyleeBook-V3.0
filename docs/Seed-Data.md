@@ -33,13 +33,35 @@ Nếu email đã được tài khoản khác dùng (vd đăng nhập Google), se
 
 ## Thể loại
 
-| ID | Tên |
-|---|---|
-| `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` | Hành Động |
-| `bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb` | Phiêu Lưu |
-| `cccccccc-cccc-cccc-cccc-cccccccccccc` | Lãng Mạn |
-| `dddddddd-dddd-dddd-dddd-dddddddddddd` | Hài Hước |
-| `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee` | Kỳ Ảo |
+Hệ thống cung cấp 25 thể loại mẫu (5 cơ bản + 20 thể loại bổ sung cho văn học mạng và tiểu thuyết).
+
+| ID | Tên | Mô tả |
+|---|---|---|
+| `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa` | Hành Động | Kịch tính, gay cấn, chiến đấu |
+| `bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb` | Phiêu Lưu | Khám phá những vùng đất mới lạ |
+| `cccccccc-cccc-cccc-cccc-cccccccccccc` | Lãng Mạn | Tình cảm lãng mạn, ngọt ngào |
+| `dddddddd-dddd-dddd-dddd-dddddddddddd` | Hài Hước | Vui vẻ, hóm hỉnh, giải trí |
+| `eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee` | Kỳ Ảo | Phép thuật, thế giới giả tưởng |
+| `f0000000-0000-4000-8000-000000000001` | Tiên Hiệp | Tu chân luyện khí, cầu đạo trường sinh, nghịch thiên cải mệnh |
+| `f0000000-0000-4000-8000-000000000002` | Kiếm Hiệp | Ân oán giang hồ, võ công tuyệt kỹ, hành hiệp trượng nghĩa |
+| `f0000000-0000-4000-8000-000000000003` | Huyền Huyễn | Thế giới huyền bí, ma pháp, đấu khí và dị năng kỳ vĩ |
+| `f0000000-0000-4000-8000-000000000004` | Khoa Huyễn | Khoa học viễn tưởng, công nghệ tương lai, du hành vũ trụ và AI |
+| `f0000000-0000-4000-8000-000000000005` | Kinh Dị | Rùng rợn, giật gân, siêu nhiên huyền bí và tâm lý sợ hãi |
+| `f0000000-0000-4000-8000-000000000006` | Trinh Thám | Phá án, suy luận logic, giải mã những bí ẩn và âm mưu ly kỳ |
+| `f0000000-0000-4000-8000-000000000007` | Đô Thị | Cuộc sống hiện đại, thương trường, đời sống thị thành và lập nghiệp |
+| `f0000000-0000-4000-8000-000000000008` | Lịch Sử | Bối cảnh dã sử, triều chính tranh quyền, tái hiện dòng chảy thời gian |
+| `f0000000-0000-4000-8000-000000000009` | Quân Sự | Chiến thuật tác chiến, quân đội, vũ khí và chiến tranh quy mô |
+| `f0000000-0000-4000-8000-000000000010` | Xuyên Không | Vượt qua thời không đến một thế giới, thời đại hoặc thân phận mới |
+| `f0000000-0000-4000-8000-000000000011` | Trọng Sinh | Tái sinh làm lại cuộc đời cùng ký ức tiền kiếp, xoay chuyển vận mệnh |
+| `f0000000-0000-4000-8000-000000000012` | Võng Du | Thế giới trò chơi thực tế ảo, cày cấp, săn boss và thi đấu eSports |
+| `f0000000-0000-4000-8000-000000000013` | Hệ Thống | Sở hữu bảng trạng thái, nhận nhiệm vụ và phần thưởng tăng tiến |
+| `f0000000-0000-4000-8000-000000000014` | Đồng Nhân | Sáng tác dựa trên thế giới, nhân vật từ tác phẩm gốc nổi tiếng |
+| `f0000000-0000-4000-8000-000000000015` | Học Đường | Thanh xuân vườn trường, tình bạn, tình yêu tuổi học trò trong sáng |
+| `f0000000-0000-4000-8000-000000000016` | Đời Thường | Những lát cắt cuộc sống bình dị, nhẹ nhàng, ấm áp và gần gũi |
+| `f0000000-0000-4000-8000-000000000017` | Tâm Lý | Đào sâu vào nội tâm, xung đột cảm xúc và diễn biến tâm lý phức tạp |
+| `f0000000-0000-4000-8000-000000000018` | Sinh Tồn | Vượt qua nghịch cảnh, thử thách sống còn trước tự nhiên và thảm họa |
+| `f0000000-0000-4000-8000-000000000019` | Mạt Thế | Bối cảnh tận thế, virus, biến dị, quái vật và trật tự nhân loại mới |
+| `f0000000-0000-4000-8000-000000000020` | Gia Đấu | Mưu lược gia tộc, tranh đoạt quyền lực chốn hào môn hoặc hậu trạch |
 
 ## Series và chương
 
