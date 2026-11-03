@@ -87,12 +87,25 @@ else
                   Elevation="0"
                   Hover="true"
                   Breakpoint="Breakpoint.Sm"
+                  RowsPerPage="10"
                   Class="genre-table">
             <HeaderContent>
-                <MudTh>@T["Admin.Genre.Name"]</MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.Name))">
+                        @T["Admin.Genre.Name"]
+                    </MudTableSortLabel>
+                </MudTh>
                 <MudTh>@T["Admin.Genre.Description"]</MudTh>
-                <MudTh>@T["Admin.Genre.CreatedAt"]</MudTh>
-                <MudTh>@T["Admin.Genre.UpdatedAt"]</MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.CreatedAt))">
+                        @T["Admin.Genre.CreatedAt"]
+                    </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.UpdatedAt))">
+                        @T["Admin.Genre.UpdatedAt"]
+                    </MudTableSortLabel>
+                </MudTh>
                 <MudTh Class="genre-actions">@T["Admin.Genre.Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate>
@@ -105,7 +118,7 @@ else
                 <MudTd DataLabel="@T["Admin.Genre.Description"]">
                     @if (!string.IsNullOrWhiteSpace(context.Description))
                     {
-                        <span>@context.Description</span>
+                        <span class="genre-description-text">@context.Description</span>
                     }
                     else
                     {
@@ -119,27 +132,29 @@ else
                     @context.UpdatedAt.ToLocalTime().ToString("g")
                 </MudTd>
                 <MudTd DataLabel="@T["Admin.Genre.Actions"]" Class="genre-actions">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
-                                   Size="Size.Small"
-                                   Color="Color.Primary"
-                                   aria-label="@T["Admin.Genre.EditAria"]"
-                                   Disabled="IsBusy(context.Id)"
-                                   OnClick="@(() => OpenEditDialogAsync(context))" />
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                   Size="Size.Small"
-                                   Color="Color.Error"
-                                   aria-label="@T["Admin.Genre.DeleteAria"]"
-                                   Disabled="IsBusy(context.Id)"
-                                   OnClick="@(() => ConfirmDeleteAsync(context))" />
+                    <JoyleeIconButton Label="@T["Admin.Genre.EditAria"]"
+                                      Icon="@Icons.Material.Outlined.Edit"
+                                      Color="Color.Primary"
+                                      Disabled="IsBusy(context.Id)"
+                                      OnClick="@(_ => OpenEditDialogAsync(context))" />
+                    <JoyleeIconButton Label="@T["Admin.Genre.DeleteAria"]"
+                                      Icon="@Icons.Material.Outlined.Delete"
+                                      Color="Color.Error"
+                                      Disabled="IsBusy(context.Id)"
+                                      OnClick="@(_ => ConfirmDeleteAsync(context))" />
                 </MudTd>
             </RowTemplate>
             <NoRecordsContent>
-                <div class="pa-4 text-center">
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                <div class="pa-8 text-center">
+                    <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Secondary" Style="font-size: 2.5rem; opacity: 0.5;" Class="mb-2" />
+                    <MudText Typo="Typo.body1" Class="fw-semibold">
                         @(string.IsNullOrWhiteSpace(_query) ? T["Admin.Genre.Empty"] : T["Admin.Genre.NoSearchResult"])
                     </MudText>
                 </div>
             </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+            </PagerContent>
         </MudTable>
     </section>
 }
@@ -325,7 +340,6 @@ else
         await AuthenticationService.ClearSessionAsync();
         Navigation.NavigateTo("/login?returnUrl=%2Fgenres", replace: true);
     }
-
 
     public void Dispose()
     {

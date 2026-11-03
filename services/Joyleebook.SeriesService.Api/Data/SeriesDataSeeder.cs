@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace JoyleeBook.SeriesService.Api.Data;
 
 /// <summary>
-/// Seed Development: 5 thể loại và 12 Series mẫu (4 author x 3 Series). Danh sách đầy đủ ở docs/Seed-Data.md.
+/// Seed Development: 25 thể loại (5 cơ bản + 20 mở rộng) và 12 Series mẫu (4 author x 3 Series). Danh sách đầy đủ ở docs/Seed-Data.md.
 /// </summary>
 public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDataSeeder> logger)
 {
@@ -23,6 +23,8 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
     public static readonly Guid GenreRomanceId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
     public static readonly Guid GenreComedyId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
     public static readonly Guid GenreFantasyId = Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee");
+
+    private static Guid SeedGenreId(int number) => Guid.Parse($"f0000000-0000-4000-8000-{number:D12}");
 
     private sealed record SeriesSeed(
         Guid Id,
@@ -91,13 +93,37 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
 
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        var now = DateTime.UtcNow;
         var sampleGenres = new List<Genre>
         {
-            new() { Id = GenreActionId, Name = "Hành Động", Description = "Kịch tính, gay cấn, chiến đấu", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new() { Id = GenreAdventureId, Name = "Phiêu Lưu", Description = "Khám phá những vùng đất mới lạ", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new() { Id = GenreRomanceId, Name = "Lãng Mạn", Description = "Tình cảm lãng mạn, ngọt ngào", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new() { Id = GenreComedyId, Name = "Hài Hước", Description = "Vui vẻ, hóm hỉnh, giải trí", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
-            new() { Id = GenreFantasyId, Name = "Kỳ Ảo", Description = "Phép thuật, thế giới giả tưởng", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow }
+            // 5 thể loại cơ bản ban đầu
+            new() { Id = GenreActionId, Name = "Hành Động", Description = "Kịch tính, gay cấn, chiến đấu", CreatedAt = now, UpdatedAt = now },
+            new() { Id = GenreAdventureId, Name = "Phiêu Lưu", Description = "Khám phá những vùng đất mới lạ", CreatedAt = now, UpdatedAt = now },
+            new() { Id = GenreRomanceId, Name = "Lãng Mạn", Description = "Tình cảm lãng mạn, ngọt ngào", CreatedAt = now, UpdatedAt = now },
+            new() { Id = GenreComedyId, Name = "Hài Hước", Description = "Vui vẻ, hóm hỉnh, giải trí", CreatedAt = now, UpdatedAt = now },
+            new() { Id = GenreFantasyId, Name = "Kỳ Ảo", Description = "Phép thuật, thế giới giả tưởng", CreatedAt = now, UpdatedAt = now },
+
+            // 20 thể loại bổ sung
+            new() { Id = SeedGenreId(1), Name = "Tiên Hiệp", Description = "Tu chân luyện khí, cầu đạo trường sinh, nghịch thiên cải mệnh", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(2), Name = "Kiếm Hiệp", Description = "Ân oán giang hồ, võ công tuyệt kỹ, hành hiệp trượng nghĩa", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(3), Name = "Huyền Huyễn", Description = "Thế giới huyền bí, ma pháp, đấu khí và dị năng kỳ vĩ", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(4), Name = "Khoa Huyễn", Description = "Khoa học viễn tưởng, công nghệ tương lai, du hành vũ trụ và AI", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(5), Name = "Kinh Dị", Description = "Rùng rợn, giật gân, siêu nhiên huyền bí và tâm lý sợ hãi", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(6), Name = "Trinh Thám", Description = "Phá án, suy luận logic, giải mã những bí ẩn và âm mưu ly kỳ", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(7), Name = "Đô Thị", Description = "Cuộc sống hiện đại, thương trường, đời sống thị thành và lập nghiệp", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(8), Name = "Lịch Sử", Description = "Bối cảnh dã sử, triều chính tranh quyền, tái hiện dòng chảy thời gian", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(9), Name = "Quân Sự", Description = "Chiến thuật tác chiến, quân đội, vũ khí và chiến tranh quy mô", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(10), Name = "Xuyên Không", Description = "Vượt qua thời không đến một thế giới, thời đại hoặc thân phận mới", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(11), Name = "Trọng Sinh", Description = "Tái sinh làm lại cuộc đời cùng ký ức tiền kiếp, xoay chuyển vận mệnh", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(12), Name = "Võng Du", Description = "Thế giới trò chơi thực tế ảo, cày cấp, săn boss và thi đấu eSports", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(13), Name = "Hệ Thống", Description = "Sở hữu bảng trạng thái, nhận nhiệm vụ và phần thưởng tăng tiến", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(14), Name = "Đồng Nhân", Description = "Sáng tác dựa trên thế giới, nhân vật từ tác phẩm gốc nổi tiếng", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(15), Name = "Học Đường", Description = "Thanh xuân vườn trường, tình bạn, tình yêu tuổi học trò trong sáng", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(16), Name = "Đời Thường", Description = "Những lát cắt cuộc sống bình dị, nhẹ nhàng, ấm áp và gần gũi", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(17), Name = "Tâm Lý", Description = "Đào sâu vào nội tâm, xung đột cảm xúc và diễn biến tâm lý phức tạp", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(18), Name = "Sinh Tồn", Description = "Vượt qua nghịch cảnh, thử thách sống còn trước tự nhiên và thảm họa", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(19), Name = "Mạt Thế", Description = "Bối cảnh tận thế, virus, biến dị, quái vật và trật tự nhân loại mới", CreatedAt = now, UpdatedAt = now },
+            new() { Id = SeedGenreId(20), Name = "Gia Đấu", Description = "Mưu lược gia tộc, tranh đoạt quyền lực chốn hào môn hoặc hậu trạch", CreatedAt = now, UpdatedAt = now }
         };
 
         // Chỉ thêm thể loại mẫu còn thiếu theo Id; bỏ qua tên đã được admin dùng để không vi phạm unique index.
@@ -138,7 +164,6 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
             .Select(genre => genre.Id)
             .ToListAsync(cancellationToken);
         var existingSeriesIds = existingSeries.Select(series => series.Id).ToHashSet();
-        var now = DateTime.UtcNow;
         var missingSeries = SampleSeries
             .Where(seed => !existingSeriesIds.Contains(seed.Id))
             .Select(seed => new Series

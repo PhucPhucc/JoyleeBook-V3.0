@@ -13,9 +13,6 @@
         <p>@T["Studio.SeriesIndex.Description"]</p>
     </div>
     <div class="studio-header-actions">
-        <MudTooltip Text="@T["Studio.SeriesIndex.ImportComingSoon"]">
-            <span><JoyleeButton Disabled="true" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.UploadFile">@T["Studio.SeriesIndex.Import"]</JoyleeButton></span>
-        </MudTooltip>
         <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">@T["Studio.SeriesIndex.Create"]</JoyleeButton>
     </div>
 </header>
@@ -48,15 +45,6 @@ else
             <strong>@(AverageRating is double average ? average.ToString("0.0") : "—")</strong>
             <small>@(AverageRating is null ? T["Studio.MetricUnavailable"] : T.Format("Studio.SeriesIndex.RatingSummary", TotalRatings))</small>
         </MudPaper>
-        @foreach (var stat in LockedStats)
-        {
-            <MudPaper Class="studio-stat is-locked" Elevation="0" title="@T["Studio.MetricUnavailable"]">
-                <MudIcon Icon="@stat.Icon" />
-                <span>@stat.Label</span>
-                <strong>—</strong>
-                <small>@T["Common.ComingSoon"]</small>
-            </MudPaper>
-        }
     </section>
 
     <section class="studio-list-panel" aria-labelledby="series-list-title">
@@ -115,12 +103,6 @@ else
 }
 
 @code {
-    private IReadOnlyList<StudioStat> LockedStats =>
-    [
-        new(T["Studio.SeriesIndex.ContentVolume"], Icons.Material.Outlined.Article),
-        new(T["Studio.SeriesIndex.CopyrightRevenue"], Icons.Material.Outlined.Paid)
-    ];
-
     private readonly List<SeriesResponse> _series = [];
     private CancellationTokenSource? _load;
     private bool _loading = true;
@@ -223,6 +205,4 @@ else
         _load?.Cancel();
         _load?.Dispose();
     }
-
-    private sealed record StudioStat(string Label, string Icon);
 }

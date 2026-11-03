@@ -66,7 +66,9 @@
     "Series.Sort.Updated": "Mới cập nhật",
     "Series.Sort.Newest": "Vừa ra mắt",
     "Series.Sort.Rating": "Đánh giá cao",
-    "Series.Sort.Title": "Tên A–Z"
+    "Series.Sort.Title": "Tên A–Z",
+    "Series.Detail.Share": "Chia sẻ truyện",
+    "Series.Detail.ShareSuccess": "Đã sao chép liên kết truyện vào khay nhớ tạm"
   },
   "en": {
     "Series.Index.Title": "Series — JoyleeBook",
@@ -135,6 +137,8 @@
     "Series.Sort.Updated": "Recently updated",
     "Series.Sort.Newest": "Newest",
     "Series.Sort.Rating": "Top rated",
-    "Series.Sort.Title": "Title A–Z"
+    "Series.Sort.Title": "Title A–Z",
+    "Series.Detail.Share": "Share series",
+    "Series.Detail.ShareSuccess": "Series link copied to clipboard"
   }
 }
