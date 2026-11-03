@@ -20,6 +20,7 @@ public static class WebSharedExtensions
     public static IServiceCollection AddJoyleeWebShared(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<AppLinksOptions>(configuration.GetSection(AppLinksOptions.SectionName));
+        services.AddScoped<IAppLinks, AppLinks>();
         services.AddMudServices();
         services.AddScoped<ThemeState>();
         services.AddSingleton<IAppLocalizer, JsonTranslationCatalog>();
