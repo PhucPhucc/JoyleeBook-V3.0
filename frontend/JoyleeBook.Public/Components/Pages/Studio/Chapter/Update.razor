@@ -31,7 +31,7 @@
             <MudGrid>
                 <MudItem xs="12">
                     <MudTextField @bind-Value="request.Title"
-                                   Label="Tiêu đề chương *"
+                                   Label="@T["Studio.ChapterUpdate.TitleField"]"
                                    For="@(() => request.Title)"
                                    Variant="Variant.Outlined"
                                    Adornment="Adornment.Start"
@@ -40,7 +40,7 @@
 
                 <MudItem xs="12" sm="6">
                     <MudNumericField @bind-Value="request.SortOrder"
-                                     Label="Thứ tự chương (Sort Order)"
+                                     Label="@T["Studio.ChapterUpdate.SortOrderLabel"]"
                                      For="@(() => request.SortOrder)"
                                      Variant="Variant.Outlined"
                                      Min="1" />
@@ -49,16 +49,16 @@
                 <MudItem xs="12">
                     <div class="mb-2 d-flex justify-space-between align-center">
                         <label class="mud-input-label mud-typography mud-typography-body2" style="font-weight: 500;">
-                            Nội dung chương *
+                            @T["Studio.ChapterUpdate.ContentField"]
                         </label>
                         <span class="mud-typography mud-typography-caption" style="color: var(--jl-color-text-muted);">
-                            Định dạng phong phú (In đậm, nghiêng, gạch chân, tiêu đề, màu sắc, căn lề...)
+                            @T["Studio.ChapterUpdate.RichFormatHint"]
                         </span>
                     </div>
                     <JoyleeRichTextEditor @ref="_editor"
                                           @bind-Value="request.Content"
                                           DraftKey="@($"joylee_draft_chapter_update_{ChapterId}")"
-                                          Placeholder="Nhập nội dung chương truyện tại đây..." />
+                                          Placeholder="@T["Studio.ChapterUpdate.ContentPlaceholder"]" />
                     <ValidationMessage For="@(() => request.Content)" Class="mud-input-helper-text mud-input-error-text mt-1" />
                 </MudItem>
 
@@ -120,7 +120,7 @@
             if (response.Data.Status == ChapterStatus.Locked)
             {
                 isLocked = true;
-                errorMessage = "Chương này đã bị khóa, không thể chỉnh sửa.";
+                errorMessage = T["Studio.ChapterUpdate.LockedNoEdit"];
             }
 
             request.Title = response.Data.Title;
@@ -130,7 +130,7 @@
         }
         else
         {
-            errorMessage = response.ErrorMessage ?? "Không thể tải dữ liệu chương. Chương có thể không tồn tại hoặc bạn không có quyền truy cập.";
+            errorMessage = response.ErrorMessage ?? T["Studio.ChapterUpdate.LoadError"];
         }
     }
 
@@ -151,7 +151,7 @@
         }
         else
         {
-            errorMessage = response.ErrorMessage ?? "Cập nhật chương thất bại. Vui lòng thử lại.";
+            errorMessage = response.ErrorMessage ?? T["Studio.ChapterUpdate.Error"];
         }
 
         isSaving = false;

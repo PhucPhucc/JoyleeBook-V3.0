@@ -137,7 +137,7 @@ else if (_chapter is not null)
                 <div class="d-flex flex-wrap justify-space-between align-center gap-2 mb-3">
                     <div class="d-flex align-center gap-2">
                         <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Color="Color.Primary" />
-                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Trợ lý phân tích nội dung</MudText>
+                        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">@T["Admin.Moderation.AnalysisTitle"]</MudText>
                         <MudChip T="string" Size="Size.Small" Color="@GetRiskColor(_analysis.RiskLevel)" Variant="Variant.Filled">
                             @GetRiskLabel(_analysis.RiskLevel)
                         </MudChip>
@@ -145,7 +145,7 @@ else if (_chapter is not null)
 
                     <div class="d-flex align-center gap-2">
                         <MudSwitch @bind-Value="_highlightEnabled" Color="Color.Primary">
-                            <span class="text-secondary" style="font-size: 0.875rem;">Tô sáng từ nhạy cảm</span>
+                            <span class="text-secondary" style="font-size: 0.875rem;">@T["Admin.Moderation.HighlightSensitive"]</span>
                         </MudSwitch>
                     </div>
                 </div>
@@ -155,9 +155,9 @@ else if (_chapter is not null)
                         <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
                             <MudIcon Icon="@Icons.Material.Outlined.FormatListNumbered" Color="Color.Default" />
                             <div>
-                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Độ dài & Thời gian đọc</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.LengthReading"]</MudText>
                                 <MudText Typo="Typo.body2" Class="font-weight-medium">
-                                    @_analysis.WordCount.ToString("N0") từ · ~@_analysis.EstimatedReadingMinutes phút đọc
+                                    @T.Format("Admin.Moderation.WordCountReadingFormat", _analysis.WordCount.ToString("N0"), _analysis.EstimatedReadingMinutes)
                                 </MudText>
                             </div>
                         </div>
@@ -166,15 +166,15 @@ else if (_chapter is not null)
                         <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
                             <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" Color="@(_analysis.TotalSensitiveCount > 0 ? Color.Error : Color.Success)" />
                             <div>
-                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Từ ngữ cần chú ý</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.SensitiveTerms"]</MudText>
                                 <MudText Typo="Typo.body2" Class="font-weight-medium">
                                     @if (_analysis.TotalSensitiveCount == 0)
                                     {
-                                        <span class="text-success font-weight-bold">Không phát hiện từ cấm</span>
+                                        <span class="text-success font-weight-bold">@T["Admin.Moderation.NoBannedWords"]</span>
                                     }
                                     else
                                     {
-                                        <span class="text-error font-weight-bold">Phát hiện @_analysis.TotalSensitiveCount từ</span>
+                                        <span class="text-error font-weight-bold">@T.Format("Admin.Moderation.DetectedSensitiveFormat", _analysis.TotalSensitiveCount)</span>
                                     }
                                 </MudText>
                             </div>
@@ -184,9 +184,9 @@ else if (_chapter is not null)
                         <div class="d-flex align-center gap-2 pa-2 rounded border" style="background: var(--mud-palette-background);">
                             <MudIcon Icon="@Icons.Material.Outlined.Link" Color="@(_analysis.ExternalLinks.Count > 0 ? Color.Warning : Color.Default)" />
                             <div>
-                                <MudText Typo="Typo.caption" Class="text-secondary d-block">Liên kết ngoài</MudText>
+                                <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.ExternalLinks"]</MudText>
                                 <MudText Typo="Typo.body2" Class="font-weight-medium">
-                                    @(_analysis.ExternalLinks.Count > 0 ? $"{_analysis.ExternalLinks.Count} liên kết" : "Không có liên kết")
+                                    @(_analysis.ExternalLinks.Count > 0 ? T.Format("Admin.Moderation.LinkCountFormat", _analysis.ExternalLinks.Count) : T["Admin.Moderation.NoLinks"])
                                 </MudText>
                             </div>
                         </div>
@@ -196,14 +196,14 @@ else if (_chapter is not null)
                 @if (_analysis.LengthStatus == ContentLengthStatus.TooShort)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
-                        Chương truyện quá ngắn (dưới 100 từ). Hãy kiểm tra xem đây có phải là bản nháp spam hoặc viết chưa xong không.
+                        @T["Admin.Moderation.ShortChapterWarning"]
                     </MudAlert>
                 }
 
                 @if (_analysis.ExternalLinks.Count > 0)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
-                        <strong>Phát hiện liên kết ngoài:</strong>
+                        <strong>@T["Admin.Moderation.ExternalLinksDetected"]</strong>
                         @string.Join(", ", _analysis.ExternalLinks)
                     </MudAlert>
                 }
@@ -212,7 +212,7 @@ else if (_chapter is not null)
                 {
                     <div class="mt-2 pa-2 rounded border" style="background: rgba(var(--mud-palette-error-rgb), 0.04);">
                         <MudText Typo="Typo.caption" Class="text-secondary d-block mb-1 font-weight-bold">
-                            Bấm vào từ để cuộn nhanh đến vị trí trong bài:
+                            @T["Admin.Moderation.ClickTermHint"]
                         </MudText>
                         <div class="d-flex flex-wrap gap-1">
                             @{
@@ -243,7 +243,7 @@ else if (_chapter is not null)
             <div class="chapter-content-body">
                 @if (string.IsNullOrWhiteSpace(_chapter.Content))
                 {
-                    <MudText Typo="Typo.body2" Class="text-secondary fst-italic">Không có nội dung văn bản.</MudText>
+                    <MudText Typo="Typo.body2" Class="text-secondary fst-italic">@T["Admin.Moderation.NoTextContent"]</MudText>
                 }
                 else if (_highlightEnabled && _analysis is not null)
                 {
@@ -388,10 +388,10 @@ else if (_chapter is not null)
 
     private string GetRiskLabel(ModerationRiskLevel level) => level switch
     {
-        ModerationRiskLevel.Safe => "Đánh giá: An toàn",
-        ModerationRiskLevel.Warning => "Đánh giá: Cần lưu ý",
-        ModerationRiskLevel.High => "Đánh giá: Rủi ro cao",
-        _ => "Đánh giá: Bình thường"
+        ModerationRiskLevel.Safe => T["Admin.Moderation.RiskSafe"],
+        ModerationRiskLevel.Warning => T["Admin.Moderation.RiskWarning"],
+        ModerationRiskLevel.High => T["Admin.Moderation.RiskHigh"],
+        _ => T["Admin.Moderation.RiskNormal"]
     };
 
     private Color GetCategoryColor(SensitiveCategory category) => category switch
@@ -481,29 +481,29 @@ else if (_chapter is not null)
         {
             if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Profanity))
             {
-                suggestedReasons.Add("Chứa ngôn từ thô tục, chửi thề không phù hợp tiêu chuẩn.");
+                suggestedReasons.Add(T["Admin.Moderation.Suggested.Profanity"]);
             }
             if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Adult))
             {
-                suggestedReasons.Add("Chứa yếu tố nhạy cảm / 18+ khiêu dâm không được phép.");
+                suggestedReasons.Add(T["Admin.Moderation.Suggested.Adult"]);
             }
             if (_analysis.SensitiveMatches.Any(m => m.Category == SensitiveCategory.Violence))
             {
-                suggestedReasons.Add("Chứa nội dung kích động bạo lực / thù ghét.");
+                suggestedReasons.Add(T["Admin.Moderation.Suggested.Violence"]);
             }
             if (_analysis.LengthStatus == ContentLengthStatus.TooShort)
             {
-                suggestedReasons.Add("Chương truyện quá ngắn, chưa đủ nội dung tiêu chuẩn.");
+                suggestedReasons.Add(T["Admin.Moderation.Suggested.TooShort"]);
             }
             if (_analysis.ExternalLinks.Count > 0)
             {
-                suggestedReasons.Add("Chứa liên kết ra ngoài hoặc quảng cáo trái phép.");
+                suggestedReasons.Add(T["Admin.Moderation.Suggested.ExternalLink"]);
             }
         }
         if (suggestedReasons.Count == 0)
         {
-            suggestedReasons.Add("Nội dung chưa đáp ứng yêu cầu xuất bản của JoyleeBook.");
-            suggestedReasons.Add("Định dạng trình bày chưa đạt chuẩn.");
+            suggestedReasons.Add(T["Admin.Moderation.Suggested.NotPublished"]);
+            suggestedReasons.Add(T["Admin.Moderation.Suggested.Formatting"]);
         }
 
         var parameters = new DialogParameters<RejectChapterDialog>

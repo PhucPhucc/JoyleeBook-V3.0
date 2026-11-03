@@ -55,7 +55,7 @@
     }
 
     // Inject SVG icons for custom buttons
-    function setupCustomToolbarIcons(toolbarElement) {
+    function setupCustomToolbarIcons(toolbarElement, tooltipLabels) {
         if (!toolbarElement) return;
 
         const icons = {
@@ -71,26 +71,7 @@
             }
         }
 
-        // Add helpful title tooltips in Vietnamese
-        const tooltips = {
-            '.ql-bold': 'In đậm (Ctrl+B)',
-            '.ql-italic': 'In nghiêng (Ctrl+I)',
-            '.ql-underline': 'Gạch chân (Ctrl+U)',
-            '.ql-strike': 'Gạch ngang',
-            '.ql-header': 'Định dạng đề mục',
-            '.ql-color': 'Màu chữ',
-            '.ql-background': 'Màu nền highlight',
-            '.ql-align': 'Căn lề',
-            '.ql-list[value="ordered"]': 'Danh sách số',
-            '.ql-list[value="bullet"]': 'Danh sách chấm',
-            '.ql-blockquote': 'Trích dẫn',
-            '.ql-divider': 'Đường kẻ ngang',
-            '.ql-clean': 'Xóa định dạng',
-            '.ql-undo': 'Hoàn tác (Ctrl+Z)',
-            '.ql-redo': 'Làm lại (Ctrl+Y)'
-        };
-
-        for (const [sel, title] of Object.entries(tooltips)) {
+        for (const [sel, title] of Object.entries(tooltipLabels || {})) {
             const el = toolbarElement.querySelector(sel);
             if (el && !el.getAttribute('title')) {
                 el.setAttribute('title', title);
@@ -128,7 +109,7 @@
 
             const quill = new window.Quill(container, {
                 theme: 'snow',
-                placeholder: options.placeholder || 'Nhập nội dung chương tại đây...',
+                placeholder: options.placeholder || '',
                 readOnly: !!options.readOnly,
                 modules: {
                     toolbar: {
@@ -157,7 +138,7 @@
 
             // Set up icons and tooltips
             const toolbarEl = container.parentElement.querySelector('.ql-toolbar');
-            setupCustomToolbarIcons(toolbarEl);
+            setupCustomToolbarIcons(toolbarEl, options.tooltips);
 
             // Set initial content if provided
             if (options.initialContent) {

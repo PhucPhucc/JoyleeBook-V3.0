@@ -5,6 +5,7 @@
     "Field.ConfirmPassword": "Nhập lại mật khẩu",
     "Field.NewPassword": "Mật khẩu mới",
     "Field.Email": "Email",
+    "Field.Title": "Tiêu đề",
     "Validation.Email.Required": "Vui lòng nhập địa chỉ email.",
     "Field.Status": "Trạng thái",
     "Validation.Username.Required": "Vui lòng nhập tên đăng nhập.",
@@ -34,7 +35,11 @@
     "Validation.Profile.DisplayNameLength": "Tên hiển thị tối đa 64 ký tự.",
     "Validation.Profile.BioLength": "Giới thiệu tối đa 500 ký tự.",
     "Validation.Profile.EmailLength": "Email tối đa 256 ký tự.",
-    "Validation.Profile.EmailInvalid": "Email không hợp lệ."
+    "Validation.Profile.EmailInvalid": "Email không hợp lệ.",
+    "Validation.Deposit.AmountRequired": "Vui lòng nhập số tiền nạp.",
+    "Validation.Deposit.AmountRange": "Số tiền nạp tối thiểu là 10.000 VNĐ và tối đa là 50.000.000 VNĐ.",
+    "Validation.Donation.MinCoins": "Số xu ủng hộ tối thiểu là 10 xu.",
+    "Validation.Donation.MessageLength": "Lời nhắn không được vượt quá 500 ký tự."
   },
   "en": {
     "Field.Username": "Username",
@@ -42,6 +47,7 @@
     "Field.ConfirmPassword": "Confirm password",
     "Field.NewPassword": "New password",
     "Field.Email": "Email",
+    "Field.Title": "Title",
     "Validation.Email.Required": "Please enter your email address.",
     "Field.Status": "Status",
     "Validation.Username.Required": "Enter a username.",
@@ -71,6 +77,10 @@
     "Validation.Profile.DisplayNameLength": "Display name can be at most 64 characters.",
     "Validation.Profile.BioLength": "Bio can be at most 500 characters.",
     "Validation.Profile.EmailLength": "Email can be at most 256 characters.",
-    "Validation.Profile.EmailInvalid": "Email is invalid."
+    "Validation.Profile.EmailInvalid": "Email is invalid.",
+    "Validation.Deposit.AmountRequired": "Please enter the deposit amount.",
+    "Validation.Deposit.AmountRange": "The deposit amount must be between 10,000 VND and 50,000,000 VND.",
+    "Validation.Donation.MinCoins": "The minimum donation is 10 Xu.",
+    "Validation.Donation.MessageLength": "The message must not exceed 500 characters."
   }
 }

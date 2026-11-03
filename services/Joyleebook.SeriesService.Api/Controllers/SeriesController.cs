@@ -27,6 +27,21 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
+    /// <summary>Tìm kiếm truyện theo ngữ nghĩa ngôn ngữ tự nhiên (US-65).</summary>
+    [HttpGet("semantic-search")]
+    [ProducesResponseType(typeof(SemanticSearchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult> SemanticSearch(
+        [FromQuery] string? q,
+        [FromQuery] int limit = 12,
+        [FromQuery] Guid? genreId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _seriesService.SemanticSearchAsync(q, limit, genreId, cancellationToken);
+        return HandleResult(result);
+    }
+
     /// <summary>Thống kê Series cho Admin.</summary>
     [HttpGet("statistics")]
     [Authorize(Roles = SeriesAuthorization.AdminRole)]
@@ -65,6 +80,20 @@ public class SeriesController : BaseApiController
     {
         Guid? currentUserId = TryGetCurrentUserId(out var userId) ? userId : null;
         var result = await _seriesService.GetVisibleByIdAsync(id, currentUserId, IsAdmin(), cancellationToken);
+        return HandleResult(result);
+    }
+
+    /// <summary>Gợi ý các bộ truyện tương tự dựa trên Vector DB hoặc thể loại phổ biến (US-64).</summary>
+    [HttpGet("{id:guid}/similar")]
+    [ProducesResponseType(typeof(SimilarSeriesListResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> GetSimilar(
+        Guid id,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        Guid? currentUserId = TryGetCurrentUserId(out var userId) ? userId : null;
+        var result = await _seriesService.GetSimilarAsync(id, limit, currentUserId, IsAdmin(), cancellationToken);
         return HandleResult(result);
     }
 

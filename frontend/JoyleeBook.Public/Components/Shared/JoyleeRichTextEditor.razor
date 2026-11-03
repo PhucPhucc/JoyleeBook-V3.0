@@ -10,7 +10,7 @@
             <div class="jl-editor-draft-banner-content">
                 <MudIcon Icon="@Icons.Material.Filled.Restore" Size="Size.Small" />
                 <span>
-                    Phát hiện bản nháp tự động lưu lúc <strong>@_draftTimeFormatted</strong> (@_draftData.WordCount.ToString("N0") từ).
+                    @T["Editor.DraftDetectedPrefix"] <strong>@_draftTimeFormatted</strong> @T.Format("Editor.DraftWordCountFormat", _draftData.WordCount.ToString("N0"))
                 </span>
             </div>
             <div class="jl-editor-draft-actions">
@@ -19,13 +19,13 @@
                            Size="Size.Small"
                            Class="rounded-pill px-3"
                            OnClick="RestoreDraftAsync">
-                    Khôi phục
+                    @T["Editor.Restore"]
                 </MudButton>
                 <MudButton Variant="Variant.Text"
                            Color="Color.Default"
                            Size="Size.Small"
                            OnClick="DismissDraftAsync">
-                    Bỏ qua
+                    @T["Editor.Dismiss"]
                 </MudButton>
             </div>
         </div>
@@ -36,11 +36,11 @@
     <div class="jl-editor-footer">
         <div class="jl-editor-stats">
             <span class="jl-editor-stat-item">
-                <span>Số từ:</span>
+                <span>@T["Editor.WordCount"]</span>
                 <strong class="jl-editor-stat-number">@_wordCount.ToString("N0")</strong>
             </span>
             <span class="jl-editor-stat-item">
-                <span>Ký tự:</span>
+                <span>@T["Editor.CharCount"]</span>
                 <strong class="jl-editor-stat-number">@_charCount.ToString("N0")</strong>
             </span>
         </div>
@@ -49,12 +49,12 @@
             @if (!string.IsNullOrEmpty(_lastSavedTime))
             {
                 <MudIcon Icon="@Icons.Material.Filled.CloudDone" Size="Size.Small" />
-                <span>Đã lưu nháp máy cục bộ lúc @_lastSavedTime</span>
+                <span>@T["Editor.SavedLocally"] @_lastSavedTime</span>
             }
             else if (!string.IsNullOrEmpty(DraftKey))
             {
                 <MudIcon Icon="@Icons.Material.Outlined.CloudQueue" Size="Size.Small" />
-                <span>Tự động lưu nháp cục bộ</span>
+                <span>@T["Editor.AutosaveLocal"]</span>
             }
         </div>
     </div>
@@ -63,7 +63,7 @@
 @code {
     [Parameter] public string? Value { get; set; }
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
-    [Parameter] public string? Placeholder { get; set; } = "Nhập nội dung chương tại đây...";
+    [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string? DraftKey { get; set; }
     [Parameter] public bool ReadOnly { get; set; } = false;
 
@@ -87,10 +87,28 @@
 
             var options = new
             {
-                placeholder = Placeholder,
+                placeholder = Placeholder ?? T["Editor.Placeholder"],
                 initialContent = Value ?? string.Empty,
                 draftKey = DraftKey,
-                readOnly = ReadOnly
+                readOnly = ReadOnly,
+                tooltips = new Dictionary<string, string>
+                {
+                    [".ql-bold"] = T["Editor.Toolbar.Bold"],
+                    [".ql-italic"] = T["Editor.Toolbar.Italic"],
+                    [".ql-underline"] = T["Editor.Toolbar.Underline"],
+                    [".ql-strike"] = T["Editor.Toolbar.Strike"],
+                    [".ql-header"] = T["Editor.Toolbar.Header"],
+                    [".ql-color"] = T["Editor.Toolbar.Color"],
+                    [".ql-background"] = T["Editor.Toolbar.Background"],
+                    [".ql-align"] = T["Editor.Toolbar.Align"],
+                    [".ql-list[value=\"ordered\"]"] = T["Editor.Toolbar.ListOrdered"],
+                    [".ql-list[value=\"bullet\"]"] = T["Editor.Toolbar.ListBullet"],
+                    [".ql-blockquote"] = T["Editor.Toolbar.Blockquote"],
+                    [".ql-divider"] = T["Editor.Toolbar.Divider"],
+                    [".ql-clean"] = T["Editor.Toolbar.Clean"],
+                    [".ql-undo"] = T["Editor.Toolbar.Undo"],
+                    [".ql-redo"] = T["Editor.Toolbar.Redo"]
+                }
             };
 
             var stats = await JSRuntime.InvokeAsync<StatsPayload?>(
@@ -173,7 +191,7 @@
         }
 
         await ValueChanged.InvokeAsync(Value);
-        Snackbar.Add("Đã khôi phục bản nháp từ bộ nhớ cục bộ.", Severity.Success);
+        Snackbar.Add(T["Editor.RestoreSuccess"], Severity.Success);
         StateHasChanged();
     }
 
@@ -185,7 +203,7 @@
             await JSRuntime.InvokeVoidAsync("joyleeChapterEditor.clearDraft", DraftKey);
         }
         _draftData = null;
-        Snackbar.Add("Đã bỏ qua bản nháp.", Severity.Normal);
+        Snackbar.Add(T["Editor.DismissSuccess"], Severity.Normal);
         StateHasChanged();
     }
 

@@ -25,7 +25,8 @@
     "Header.BrandLabel": "JoyleeBook — Trang chủ",
     "Header.SignedInAccount": "Tài khoản đang đăng nhập",
     "Account.Menu": "Tài khoản",
-    "Navigation.Home": "Trang chủ"
+    "Navigation.Home": "Trang chủ",
+    "Navigation.Wallet": "Ví & Nạp xu"
   },
   "en": {
     "Language.Switch": "Change language",
@@ -53,6 +54,7 @@
     "Header.BrandLabel": "JoyleeBook — Home",
     "Header.SignedInAccount": "Signed-in account",
     "Account.Menu": "Account",
-    "Navigation.Home": "Home"
+    "Navigation.Home": "Home",
+    "Navigation.Wallet": "Wallet & Top up"
   }
 }

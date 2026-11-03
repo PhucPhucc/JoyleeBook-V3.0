@@ -1,12 +1,20 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using JoyleeBook.Web.Shared.Localization;
 using JoyleeBook.Web.Shared.Models.Chapter;
 
 namespace JoyleeBook.Web.Shared.Services;
 
 public sealed partial class ContentInspectionService : IContentInspectionService
 {
+    private readonly IAppLocalizer _localizer;
+
+    public ContentInspectionService(IAppLocalizer localizer)
+    {
+        _localizer = localizer;
+    }
+
     private static readonly Regex UrlRegex = new(
         @"(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9.\-]+\.(?:com|net|org|vn|xyz|top|bet|vip|club|link|cc)[^\s]*)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -132,7 +140,7 @@ public sealed partial class ContentInspectionService : IContentInspectionService
         );
     }
 
-    private static string BuildHighlightedHtml(string text, List<(int Start, int Length, SensitiveCategory Category, string Word)> ranges)
+    private string BuildHighlightedHtml(string text, List<(int Start, int Length, SensitiveCategory Category, string Word)> ranges)
     {
         if (ranges.Count == 0)
         {
@@ -177,11 +185,11 @@ public sealed partial class ContentInspectionService : IContentInspectionService
             var categoryClass = range.Category.ToString().ToLowerInvariant();
             var categoryLabel = range.Category switch
             {
-                SensitiveCategory.Profanity => "Ngôn từ thô tục",
-                SensitiveCategory.Adult => "Nội dung nhạy cảm / 18+",
-                SensitiveCategory.Violence => "Bạo lực / Thù hận",
-                SensitiveCategory.ScamOrAds => "Quảng cáo / Cờ bạc",
-                _ => "Từ nhạy cảm"
+                SensitiveCategory.Profanity => _localizer["Admin.Moderation.Category.Profanity"],
+                SensitiveCategory.Adult => _localizer["Admin.Moderation.Category.Adult"],
+                SensitiveCategory.Violence => _localizer["Admin.Moderation.Category.Violence"],
+                SensitiveCategory.ScamOrAds => _localizer["Admin.Moderation.Category.ScamOrAds"],
+                _ => _localizer["Admin.Moderation.Category.Sensitive"]
             };
 
             sb.Append($"<mark class=\"jl-issue-mark jl-issue--{categoryClass}\" id=\"mod-issue-{issueIndex}\" data-issue-index=\"{issueIndex}\" title=\"{categoryLabel}\">");

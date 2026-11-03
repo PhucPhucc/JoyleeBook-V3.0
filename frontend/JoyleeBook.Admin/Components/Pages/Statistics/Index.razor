@@ -2,6 +2,8 @@
 @inject ISystemStatisticsClient StatisticsClient
 @inject ISnackbar Snackbar
 
+<PageTitle>@T["Admin.Statistics.PageTitle"]</PageTitle>
+
 <div class="admin-stats-container">
     <!-- Header -->
     <header class="admin-page-header">
@@ -9,47 +11,45 @@
             <div class="d-flex align-center gap-2 mb-1">
                 <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Medium" Color="Color.Primary" />
                 <span class="text-caption font-weight-bold text-uppercase" style="letter-spacing: 0.08em; color: var(--jl-color-text-secondary);">
-                    Admin Center &bull; JoyleeBook
+                    @T["Admin.Statistics.Eyebrow"]
                 </span>
             </div>
-            <h1>Thống kê hệ thống</h1>
-            <p class="header-desc">
-                Theo dõi toàn diện các chỉ số tăng trưởng người dùng, khối lượng nội dung xuất bản và tần suất hoạt động của độc giả theo thời gian thực.
-            </p>
+            <h1>@T["Admin.Statistics.Heading"]</h1>
+            <p class="header-desc">@T["Admin.Statistics.Description"]</p>
         </div>
 
         <div class="header-controls">
             <!-- Period Filter -->
-            <div class="period-segmented-control" role="group" aria-label="Bộ lọc thời gian">
+            <div class="period-segmented-control" role="group" aria-label="@T["Admin.Statistics.PeriodFilter"]">
                 <button type="button"
                         class="period-tab @(selectedPeriod == "all" ? "is-active" : "")"
                         disabled="@isLoading"
                         @onclick='() => ChangePeriodAsync("all")'>
-                    Toàn thời gian
+                    @T["Admin.Statistics.PeriodAll"]
                 </button>
                 <button type="button"
                         class="period-tab @(selectedPeriod == "today" ? "is-active" : "")"
                         disabled="@isLoading"
                         @onclick='() => ChangePeriodAsync("today")'>
-                    Hôm nay
+                    @T["Admin.Statistics.PeriodToday"]
                 </button>
                 <button type="button"
                         class="period-tab @(selectedPeriod == "7d" ? "is-active" : "")"
                         disabled="@isLoading"
                         @onclick='() => ChangePeriodAsync("7d")'>
-                    7 ngày
+                    @T["Admin.Statistics.Period7d"]
                 </button>
                 <button type="button"
                         class="period-tab @(selectedPeriod == "30d" ? "is-active" : "")"
                         disabled="@isLoading"
                         @onclick='() => ChangePeriodAsync("30d")'>
-                    30 ngày
+                    @T["Admin.Statistics.Period30d"]
                 </button>
                 <button type="button"
                         class="period-tab @(selectedPeriod == "90d" ? "is-active" : "")"
                         disabled="@isLoading"
                         @onclick='() => ChangePeriodAsync("90d")'>
-                    90 ngày
+                    @T["Admin.Statistics.Period90d"]
                 </button>
             </div>
 
@@ -58,35 +58,35 @@
                            Size="Size.Small"
                            Disabled="@isLoading"
                            OnClick="@LoadAllStatisticsAsync"
-                           aria-label="Làm mới dữ liệu" />
+                           aria-label="@T["Admin.Statistics.RefreshAria"]" />
         </div>
     </header>
 
     <!-- Category Navigation Bar -->
-    <nav class="category-nav-bar" aria-label="Danh mục thống kê">
+    <nav class="category-nav-bar" aria-label="@T["Admin.Statistics.CategoryNavAria"]">
         <button type="button"
                 class="category-tab-btn @(activeTab == "overview" ? "is-active" : "")"
                 @onclick='() => SetTab("overview")'>
             <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Small" />
-            <span>Tổng quan đa chiều</span>
+            <span>@T["Admin.Statistics.TabOverview"]</span>
         </button>
         <button type="button"
                 class="category-tab-btn @(activeTab == "users" ? "is-active" : "")"
                 @onclick='() => SetTab("users")'>
             <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Small" />
-            <span>Người dùng & Phân quyền</span>
+            <span>@T["Admin.Statistics.TabUsers"]</span>
         </button>
         <button type="button"
                 class="category-tab-btn @(activeTab == "content" ? "is-active" : "")"
                 @onclick='() => SetTab("content")'>
             <MudIcon Icon="@Icons.Material.Filled.AutoStories" Size="Size.Small" />
-            <span>Nội dung & Tác phẩm</span>
+            <span>@T["Admin.Statistics.TabContent"]</span>
         </button>
         <button type="button"
                 class="category-tab-btn @(activeTab == "reading" ? "is-active" : "")"
                 @onclick='() => SetTab("reading")'>
             <MudIcon Icon="@Icons.Material.Filled.MenuBook" Size="Size.Small" />
-            <span>Hoạt động độc giả</span>
+            <span>@T["Admin.Statistics.TabReading"]</span>
         </button>
     </nav>
 
@@ -95,7 +95,7 @@
     {
         <div class="d-flex flex-column align-center justify-center py-12">
             <MudProgressCircular Color="Color.Primary" Size="Size.Large" Indeterminate="true" />
-            <p class="mt-4 text-secondary">Đang tổng hợp dữ liệu thống kê hệ thống...</p>
+            <p class="mt-4 text-secondary">@T["Admin.Statistics.Loading"]</p>
         </div>
     }
     else if (!string.IsNullOrEmpty(errorMessage))
@@ -104,7 +104,7 @@
             @errorMessage
             <div class="mt-2">
                 <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="@LoadAllStatisticsAsync">
-                    Thử tải lại
+                    @T["Admin.Statistics.Retry"]
                 </MudButton>
             </div>
         </MudAlert>
@@ -117,31 +117,31 @@
             <!-- Top Metric Cards -->
             <div class="category-hero-summary">
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng người dùng</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalUsers"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(userStats?.TotalUsers ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Mới trong kỳ: <strong>+@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</strong>
+                        @T["Admin.Statistics.NewInPeriodLabel"]: <strong>+@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng bộ truyện</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalSeries"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(seriesStats?.TotalSeries ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Mới trong kỳ: <strong>+@FormatNumber(seriesStats?.NewSeriesInPeriod ?? 0)</strong>
+                        @T["Admin.Statistics.NewInPeriodLabel"]: <strong>+@FormatNumber(seriesStats?.NewSeriesInPeriod ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng số chương</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalChapters"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(chapterStats?.TotalChapters ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Mới trong kỳ: <strong>+@FormatNumber(chapterStats?.NewChaptersInPeriod ?? 0)</strong>
+                        @T["Admin.Statistics.NewInPeriodLabel"]: <strong>+@FormatNumber(chapterStats?.NewChaptersInPeriod ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Lượt đọc tích lũy</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalReadingSessions"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalReadingSessions ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Độc giả trong kỳ: <strong>@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</strong>
+                        @T["Admin.Statistics.ActiveReadersInPeriod"]: <strong>@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</strong>
                     </span>
                 </div>
             </div>
@@ -150,8 +150,8 @@
             <div class="chart-panel-card">
                 <div class="chart-panel-card__header">
                     <div>
-                        <h3>Biểu đồ so sánh: Quy mô tổng thể vs Tăng trưởng trong kỳ</h3>
-                        <p>Trực quan hóa khối lượng dữ liệu tích lũy và lượng bổ sung mới theo khoảng thời gian đã chọn</p>
+                        <h3>@T["Admin.Statistics.OverviewChartTitle"]</h3>
+                        <p>@T["Admin.Statistics.OverviewChartDescription"]</p>
                     </div>
                     <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
                         @GetPeriodDisplayName()
@@ -173,7 +173,7 @@
                     {
                         <div class="pa-8 text-center text-secondary">
                             <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
-                            <p>Chưa có dữ liệu thống kê để hiển thị biểu đồ</p>
+                            <p>@T["Admin.Statistics.NoOverviewChartData"]</p>
                         </div>
                     }
                 </div>
@@ -183,18 +183,18 @@
             <div class="editorial-section">
                 <div class="editorial-section__header">
                     <div>
-                        <h2>Chỉ số cốt lõi hệ thống</h2>
-                        <p>Bảng phân rã chi tiết giữa các dịch vụ thành phần</p>
+                        <h2>@T["Admin.Statistics.CoreMetricsTitle"]</h2>
+                        <p>@T["Admin.Statistics.CoreMetricsDescription"]</p>
                     </div>
                 </div>
                 <div class="editorial-table-wrap">
                     <table class="editorial-table">
                         <thead>
                             <tr>
-                                <th>Chỉ số</th>
-                                <th class="table-col-num">Tích lũy</th>
-                                <th class="table-col-num">Phát sinh trong kỳ</th>
-                                <th class="table-col-bar">Tỷ lệ tăng trưởng</th>
+                                <th>@T["Admin.Statistics.Metric"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.Cumulative"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.NewInPeriodColumn"]</th>
+                                <th class="table-col-bar">@T["Admin.Statistics.GrowthRate"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -202,7 +202,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--brand"></span>
-                                        <strong>Thành viên / Tài khoản người dùng</strong>
+                                        <strong>@T["Admin.Statistics.UserAccounts"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(userStats?.TotalUsers ?? 0)</td>
@@ -220,7 +220,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--warning"></span>
-                                        <strong>Bộ truyện xuất bản</strong>
+                                        <strong>@T["Admin.Statistics.PublishedSeriesCount"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(seriesStats?.TotalSeries ?? 0)</td>
@@ -238,7 +238,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--info"></span>
-                                        <strong>Chương nội dung</strong>
+                                        <strong>@T["Admin.Statistics.ContentChapters"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(chapterStats?.TotalChapters ?? 0)</td>
@@ -256,7 +256,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--success"></span>
-                                        <strong>Chương đọc hoàn tất</strong>
+                                        <strong>@T["Admin.Statistics.CompletedChaptersRead"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(readingStats?.TotalCompletedChapters ?? 0)</td>
@@ -282,24 +282,24 @@
             <!-- User Metric Cards -->
             <div class="category-hero-summary category-hero-summary--3">
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng thành viên</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalUsers"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(userStats?.TotalUsers ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Hoạt động: <strong>@FormatNumber(userStats?.ActiveUsers ?? 0)</strong>
+                        @T["Admin.Statistics.ActiveUsers"]: <strong>@FormatNumber(userStats?.ActiveUsers ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Đăng ký trong kỳ</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.RegisteredInFilter"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(userStats?.NewUsersInPeriod ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Thời khoảng: @GetPeriodDisplayName()
+                        @T["Admin.Statistics.PeriodRange"]: @GetPeriodDisplayName()
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tài khoản bị khóa</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.BannedUsers"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(userStats?.BannedUsers ?? 0)</span>
                     <span class="stat-metric-card__sub" style="color: var(--jl-color-text-danger);">
-                        @(CalculateRatio(userStats?.BannedUsers, userStats?.TotalUsers))% tổng số
+                        @T.Format("Admin.Statistics.PercentOfTotal", CalculateRatio(userStats?.BannedUsers, userStats?.TotalUsers))
                     </span>
                 </div>
             </div>
@@ -310,8 +310,8 @@
                 <div class="chart-panel-card">
                     <div class="chart-panel-card__header">
                         <div>
-                            <h3>Phân bổ vai trò (Donut Chart)</h3>
-                            <p>Tỷ trọng độc giả, tác giả, quản trị viên & kiểm duyệt</p>
+                            <h3>@T["Admin.Statistics.RoleDistributionTitle"]</h3>
+                            <p>@T["Admin.Statistics.RoleDistributionDescription"]</p>
                         </div>
                     </div>
                     <div class="chart-canvas-wrap chart-canvas-wrap--donut">
@@ -329,7 +329,7 @@
                         {
                             <div class="pa-8 text-center text-secondary">
                                 <MudIcon Icon="@Icons.Material.Filled.PieChart" Size="Size.Large" Class="mb-2 opacity-50" />
-                                <p>Chưa có dữ liệu phân bổ vai trò</p>
+                                <p>@T["Admin.Statistics.NoRoleData"]</p>
                             </div>
                         }
                     </div>
@@ -339,17 +339,17 @@
                 <div class="editorial-section">
                     <div class="editorial-section__header">
                         <div>
-                            <h2>Chi tiết nhóm vai trò & Trạng thái</h2>
-                            <p>Số lượng và tỷ lệ phần trăm phân cấp người dùng</p>
+                            <h2>@T["Admin.Statistics.RoleDetailTitle"]</h2>
+                            <p>@T["Admin.Statistics.RoleDetailDescription"]</p>
                         </div>
                     </div>
                     <div class="editorial-table-wrap">
                         <table class="editorial-table">
                             <thead>
                                 <tr>
-                                    <th>Nhóm / Trạng thái</th>
-                                    <th class="table-col-num">Số lượng</th>
-                                    <th class="table-col-bar">Tỷ trọng</th>
+                                    <th>@T["Admin.Statistics.GroupStatus"]</th>
+                                    <th class="table-col-num">@T["Admin.Statistics.Count"]</th>
+                                    <th class="table-col-bar">@T["Admin.Statistics.Share"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -357,7 +357,7 @@
                                     <td>
                                         <div class="cell-item-label">
                                             <span class="status-dot status-dot--info"></span>
-                                            <span>Độc giả (Reader)</span>
+                                            <span>@T["Role.Reader"]</span>
                                         </div>
                                     </td>
                                     <td class="table-col-num">@FormatNumber(userStats?.Readers ?? 0)</td>
@@ -374,7 +374,7 @@
                                     <td>
                                         <div class="cell-item-label">
                                             <span class="status-dot status-dot--warning"></span>
-                                            <span>Tác giả (Author)</span>
+                                            <span>@T["Role.Author"]</span>
                                         </div>
                                     </td>
                                     <td class="table-col-num">@FormatNumber(userStats?.Authors ?? 0)</td>
@@ -391,7 +391,7 @@
                                     <td>
                                         <div class="cell-item-label">
                                             <span class="status-dot status-dot--brand"></span>
-                                            <span>Quản trị viên (Admin)</span>
+                                            <span>@T["Role.Admin"]</span>
                                         </div>
                                     </td>
                                     <td class="table-col-num">@FormatNumber(userStats?.Admins ?? 0)</td>
@@ -408,7 +408,7 @@
                                     <td>
                                         <div class="cell-item-label">
                                             <span class="status-dot status-dot--success"></span>
-                                            <span>Kiểm duyệt viên (Censor)</span>
+                                            <span>@T["Role.Censor"]</span>
                                         </div>
                                     </td>
                                     <td class="table-col-num">@FormatNumber(userStats?.Censors ?? 0)</td>
@@ -425,7 +425,7 @@
                                     <td>
                                         <div class="cell-item-label">
                                             <span class="status-dot status-dot--danger"></span>
-                                            <span>Tài khoản bị cấm (Banned)</span>
+                                            <span>@T["Admin.Statistics.BannedAccounts"]</span>
                                         </div>
                                     </td>
                                     <td class="table-col-num">@FormatNumber(userStats?.BannedUsers ?? 0)</td>
@@ -451,26 +451,26 @@
             <!-- Content Metric Cards -->
             <div class="category-hero-summary category-hero-summary--3">
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng bộ truyện</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalSeries"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(seriesStats?.TotalSeries ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Đã phát hành: <strong>@FormatNumber(seriesStats?.PublishedSeries ?? 0)</strong>
+                        @T["Admin.Statistics.PublishedLabel"]: <strong>@FormatNumber(seriesStats?.PublishedSeries ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng số chương</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalChapters"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(chapterStats?.TotalChapters ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Đã duyệt công khai: <strong>@FormatNumber(chapterStats?.PublishedChapters ?? 0)</strong>
+                        @T["Admin.Statistics.ApprovedPublicLabel"]: <strong>@FormatNumber(chapterStats?.PublishedChapters ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Chương chờ duyệt</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.PendingChapters"]</span>
                     <span class="stat-metric-card__value" style="color: var(--mud-palette-warning);">
                         @FormatNumber(chapterStats?.PendingChapters ?? 0)
                     </span>
                     <span class="stat-metric-card__sub">
-                        Cần ban kiểm duyệt xử lý
+                        @T["Admin.Statistics.WaitingCensor"]
                     </span>
                 </div>
             </div>
@@ -481,8 +481,8 @@
                 <div class="chart-panel-card">
                     <div class="chart-panel-card__header">
                         <div>
-                            <h3>Trạng thái phát hành truyện (Pie Chart)</h3>
-                            <p>Tỷ lệ truyện công khai, nháp, hoàn thành và đang viết</p>
+                            <h3>@T["Admin.Statistics.SeriesStatusChartTitle"]</h3>
+                            <p>@T["Admin.Statistics.SeriesStatusChartDescription"]</p>
                         </div>
                     </div>
                     <div class="chart-canvas-wrap chart-canvas-wrap--donut">
@@ -500,7 +500,7 @@
                         {
                             <div class="pa-8 text-center text-secondary">
                                 <MudIcon Icon="@Icons.Material.Filled.PieChartOutline" Size="Size.Large" Class="mb-2 opacity-50" />
-                                <p>Chưa có dữ liệu trạng thái bộ truyện</p>
+                                <p>@T["Admin.Statistics.NoSeriesStatusData"]</p>
                             </div>
                         }
                     </div>
@@ -510,8 +510,8 @@
                 <div class="chart-panel-card">
                     <div class="chart-panel-card__header">
                         <div>
-                            <h3>Hàng đợi kiểm duyệt chương (Bar Chart)</h3>
-                            <p>Số lượng chương theo tiến trình xuất bản & duyệt</p>
+                            <h3>@T["Admin.Statistics.ChapterQueueChartTitle"]</h3>
+                            <p>@T["Admin.Statistics.ChapterQueueChartDescription"]</p>
                         </div>
                     </div>
                     <div class="chart-canvas-wrap">
@@ -529,7 +529,7 @@
                         {
                             <div class="pa-8 text-center text-secondary">
                                 <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
-                                <p>Chưa có dữ liệu kiểm duyệt chương</p>
+                                <p>@T["Admin.Statistics.NoChapterQueueData"]</p>
                             </div>
                         }
                     </div>
@@ -540,18 +540,18 @@
             <div class="editorial-section">
                 <div class="editorial-section__header">
                     <div>
-                        <h2>Chi tiết khối lượng tác phẩm</h2>
-                        <p>Số liệu tổng hợp tình trạng biên tập truyện và chương</p>
+                        <h2>@T["Admin.Statistics.ContentDetailTitle"]</h2>
+                        <p>@T["Admin.Statistics.ContentDetailDescription"]</p>
                     </div>
                 </div>
                 <div class="editorial-table-wrap">
                     <table class="editorial-table">
                         <thead>
                             <tr>
-                                <th>Hạng mục phân loại</th>
-                                <th class="table-col-num">Số lượng</th>
-                                <th class="table-col-num">Mới trong kỳ</th>
-                                <th class="table-col-bar">Tỷ lệ hoàn thiện</th>
+                                <th>@T["Admin.Statistics.Category"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.Count"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.NewInPeriodColumn"]</th>
+                                <th class="table-col-bar">@T["Admin.Statistics.CompletionRate"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -559,7 +559,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--success"></span>
-                                        <strong>Truyện đã phát hành (Published)</strong>
+                                        <strong>@T["Admin.Statistics.PublishedSeriesStatus"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(seriesStats?.PublishedSeries ?? 0)</td>
@@ -577,7 +577,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--warning"></span>
-                                        <strong>Truyện bản nháp (Draft)</strong>
+                                        <strong>@T["Admin.Statistics.DraftSeriesStatus"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(seriesStats?.DraftSeries ?? 0)</td>
@@ -595,7 +595,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--info"></span>
-                                        <strong>Truyện đã kết thúc (Completed)</strong>
+                                        <strong>@T["Admin.Statistics.CompletedSeriesStatus"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(seriesStats?.CompletedSeries ?? 0)</td>
@@ -613,7 +613,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--brand"></span>
-                                        <strong>Chương chờ duyệt (Pending Review)</strong>
+                                        <strong>@T["Admin.Statistics.PendingChaptersStatus"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(chapterStats?.PendingChapters ?? 0)</td>
@@ -639,24 +639,24 @@
             <!-- Reading Metric Cards -->
             <div class="category-hero-summary category-hero-summary--3">
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Tổng lượt đọc (Sessions)</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.TotalReadsLabel"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalReadingSessions ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Tích lũy toàn hệ thống
+                        @T["Admin.Statistics.Accumulated"]
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Chương đọc xong</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.CompletedChaptersLabel"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(readingStats?.TotalCompletedChapters ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Trong kỳ: <strong>+@FormatNumber(readingStats?.CompletedChaptersInPeriod ?? 0)</strong>
+                        @T["Admin.Statistics.InPeriod"]: <strong>+@FormatNumber(readingStats?.CompletedChaptersInPeriod ?? 0)</strong>
                     </span>
                 </div>
                 <div class="stat-metric-card">
-                    <span class="stat-metric-card__label">Độc giả tích cực trong kỳ</span>
+                    <span class="stat-metric-card__label">@T["Admin.Statistics.ActiveReadersLabel"]</span>
                     <span class="stat-metric-card__value">@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</span>
                     <span class="stat-metric-card__sub">
-                        Thời khoảng: @GetPeriodDisplayName()
+                        @T["Admin.Statistics.PeriodRange"]: @GetPeriodDisplayName()
                     </span>
                 </div>
             </div>
@@ -665,8 +665,8 @@
             <div class="chart-panel-card">
                 <div class="chart-panel-card__header">
                     <div>
-                        <h3>Biểu đồ tương tác độc giả (Bar Chart)</h3>
-                        <p>So sánh số phiên đọc tích lũy và số chương hoàn thành qua các mốc thời gian</p>
+                        <h3>@T["Admin.Statistics.ReadingChartTitle"]</h3>
+                        <p>@T["Admin.Statistics.ReadingChartDescription"]</p>
                     </div>
                 </div>
                 <div class="chart-canvas-wrap">
@@ -684,7 +684,7 @@
                     {
                         <div class="pa-8 text-center text-secondary">
                             <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Large" Class="mb-2 opacity-50" />
-                            <p>Chưa có dữ liệu hoạt động đọc trong kỳ</p>
+                            <p>@T["Admin.Statistics.NoReadingData"]</p>
                         </div>
                     }
                 </div>
@@ -694,18 +694,18 @@
             <div class="editorial-section">
                 <div class="editorial-section__header">
                     <div>
-                        <h2>Chỉ số gắn kết độc giả (Engagement Analytics)</h2>
-                        <p>Đo lường độ sâu khi độc giả tiêu thụ nội dung trên nền tảng</p>
+                        <h2>@T["Admin.Statistics.EngagementTitle"]</h2>
+                        <p>@T["Admin.Statistics.EngagementDescription"]</p>
                     </div>
                 </div>
                 <div class="editorial-table-wrap">
                     <table class="editorial-table">
                         <thead>
                             <tr>
-                                <th>Chỉ số gắn kết</th>
-                                <th class="table-col-num">Giá trị ghi nhận</th>
-                                <th class="table-col-num">Kỳ được chọn</th>
-                                <th class="table-col-bar">Tỷ lệ tương đối</th>
+                                <th>@T["Admin.Statistics.EngagementMetric"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.RecordedValue"]</th>
+                                <th class="table-col-num">@T["Admin.Statistics.SelectedPeriod"]</th>
+                                <th class="table-col-bar">@T["Admin.Statistics.RelativeRatio"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -713,7 +713,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--brand"></span>
-                                        <strong>Tỷ lệ đọc xong chương (Completion Rate)</strong>
+                                        <strong>@T["Admin.Statistics.CompletionRateRow"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@(CalculateRatio(readingStats?.TotalCompletedChapters, readingStats?.TotalReadingSessions))%</td>
@@ -731,7 +731,7 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--success"></span>
-                                        <strong>Độc giả quay lại trong kỳ</strong>
+                                        <strong>@T["Admin.Statistics.ReturningReaders"]</strong>
                                     </div>
                                 </td>
                                 <td class="table-col-num">@FormatNumber(readingStats?.ActiveReadersInPeriod ?? 0)</td>
@@ -766,7 +766,7 @@
     private SystemReadingStatistics? readingStats;
 
     // --- Chart Data: Tab 1 (Overview Bar Chart) ---
-    private string[] overviewLabels = new[] { "Người dùng", "Bộ truyện", "Số chương", "Lượt đọc" };
+    private string[] overviewLabels => new[] { T["Admin.Statistics.ChartLabelUsers"], T["Admin.Statistics.ChartLabelSeries"], T["Admin.Statistics.ChartLabelChapters"], T["Admin.Statistics.ChartLabelReads"] };
     private List<ChartSeries<double>> overviewSeries = new();
     private ChartOptions overviewChartOptions = new()
     {
@@ -774,7 +774,7 @@
     };
 
     // --- Chart Data: Tab 2 (Users Donut Chart) ---
-    private string[] userRolesLabels = new[] { "Độc giả", "Tác giả", "Quản trị viên", "Kiểm duyệt" };
+    private string[] userRolesLabels => new[] { T["Role.Reader"], T["Role.Author"], T["Role.Admin"], T["Role.Censor"] };
     private List<ChartSeries<double>> userRolesSeries = new();
     private ChartOptions userRolesChartOptions = new()
     {
@@ -782,14 +782,14 @@
     };
 
     // --- Chart Data: Tab 3 (Content Pie & Bar Charts) ---
-    private string[] seriesStatusLabels = new[] { "Đã xuất bản", "Bản nháp", "Hoàn thành", "Đang ra" };
+    private string[] seriesStatusLabels => new[] { T["Admin.Statistics.PublishedLabel"], T["Admin.Statistics.DraftSeries"], T["Admin.Statistics.CompletedSeries"], T["Admin.Statistics.OngoingStatus"] };
     private List<ChartSeries<double>> seriesStatusSeries = new();
     private ChartOptions seriesStatusChartOptions = new()
     {
         ChartPalette = new[] { "#2D7B57", "#D58522", "#3976B8", "#773B8E" }
     };
 
-    private string[] chapterWorkflowLabels = new[] { "Đã duyệt", "Chờ duyệt", "Bản nháp", "Mới trong kỳ" };
+    private string[] chapterWorkflowLabels => new[] { T["Admin.Statistics.ApprovedStatus"], T["Admin.Statistics.PendingChapters"], T["Admin.Statistics.DraftChapters"], T["Admin.Statistics.NewInPeriodSeries"] };
     private List<ChartSeries<double>> chapterWorkflowSeries = new();
     private ChartOptions chapterWorkflowChartOptions = new()
     {
@@ -797,7 +797,7 @@
     };
 
     // --- Chart Data: Tab 4 (Reading Bar Chart) ---
-    private string[] readingBarLabels = new[] { "Tổng lượt đọc", "Chương đã đọc xong", "Độc giả trong kỳ", "Chương xong trong kỳ" };
+    private string[] readingBarLabels => new[] { T["Admin.Statistics.TotalReadingSessions"], T["Admin.Statistics.TotalCompletedChapters"], T["Admin.Statistics.ActiveReadersInPeriod"], T["Admin.Statistics.CompletedInPeriod"] };
     private List<ChartSeries<double>> readingBarSeries = new();
     private ChartOptions readingBarChartOptions = new()
     {
@@ -849,7 +849,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = "Không thể tải số liệu thống kê. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.";
+            errorMessage = T["Admin.Statistics.LoadError"];
             Snackbar.Add(ex.Message, Severity.Error);
         }
         finally
@@ -865,7 +865,7 @@
         {
             new ChartSeries<double>
             {
-                Name = "Tích lũy toàn hệ thống",
+                Name = T["Admin.Statistics.CumulativeSeries"],
                 Data = new ChartData<double>(new double[]
                 {
                     userStats?.TotalUsers ?? 0,
@@ -876,7 +876,7 @@
             },
             new ChartSeries<double>
             {
-                Name = "Phát sinh trong kỳ",
+                Name = T["Admin.Statistics.NewInPeriodSeries"],
                 Data = new ChartData<double>(new double[]
                 {
                     userStats?.NewUsersInPeriod ?? 0,
@@ -890,19 +890,19 @@
         // 2. User Roles Donut Chart
         userRolesSeries = new List<ChartSeries<double>>
         {
-            new ChartSeries<double> { Name = "Độc giả", Data = new ChartData<double>(new double[] { userStats?.Readers ?? 0 }) },
-            new ChartSeries<double> { Name = "Tác giả", Data = new ChartData<double>(new double[] { userStats?.Authors ?? 0 }) },
-            new ChartSeries<double> { Name = "Quản trị viên", Data = new ChartData<double>(new double[] { userStats?.Admins ?? 0 }) },
-            new ChartSeries<double> { Name = "Kiểm duyệt viên", Data = new ChartData<double>(new double[] { userStats?.Censors ?? 0 }) }
+            new ChartSeries<double> { Name = T["Role.Reader"], Data = new ChartData<double>(new double[] { userStats?.Readers ?? 0 }) },
+            new ChartSeries<double> { Name = T["Role.Author"], Data = new ChartData<double>(new double[] { userStats?.Authors ?? 0 }) },
+            new ChartSeries<double> { Name = T["Role.Admin"], Data = new ChartData<double>(new double[] { userStats?.Admins ?? 0 }) },
+            new ChartSeries<double> { Name = T["Role.Censor"], Data = new ChartData<double>(new double[] { userStats?.Censors ?? 0 }) }
         };
 
         // 3. Series Status Pie Chart
         seriesStatusSeries = new List<ChartSeries<double>>
         {
-            new ChartSeries<double> { Name = "Đã xuất bản", Data = new ChartData<double>(new double[] { seriesStats?.PublishedSeries ?? 0 }) },
-            new ChartSeries<double> { Name = "Bản nháp", Data = new ChartData<double>(new double[] { seriesStats?.DraftSeries ?? 0 }) },
-            new ChartSeries<double> { Name = "Đã hoàn thành", Data = new ChartData<double>(new double[] { seriesStats?.CompletedSeries ?? 0 }) },
-            new ChartSeries<double> { Name = "Đang ra", Data = new ChartData<double>(new double[] { seriesStats?.OngoingSeries ?? 0 }) }
+            new ChartSeries<double> { Name = T["Admin.Statistics.PublishedLabel"], Data = new ChartData<double>(new double[] { seriesStats?.PublishedSeries ?? 0 }) },
+            new ChartSeries<double> { Name = T["Admin.Statistics.DraftSeries"], Data = new ChartData<double>(new double[] { seriesStats?.DraftSeries ?? 0 }) },
+            new ChartSeries<double> { Name = T["Admin.Statistics.CompletedSeries"], Data = new ChartData<double>(new double[] { seriesStats?.CompletedSeries ?? 0 }) },
+            new ChartSeries<double> { Name = T["Admin.Statistics.OngoingStatus"], Data = new ChartData<double>(new double[] { seriesStats?.OngoingSeries ?? 0 }) }
         };
 
         // 4. Chapter Queue Bar Chart
@@ -910,7 +910,7 @@
         {
             new ChartSeries<double>
             {
-                Name = "Số lượng chương",
+                Name = T["Admin.Statistics.ChapterCountSeries"],
                 Data = new ChartData<double>(new double[]
                 {
                     chapterStats?.PublishedChapters ?? 0,
@@ -926,7 +926,7 @@
         {
             new ChartSeries<double>
             {
-                Name = "Hoạt động đọc",
+                Name = T["Admin.Statistics.ReadingActivitySeries"],
                 Data = new ChartData<double>(new double[]
                 {
                     readingStats?.TotalReadingSessions ?? 0,
@@ -940,11 +940,11 @@
 
     private string GetPeriodDisplayName() => selectedPeriod switch
     {
-        "today" => "Hôm nay",
-        "7d" => "7 ngày qua",
-        "30d" => "30 ngày qua",
-        "90d" => "90 ngày qua",
-        _ => "Toàn thời gian"
+        "today" => T["Admin.Statistics.PeriodToday"],
+        "7d" => T["Admin.Statistics.Period7d"],
+        "30d" => T["Admin.Statistics.Period30d"],
+        "90d" => T["Admin.Statistics.Period90d"],
+        _ => T["Admin.Statistics.PeriodAll"]
     };
 
     private static string FormatNumber(int value) => value.ToString("N0");

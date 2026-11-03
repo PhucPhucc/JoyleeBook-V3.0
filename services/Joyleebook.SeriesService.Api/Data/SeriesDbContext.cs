@@ -11,6 +11,7 @@ public class SeriesDbContext : DbContext
     public DbSet<Series> Series => Set<Series>();
     public DbSet<Genre> Genres => Set<Genre>();
     public DbSet<SeriesGenre> SeriesGenres => Set<SeriesGenre>();
+    public DbSet<SeriesVectorSyncJob> SeriesVectorSyncJobs => Set<SeriesVectorSyncJob>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +64,24 @@ public class SeriesDbContext : DbContext
                 .WithMany(s => s.SeriesGenres)
                 .HasForeignKey(sg => sg.GenreId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Cấu hình hàng đợi đồng bộ Vector DB cho Series (US-63)
+        modelBuilder.Entity<SeriesVectorSyncJob>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SeriesId).IsRequired();
+            entity.HasIndex(e => e.SeriesId).IsUnique();
+            entity.HasIndex(e => new { e.Status, e.NextRetryAtUtc });
+
+            entity.Property(e => e.Operation).IsRequired();
+            entity.Property(e => e.Status).IsRequired();
+            entity.Property(e => e.AttemptCount).IsRequired();
+            entity.Property(e => e.NextRetryAtUtc).IsRequired();
+            entity.Property(e => e.ContentHash).HasMaxLength(128);
+            entity.Property(e => e.LastError).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAtUtc).IsRequired();
+            entity.Property(e => e.UpdatedAtUtc).IsRequired();
         });
     }
 }

@@ -63,7 +63,7 @@ else if (_chapter is not null)
                     else if (_chapter.Status == ChapterStatus.Pending)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">
-                            Chờ duyệt
+                            @T["Studio.ChapterDetail.StatusPending"]
                         </MudChip>
                     }
                     else if (_chapter.Status == ChapterStatus.Published)
@@ -151,7 +151,7 @@ else if (_chapter is not null)
                                     </MudText>
                                     <MudText Typo="Typo.caption">
                                         <MudIcon Icon="@Icons.Material.Outlined.Timer" Size="Size.Small" Class="mr-1" Style="vertical-align: middle;" />
-                                        ~@EstimatedReadMinutes phút đọc
+                                        @T.Format("Studio.ChapterDetail.ReadMinutesFormat", EstimatedReadMinutes)
                                     </MudText>
                                 </div>
                             </div>
@@ -162,7 +162,7 @@ else if (_chapter is not null)
                         @if (string.IsNullOrWhiteSpace(_chapter.Content))
                         {
                             <MudText Color="Color.Secondary" Typo="Typo.body2" Class="font-italic">
-                                Chưa có nội dung chương.
+                                @T["Studio.ChapterDetail.NoContent"]
                             </MudText>
                         }
                         else
@@ -224,7 +224,7 @@ else if (_chapter is not null)
                                        Size="Size.Small"
                                        StartIcon="@Icons.Material.Filled.Dashboard"
                                        Href="@($"/studio/series/{SeriesId}")">
-                                Xem tác phẩm trong Studio
+                                @T["Studio.ChapterDetail.ViewInStudio"]
                             </MudButton>
                         </MudCardContent>
                     </MudCard>
@@ -252,7 +252,7 @@ else if (_chapter is not null)
                                     }
                                     else if (_chapter.Status == ChapterStatus.Pending)
                                     {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chờ duyệt</MudChip>
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">@T["Studio.ChapterDetail.StatusPending"]</MudChip>
                                     }
                                     else if (_chapter.Status == ChapterStatus.Published)
                                     {
@@ -320,9 +320,9 @@ else if (_chapter is not null)
     private List<BreadcrumbItem> Breadcrumbs =>
     [
         new("Studio", "/studio/series"),
-        new(_series?.Title ?? "Tác phẩm", $"/studio/series/{SeriesId}"),
-        new("Quản lý chương", $"/studio/series/{SeriesId}/chapters"),
-        new(_chapter?.Title ?? "Chi tiết chương", null, disabled: true)
+        new(_series?.Title ?? T["Studio.ChapterDetail.BreadcrumbWork"], $"/studio/series/{SeriesId}"),
+        new(T["Studio.ChapterDetail.BreadcrumbChapters"], $"/studio/series/{SeriesId}/chapters"),
+        new(_chapter?.Title ?? T["Studio.ChapterDetail.BreadcrumbDetail"], null, disabled: true)
     ];
 
     private int WordCount =>
