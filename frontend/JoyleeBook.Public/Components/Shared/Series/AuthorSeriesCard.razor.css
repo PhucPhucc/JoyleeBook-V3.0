@@ -7,18 +7,16 @@ h2 { margin: var(--jl-space-3) 0 var(--jl-space-2); font-size: 1.125rem; line-he
 h2 a { color: var(--jl-color-text-primary); text-decoration: none; }
 h2 a:hover { color: var(--jl-color-text-link); }
 .author-description { display: -webkit-box; overflow: hidden; margin: 0; color: var(--jl-color-text-secondary); font-size: .875rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.author-metrics { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin-block: var(--jl-space-4); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-md); background: var(--jl-color-border-default); }
-.author-metrics > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--jl-color-bg-surface-subtle); }
+.author-metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-block: var(--jl-space-4); }
+.author-metrics > div { display: flex; min-width: 100px; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-md); background: var(--jl-color-bg-surface-subtle); }
 .author-metrics span { color: var(--jl-color-text-muted); font-size: .625rem; text-transform: uppercase; }
-.author-metrics strong { color: var(--jl-color-text-disabled); font-size: .875rem; }
-.author-metrics > div.is-live strong { color: var(--jl-color-text-primary); }
-.author-metrics small { position: absolute; top: 4px; right: 6px; color: var(--jl-color-text-brand); font-size: .5625rem; font-weight: 700; }
+.author-metrics strong { color: var(--jl-color-text-primary); font-size: .875rem; }
 .author-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--jl-space-2); }
 
 @media (max-width: 599px) {
     .author-series-card { grid-template-columns: 88px minmax(0, 1fr); gap: var(--jl-space-4); padding: var(--jl-space-4); }
     .author-cover { width: 88px; }
-    .author-metrics { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .author-metrics { width: 100%; }
     .author-card-footer { align-items: flex-start; flex-direction: column; }
     .author-actions { width: 100%; }
 }

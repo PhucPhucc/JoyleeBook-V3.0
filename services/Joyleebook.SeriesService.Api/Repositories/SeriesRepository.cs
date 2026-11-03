@@ -27,6 +27,15 @@ public class SeriesRepository : ISeriesRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetPublishedIdsAsync(CancellationToken cancellationToken)
+    {
+        return await _dbContext.Series
+            .AsNoTracking()
+            .Where(s => !s.IsDeleted && s.IsPublish)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Series>> GetByAuthorIdAsync(Guid authorId, CancellationToken cancellationToken)
     {
         return await _dbContext.Series
@@ -55,6 +64,29 @@ public class SeriesRepository : ISeriesRepository
             .Where(s => ids.Contains(s.Id) && s.IsPublish && !s.IsDeleted)
             .Include(s => s.SeriesGenres)
                 .ThenInclude(sg => sg.Genre)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Series>> GetPublishedFallbackCandidatesAsync(
+        IReadOnlyCollection<Guid> genreIds,
+        Guid excludeSeriesId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbContext.Series
+            .AsNoTracking()
+            .Where(s => s.Id != excludeSeriesId && s.IsPublish && !s.IsDeleted);
+
+        if (genreIds.Count > 0)
+        {
+            query = query.Where(s => s.SeriesGenres.Any(sg => genreIds.Contains(sg.GenreId)));
+        }
+
+        return await query
+            .Include(s => s.SeriesGenres)
+                .ThenInclude(sg => sg.Genre)
+            .OrderByDescending(s => s.UpdatedAt)
+            .Take(Math.Max(1, take))
             .ToListAsync(cancellationToken);
     }
 

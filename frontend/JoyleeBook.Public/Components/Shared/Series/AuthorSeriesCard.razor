@@ -31,28 +31,17 @@
         </p>
 
         <div class="author-metrics" aria-label="@T["Studio.Metrics"]">
-            @if (Series.Metrics?.ChapterCount is int chapterCount)
+            <div class="is-live" title="@T.Format("Studio.PublishedChapters", Series.Metrics?.PublishedChapterCount ?? 0)">
+                <span>@T["Metric.Chapters"]</span>
+                <strong>@(Series.Metrics?.ChapterCount ?? 0)</strong>
+            </div>
+            @if (Series.Metrics?.RatingCount is int ratings && ratings > 0)
             {
-                <div class="is-live" title="@T.Format("Studio.PublishedChapters", Series.Metrics.PublishedChapterCount ?? 0)">
-                    <span>@T["Metric.Chapters"]</span>
-                    <strong>@chapterCount</strong>
+                <div class="is-live" title="@T.Format("Studio.SeriesIndex.RatingSummary", ratings)">
+                    <span>@T["Studio.SeriesIndex.AverageRating"]</span>
+                    <strong>@(Series.Metrics.AverageRating?.ToString("0.0") ?? "—")</strong>
                 </div>
             }
-            else
-            {
-                <div title="@T["Studio.MetricUnavailable"]">
-                    <span>@T["Metric.Chapters"]</span>
-                    <strong>—</strong>
-                </div>
-            }
-            @foreach (var label in LockedMetrics)
-            {
-                <div title="@T["Studio.MetricUnavailable"]">
-                    <span>@label</span>
-                    <strong>—</strong>
-                </div>
-            }
-            <small>@T["Common.ComingSoon"]</small>
         </div>
 
         <div class="author-card-footer">
@@ -64,10 +53,10 @@
                               StartIcon="@Icons.Material.Outlined.Visibility">
                     @T["Common.ViewDetails"]
                 </JoyleeButton>
-                <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
+                <JoyleeButton Href="@($"/studio/series/{Series.Id}#chapters")"
                               Size="Size.Small"
                               StartIcon="@Icons.Material.Outlined.EditNote">
-                    Quản lý chương
+                    @T["Studio.ChapterDetail.BreadcrumbChapters"]
                 </JoyleeButton>
             </div>
         </div>
@@ -76,8 +65,6 @@
 </MudPaper>
 
 @code {
-    private IReadOnlyList<string> LockedMetrics => [T["Metric.Words"], T["Metric.Reads"], T["Studio.Revenue"]];
-
     [Parameter, EditorRequired]
     public SeriesResponse Series { get; set; } = default!;
 }

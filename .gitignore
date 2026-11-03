@@ -18,3 +18,7 @@ TestResults/
 
 # Local AI agent skills and customizations
 .agents/
+
+# Local personal notes and presentation files
+local-docs/
+*.local.html

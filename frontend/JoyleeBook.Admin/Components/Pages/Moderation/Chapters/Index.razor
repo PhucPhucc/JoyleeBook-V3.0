@@ -66,7 +66,7 @@ else
             <MudTh>@T["Admin.Moderation.Author"]</MudTh>
             <MudTh>@T["Field.Status"]</MudTh>
             <MudTh>@T["Admin.Moderation.SubmittedAt"]</MudTh>
-            <MudTh Class="text-right">Actions</MudTh>
+            <MudTh Class="text-right">@T["Common.Actions"]</MudTh>
         </HeaderContent>
         <RowTemplate>
             <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]">
@@ -91,7 +91,7 @@ else
             <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]">
                 @(context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
             </MudTd>
-            <MudTd Class="text-right" DataLabel="Actions">
+            <MudTd Class="text-right" DataLabel="@T["Common.Actions"]">
                 <div class="d-flex justify-end align-center gap-1">
                     <MudTooltip Text="@T["Admin.Moderation.ReviewAction"]">
                         <MudIconButton Icon="@Icons.Material.Outlined.Visibility"

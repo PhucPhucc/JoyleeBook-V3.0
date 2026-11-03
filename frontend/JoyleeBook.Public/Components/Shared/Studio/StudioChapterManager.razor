@@ -1,0 +1,568 @@
+@using JoyleeBook.Web.Shared.Models.Chapter
+@implements IDisposable
+@inject IAuthenticationService AuthenticationService
+@inject IChapterClient ChapterClient
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<div class="studio-chapter-manager">
+    @if (ShowHeader)
+    {
+        <div class="studio-chapter-manager__header">
+            <div>
+                <h2 id="studio-chapters-title" class="studio-chapter-manager__title">
+                    <MudIcon Icon="@Icons.Material.Outlined.FormatListNumbered" Color="Color.Primary" />
+                    Quản lý chương
+                </h2>
+                <p class="studio-chapter-manager__subtitle">Danh sách các chương, sắp xếp thứ tự và phát hành</p>
+            </div>
+            <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
+                Thêm chương mới
+            </JoyleeButton>
+        </div>
+    }
+
+    <MudPaper Class="pa-4 studio-chapter-table-card" Elevation="0">
+        <div class="d-flex justify-space-between align-center mb-4 flex-wrap gap-2">
+            <MudTextField T="string" Value="@_searchString" ValueChanged="@OnSearchChanged" Placeholder="Tìm kiếm chương..."
+                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium"
+                          Class="mt-0" Style="max-width: 320px;" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+            <div class="d-flex gap-2">
+                @if (_hasOrderChanges)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               OnClick="SaveReorderAsync" Disabled="@_isSavingOrder" Class="rounded-pill">
+                        @(_isSavingOrder ? "Đang lưu..." : "Lưu thứ tự")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Filled.Undo"
+                               OnClick="CancelReorder" Disabled="@_isSavingOrder" Class="rounded-pill">
+                        Hủy bỏ
+                    </MudButton>
+                }
+                @if (!ShowHeader)
+                {
+                    <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
+                        Thêm chương mới
+                    </JoyleeButton>
+                }
+            </div>
+        </div>
+
+        @if (_hasOrderChanges)
+        {
+            <div class="reorder-bar">
+                <div class="d-flex align-center gap-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Primary" Size="Size.Small" />
+                    <MudText Typo="Typo.body2">
+                        Bạn đã thay đổi thứ tự chương. Nhấn <b>"Lưu thứ tự"</b> để áp dụng thay đổi vào hệ thống.
+                    </MudText>
+                </div>
+                <div class="d-flex gap-2">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                               OnClick="SaveReorderAsync" Disabled="@_isSavingOrder">
+                        Lưu thứ tự
+                    </MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
+                               OnClick="CancelReorder" Disabled="@_isSavingOrder">
+                        Hoàn tác
+                    </MudButton>
+                </div>
+            </div>
+        }
+
+        @{ var visibleItems = FilteredItems(); }
+        @if (_loading)
+        {
+            <div class="d-flex justify-center my-8">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </div>
+        }
+        else if (_error is not null)
+        {
+            <JoyleeFeedback Error="true"
+                            Title="Không tải được danh sách chương"
+                            Description="@_error"
+                            OnRetry="LoadChaptersAsync" />
+        }
+        else if (visibleItems.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="my-4">
+                @(string.IsNullOrWhiteSpace(_searchString) ? "Chưa có chương nào trong bộ truyện này." : "Không tìm thấy chương phù hợp với từ khóa tìm kiếm.")
+            </MudAlert>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <MudSimpleTable Hover="true" Dense="true" Class="rounded-lg overflow-hidden chapter-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 130px; text-align: center;">Sắp xếp</th>
+                            <th style="width: 90px; text-align: center;">Thứ tự</th>
+                            <th>Tiêu đề</th>
+                            <th style="width: 130px;">Trạng thái</th>
+                            <th style="width: 160px;">Cập nhật lần cuối</th>
+                            <th style="width: 160px; text-align: right;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < visibleItems.Count; i++)
+                        {
+                            var index = i;
+                            var chapter = visibleItems[i];
+                            var isDragged = _draggedIndex == index;
+                            var isDropTarget = _dropTargetIndex == index;
+                            var rowClass = $"chapter-drag-row {(isDragged ? "is-dragging" : "")} {(isDropTarget ? "is-drag-over" : "")}";
+
+                            <tr class="@rowClass"
+                                draggable="true"
+                                @ondragstart="@(() => HandleDragStart(index))"
+                                @ondragover:preventDefault
+                                @ondragover="@(() => HandleDragOver(index))"
+                                @ondrop="@(() => HandleDrop(index))"
+                                @ondragend="@HandleDragEnd">
+                                <td style="text-align: center;">
+                                    <div class="d-flex align-center justify-center gap-1">
+                                        <span class="drag-handle" title="Kéo lên hoặc xuống để đổi thứ tự">
+                                            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
+                                        </span>
+                                        <MudTooltip Text="Di chuyển lên">
+                                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small"
+                                                           Disabled="@(index == 0 || !string.IsNullOrWhiteSpace(_searchString))"
+                                                           OnClick="@(() => MoveUp(index))" />
+                                        </MudTooltip>
+                                        <MudTooltip Text="Di chuyển xuống">
+                                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small"
+                                                           Disabled="@(index == visibleItems.Count - 1 || !string.IsNullOrWhiteSpace(_searchString))"
+                                                           OnClick="@(() => MoveDown(index))" />
+                                        </MudTooltip>
+                                    </div>
+                                </td>
+                                <td style="text-align: center;">
+                                    <span class="order-badge">@chapter.SortOrder</span>
+                                </td>
+                                <td>
+                                    <MudLink Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}")" Typo="Typo.body2" Class="font-weight-medium text-decoration-none">
+                                        @chapter.Title
+                                    </MudLink>
+                                </td>
+                                <td>
+                                    @if (chapter.Status == ChapterStatus.Draft)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Default">Bản nháp</MudChip>
+                                    }
+                                    else if (chapter.Status == ChapterStatus.Pending)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chờ duyệt</MudChip>
+                                    }
+                                    else if (chapter.Status == ChapterStatus.Published)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã xuất bản</MudChip>
+                                    }
+                                    else if (chapter.Status == ChapterStatus.Locked)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.Lock">Đã khóa</MudChip>
+                                    }
+                                </td>
+                                <td>
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @chapter.UpdatedAt.ToString("dd/MM/yyyy HH:mm")
+                                    </MudText>
+                                </td>
+                                <td style="text-align: right;">
+                                    <div class="d-flex justify-end gap-1">
+                                        @if (chapter.Status == ChapterStatus.Locked)
+                                        {
+                                            <MudTooltip Text="Mở khóa chương">
+                                                <MudIconButton Icon="@Icons.Material.Filled.LockOpen" Color="Color.Warning" Size="Size.Small"
+                                                               OnClick="@(() => ToggleLockChapter(chapter))" />
+                                            </MudTooltip>
+                                        }
+                                        else
+                                        {
+                                            <MudTooltip Text="Khóa chương">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Lock" Color="Color.Default" Size="Size.Small"
+                                                               OnClick="@(() => ToggleLockChapter(chapter))" />
+                                            </MudTooltip>
+                                        }
+
+                                        @if (chapter.Status != ChapterStatus.Locked)
+                                        {
+                                            @if (chapter.Status == ChapterStatus.Draft || chapter.Status == ChapterStatus.Rejected)
+                                            {
+                                                <MudTooltip Text="Xuất bản (Gửi duyệt)">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small"
+                                                                   OnClick="@(() => PublishChapter(chapter))" />
+                                                </MudTooltip>
+                                            }
+                                            else if (chapter.Status == ChapterStatus.Published || chapter.Status == ChapterStatus.Pending)
+                                            {
+                                                <MudTooltip Text="Hủy xuất bản (Đưa về nháp)">
+                                                    <MudIconButton Icon="@Icons.Material.Filled.Unpublished" Color="Color.Warning" Size="Size.Small"
+                                                                   OnClick="@(() => UnpublishChapter(chapter))" />
+                                                </MudTooltip>
+                                            }
+                                        }
+
+                                        <MudTooltip Text="Xem chi tiết">
+                                            <MudIconButton Icon="@Icons.Material.Filled.Visibility" Color="Color.Info" Size="Size.Small"
+                                                           Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}")" />
+                                        </MudTooltip>
+
+                                        @if (chapter.Status == ChapterStatus.Locked)
+                                        {
+                                            <MudTooltip Text="@T["Studio.Chapter.LockedCannotEdit"]">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                                               Disabled="true" />
+                                            </MudTooltip>
+                                            <MudTooltip Text="@T["Studio.Chapter.LockedCannotDelete"]">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Default" Size="Size.Small"
+                                                               Disabled="true" />
+                                            </MudTooltip>
+                                        }
+                                        else
+                                        {
+                                            <MudTooltip Text="Chỉnh sửa">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Default" Size="Size.Small"
+                                                               Href="@($"/studio/series/{SeriesId}/chapters/{chapter.Id}/update")" />
+                                            </MudTooltip>
+                                            <MudTooltip Text="Xóa">
+                                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                                               OnClick="@(() => DeleteChapter(chapter))" />
+                                            </MudTooltip>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+        }
+    </MudPaper>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid SeriesId { get; set; }
+
+    [Parameter]
+    public bool ShowHeader { get; set; } = true;
+
+    [Parameter]
+    public EventCallback OnChapterChanged { get; set; }
+
+    private List<ChapterSummaryResponse> _items = new();
+    private List<ChapterSummaryResponse> _originalItems = new();
+    private string _searchString = string.Empty;
+    private bool _loading = true;
+    private bool _hasOrderChanges = false;
+    private bool _isSavingOrder = false;
+    private bool _disposed;
+    private string? _error;
+    private CancellationTokenSource? _load;
+
+    private const int LoadPageSize = 100;
+    private int? _draggedIndex;
+    private int? _dropTargetIndex;
+
+    private List<ChapterSummaryResponse> FilteredItems()
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+        {
+            return _items;
+        }
+
+        var trimmed = _searchString.Trim();
+        return _items.Where(c => c.Title.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+                                 || c.SortOrder.ToString().Contains(trimmed)).ToList();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (SeriesId != Guid.Empty && !_disposed)
+        {
+            await LoadChaptersAsync();
+        }
+    }
+
+    public async Task ReloadAsync()
+    {
+        await LoadChaptersAsync();
+    }
+
+    private async Task LoadChaptersAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+        _loading = true;
+        _error = null;
+        _hasOrderChanges = false;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var loaded = new List<ChapterSummaryResponse>();
+            var page = 1;
+            int totalPages;
+            do
+            {
+                var response = await ChapterClient.GetAuthorPageBySeriesAsync(
+                    SeriesId, page: page, pageSize: LoadPageSize, cancellationToken: request.Token);
+                if (_disposed || request.IsCancellationRequested) return;
+
+                if (response.StatusCode == StatusCodes.Status401Unauthorized)
+                {
+                    await NavigateToLoginAsync();
+                    return;
+                }
+
+                if (!response.IsSuccess || response.Data is null)
+                {
+                    _error = response.ErrorMessage ?? "Vui lòng thử lại sau.";
+                    return;
+                }
+
+                loaded.AddRange(response.Data.Items);
+                totalPages = response.Data.TotalPages;
+                page++;
+            } while (page <= totalPages);
+
+            _items = loaded.OrderBy(c => c.SortOrder).ThenBy(c => c.CreatedAt).ToList();
+            _originalItems = _items.Select(x => x with { }).ToList();
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        var returnUrl = Uri.EscapeDataString($"/studio/series/{SeriesId}");
+        Navigation.NavigateTo($"/login?returnUrl={returnUrl}", replace: true);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+
+    private void OnSearchChanged(string text) => _searchString = text;
+
+    private void HandleDragStart(int index)
+    {
+        if (!string.IsNullOrWhiteSpace(_searchString))
+        {
+            Snackbar.Add("Vui lòng xóa ô tìm kiếm trước khi sắp xếp thứ tự chương.", Severity.Warning);
+            return;
+        }
+        _draggedIndex = index;
+    }
+
+    private void HandleDragOver(int index)
+    {
+        if (_draggedIndex == null || _draggedIndex == index) return;
+        _dropTargetIndex = index;
+    }
+
+    private void HandleDrop(int targetIndex)
+    {
+        if (_draggedIndex == null || _draggedIndex == targetIndex)
+        {
+            HandleDragEnd();
+            return;
+        }
+
+        var sourceIndex = _draggedIndex.Value;
+        var itemToMove = _items[sourceIndex];
+        _items.RemoveAt(sourceIndex);
+        _items.Insert(targetIndex, itemToMove);
+
+        ReindexSortOrders();
+        HandleDragEnd();
+    }
+
+    private void HandleDragEnd()
+    {
+        _draggedIndex = null;
+        _dropTargetIndex = null;
+        StateHasChanged();
+    }
+
+    private void MoveUp(int index)
+    {
+        if (index <= 0 || index >= _items.Count) return;
+        var temp = _items[index];
+        _items[index] = _items[index - 1];
+        _items[index - 1] = temp;
+
+        ReindexSortOrders();
+    }
+
+    private void MoveDown(int index)
+    {
+        if (index < 0 || index >= _items.Count - 1) return;
+        var temp = _items[index];
+        _items[index] = _items[index + 1];
+        _items[index + 1] = temp;
+
+        ReindexSortOrders();
+    }
+
+    private void ReindexSortOrders()
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            _items[i] = _items[i] with { SortOrder = i + 1 };
+        }
+        _hasOrderChanges = true;
+        StateHasChanged();
+    }
+
+    private async Task SaveReorderAsync()
+    {
+        if (!_hasOrderChanges) return;
+
+        _isSavingOrder = true;
+        try
+        {
+            var request = new ReorderChaptersRequest(
+                SeriesId,
+                _items.Select(x => new ReorderChapterItem(x.Id, x.SortOrder)).ToList()
+            );
+
+            var response = await ChapterClient.ReorderAsync(request);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Đã lưu thứ tự chương thành công.", Severity.Success);
+                _originalItems = _items.Select(x => x with { }).ToList();
+                _hasOrderChanges = false;
+                await OnChapterChanged.InvokeAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? "Lưu thứ tự chương thất bại.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Lỗi khi lưu thứ tự: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isSavingOrder = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CancelReorder()
+    {
+        _items = _originalItems.Select(x => x with { }).ToList();
+        _hasOrderChanges = false;
+        StateHasChanged();
+    }
+
+    private async Task PublishChapter(ChapterSummaryResponse chapter)
+    {
+        var response = await ChapterClient.PublishAsync(chapter.Id);
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Đã gửi yêu cầu xuất bản chương.", Severity.Success);
+            await LoadChaptersAsync();
+            await OnChapterChanged.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Đã xảy ra lỗi khi xuất bản.", Severity.Error);
+        }
+    }
+
+    private async Task UnpublishChapter(ChapterSummaryResponse chapter)
+    {
+        var response = await ChapterClient.UnpublishAsync(chapter.Id);
+        if (response.IsSuccess)
+        {
+            Snackbar.Add("Đã hủy xuất bản chương thành công.", Severity.Success);
+            await LoadChaptersAsync();
+            await OnChapterChanged.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? "Đã xảy ra lỗi khi hủy xuất bản.", Severity.Error);
+        }
+    }
+
+    private async Task ToggleLockChapter(ChapterSummaryResponse chapter)
+    {
+        var isCurrentlyLocked = chapter.Status == ChapterStatus.Locked;
+        var message = isCurrentlyLocked
+            ? T.Format("Studio.Chapter.UnlockConfirm", chapter.Title)
+            : T.Format("Studio.Chapter.LockConfirm", chapter.Title);
+        var title = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+        var buttonText = isCurrentlyLocked
+            ? T["Studio.Chapter.Unlock"]
+            : T["Studio.Chapter.Lock"];
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            title,
+            message,
+            yesText: buttonText,
+            cancelText: T["Common.Cancel"]);
+
+        if (confirmed == true)
+        {
+            var response = isCurrentlyLocked
+                ? await ChapterClient.UnlockAsync(chapter.Id)
+                : await ChapterClient.LockAsync(chapter.Id);
+
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(
+                    isCurrentlyLocked ? T["Studio.Chapter.UnlockSuccess"] : T["Studio.Chapter.LockSuccess"],
+                    Severity.Success);
+                await LoadChaptersAsync();
+                await OnChapterChanged.InvokeAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+            }
+        }
+    }
+
+    private async Task DeleteChapter(ChapterSummaryResponse chapter)
+    {
+        bool? result = await DialogService.ShowMessageBoxAsync(
+            "Xóa chương",
+            $"Bạn có chắc chắn muốn xóa chương '{chapter.Title}' không? Hành động này không thể hoàn tác.",
+            yesText: "Xóa", cancelText: "Hủy");
+
+        if (result == true)
+        {
+            var response = await ChapterClient.DeleteAsync(chapter.Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add("Xóa chương thành công.", Severity.Success);
+                await LoadChaptersAsync();
+                await OnChapterChanged.InvokeAsync();
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? "Xóa chương thất bại.", Severity.Error);
+            }
+        }
+    }
+}
+

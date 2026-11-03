@@ -1,0 +1,86 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using JoyleeBook.SeriesService.Api.Services.Interfaces;
+
+namespace JoyleeBook.SeriesService.Api.Services;
+
+public sealed partial class ChapterContentClient(
+    HttpClient httpClient,
+    ILogger<ChapterContentClient> logger) : IChapterContentClient
+{
+    private const int MaxChaptersForEmbedding = 10;
+    private const int MaxCharsPerChapter = 400;
+
+    public async Task<IReadOnlyList<PublishedChapterSnippet>> GetPublishedChapterSnippetsAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(
+                "internal/chapters/export-content",
+                new ExportContentContract(seriesId, null),
+                cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning(
+                    "Chapters API trả mã {StatusCode} khi đọc nội dung chương để tạo embedding cho Series {SeriesId}.",
+                    (int)response.StatusCode,
+                    seriesId);
+                return [];
+            }
+
+            var payload = await response.Content.ReadFromJsonAsync<ExportContentResponseContract>(cancellationToken);
+            if (payload?.Chapters is null || payload.Chapters.Count == 0)
+            {
+                return [];
+            }
+
+            return payload.Chapters
+                .OrderBy(c => c.SortOrder)
+                .Take(MaxChaptersForEmbedding)
+                .Select(c => new PublishedChapterSnippet(
+                    c.SortOrder,
+                    c.Title,
+                    ExtractPlainExcerpt(c.Content, MaxCharsPerChapter)))
+                .ToList();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            logger.LogWarning(ex, "Không thể tải nội dung chương cho Series {SeriesId}; tiếp tục tạo embedding từ metadata Series.", seriesId);
+            return [];
+        }
+    }
+
+    private static string ExtractPlainExcerpt(string? html, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return string.Empty;
+        }
+
+        var withoutTags = HtmlTagRegex().Replace(html, " ");
+        var decoded = WebUtility.HtmlDecode(withoutTags);
+        var normalized = WhitespaceRegex().Replace(decoded, " ").Trim();
+
+        return normalized.Length <= maxLength
+            ? normalized
+            : normalized[..maxLength];
+    }
+
+    [GeneratedRegex("<[^>]+>", RegexOptions.Compiled)]
+    private static partial Regex HtmlTagRegex();
+
+    [GeneratedRegex(@"\s+", RegexOptions.Compiled)]
+    private static partial Regex WhitespaceRegex();
+
+    private sealed record ExportContentContract(Guid SeriesId, IReadOnlyList<Guid>? ChapterIds);
+    private sealed record ChapterItemContract(Guid Id, int SortOrder, string Title, string Content);
+    private sealed record ExportContentResponseContract(Guid SeriesId, IReadOnlyList<ChapterItemContract> Chapters);
+}

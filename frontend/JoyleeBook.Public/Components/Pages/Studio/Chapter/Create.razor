@@ -35,23 +35,23 @@
                                  Label="@T["Studio.ChapterCreate.SortOrder"]"
                                  For="@(() => request.SortOrder)"
                                  Variant="Variant.Outlined"
-                                 HelperText="Tự động điền theo số chương hiện có (có thể tùy chỉnh)"
+                                 HelperText="@T["Studio.ChapterCreate.SortOrderHint"]"
                                  Min="1" />
             </MudItem>
 
             <MudItem xs="12">
                 <div class="mb-2 d-flex justify-space-between align-center">
                     <label class="mud-input-label mud-typography mud-typography-body2" style="font-weight: 500;">
-                        @(T["Studio.ChapterCreate.ContentField"] ?? "Nội dung chương") *
+                        @T["Studio.ChapterCreate.ContentField"]
                     </label>
                     <span class="mud-typography mud-typography-caption" style="color: var(--jl-color-text-muted);">
-                        Định dạng phong phú (In đậm, nghiêng, gạch chân, tiêu đề, màu sắc, căn lề...)
+                        @T["Studio.ChapterCreate.RichFormatHint"]
                     </span>
                 </div>
                 <JoyleeRichTextEditor @ref="_editor"
                                       @bind-Value="request.Content"
                                       DraftKey="@($"joylee_draft_chapter_create_{SeriesId}")"
-                                      Placeholder="@(T["Studio.ChapterCreate.ContentPlaceholder"] ?? "Nhập nội dung chương truyện tại đây...")" />
+                                      Placeholder="@T["Studio.ChapterCreate.ContentPlaceholder"]" />
                 <ValidationMessage For="@(() => request.Content)" Class="mud-input-helper-text mud-input-error-text mt-1" />
             </MudItem>
 

@@ -1,6 +1,4 @@
 @page "/reports"
-@using JoyleeBook.Web.Shared.Configuration
-@using Microsoft.Extensions.Options
 @using JoyleeBook.Web.Shared.Models.Report
 @using JoyleeBook.Web.Shared.Models.Comment
 @implements IDisposable
@@ -10,7 +8,7 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
-@inject IOptions<AppLinksOptions> Apps
+@inject IAppLinks Apps
 
 <PageTitle>@T["Admin.Report.PageTitle"]</PageTitle>
 
@@ -107,7 +105,8 @@
                     }
 
                     <footer class="report-row__actions">
-                        <JoyleeButton Href="@item.Link" Variant="Variant.Text" Color="Color.Inherit"
+                        <JoyleeButton Href="@item.Link" Target="_blank" Rel="noopener noreferrer"
+                                      Variant="Variant.Text" Color="Color.Inherit"
                                       StartIcon="@Icons.Material.Outlined.OpenInNew">
                             @T["Admin.Report.ViewContent"]
                         </JoyleeButton>

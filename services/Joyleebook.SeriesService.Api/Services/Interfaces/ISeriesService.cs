@@ -16,6 +16,17 @@ public interface ISeriesService
         Guid? currentUserId,
         bool canManageAll,
         CancellationToken cancellationToken);
+    Task<Result<SimilarSeriesListResponse>> GetSimilarAsync(
+        Guid id,
+        int limit,
+        Guid? currentUserId,
+        bool canManageAll,
+        CancellationToken cancellationToken);
+    Task<Result<SemanticSearchResponse>> SemanticSearchAsync(
+        string? query,
+        int limit,
+        Guid? genreId,
+        CancellationToken cancellationToken);
     Task<Result<IReadOnlyList<SeriesResponse>>> GetPublishedByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken);
