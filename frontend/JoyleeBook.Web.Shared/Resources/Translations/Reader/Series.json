@@ -76,7 +76,10 @@
     "Series.Filter.ClearAll": "Xóa bộ lọc",
     "Series.Filter.SelectedGenre": "Thể loại: {0}",
     "Series.Filter.SelectedStatus": "Trạng thái: {0}",
-    "Series.Filter.SelectedQuery": "Từ khóa: \"{0}\""
+    "Series.Filter.SelectedQuery": "Từ khóa: \"{0}\"",
+    "Series.Filter.MatchAny": "Khớp bất kỳ",
+    "Series.Filter.MatchAll": "Khớp tất cả",
+    "Series.Filter.GenresSelected": "{0} thể loại đã chọn"
   },
   "en": {
     "Series.Index.Title": "Series — JoyleeBook",
@@ -155,6 +158,9 @@
     "Series.Filter.ClearAll": "Clear filters",
     "Series.Filter.SelectedGenre": "Genre: {0}",
     "Series.Filter.SelectedStatus": "Status: {0}",
-    "Series.Filter.SelectedQuery": "Keyword: \"{0}\""
+    "Series.Filter.SelectedQuery": "Keyword: \"{0}\"",
+    "Series.Filter.MatchAny": "Match any",
+    "Series.Filter.MatchAll": "Match all",
+    "Series.Filter.GenresSelected": "{0} genres selected"
   }
 }

@@ -34,31 +34,55 @@
                         <MudIcon Icon="@Icons.Material.Outlined.Category" Size="Size.Small" Color="Color.Primary" />
                         <span class="series-filter-group__title">@T["Series.Filter.Genres"]</span>
                         <span class="series-filter-count-badge">@_genres.Count</span>
+                        @if (_selectedGenreIds.Count > 0)
+                        {
+                            <span class="genres-selected-indicator">
+                                @T.Format("Series.Filter.GenresSelected", _selectedGenreIds.Count)
+                            </span>
+                        }
                     </div>
 
-                    @if (_genres.Count > 10)
-                    {
-                        <div class="genre-search-wrapper">
-                            <MudTextField T="string"
-                                          @bind-Value="_genreSearchText"
-                                          Placeholder="@T["Series.Filter.SearchGenrePlaceholder"]"
-                                          Adornment="Adornment.Start"
-                                          AdornmentIcon="@Icons.Material.Outlined.Search"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Immediate="true"
-                                          Clearable="true"
-                                          Class="genre-search-input" />
-                        </div>
-                    }
+                    <div class="series-filter-group__actions">
+                        @if (_selectedGenreIds.Count >= 2)
+                        {
+                            <div class="genre-match-mode-switch" role="group" aria-label="Genre Match Mode">
+                                <button type="button"
+                                        class="match-mode-btn @(!_matchAllGenres ? "is-active" : null)"
+                                        @onclick="() => SetMatchAll(false)">
+                                    @T["Series.Filter.MatchAny"]
+                                </button>
+                                <button type="button"
+                                        class="match-mode-btn @(_matchAllGenres ? "is-active" : null)"
+                                        @onclick="() => SetMatchAll(true)">
+                                    @T["Series.Filter.MatchAll"]
+                                </button>
+                            </div>
+                        }
+
+                        @if (_genres.Count > 10)
+                        {
+                            <div class="genre-search-wrapper">
+                                <MudTextField T="string"
+                                              @bind-Value="_genreSearchText"
+                                              Placeholder="@T["Series.Filter.SearchGenrePlaceholder"]"
+                                              Adornment="Adornment.Start"
+                                              AdornmentIcon="@Icons.Material.Outlined.Search"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              Clearable="true"
+                                              Class="genre-search-input" />
+                            </div>
+                        }
+                    </div>
                 </div>
 
                 <div class="modern-filter-chips" role="group" aria-label="@T["Series.Filter.Genres"]">
                     <button type="button"
-                            class="modern-filter-chip @(SelectedGenreId is null ? "is-selected" : null)"
-                            aria-pressed="@(SelectedGenreId is null ? "true" : "false")"
-                            @onclick="() => SelectGenre(null)">
-                        @if (SelectedGenreId is null)
+                            class="modern-filter-chip @(_selectedGenreIds.Count == 0 ? "is-selected" : null)"
+                            aria-pressed="@(_selectedGenreIds.Count == 0 ? "true" : "false")"
+                            @onclick="ClearSelectedGenres">
+                        @if (_selectedGenreIds.Count == 0)
                         {
                             <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
                         }
@@ -68,12 +92,12 @@
 
                     @foreach (var genre in VisibleGenres)
                     {
-                        var isSelected = genre.Id == SelectedGenreId;
+                        var isSelected = _selectedGenreIds.Contains(genre.Id);
                         <button type="button"
                                 class="modern-filter-chip @(isSelected ? "is-selected" : null)"
                                 @key="genre.Id"
                                 aria-pressed="@(isSelected ? "true" : "false")"
-                                @onclick="() => SelectGenre(genre.Id)">
+                                @onclick="() => ToggleGenre(genre.Id)">
                             @if (isSelected)
                             {
                                 <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
@@ -161,14 +185,18 @@
                     </span>
                 }
 
-                @if (SelectedGenre != null)
+                @foreach (var genreId in _selectedGenreIds)
                 {
-                    <span class="active-filter-tag">
-                        <span>@T.Format("Series.Filter.SelectedGenre", SelectedGenre.Name)</span>
-                        <button type="button" class="active-filter-tag__remove" @onclick="() => SelectGenre(null)" aria-label="@T["Common.Cancel"]">
-                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
-                        </button>
-                    </span>
+                    var genre = _genres.FirstOrDefault(g => g.Id == genreId);
+                    if (genre != null)
+                    {
+                        <span class="active-filter-tag">
+                            <span>@genre.Name</span>
+                            <button type="button" class="active-filter-tag__remove" @onclick="() => ToggleGenre(genreId)" aria-label="@T["Common.Cancel"]">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </button>
+                        </span>
+                    }
                 }
 
                 @if (!string.IsNullOrWhiteSpace(_status))
@@ -250,15 +278,16 @@
 
     private List<SeriesOverview> _items = [];
     private List<GenreFilterItem> _genres = [];
+    private readonly HashSet<Guid> _selectedGenreIds = [];
     private string _genreSearchText = string.Empty;
     private bool _expandedGenres;
+    private bool _matchAllGenres;
 
     private bool _loading = true;
     private bool _disposed;
     private string? _error;
     private string? _query;
     private string? _status;
-    private string? _genreId;
     private string _sort = SortUpdated;
     private int _page = 1;
     private CancellationTokenSource? _load;
@@ -269,9 +298,7 @@
     [SupplyParameterFromQuery(Name = "genre")] public Guid? Genre { get; set; }
     [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
 
-    private Guid? SelectedGenreId => Guid.TryParse(_genreId, out var g) ? g : null;
-    private GenreFilterItem? SelectedGenre => SelectedGenreId.HasValue ? _genres.FirstOrDefault(g => g.Id == SelectedGenreId.Value) : null;
-    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || SelectedGenreId.HasValue || !string.IsNullOrWhiteSpace(_status);
+    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _selectedGenreIds.Count > 0 || !string.IsNullOrWhiteSpace(_status);
 
     private IEnumerable<GenreFilterItem> FilteredBySearchGenres => string.IsNullOrWhiteSpace(_genreSearchText)
         ? _genres
@@ -288,10 +315,20 @@
             }
 
             var top = searchList.Take(InitialVisibleGenresCount).ToList();
-            if (SelectedGenreId.HasValue && !top.Any(g => g.Id == SelectedGenreId.Value))
+            var topIds = top.Select(g => g.Id).ToHashSet();
+
+            // Đảm bảo các thể loại đang chọn luôn xuất hiện trong danh sách hiển thị
+            foreach (var selectedId in _selectedGenreIds)
             {
-                var selected = searchList.FirstOrDefault(g => g.Id == SelectedGenreId.Value);
-                if (selected != null) top.Add(selected);
+                if (!topIds.Contains(selectedId))
+                {
+                    var selectedGenre = searchList.FirstOrDefault(g => g.Id == selectedId);
+                    if (selectedGenre != null)
+                    {
+                        top.Add(selectedGenre);
+                        topIds.Add(selectedId);
+                    }
+                }
             }
             return top;
         }
@@ -305,10 +342,14 @@
         get
         {
             var byId = _items.ToDictionary(item => item.Series.Id);
-            var matches = SeriesListing.Filter(_items.Select(item => item.Series), _query,
+            var matches = SeriesListing.Filter(
+                    _items.Select(item => item.Series),
+                    _query,
                     int.TryParse(_status, out var status) ? status : null,
-                    SelectedGenreId)
+                    _selectedGenreIds,
+                    _matchAllGenres)
                 .Select(series => byId[series.Id]);
+
             return _sort switch
             {
                 SortNewest => matches.OrderByDescending(item => item.Series.CreatedAt).ToList(),
@@ -326,7 +367,11 @@
         if (_applied == (Q, Genre, Sort)) return;
         _applied = (Q, Genre, Sort);
         _query = Q;
-        _genreId = Genre?.ToString();
+        if (Genre.HasValue)
+        {
+            _selectedGenreIds.Clear();
+            _selectedGenreIds.Add(Genre.Value);
+        }
         _sort = SortOptions.Any(option => option.Value == Sort) ? Sort! : SortUpdated;
         _page = 1;
     }
@@ -392,9 +437,25 @@
     private void SortChanged(string value) { _sort = value; _page = 1; }
     private void StatusChanged(string? value) { _status = value; _page = 1; }
 
-    private void SelectGenre(Guid? genreId)
+    private void ToggleGenre(Guid genreId)
     {
-        _genreId = genreId?.ToString();
+        if (!_selectedGenreIds.Add(genreId))
+        {
+            _selectedGenreIds.Remove(genreId);
+        }
+        _page = 1;
+    }
+
+    private void ClearSelectedGenres()
+    {
+        _selectedGenreIds.Clear();
+        _page = 1;
+    }
+
+    private void SetMatchAll(bool matchAll)
+    {
+        if (_matchAllGenres == matchAll) return;
+        _matchAllGenres = matchAll;
         _page = 1;
     }
 
@@ -404,7 +465,8 @@
     {
         _query = string.Empty;
         _status = null;
-        _genreId = null;
+        _selectedGenreIds.Clear();
+        _matchAllGenres = false;
         _genreSearchText = string.Empty;
         _page = 1;
     }
