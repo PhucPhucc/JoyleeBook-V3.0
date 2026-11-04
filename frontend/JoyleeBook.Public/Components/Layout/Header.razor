@@ -1,8 +1,6 @@
 @implements IDisposable
-@using JoyleeBook.Web.Shared.Configuration
-@using Microsoft.Extensions.Options
 @inject IAuthenticationService AuthenticationService
-@inject IOptions<AppLinksOptions> Apps
+@inject IAppLinks Apps
 @inject NavigationManager Navigation
 
 <header class="jl-site-header">
