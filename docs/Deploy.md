@@ -98,6 +98,7 @@ Lệnh `curl` lấy IP public của VM từ metadata server của GCP.
 cat > docker-compose.vps.yml <<EOF
 x-dotnet-env: &dotnet-env
   DOTNET_gcServer: "0"
+  ASPNETCORE_ENVIRONMENT: Production
 
 services:
   sqlserver-db:   { restart: unless-stopped }
@@ -121,7 +122,6 @@ services:
     restart: unless-stopped
     environment: &frontend-env
       <<: *dotnet-env
-      ASPNETCORE_ENVIRONMENT: Production
       Apps__PublicUrl: https://$WEB
       Apps__AdminUrl: https://$ADMIN
   admin:
@@ -135,7 +135,7 @@ docker compose config --quiet && echo "Cấu hình OK"
 |---|---|
 | `DOTNET_gcServer: "0"` | Dùng Workstation GC thay cho Server GC, giảm đáng kể RAM mỗi container .NET. |
 | `restart: unless-stopped` | Container tự khởi động lại khi crash hoặc khi VM reboot. |
-| `ASPNETCORE_ENVIRONMENT: Production` (frontend, admin) | `docker-compose.yml` đặt Development cho máy dev; trên VPS hai frontend public ra Internet nên ghi đè thành Production: lỗi hiện trang `/Error` thay vì stack trace và bật HSTS. |
+| `ASPNETCORE_ENVIRONMENT: Production` (mọi service .NET) | `docker-compose.yml` đặt Development cho máy dev; trên VPS phải ghi đè thành Production để frontend hiện trang `/Error` thay vì stack trace, bật HSTS, tắt seed dữ liệu demo, và đặc biệt là tắt Swagger: Gateway chỉ nạp route `/docs/<service>/swagger/...` khi chạy Development, còn API chỉ bật Swagger khi `app.Environment.IsDevelopment()`. |
 | `Apps__PublicUrl`, `Apps__AdminUrl` | URL công khai của app Public và Admin, dùng cho link qua lại giữa hai app (menu Quản trị, link hồ sơ, link nội dung bị báo cáo). |
 | `Frontend__Origin` | Origin duy nhất được Gateway cho phép CORS; phải khớp chính xác URL frontend trên trình duyệt, không có `/` ở cuối. |
 | `docker compose config --quiet` | Kiểm tra cú pháp và biến của các file Compose sau khi gộp. |
@@ -237,6 +237,7 @@ Trên trình duyệt:
 |---|---|---|
 | `curl` trả rỗng, trình duyệt báo lỗi kết nối/chứng chỉ | `Caddyfile` không có tên miền đang truy cập, hoặc DNS chưa trỏ đúng | `cat /etc/caddy/Caddyfile`, `getent hosts <domain>`, `sudo journalctl -u caddy --no-pager -n 40` |
 | `502 Bad Gateway` | Container frontend/gateway chưa chạy | `docker compose ps -a`, `docker compose logs frontend gateway --tail 50` |
+| Vẫn mở được `/docs/<service>/swagger/index.html` | `docker-compose.vps.yml` chưa ghi đè `ASPNETCORE_ENVIRONMENT: Production` cho `gateway` và các API, nên Gateway vẫn nạp `appsettings.Development.json` | Thêm `ASPNETCORE_ENVIRONMENT: Production` vào anchor `x-dotnet-env`, `docker compose up -d gateway series chapters library community notification user media export analytics`, rồi kiểm tra lại `docker compose exec gateway printenv ASPNETCORE_ENVIRONMENT` |
 | Trang tải được nhưng bấm không phản hồi | Frontend không gọi được Gateway (`Gateway__BaseUrl` sai hoặc gateway chưa chạy) | `docker compose logs frontend --tail 50`, `docker compose config \| grep Gateway__BaseUrl` |
 | Job migration `Exited (1)` hoặc `authentication` restart liên tục | Password SQL sai định dạng, hoặc có `ADMIN_USERNAME` mà thiếu `ADMIN_PASSWORD` | `docker compose logs <tên-job> --tail 50`, sửa `.env`, chạy lại `docker compose up -d` |
 | Build bị kill | Hết RAM | Kiểm tra swap bằng `free -h`; build lần lượt từng service như bước 7 |
