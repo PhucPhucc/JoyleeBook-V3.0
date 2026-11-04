@@ -18,15 +18,18 @@
     <link href="_content/JoyleeBook.Web.Shared/css/layout.css" rel="stylesheet" />
     <link href="_content/JoyleeBook.Web.Shared/css/mud-overrides.css" rel="stylesheet" />
     <link href="_content/JoyleeBook.Web.Shared/css/auth.css" rel="stylesheet" />
+    <link href="_content/JoyleeBook.Web.Shared/css/reconnect.css" rel="stylesheet" />
     <link href="JoyleeBook.Admin.styles.css" rel="stylesheet" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
     <AntiforgeryToken />
     <Routes @rendermode="InteractiveServer" />
+    <ReconnectModal />
     <script src="_content/JoyleeBook.Web.Shared/js/account.js"></script>
     <script src="_content/JoyleeBook.Web.Shared/js/time-zone.js"></script>
     <script src="_framework/blazor.web.js"></script>
+    <script src="_content/JoyleeBook.Web.Shared/js/reconnect.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
 </body>
 </html>
