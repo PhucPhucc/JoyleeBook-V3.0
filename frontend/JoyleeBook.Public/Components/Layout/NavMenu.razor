@@ -1,6 +1,79 @@
+@implements IDisposable
+@inject IGenreClient GenreClient
+@inject NavigationManager Navigation
+@using JoyleeBook.Web.Shared.Models.Genre
+
 <nav aria-label="@T["Navigation.Main"]" class="jl-nav">
-    <NavLink href="/" Match="NavLinkMatch.All">@T["Navigation.Home"]</NavLink>
-    <NavLink href="/series" Match="NavLinkMatch.Prefix">@T["Navigation.Series"]</NavLink>
-    <NavLink href="/bookmarks" Match="NavLinkMatch.Prefix">@T["Navigation.Bookmarks"]</NavLink>
-    <NavLink href="/history" Match="NavLinkMatch.Prefix">@T["Navigation.History"]</NavLink>
+    <MudMenu Label="@T["Navigation.Browse"]"
+             AnchorOrigin="Origin.BottomLeft"
+             TransformOrigin="Origin.TopLeft"
+             Class="@($"jl-nav-dropdown {(IsSeriesActive ? "active" : "")}")"
+             PopoverClass="jl-genre-mega-menu">
+        <div class="jl-genre-mega-content">
+
+
+            @if (_loading)
+            {
+                <div class="jl-genre-menu-loading">
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
+                </div>
+            }
+            else if (_genres.Count == 0)
+            {
+                <div class="jl-genre-menu-empty">
+                    @T["Series.NotFoundTitle"]
+                </div>
+            }
+            else
+            {
+                <div class="jl-genre-menu-grid">
+                    @foreach (var genre in _genres)
+                    {
+                        <MudMenuItem Href="@($"/series?genre={genre.Id}")" Class="jl-genre-item">
+                            <span class="jl-genre-item-name">@genre.Name</span>
+                        </MudMenuItem>
+                    }
+                </div>
+            }
+        </div>
+    </MudMenu>
 </nav>
+
+@code {
+    private List<GenreResponse> _genres = [];
+    private bool _loading = true;
+    private CancellationTokenSource? _cts;
+
+    private bool IsSeriesActive => Navigation.Uri.Contains("/series", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            var res = await GenreClient.GetAllAsync(_cts.Token);
+            if (res.IsSuccess && res.Data is not null)
+            {
+                _genres = res.Data.OrderBy(g => g.Name).ToList();
+            }
+        }
+        catch { }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

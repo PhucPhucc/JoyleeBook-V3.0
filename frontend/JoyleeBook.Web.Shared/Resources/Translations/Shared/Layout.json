@@ -26,7 +26,10 @@
     "Header.SignedInAccount": "Tài khoản đang đăng nhập",
     "Account.Menu": "Tài khoản",
     "Navigation.Home": "Trang chủ",
-    "Navigation.Wallet": "Ví & Nạp xu"
+    "Navigation.Wallet": "Ví & Nạp xu",
+    "Navigation.Browse": "Khám phá",
+    "Navigation.AllGenres": "Tất cả thể loại",
+    "Header.SearchPlaceholder": "Tìm truyện, tác giả..."
   },
   "en": {
     "Language.Switch": "Change language",
@@ -55,6 +58,9 @@
     "Header.SignedInAccount": "Signed-in account",
     "Account.Menu": "Account",
     "Navigation.Home": "Home",
-    "Navigation.Wallet": "Wallet & Top up"
+    "Navigation.Wallet": "Wallet & Top up",
+    "Navigation.Browse": "Browse",
+    "Navigation.AllGenres": "All genres",
+    "Header.SearchPlaceholder": "Search stories, authors..."
   }
 }

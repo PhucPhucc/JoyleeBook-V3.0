@@ -183,14 +183,6 @@ else if (_series is not null)
             <h2 id="introduction-title">@T["Series.Detail.Introduction"]</h2>
             <div class="description">@(string.IsNullOrWhiteSpace(_series.Description) ? T["Series.NoDescription"] : _series.Description)</div>
         </section>
-        <details class="extra-info">
-            <summary>@T["Series.Detail.AdditionalInfo"]</summary>
-            <dl>
-                <div><dt>@T["Series.Detail.SeriesId"]</dt><dd>@_series.Id</dd></div>
-                <div><dt>@T["Series.Detail.AuthorId"]</dt><dd>@_series.AuthorId</dd></div>
-                <div><dt>@T["Series.Detail.Deleted"]</dt><dd>@(_series.IsDeleted ? T["Common.Yes"] : T["Common.No"])</dd></div>
-            </dl>
-        </details>
 
         @* ── Danh sách chương ─────────────────────────────── *@
         <section class="chapter-list-section" aria-labelledby="chapter-list-title">
