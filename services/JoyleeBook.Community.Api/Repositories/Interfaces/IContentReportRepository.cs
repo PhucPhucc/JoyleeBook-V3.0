@@ -12,4 +12,6 @@ public interface IContentReportRepository
     /// <summary>Chỉ cập nhật khi báo cáo còn Pending; trả false nếu đã có người xử lý trước.</summary>
     Task<bool> TryHandleAsync(Guid id, ContentReportStatus status, Guid moderatorId, string? note,
         DateTime handledAt, CancellationToken cancellationToken);
+    Task<int> DeletePendingForChapterAsync(Guid chapterId, CancellationToken cancellationToken);
+    Task<int> DeletePendingForStoryAsync(Guid storyId, CancellationToken cancellationToken);
 }

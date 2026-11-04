@@ -13,4 +13,6 @@ public interface IContentReportService
         ContentReportStatus? status, int page, int pageSize, CancellationToken cancellationToken = default);
     Task<Result<ContentReportResponse>> HandleAsync(Guid reportId, UpdateContentReportStatusRequest request,
         Guid moderatorId, CancellationToken cancellationToken = default);
+    Task<int> DeletePendingForChapterAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<int> DeletePendingForStoryAsync(Guid storyId, CancellationToken cancellationToken = default);
 }

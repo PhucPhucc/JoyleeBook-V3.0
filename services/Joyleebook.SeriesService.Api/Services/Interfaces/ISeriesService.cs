@@ -47,6 +47,7 @@ public interface ISeriesService
         Guid currentUserId,
         bool canManageAll,
         CancellationToken cancellationToken);
+    Task<Result> HideForViolationAsync(Guid id, CancellationToken cancellationToken);
     Task<Result<SeriesStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken);
 }
 

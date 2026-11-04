@@ -1,6 +1,6 @@
 # Community: báo cáo vi phạm
 
-Community sở hữu `CommentReports` và `ContentReports` trong `CommunityDb`. `ContentReports` dùng chung cho Series/Chapter; `CommentReports` và API cũ được giữ nguyên. Có gửi/xem báo cáo và kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`); chưa có thao tác ẩn nội dung.
+Community sở hữu `CommentReports` và `ContentReports` trong `CommunityDb`. `ContentReports` dùng chung cho Series/Chapter; `CommentReports` và API cũ được giữ nguyên. Có gửi/xem báo cáo và kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`); `Resolved` ẩn nội dung qua endpoint nội bộ của Series/Chapters, `Dismissed` không đổi nội dung.
 
 ## Cấu hình runtime
 
@@ -8,7 +8,8 @@ Gateway xác thực JWT; Community kiểm tra `X-Gateway-Key` trước khi đọ
 
 - Docker: đặt `GATEWAY_TRUST_KEY` trong `.env` hiện có. Compose truyền cùng giá trị vào `GatewayTrust:Key` của Gateway, Community và Notification. Giữ nguyên các cấu hình khác trong `.env`.
 - Local: đặt cùng khóa vào `GatewayTrust:Key` trong `appsettings.Local.json` ignored của cả ba project, hoặc biến môi trường `GatewayTrust__Key` của từng process. File `appsettings.Local.example.json` của Community là mẫu phần cấu hình mới; connection string vẫn cấu hình theo README gốc.
-- Community gọi trực tiếp `Series:BaseUrl`, `Chapters:BaseUrl` (xác minh đối tượng report, ẩn danh) và `Notifications:BaseUrl` (báo kết quả xử lý, gửi `X-Gateway-Key`); mặc định local `http://localhost:5107/`, `http://localhost:5103/`, `http://localhost:5106/`, Compose đặt URL container. Timeout mỗi call 3 giây.
+- Community gọi trực tiếp `Series:BaseUrl`, `Chapters:BaseUrl` (xác minh đối tượng report, ẩn danh), và `Notifications:BaseUrl` (báo kết quả xử lý, gửi `X-Gateway-Key`); mặc định local `http://localhost:5107/`, `http://localhost:5103/`, `http://localhost:5106/`, Compose đặt URL container. Timeout mỗi call 3 giây.
+- Khi ẩn nội dung hoặc dọn report, Community/Chapters/Series gọi các endpoint `internal/**` trực tiếp (không qua Gateway) và gửi `X-Gateway-Key`. Gateway không được có route tới `/internal/**`.
 - Runtime thiếu khóa sẽ dừng lúc startup. EF migration bundle dùng design-time factory, không cần khóa runtime.
 
 Swagger dùng Bearer tại `http://localhost:5081/docs/community/swagger/index.html` trong Development. Gateway xóa khóa/danh tính caller tự gửi rồi gắn lại dữ liệu đáng tin cậy.
@@ -16,7 +17,8 @@ Swagger dùng Bearer tại `http://localhost:5081/docs/community/swagger/index.h
 ## API và nghiệp vụ
 
 - `POST /api/reports/series/{seriesId}` và `POST /api/reports/chapters/{chapterId}`: yêu cầu đăng nhập, body `{ "reason": "Lý do báo cáo" }`, trả `201 ContentReportResponse`.
-- `PUT /api/reports/content/{id}/status`: chỉ `Admin/Censor`, body `{ "status": "Resolved" | "Dismissed", "note"?: "…" }`. Chỉ báo cáo `Pending` mới xử lý được; `409` nếu đã có người xử lý, `404` nếu không tồn tại. Lưu `HandledAt`, `HandledByUserId`, `ModeratorNote` (tối đa 500 ký tự), rồi gửi thông báo `Moderation` cho người báo cáo qua `POST internal/notifications`. Gửi thông báo là best-effort: Notification lỗi chỉ ghi log, response vẫn 200. Nội dung thông báo không chứa `ModeratorNote`.
+- `PUT /api/reports/content/{id}/status`: chỉ `Admin/Censor`, body `{ "status": "Resolved" | "Dismissed", "note"?: "…" }`. Chỉ báo cáo `Pending` mới xử lý được; `409` nếu đã có người xử lý, `404` nếu không tồn tại. Với `Resolved`, Community gọi endpoint nội bộ để ẩn nội dung trước khi lưu trạng thái; Chapter chuyển `Locked`, Series chuyển `IsPublish = false` và Chapters khóa toàn bộ chapter chưa xóa của series. Nếu ẩn nội dung lỗi, API trả `503` và report vẫn `Pending`. Với `Dismissed`, nội dung không đổi. Sau khi lưu, ghi `HandledAt`, `HandledByUserId`, `ModeratorNote` (tối đa 500 ký tự), rồi gửi thông báo `Moderation` cho người báo cáo qua `POST internal/notifications`. Gửi thông báo là best-effort: Notification lỗi chỉ ghi log, response vẫn 200. Nội dung thông báo không chứa `ModeratorNote`.
+- `DELETE /internal/reports/content/chapters/{chapterId}` và `DELETE /internal/reports/content/series/{seriesId}`: endpoint nội bộ, `X-Gateway-Key`, xóa các report `Pending` của chapter hoặc theo `StoryId` của series. Report `Resolved`/`Dismissed` không bị xóa. Chapters/Series gọi trước khi commit xóa nội dung; lỗi dọn report làm hủy thao tác xóa nội dung.
 - `GET /api/reports/content?targetType=Series&status=Pending&page=1&pageSize=20`: chỉ `Admin/Censor`; bỏ `targetType` hoặc `status` để không lọc theo trường đó. `targetType`: `Series`, `Chapter`; trạng thái: `Pending`, `Resolved`, `Dismissed`. Báo cáo mới luôn là `Pending`.
 - `GET /api/ratings/series?ids=..&ids=..`: public, tối đa 100 id; trả `{ seriesId, averageRating, totalRatings }` cho từng id (0 khi chưa có đánh giá). Series API dùng cho Author Studio.
 - `GET /api/reports/comments` và `POST /api/comments/{commentId}/reports` là API cũ. Giao diện `/reports` của app Admin có ba tab tương ứng; tất cả frontend request qua `IApiClient` → Gateway.

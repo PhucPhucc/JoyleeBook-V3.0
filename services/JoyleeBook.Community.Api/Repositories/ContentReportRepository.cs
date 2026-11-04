@@ -56,4 +56,17 @@ public sealed class ContentReportRepository(CommunityDbContext context) : IConte
                 .SetProperty(r => r.HandledAt, handledAt)
                 .SetProperty(r => r.HandledByUserId, moderatorId)
                 .SetProperty(r => r.ModeratorNote, note), cancellationToken) == 1;
+
+    public Task<int> DeletePendingForChapterAsync(Guid chapterId, CancellationToken cancellationToken) =>
+        context.ContentReports
+            .Where(r => r.TargetType == ReportTargetType.Chapter
+                && r.TargetId == chapterId
+                && r.Status == ContentReportStatus.Pending)
+            .ExecuteDeleteAsync(cancellationToken);
+
+    // StoryId là Series.Id nên xóa series cũng dọn report Pending của mọi chapter thuộc series.
+    public Task<int> DeletePendingForStoryAsync(Guid storyId, CancellationToken cancellationToken) =>
+        context.ContentReports
+            .Where(r => r.StoryId == storyId && r.Status == ContentReportStatus.Pending)
+            .ExecuteDeleteAsync(cancellationToken);
 }

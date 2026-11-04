@@ -4,6 +4,7 @@ using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using JoyleeBook.SeriesService.Api.Options;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
+using JoyleeBook.SeriesService.Api.Services.Community;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
@@ -25,6 +26,7 @@ public class SeriesService : ISeriesService
     private readonly IChapterStatsClient _chapterStatsClient;
     private readonly ISeriesRatingClient _seriesRatingClient;
     private readonly ISeriesVectorSyncService _vectorSyncService;
+    private readonly IReportCleanupClient _reportCleanupClient;
     private readonly IEmbeddingService _embeddingService;
     private readonly IVectorStoreService _vectorStoreService;
     private readonly VectorSearchOptions _vectorOptions;
@@ -37,6 +39,7 @@ public class SeriesService : ISeriesService
         IChapterStatsClient chapterStatsClient,
         ISeriesRatingClient seriesRatingClient,
         ISeriesVectorSyncService vectorSyncService,
+        IReportCleanupClient reportCleanupClient,
         IEmbeddingService embeddingService,
         IVectorStoreService vectorStoreService,
         IOptions<VectorSearchOptions> vectorOptions,
@@ -48,6 +51,7 @@ public class SeriesService : ISeriesService
         _chapterStatsClient = chapterStatsClient;
         _seriesRatingClient = seriesRatingClient;
         _vectorSyncService = vectorSyncService;
+        _reportCleanupClient = reportCleanupClient;
         _embeddingService = embeddingService;
         _vectorStoreService = vectorStoreService;
         _vectorOptions = vectorOptions.Value;
@@ -517,11 +521,35 @@ public class SeriesService : ISeriesService
                 Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền xóa Series này."));
         }
 
+        await using var transaction = await _seriesRepository.BeginTransactionAsync(cancellationToken);
         await _seriesRepository.DeleteAsync(series, cancellationToken);
+
+        if (!await _reportCleanupClient.DeletePendingForSeriesAsync(id, cancellationToken))
+        {
+            return Result.Failure(Error.Unavailable(
+                "SERIES_REPORT_CLEANUP_FAILED",
+                "Không thể xóa báo cáo liên quan. Series chưa bị xóa, vui lòng thử lại."));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         await _vectorSyncService.ScheduleDeleteAsync(id, cancellationToken);
 
         _logger.LogInformation("Xóa Series (soft delete) thành công: {SeriesId}", id);
 
+        return Result.Success();
+    }
+
+    public async Task<Result> HideForViolationAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var series = await _seriesRepository.GetByIdAsync(id, cancellationToken);
+        if (series is null || !series.IsPublish) return Result.Success();
+
+        series.IsPublish = false;
+        series.UpdatedAt = DateTime.UtcNow;
+        await _seriesRepository.UpdateAsync(series, null, cancellationToken);
+        await _vectorSyncService.ScheduleDeleteAsync(id, cancellationToken);
+
+        _logger.LogInformation("Ẩn Series do report vi phạm: {SeriesId}", id);
         return Result.Success();
     }
 

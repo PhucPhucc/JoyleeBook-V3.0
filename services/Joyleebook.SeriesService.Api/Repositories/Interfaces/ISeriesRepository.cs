@@ -1,5 +1,6 @@
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 
@@ -19,4 +20,5 @@ public interface ISeriesRepository
     Task<Series> UpdateAsync(Series series, IEnumerable<Guid>? newGenreIds, CancellationToken cancellationToken);
     Task<SeriesStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken);
     Task DeleteAsync(Series series, CancellationToken cancellationToken);
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 }

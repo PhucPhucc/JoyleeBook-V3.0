@@ -12,6 +12,8 @@ using JoyleeBook.Chapters.Api.Services.Interfaces;
 using JoyleeBook.Chapters.Api.Services;
 
 using JoyleeBook.Chapters.Api.Options;
+using JoyleeBook.Chapters.Api.Services.Community;
+using JoyleeBook.Chapters.Api.Services.Community.Interfaces;
 using JoyleeBook.Chapters.Api.Services.Library;
 using JoyleeBook.Chapters.Api.Services.Notifications;
 using JoyleeBook.Chapters.Api.Services.Notifications.Interfaces;
@@ -56,6 +58,12 @@ builder.Services.AddHttpClient<ILibraryCatalogClient, LibraryCatalogClient>(clie
 {
     client.BaseAddress = new Uri(builder.Configuration["Library:BaseUrl"] ?? "http://localhost:5104/");
     client.Timeout = TimeSpan.FromSeconds(5);
+});
+
+builder.Services.AddHttpClient<IReportCleanupClient, ReportCleanupClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Community:BaseUrl"] ?? "http://localhost:5105/");
+    client.Timeout = TimeSpan.FromSeconds(3);
 });
 
 var connectionString = builder.Configuration.GetConnectionString("Database");

@@ -5,6 +5,7 @@ using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.Services.Interfaces;
+using JoyleeBook.Chapters.Api.Services.Community.Interfaces;
 
 using JoyleeBook.Chapters.Api.Services.Library;
 using JoyleeBook.Chapters.Api.Services.Notifications;
@@ -21,6 +22,7 @@ public sealed class ChapterService(
     IChapterNotificationQueue notificationQueue,
     ISeriesVectorSyncQueue vectorSyncQueue,
     ILibraryCatalogClient libraryClient,
+    IReportCleanupClient reportCleanupClient,
     ILogger<ChapterService> logger) : IChapterService
 {
     private const int MinContentLength = 10;
@@ -349,9 +351,47 @@ public sealed class ChapterService(
             return Result.Failure(Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể xóa."));
         }
 
+        await using var transaction = await repository.BeginTransactionAsync(cancellationToken);
         chapter.DeletedAt = DateTime.UtcNow;
         await repository.UpdateAsync(chapter, cancellationToken);
+
+        if (!await reportCleanupClient.DeletePendingForChapterAsync(chapterId, cancellationToken))
+        {
+            return Result.Failure(Error.Unavailable(
+                "CHAPTERS_REPORT_CLEANUP_FAILED",
+                "Không thể xóa báo cáo liên quan. Chapter chưa bị xóa, vui lòng thử lại."));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> HideForViolationAsync(Guid chapterId, CancellationToken cancellationToken = default)
+    {
+        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        if (chapter is null) return Result.Success();
+
+        if (chapter.Status == ChapterStatus.Locked) return Result.Success();
+
+        chapter.Status = ChapterStatus.Locked;
+        chapter.UpdatedAt = DateTime.UtcNow;
+        await repository.UpdateAsync(chapter, cancellationToken);
+        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> HideSeriesForViolationAsync(Guid seriesId, CancellationToken cancellationToken = default)
+    {
+        if (seriesId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation("CHAPTERS_SERIES_ID_REQUIRED", "seriesId không hợp lệ."));
+        }
+
+        var updated = await repository.LockBySeriesAsync(seriesId, DateTime.UtcNow, cancellationToken);
+        if (updated > 0) vectorSyncQueue.TryEnqueue(seriesId);
 
         return Result.Success();
     }
