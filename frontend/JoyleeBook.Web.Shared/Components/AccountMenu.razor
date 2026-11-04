@@ -1,60 +1,78 @@
 @implements IDisposable
+@using JoyleeBook.Web.Shared.Clients.Interfaces
 @using JoyleeBook.Web.Shared.Models.Authentication
+@using JoyleeBook.Web.Shared.Models.Profile
 @inject IAuthenticationService AuthenticationService
+@inject IProfileClient ProfileClient
 @inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 
 @if (AuthenticationService.IsSignedIn)
 {
-    <MudMenu Icon="@Icons.Material.Outlined.AccountCircle"
-             Color="Color.Inherit"
-             AnchorOrigin="Origin.BottomRight"
+    <MudMenu AnchorOrigin="Origin.BottomRight"
              TransformOrigin="Origin.TopRight"
              AriaLabel="@T["Account.Menu"]"
-             Class="account-menu">
-        <div class="account-menu__summary">
-            <JoyleeAvatar Name="@(AuthenticationService.Username ?? string.Empty)" Size="40" />
-            <div>
-                <strong>@AuthenticationService.Username</strong>
-                <span>@RoleLabel</span>
+             Class="account-menu"
+             PopoverClass="account-menu-popover">
+        <ActivatorContent>
+            <MudIconButton Class="account-menu-trigger pa-0"
+                           aria-label="@T["Account.Menu"]"
+                           OnClick="@context.ToggleAsync">
+                <JoyleeAvatar Source="@_avatarUrl" Name="@DisplayName" Size="32" />
+            </MudIconButton>
+        </ActivatorContent>
+        <ChildContent>
+            <div class="account-menu__summary">
+                <JoyleeAvatar Source="@_avatarUrl" Name="@DisplayName" Size="40" />
+                <div>
+                    <strong>@DisplayName</strong>
+                    <span>@RoleLabel</span>
+                </div>
             </div>
-        </div>
-        <MudDivider />
-        @if (WalletHref is not null)
-        {
-            <MudMenuItem Href="@WalletHref" Icon="@Icons.Material.Outlined.AccountBalanceWallet">
-                @T["Navigation.Wallet"]
-            </MudMenuItem>
-        }
-        @if (BookmarksHref is not null)
-        {
-            <MudMenuItem Href="@BookmarksHref" Icon="@Icons.Material.Outlined.BookmarkBorder">
-                @T["Navigation.Bookmarks"]
-            </MudMenuItem>
-        }
-        @if (HistoryHref is not null)
-        {
-            <MudMenuItem Href="@HistoryHref" Icon="@Icons.Material.Outlined.History">
-                @T["Navigation.History"]
-            </MudMenuItem>
-        }
-        @if (ProfileHref is not null)
-        {
-            <MudMenuItem Href="@ProfileHref" Icon="@Icons.Material.Outlined.Person">
-                @T["Profile.Heading"]
-            </MudMenuItem>
             <MudDivider />
-        }
-        <MudMenuItem OnClick="SignOutAsync"
-                     Disabled="_signingOut"
-                     Icon="@Icons.Material.Outlined.Logout">
-            @(_signingOut ? T["Auth.SigningOut"] : T["Auth.SignOut"])
-        </MudMenuItem>
+            @if (WalletHref is not null)
+            {
+                <MudMenuItem Href="@WalletHref" Icon="@Icons.Material.Outlined.AccountBalanceWallet">
+                    @T["Navigation.Wallet"]
+                </MudMenuItem>
+            }
+            @if (BookmarksHref is not null)
+            {
+                <MudMenuItem Href="@BookmarksHref" Icon="@Icons.Material.Outlined.BookmarkBorder">
+                    @T["Navigation.Bookmarks"]
+                </MudMenuItem>
+            }
+            @if (HistoryHref is not null)
+            {
+                <MudMenuItem Href="@HistoryHref" Icon="@Icons.Material.Outlined.History">
+                    @T["Navigation.History"]
+                </MudMenuItem>
+            }
+            @if (ProfileHref is not null)
+            {
+                <MudMenuItem Href="@ProfileHref" Icon="@Icons.Material.Outlined.Person">
+                    @T["Profile.Heading"]
+                </MudMenuItem>
+                <MudDivider />
+            }
+            <MudMenuItem OnClick="SignOutAsync"
+                         Disabled="_signingOut"
+                         Icon="@Icons.Material.Outlined.Logout">
+                @(_signingOut ? T["Auth.SigningOut"] : T["Auth.SignOut"])
+            </MudMenuItem>
+        </ChildContent>
     </MudMenu>
 }
 
 @code {
     private bool _signingOut;
+    private string? _avatarUrl;
+    private string? _displayName;
+    private CancellationTokenSource? _profileCts;
+
+    private string DisplayName => !string.IsNullOrWhiteSpace(_displayName)
+        ? _displayName
+        : (AuthenticationService.Username ?? string.Empty);
 
     /// <summary>Link ví nạp xu; để null nếu không hiển thị.</summary>
     [Parameter]
@@ -80,8 +98,59 @@
         _ => T["Role.Reader"]
     };
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         AuthenticationService.SessionChanged += HandleSessionChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AuthenticationService.IsSignedIn)
+        {
+            await LoadProfileAsync();
+        }
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        if (!AuthenticationService.IsSignedIn)
+        {
+            _avatarUrl = null;
+            _displayName = null;
+            return;
+        }
+
+        _profileCts?.Cancel();
+        _profileCts?.Dispose();
+        var cts = _profileCts = new CancellationTokenSource();
+
+        try
+        {
+            var res = await ProfileClient.GetAsync(cts.Token);
+            if (res.IsSuccess && res.Data is not null)
+            {
+                _avatarUrl = res.Data.AvatarUrl;
+                _displayName = res.Data.DisplayName;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch { }
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (AuthenticationService.IsSignedIn)
+        {
+            _ = LoadProfileAsync();
+        }
+    }
+
+    private void HandleSessionChanged()
+    {
+        _ = LoadProfileAsync();
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     private async Task SignOutAsync()
     {
@@ -109,7 +178,11 @@
         }
     }
 
-    private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
-
-    public void Dispose() => AuthenticationService.SessionChanged -= HandleSessionChanged;
+    public void Dispose()
+    {
+        AuthenticationService.SessionChanged -= HandleSessionChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
+        _profileCts?.Cancel();
+        _profileCts?.Dispose();
+    }
 }
