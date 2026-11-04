@@ -62,7 +62,13 @@
     "Role.Author": "Tác giả",
     "Role.Reader": "Độc giả",
     "Common.Actions": "Thao tác",
-    "Time.MinutesAgo": "{0} phút trước"
+    "Time.MinutesAgo": "{0} phút trước",
+    "Reconnect.Title": "Mất kết nối",
+    "Reconnect.Showing": "Đang kết nối lại với máy chủ",
+    "Reconnect.Failed": "Không thể kết nối lại. Kiểm tra kết nối mạng rồi thử lại.",
+    "Reconnect.Rejected": "Phiên làm việc đã kết thúc. Vui lòng tải lại trang để tiếp tục.",
+    "Reconnect.Retry": "Thử lại",
+    "Reconnect.Reload": "Tải lại trang"
   },
   "en": {
     "Common.SkipToContent": "Skip to main content",
@@ -127,6 +133,12 @@
     "Role.Author": "Author",
     "Role.Reader": "Reader",
     "Common.Actions": "Actions",
-    "Time.MinutesAgo": "{0} min ago"
+    "Time.MinutesAgo": "{0} min ago",
+    "Reconnect.Title": "Connection lost",
+    "Reconnect.Showing": "Reconnecting to the server",
+    "Reconnect.Failed": "Could not reconnect. Check your network and try again.",
+    "Reconnect.Rejected": "Your session has ended. Reload the page to continue.",
+    "Reconnect.Retry": "Try again",
+    "Reconnect.Reload": "Reload page"
   }
 }

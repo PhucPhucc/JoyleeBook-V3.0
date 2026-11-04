@@ -1,0 +1,170 @@
+#components-reconnect-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    padding: var(--jl-space-4);
+    background: var(--jl-color-overlay-scrim);
+    visibility: hidden;
+    opacity: 0;
+    transition:
+        opacity var(--jl-motion-base) var(--jl-ease-out) 1000ms,
+        visibility 0s linear 1000ms;
+}
+
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected {
+    visibility: visible;
+    opacity: 1;
+}
+
+#components-reconnect-modal.components-reconnect-hide {
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0s linear 0s, visibility 0s linear 0s;
+}
+
+html.jl-page-unloading #components-reconnect-modal {
+    display: none !important;
+}
+
+.jl-reconnect__panel {
+    width: min(100%, 22rem);
+    padding: var(--jl-space-8) var(--jl-space-6);
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-lg);
+    background: var(--jl-color-bg-surface);
+    box-shadow: var(--jl-shadow-lg);
+    color: var(--jl-color-text-primary);
+    text-align: center;
+}
+
+.jl-reconnect__spinner {
+    display: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0 auto var(--jl-space-4);
+    border: 3px solid var(--jl-color-bg-surface-subtle);
+    border-top-color: var(--jl-color-bg-brand);
+    border-radius: var(--jl-radius-full);
+    animation: jl-reconnect-spin 900ms linear infinite;
+}
+
+#components-reconnect-modal.components-reconnect-show .jl-reconnect__spinner {
+    display: block;
+}
+
+.jl-reconnect__title {
+    margin: 0 0 var(--jl-space-2);
+    font-family: var(--jl-font-ui);
+    font-size: var(--jl-type-h3-size);
+    line-height: var(--jl-type-h3-leading);
+    font-weight: 600;
+    letter-spacing: var(--jl-type-heading-tracking);
+}
+
+.jl-reconnect__message {
+    margin: 0 0 var(--jl-space-6);
+    color: var(--jl-color-text-secondary);
+    font-size: var(--jl-type-body-md-size);
+    line-height: var(--jl-type-body-md-leading);
+}
+
+.jl-reconnect__intro,
+.jl-reconnect__failed,
+.jl-reconnect__rejected,
+.jl-reconnect__actions,
+.jl-reconnect__retry,
+.jl-reconnect__reload {
+    display: none;
+}
+
+#components-reconnect-modal.components-reconnect-show .jl-reconnect__intro {
+    display: block;
+}
+
+#components-reconnect-modal.components-reconnect-failed .jl-reconnect__failed {
+    display: block;
+}
+
+#components-reconnect-modal.components-reconnect-rejected .jl-reconnect__rejected {
+    display: block;
+}
+
+#components-reconnect-modal.components-reconnect-failed .jl-reconnect__actions,
+#components-reconnect-modal.components-reconnect-rejected .jl-reconnect__actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--jl-space-2);
+    flex-wrap: wrap;
+}
+
+#components-reconnect-modal.components-reconnect-failed .jl-reconnect__retry,
+#components-reconnect-modal.components-reconnect-failed .jl-reconnect__reload,
+#components-reconnect-modal.components-reconnect-rejected .jl-reconnect__reload {
+    display: inline-flex;
+}
+
+.jl-reconnect__button {
+    min-height: var(--jl-control-m);
+    align-items: center;
+    justify-content: center;
+    padding: 0 var(--jl-space-4);
+    border-radius: var(--jl-radius-md);
+    font: inherit;
+    font-size: var(--jl-type-label-size);
+    line-height: var(--jl-type-label-leading);
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color var(--jl-motion-fast) var(--jl-ease-out),
+        border-color var(--jl-motion-fast) var(--jl-ease-out);
+}
+
+.jl-reconnect__button:focus-visible {
+    outline: var(--jl-focus-width) solid var(--jl-color-border-focus);
+    outline-offset: var(--jl-focus-offset);
+}
+
+.jl-reconnect__button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.jl-reconnect__button--primary {
+    border: 1px solid transparent;
+    background: var(--jl-color-bg-brand);
+    color: var(--jl-color-text-on-brand);
+}
+
+.jl-reconnect__button--primary:hover:not(:disabled) {
+    background: var(--jl-color-bg-brand-hover);
+}
+
+.jl-reconnect__button--secondary {
+    border: 1px solid var(--jl-color-border-default);
+    background: var(--jl-color-bg-surface);
+    color: var(--jl-color-text-primary);
+}
+
+.jl-reconnect__button--secondary:hover:not(:disabled) {
+    background: var(--jl-color-bg-surface-subtle);
+}
+
+@keyframes jl-reconnect-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #components-reconnect-modal {
+        transition: none;
+    }
+
+    .jl-reconnect__spinner {
+        animation: none;
+    }
+}

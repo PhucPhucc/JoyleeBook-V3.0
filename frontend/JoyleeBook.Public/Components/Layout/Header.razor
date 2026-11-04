@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject IAppLinks Apps
+@inject NavigationManager Navigation
 
 <header class="jl-site-header">
     <div class="jl-container jl-header-inner">
@@ -8,7 +9,25 @@
             <MudIcon Icon="@Icons.Material.Outlined.AutoStories" />
             <span>JoyleeBook<span class="jl-wordmark-dot">.</span></span>
         </a>
+
         <NavMenu />
+
+        <div class="jl-header-search">
+            <MudTextField T="string"
+                          @bind-Value="_searchQuery"
+                          Placeholder="@T["Header.SearchPlaceholder"]"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          AdornmentAriaLabel="@T["Header.SearchPlaceholder"]"
+                          OnAdornmentClick="ExecuteSearch"
+                          OnKeyDown="HandleSearchKeyDown"
+                          Clearable="true"
+                          Immediate="true"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Class="jl-header-search-field" />
+        </div>
+
         <div class="account-actions">
             @if (!_ready)
             {
@@ -54,17 +73,20 @@
         <LanguagePicker />
         @if (_ready)
         {
-            <AccountMenu ProfileHref="/profile" BookmarksHref="/bookmarks" WalletHref="/wallet" />
+            <AccountMenu ProfileHref="/profile" BookmarksHref="/bookmarks" HistoryHref="/history" WalletHref="/wallet" />
         }
     </div>
 </header>
 
 @code {
     private bool _ready;
+    private string _searchQuery = string.Empty;
 
     protected override void OnInitialized()
     {
         AuthenticationService.SessionChanged += HandleSessionChanged;
+        Navigation.LocationChanged += HandleLocationChanged;
+        SyncSearchFromUri(Navigation.Uri);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -79,10 +101,59 @@
         StateHasChanged();
     }
 
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        SyncSearchFromUri(e.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SyncSearchFromUri(string uriString)
+    {
+        try
+        {
+            var uri = new Uri(uriString);
+            if (uri.AbsolutePath.TrimEnd('/').Equals("/series", StringComparison.OrdinalIgnoreCase))
+            {
+                var queryDictionary = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+                if (queryDictionary.TryGetValue("q", out var qVal))
+                {
+                    _searchQuery = qVal.ToString();
+                    return;
+                }
+            }
+            else if (!uri.AbsolutePath.StartsWith("/series", StringComparison.OrdinalIgnoreCase))
+            {
+                _searchQuery = string.Empty;
+            }
+        }
+        catch { }
+    }
+
+    private void HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            ExecuteSearch();
+        }
+    }
+
+    private void ExecuteSearch()
+    {
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            Navigation.NavigateTo("/series");
+        }
+        else
+        {
+            Navigation.NavigateTo($"/series?q={Uri.EscapeDataString(_searchQuery.Trim())}");
+        }
+    }
+
     private void HandleSessionChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         AuthenticationService.SessionChanged -= HandleSessionChanged;
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }
