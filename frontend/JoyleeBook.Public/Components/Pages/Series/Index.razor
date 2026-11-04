@@ -1,4 +1,4 @@
-﻿@page "/series"
+@page "/series"
 @implements IDisposable
 @inject SeriesCatalog SeriesCatalog
 @inject IGenreClient GenreClient
@@ -10,116 +10,104 @@
 <PageTitle>@PageTitleText</PageTitle>
 
 <div class="series-catalog-layout">
-    <!-- CỘT BÊN TRÁI: BỘ LỌC TỐI GIẢN (SIDEBAR FILTER) -->
-    <aside class="series-sidebar" aria-label="@T["Series.Filter.Label"]">
+    <!-- CỘT BÊN TRÁI: CHỈ DÙNG ĐỂ CHỌN THỂ LOẠI -->
+    <aside class="series-sidebar" aria-label="@T["Series.Filter.Genres"]">
         <div class="series-sidebar__header">
             <div class="series-sidebar__title">
-                <MudIcon Icon="@Icons.Material.Outlined.FilterList" Size="Size.Small" Color="Color.Primary" />
-                <span>@T["Series.Filter.Label"]</span>
+                <MudIcon Icon="@Icons.Material.Outlined.Category" Size="Size.Small" Color="Color.Primary" />
+                <span>@T["Series.Filter.Genres"]</span>
             </div>
-            @if (HasActiveFilters)
+            @if (_selectedGenreId.HasValue)
             {
-                <button type="button" class="series-sidebar__reset-btn" @onclick="ResetFilters">
+                <button type="button" class="series-sidebar__reset-btn" @onclick="() => SelectGenre(null)">
                     @T["Common.ClearFilters"]
                 </button>
             }
         </div>
 
-        <!-- Thể loại (Chỉ chọn 1 genre) -->
-        <div class="series-sidebar__section">
-            <div class="series-sidebar__section-title">
-                <MudIcon Icon="@Icons.Material.Outlined.Category" Size="Size.Small" />
-                <span>@T["Series.Filter.Genres"]</span>
-            </div>
+        <div class="genre-filter-list" role="radiogroup" aria-label="@T["Series.Filter.Genres"]">
+            <button type="button"
+                    role="radio"
+                    aria-checked="@(_selectedGenreId is null ? "true" : "false")"
+                    class="genre-filter-item @(_selectedGenreId is null ? "is-active" : null)"
+                    @onclick="() => SelectGenre(null)">
+                <span class="genre-filter-item__name">@T["Series.Filter.All"]</span>
+                <span class="genre-filter-item__badge">@_items.Count</span>
+            </button>
 
-            <div class="genre-filter-list" role="radiogroup" aria-label="@T["Series.Filter.Genres"]">
+            @foreach (var genre in VisibleGenres)
+            {
+                var isSelected = _selectedGenreId == genre.Id;
                 <button type="button"
                         role="radio"
-                        aria-checked="@(_selectedGenreId is null ? "true" : "false")"
-                        class="genre-filter-item @(_selectedGenreId is null ? "is-active" : null)"
-                        @onclick="() => SelectGenre(null)">
-                    <span class="genre-filter-item__name">@T["Series.Filter.All"]</span>
-                    <span class="genre-filter-item__badge">@_items.Count</span>
+                        aria-checked="@(isSelected ? "true" : "false")"
+                        class="genre-filter-item @(isSelected ? "is-active" : null)"
+                        @key="genre.Id"
+                        @onclick="() => SelectGenre(genre.Id)">
+                    <span class="genre-filter-item__name">@genre.Name</span>
+                    @if (genre.Count > 0)
+                    {
+                        <span class="genre-filter-item__badge">@genre.Count</span>
+                    }
                 </button>
-
-                @foreach (var genre in VisibleGenres)
-                {
-                    var isSelected = _selectedGenreId == genre.Id;
-                    <button type="button"
-                            role="radio"
-                            aria-checked="@(isSelected ? "true" : "false")"
-                            class="genre-filter-item @(isSelected ? "is-active" : null)"
-                            @key="genre.Id"
-                            @onclick="() => SelectGenre(genre.Id)">
-                        <span class="genre-filter-item__name">@genre.Name</span>
-                        @if (genre.Count > 0)
-                        {
-                            <span class="genre-filter-item__badge">@genre.Count</span>
-                        }
-                    </button>
-                }
-            </div>
-        </div>
-
-        <!-- Trạng thái tác phẩm -->
-        <div class="series-sidebar__section">
-            <div class="series-sidebar__section-title">
-                <MudIcon Icon="@Icons.Material.Outlined.CheckCircleOutline" Size="Size.Small" />
-                <span>@T["Series.Filter.Status"]</span>
-            </div>
-            <div class="status-filter-pills" role="radiogroup" aria-label="@T["Series.Filter.Status"]">
-                <button type="button"
-                        role="radio"
-                        aria-checked="@(_status is null ? "true" : "false")"
-                        class="status-pill @(_status is null ? "is-active" : null)"
-                        @onclick="() => StatusChanged(null)">
-                    @T["Series.Filter.All"]
-                </button>
-                <button type="button"
-                        role="radio"
-                        aria-checked='@(_status == "1" ? "true" : "false")'
-                        class="status-pill @(_status == "1" ? "is-active" : null)"
-                        @onclick='() => StatusChanged(_status == "1" ? null : "1")'>
-                    @T["Series.Status.Ongoing"]
-                </button>
-                <button type="button"
-                        role="radio"
-                        aria-checked='@(_status == "0" ? "true" : "false")'
-                        class="status-pill @(_status == "0" ? "is-active" : null)"
-                        @onclick='() => StatusChanged(_status == "0" ? null : "0")'>
-                    @T["Series.Status.Completed"]
-                </button>
-            </div>
-        </div>
-
-        <!-- Sắp xếp -->
-        <div class="series-sidebar__section">
-            <div class="series-sidebar__section-title">
-                <MudIcon Icon="@Icons.Material.Outlined.Sort" Size="Size.Small" />
-                <span>@T["Series.Sort.Label"]</span>
-            </div>
-            <MudSelect T="string"
-                       Value="_sort"
-                       ValueChanged="SortChanged"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense"
-                       Class="series-sort-select">
-                @foreach (var (value, key) in SortOptions)
-                {
-                    <MudSelectItem Value="@value">@T[key]</MudSelectItem>
-                }
-            </MudSelect>
+            }
         </div>
     </aside>
 
     <!-- CỘT BÊN PHẢI: KẾT QUẢ DANH SÁCH SERIES -->
     <main class="series-main-content">
         <header class="series-results-header">
-            <div>
-                <h1 class="series-results-title">@CurrentHeading</h1>
-                <p class="series-results-count">
-                    @T.Format("Series.Count", Filtered.Count)
-                </p>
+            <div class="series-results-header__top">
+                <div class="series-results-header__info">
+                    <h1 class="series-results-title">@CurrentHeading</h1>
+                    <p class="series-results-count">
+                        @T.Format("Series.Count", Filtered.Count)
+                    </p>
+                </div>
+
+                <div class="series-results-header__controls">
+                    <!-- Trạng thái tác phẩm (Tabs) -->
+                    <div class="series-status-tabs" role="radiogroup" aria-label="@T["Series.Filter.Status"]">
+                        <button type="button"
+                                role="radio"
+                                aria-checked="@(_status is null ? "true" : "false")"
+                                class="series-status-tab @(_status is null ? "is-active" : null)"
+                                @onclick="() => StatusChanged(null)">
+                            @T["Series.Filter.All"]
+                        </button>
+                        <button type="button"
+                                role="radio"
+                                aria-checked='@(_status == "1" ? "true" : "false")'
+                                class="series-status-tab @(_status == "1" ? "is-active" : null)"
+                                @onclick='() => StatusChanged(_status == "1" ? null : "1")'>
+                            @T["Series.Status.Ongoing"]
+                        </button>
+                        <button type="button"
+                                role="radio"
+                                aria-checked='@(_status == "0" ? "true" : "false")'
+                                class="series-status-tab @(_status == "0" ? "is-active" : null)"
+                                @onclick='() => StatusChanged(_status == "0" ? null : "0")'>
+                            @T["Series.Status.Completed"]
+                        </button>
+                    </div>
+
+                    <!-- Sắp xếp -->
+                    <div class="series-sort-wrapper">
+                        <MudSelect T="string"
+                                   Value="_sort"
+                                   ValueChanged="SortChanged"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   AnchorOrigin="Origin.BottomRight"
+                                   TransformOrigin="Origin.TopRight"
+                                   Class="series-sort-select">
+                            @foreach (var (value, key) in SortOptions)
+                            {
+                                <MudSelectItem Value="@value">@T[key]</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
+                </div>
             </div>
 
             @if (HasActiveFilters)
@@ -152,6 +140,9 @@
                             </button>
                         </span>
                     }
+                    <button type="button" class="series-clear-all-chip" @onclick="ResetFilters">
+                        @T["Common.ClearFilters"]
+                    </button>
                 </div>
             }
         </header>
