@@ -32,6 +32,12 @@
                 @T["Navigation.Bookmarks"]
             </MudMenuItem>
         }
+        @if (HistoryHref is not null)
+        {
+            <MudMenuItem Href="@HistoryHref" Icon="@Icons.Material.Outlined.History">
+                @T["Navigation.History"]
+            </MudMenuItem>
+        }
         @if (ProfileHref is not null)
         {
             <MudMenuItem Href="@ProfileHref" Icon="@Icons.Material.Outlined.Person">
@@ -57,6 +63,10 @@
     /// <summary>Link tủ sách / danh sách đánh dấu; để null nếu không hiển thị.</summary>
     [Parameter]
     public string? BookmarksHref { get; set; }
+
+    /// <summary>Link lịch sử đọc; để null nếu không hiển thị.</summary>
+    [Parameter]
+    public string? HistoryHref { get; set; }
 
     /// <summary>Link hồ sơ; app quản trị trỏ sang app Public hoặc để null để ẩn.</summary>
     [Parameter]

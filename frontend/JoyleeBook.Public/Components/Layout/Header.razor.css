@@ -1,0 +1,33 @@
+.jl-header-search {
+    flex: 1;
+    max-width: 360px;
+    margin-inline: var(--jl-space-2);
+}
+
+.jl-header-search ::deep .mud-input-outlined {
+    border-radius: var(--jl-radius-full);
+    background: var(--jl-color-bg-surface-subtle);
+    border-color: var(--jl-color-border-default);
+    transition: all 0.2s ease;
+}
+
+.jl-header-search ::deep .mud-input-outlined:focus-within {
+    background: var(--jl-color-bg-surface);
+    border-color: var(--jl-color-border-brand);
+    box-shadow: 0 0 0 3px var(--jl-color-bg-brand-subtle);
+}
+
+.jl-header-search ::deep .mud-input-slot {
+    font-size: 0.875rem;
+    padding-block: 6px;
+}
+
+@media (max-width: 959px) {
+    .jl-header-search {
+        order: 10;
+        flex-basis: 100%;
+        max-width: 100%;
+        margin-top: 8px;
+    }
+}
+

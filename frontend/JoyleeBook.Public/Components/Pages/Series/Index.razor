@@ -1,254 +1,191 @@
-@page "/series"
+﻿@page "/series"
 @implements IDisposable
 @inject SeriesCatalog SeriesCatalog
 @inject IGenreClient GenreClient
+@inject NavigationManager Navigation
 @using JoyleeBook.Public.Services
 @using JoyleeBook.Web.Shared.Models.Genre
+@using JoyleeBook.Web.Shared.Models.Series
 
-<PageTitle>@T["Series.Index.Title"]</PageTitle>
+<PageTitle>@PageTitleText</PageTitle>
 
-<div class="series-page">
-    <div>
-        <p class="jl-eyebrow page-eyebrow">@T["Series.Index.Eyebrow"]</p>
-        <JoyleePageHeader Title="@T["Series.Index.Heading"]" Subtitle="@T["Series.Index.Subtitle"]" />
-    </div>
-
-    <section class="jl-panel series-filters" aria-label="@T["Series.Filter.Label"]">
-        <div class="series-filters__top">
-            <JoyleeSearchField Value="@_query" ValueChanged="SearchChanged" />
-            <div class="series-filters__sort">
-                <MudSelect T="string" Value="_sort" ValueChanged="SortChanged" Label="@T["Series.Sort.Label"]" Variant="Variant.Outlined" Class="mt-0">
-                    @foreach (var (value, key) in SortOptions)
-                    {
-                        <MudSelectItem Value="@value">@T[key]</MudSelectItem>
-                    }
-                </MudSelect>
+<div class="series-catalog-layout">
+    <!-- CỘT BÊN TRÁI: BỘ LỌC TỐI GIẢN (SIDEBAR FILTER) -->
+    <aside class="series-sidebar" aria-label="@T["Series.Filter.Label"]">
+        <div class="series-sidebar__header">
+            <div class="series-sidebar__title">
+                <MudIcon Icon="@Icons.Material.Outlined.FilterList" Size="Size.Small" Color="Color.Primary" />
+                <span>@T["Series.Filter.Label"]</span>
             </div>
+            @if (HasActiveFilters)
+            {
+                <button type="button" class="series-sidebar__reset-btn" @onclick="ResetFilters">
+                    @T["Common.ClearFilters"]
+                </button>
+            }
         </div>
 
-        @if (_genres.Count > 0)
-        {
-            <div class="series-filter-group">
-                <div class="series-filter-group__header">
-                    <div class="series-filter-group__title-wrapper">
-                        <MudIcon Icon="@Icons.Material.Outlined.Category" Size="Size.Small" Color="Color.Primary" />
-                        <span class="series-filter-group__title">@T["Series.Filter.Genres"]</span>
-                        <span class="series-filter-count-badge">@_genres.Count</span>
-                        @if (_selectedGenreIds.Count > 0)
-                        {
-                            <span class="genres-selected-indicator">
-                                @T.Format("Series.Filter.GenresSelected", _selectedGenreIds.Count)
-                            </span>
-                        }
-                    </div>
+        <!-- Thể loại (Chỉ chọn 1 genre) -->
+        <div class="series-sidebar__section">
+            <div class="series-sidebar__section-title">
+                <MudIcon Icon="@Icons.Material.Outlined.Category" Size="Size.Small" />
+                <span>@T["Series.Filter.Genres"]</span>
+            </div>
 
-                    <div class="series-filter-group__actions">
-                        @if (_selectedGenreIds.Count >= 2)
-                        {
-                            <div class="genre-match-mode-switch" role="group" aria-label="Genre Match Mode">
-                                <button type="button"
-                                        class="match-mode-btn @(!_matchAllGenres ? "is-active" : null)"
-                                        @onclick="() => SetMatchAll(false)">
-                                    @T["Series.Filter.MatchAny"]
-                                </button>
-                                <button type="button"
-                                        class="match-mode-btn @(_matchAllGenres ? "is-active" : null)"
-                                        @onclick="() => SetMatchAll(true)">
-                                    @T["Series.Filter.MatchAll"]
-                                </button>
-                            </div>
-                        }
+            <div class="genre-filter-list" role="radiogroup" aria-label="@T["Series.Filter.Genres"]">
+                <button type="button"
+                        role="radio"
+                        aria-checked="@(_selectedGenreId is null ? "true" : "false")"
+                        class="genre-filter-item @(_selectedGenreId is null ? "is-active" : null)"
+                        @onclick="() => SelectGenre(null)">
+                    <span class="genre-filter-item__name">@T["Series.Filter.All"]</span>
+                    <span class="genre-filter-item__badge">@_items.Count</span>
+                </button>
 
-                        @if (_genres.Count > 10)
-                        {
-                            <div class="genre-search-wrapper">
-                                <MudTextField T="string"
-                                              @bind-Value="_genreSearchText"
-                                              Placeholder="@T["Series.Filter.SearchGenrePlaceholder"]"
-                                              Adornment="Adornment.Start"
-                                              AdornmentIcon="@Icons.Material.Outlined.Search"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Immediate="true"
-                                              Clearable="true"
-                                              Class="genre-search-input" />
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="modern-filter-chips" role="group" aria-label="@T["Series.Filter.Genres"]">
+                @foreach (var genre in VisibleGenres)
+                {
+                    var isSelected = _selectedGenreId == genre.Id;
                     <button type="button"
-                            class="modern-filter-chip @(_selectedGenreIds.Count == 0 ? "is-selected" : null)"
-                            aria-pressed="@(_selectedGenreIds.Count == 0 ? "true" : "false")"
-                            @onclick="ClearSelectedGenres">
-                        @if (_selectedGenreIds.Count == 0)
+                            role="radio"
+                            aria-checked="@(isSelected ? "true" : "false")"
+                            class="genre-filter-item @(isSelected ? "is-active" : null)"
+                            @key="genre.Id"
+                            @onclick="() => SelectGenre(genre.Id)">
+                        <span class="genre-filter-item__name">@genre.Name</span>
+                        @if (genre.Count > 0)
                         {
-                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
+                            <span class="genre-filter-item__badge">@genre.Count</span>
                         }
-                        <span>@T["Series.Filter.All"]</span>
-                        <span class="chip-count">@_items.Count</span>
                     </button>
-
-                    @foreach (var genre in VisibleGenres)
-                    {
-                        var isSelected = _selectedGenreIds.Contains(genre.Id);
-                        <button type="button"
-                                class="modern-filter-chip @(isSelected ? "is-selected" : null)"
-                                @key="genre.Id"
-                                aria-pressed="@(isSelected ? "true" : "false")"
-                                @onclick="() => ToggleGenre(genre.Id)">
-                            @if (isSelected)
-                            {
-                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
-                            }
-                            <span>@genre.Name</span>
-                            @if (genre.Count > 0)
-                            {
-                                <span class="chip-count">@genre.Count</span>
-                            }
-                        </button>
-                    }
-                </div>
-
-                @if (CanToggleExpandGenres)
-                {
-                    <div class="genre-expand-container">
-                        <button type="button" class="genre-expand-btn" @onclick="ToggleExpandGenres">
-                            <span>@(_expandedGenres ? T["Series.Filter.CollapseGenres"] : T.Format("Series.Filter.ExpandGenres", HiddenGenresCount))</span>
-                            <MudIcon Icon="@(_expandedGenres ? Icons.Material.Filled.KeyboardArrowUp : Icons.Material.Filled.KeyboardArrowDown)" Size="Size.Small" />
-                        </button>
-                    </div>
                 }
             </div>
-        }
+        </div>
 
-        <div class="series-filter-group">
-            <div class="series-filter-group__header">
-                <div class="series-filter-group__title-wrapper">
-                    <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Small" Color="Color.Primary" />
-                    <span class="series-filter-group__title">@T["Series.Filter.Status"]</span>
-                </div>
+        <!-- Trạng thái tác phẩm -->
+        <div class="series-sidebar__section">
+            <div class="series-sidebar__section-title">
+                <MudIcon Icon="@Icons.Material.Outlined.CheckCircleOutline" Size="Size.Small" />
+                <span>@T["Series.Filter.Status"]</span>
             </div>
-
-            <div class="modern-filter-chips" role="group" aria-label="@T["Series.Filter.Status"]">
+            <div class="status-filter-pills" role="radiogroup" aria-label="@T["Series.Filter.Status"]">
                 <button type="button"
-                        class="modern-filter-chip @(_status is null ? "is-selected" : null)"
-                        aria-pressed="@(_status is null ? "true" : "false")"
+                        role="radio"
+                        aria-checked="@(_status is null ? "true" : "false")"
+                        class="status-pill @(_status is null ? "is-active" : null)"
                         @onclick="() => StatusChanged(null)">
-                    @if (_status is null)
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
-                    }
-                    <span>@T["Series.Filter.All"]</span>
-                    <span class="chip-count">@_items.Count</span>
+                    @T["Series.Filter.All"]
                 </button>
-
                 <button type="button"
-                        class="modern-filter-chip @(_status == "1" ? "is-selected" : null)"
-                        aria-pressed="@(_status == "1" ? "true" : "false")"
+                        role="radio"
+                        aria-checked='@(_status == "1" ? "true" : "false")'
+                        class="status-pill @(_status == "1" ? "is-active" : null)"
                         @onclick='() => StatusChanged(_status == "1" ? null : "1")'>
-                    @if (_status == "1")
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
-                    }
-                    <span>@T["Series.Status.Ongoing"]</span>
-                    <span class="chip-count">@_items.Count(s => s.Series.Status == 1)</span>
+                    @T["Series.Status.Ongoing"]
                 </button>
-
                 <button type="button"
-                        class="modern-filter-chip @(_status == "0" ? "is-selected" : null)"
-                        aria-pressed="@(_status == "0" ? "true" : "false")"
+                        role="radio"
+                        aria-checked='@(_status == "0" ? "true" : "false")'
+                        class="status-pill @(_status == "0" ? "is-active" : null)"
                         @onclick='() => StatusChanged(_status == "0" ? null : "0")'>
-                    @if (_status == "0")
-                    {
-                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" aria-hidden="true" />
-                    }
-                    <span>@T["Series.Status.Completed"]</span>
-                    <span class="chip-count">@_items.Count(s => s.Series.Status == 0)</span>
+                    @T["Series.Status.Completed"]
                 </button>
             </div>
         </div>
 
-        @if (HasActiveFilters)
-        {
-            <div class="active-filters-bar">
-                <span class="active-filters-label">@T["Series.Filter.ActiveFilters"]</span>
-
-                @if (!string.IsNullOrWhiteSpace(_query))
+        <!-- Sắp xếp -->
+        <div class="series-sidebar__section">
+            <div class="series-sidebar__section-title">
+                <MudIcon Icon="@Icons.Material.Outlined.Sort" Size="Size.Small" />
+                <span>@T["Series.Sort.Label"]</span>
+            </div>
+            <MudSelect T="string"
+                       Value="_sort"
+                       ValueChanged="SortChanged"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Class="series-sort-select">
+                @foreach (var (value, key) in SortOptions)
                 {
-                    <span class="active-filter-tag">
-                        <span>@T.Format("Series.Filter.SelectedQuery", _query)</span>
-                        <button type="button" class="active-filter-tag__remove" @onclick="() => SearchChanged(string.Empty)" aria-label="@T["Common.Cancel"]">
-                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
-                        </button>
-                    </span>
+                    <MudSelectItem Value="@value">@T[key]</MudSelectItem>
                 }
+            </MudSelect>
+        </div>
+    </aside>
 
-                @foreach (var genreId in _selectedGenreIds)
-                {
-                    var genre = _genres.FirstOrDefault(g => g.Id == genreId);
-                    if (genre != null)
+    <!-- CỘT BÊN PHẢI: KẾT QUẢ DANH SÁCH SERIES -->
+    <main class="series-main-content">
+        <header class="series-results-header">
+            <div>
+                <h1 class="series-results-title">@CurrentHeading</h1>
+                <p class="series-results-count">
+                    @T.Format("Series.Count", Filtered.Count)
+                </p>
+            </div>
+
+            @if (HasActiveFilters)
+            {
+                <div class="series-active-chips">
+                    @if (!string.IsNullOrWhiteSpace(_query))
                     {
-                        <span class="active-filter-tag">
-                            <span>@genre.Name</span>
-                            <button type="button" class="active-filter-tag__remove" @onclick="() => ToggleGenre(genreId)" aria-label="@T["Common.Cancel"]">
+                        <span class="active-chip">
+                            <span>"@_query"</span>
+                            <button type="button" @onclick="() => SearchChanged(string.Empty)" aria-label="Xóa">
                                 <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
                             </button>
                         </span>
                     }
-                }
+                    @if (_selectedGenreId.HasValue && SelectedGenreName is not null)
+                    {
+                        <span class="active-chip">
+                            <span>@SelectedGenreName</span>
+                            <button type="button" @onclick="() => SelectGenre(null)" aria-label="Xóa">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </button>
+                        </span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_status))
+                    {
+                        <span class="active-chip">
+                            <span>@(_status == "1" ? T["Series.Status.Ongoing"] : T["Series.Status.Completed"])</span>
+                            <button type="button" @onclick="() => StatusChanged(null)" aria-label="Xóa">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </button>
+                        </span>
+                    }
+                </div>
+            }
+        </header>
 
-                @if (!string.IsNullOrWhiteSpace(_status))
-                {
-                    <span class="active-filter-tag">
-                        <span>@T.Format("Series.Filter.SelectedStatus", _status == "1" ? T["Series.Status.Ongoing"] : T["Series.Status.Completed"])</span>
-                        <button type="button" class="active-filter-tag__remove" @onclick="() => StatusChanged(null)" aria-label="@T["Common.Cancel"]">
-                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
-                        </button>
-                    </span>
-                }
-
-                <button type="button" class="active-filters-clear-btn" @onclick="ResetFilters">
-                    <MudIcon Icon="@Icons.Material.Outlined.FilterAltOff" Size="Size.Small" />
-                    <span>@T["Series.Filter.ClearAll"]</span>
-                </button>
-            </div>
+        @if (_loading)
+        {
+            <SeriesSkeleton Count="6" />
         }
-    </section>
-
-    @if (_loading)
-    {
-        <SeriesSkeleton Count="8" />
-    }
-    else if (_error is not null)
-    {
-        <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
-    }
-    else if (_items.Count == 0)
-    {
-        <JoyleeFeedback Title="@T["Series.EmptyTitle"]" Description="@T["Series.EmptyDescription"]" />
-    }
-    else
-    {
-        var filtered = Filtered;
-        var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
-        <div>
-            <p class="result-count" role="status">@T.Format("Series.Count", filtered.Count)</p>
-            @if (filtered.Count == 0)
-            {
+        else if (_error is not null)
+        {
+            <JoyleeFeedback Error="true" Title="@T["Series.LoadErrorTitle"]" Description="@_error" OnRetry="LoadData" />
+        }
+        else if (Filtered.Count == 0)
+        {
+            <div class="series-empty-card">
                 <JoyleeFeedback Title="@T["Series.NotFoundTitle"]" Description="@T["Series.NotFoundDescription"]">
                     <JoyleeButton Variant="Variant.Outlined" OnClick="ResetFilters">@T["Common.ClearFilters"]</JoyleeButton>
                 </JoyleeFeedback>
-            }
-            else
+            </div>
+        }
+        else
+        {
+            var filtered = Filtered;
+            var pageCount = Math.Max(1, (int)Math.Ceiling(filtered.Count / (double)SeriesListing.PageSize));
+
+            <div class="jl-series-grid">
+                @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
+                {
+                    <SeriesCard @key="item.Series.Id" Item="item" HeadingLevel="2" />
+                }
+            </div>
+
+            @if (pageCount > 1)
             {
-                <div class="jl-series-grid">
-                    @foreach (var item in filtered.Skip((_page - 1) * SeriesListing.PageSize).Take(SeriesListing.PageSize))
-                    {
-                        <SeriesCard @key="item.Series.Id" Item="item" HeadingLevel="2" />
-                    }
-                </div>
                 <nav class="jl-pagination" aria-label="@T["Series.Pagination"]">
                     <span>@T.Format("Series.PageSummary", _page, pageCount, filtered.Count)</span>
                     <div class="page-actions">
@@ -257,8 +194,8 @@
                     </div>
                 </nav>
             }
-        </div>
-    }
+        }
+    </main>
 </div>
 
 @code {
@@ -266,7 +203,6 @@
     private const string SortNewest = "newest";
     private const string SortRating = "rating";
     private const string SortTitle = "title";
-    private const int InitialVisibleGenresCount = 10;
 
     private static readonly (string Value, string Key)[] SortOptions =
     [
@@ -278,10 +214,8 @@
 
     private List<SeriesOverview> _items = [];
     private List<GenreFilterItem> _genres = [];
-    private readonly HashSet<Guid> _selectedGenreIds = [];
+    private Guid? _selectedGenreId;
     private string _genreSearchText = string.Empty;
-    private bool _expandedGenres;
-    private bool _matchAllGenres;
 
     private bool _loading = true;
     private bool _disposed;
@@ -291,51 +225,36 @@
     private string _sort = SortUpdated;
     private int _page = 1;
     private CancellationTokenSource? _load;
-    private (string? Q, Guid? Genre, string? Sort)? _applied;
+    private (string? Q, Guid? Genre, string? Status, string? Sort)? _applied;
 
-    // Liên kết sâu từ trang chủ: /series?q=...&genre=...&sort=rating
     [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
     [SupplyParameterFromQuery(Name = "genre")] public Guid? Genre { get; set; }
-    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusParam { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? SortParam { get; set; }
 
-    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _selectedGenreIds.Count > 0 || !string.IsNullOrWhiteSpace(_status);
+    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _selectedGenreId.HasValue || !string.IsNullOrWhiteSpace(_status);
 
-    private IEnumerable<GenreFilterItem> FilteredBySearchGenres => string.IsNullOrWhiteSpace(_genreSearchText)
-        ? _genres
-        : _genres.Where(g => g.Name.Contains(_genreSearchText, StringComparison.OrdinalIgnoreCase));
+    private string? SelectedGenreName => _selectedGenreId.HasValue
+        ? _genres.FirstOrDefault(g => g.Id == _selectedGenreId.Value)?.Name
+        : null;
 
-    private IEnumerable<GenreFilterItem> VisibleGenres
+    private string CurrentHeading
     {
         get
         {
-            var searchList = FilteredBySearchGenres.ToList();
-            if (!string.IsNullOrWhiteSpace(_genreSearchText) || _expandedGenres)
-            {
-                return searchList;
-            }
-
-            var top = searchList.Take(InitialVisibleGenresCount).ToList();
-            var topIds = top.Select(g => g.Id).ToHashSet();
-
-            // Đảm bảo các thể loại đang chọn luôn xuất hiện trong danh sách hiển thị
-            foreach (var selectedId in _selectedGenreIds)
-            {
-                if (!topIds.Contains(selectedId))
-                {
-                    var selectedGenre = searchList.FirstOrDefault(g => g.Id == selectedId);
-                    if (selectedGenre != null)
-                    {
-                        top.Add(selectedGenre);
-                        topIds.Add(selectedId);
-                    }
-                }
-            }
-            return top;
+            if (!string.IsNullOrWhiteSpace(_query))
+                return $"Kết quả cho \"{_query}\"";
+            if (_selectedGenreId.HasValue && SelectedGenreName is not null)
+                return SelectedGenreName;
+            return T["Series.Index.Heading"];
         }
     }
 
-    private bool CanToggleExpandGenres => string.IsNullOrWhiteSpace(_genreSearchText) && _genres.Count > InitialVisibleGenresCount;
-    private int HiddenGenresCount => Math.Max(0, _genres.Count - InitialVisibleGenresCount);
+    private string PageTitleText => $"{CurrentHeading} — JoyleeBook";
+
+    private IEnumerable<GenreFilterItem> VisibleGenres => string.IsNullOrWhiteSpace(_genreSearchText)
+        ? _genres
+        : _genres.Where(g => g.Name.Contains(_genreSearchText, StringComparison.OrdinalIgnoreCase));
 
     private List<SeriesOverview> Filtered
     {
@@ -346,8 +265,7 @@
                     _items.Select(item => item.Series),
                     _query,
                     int.TryParse(_status, out var status) ? status : null,
-                    _selectedGenreIds,
-                    _matchAllGenres)
+                    _selectedGenreId)
                 .Select(series => byId[series.Id]);
 
             return _sort switch
@@ -364,15 +282,12 @@
 
     protected override void OnParametersSet()
     {
-        if (_applied == (Q, Genre, Sort)) return;
-        _applied = (Q, Genre, Sort);
+        if (_applied == (Q, Genre, StatusParam, SortParam)) return;
+        _applied = (Q, Genre, StatusParam, SortParam);
         _query = Q;
-        if (Genre.HasValue)
-        {
-            _selectedGenreIds.Clear();
-            _selectedGenreIds.Add(Genre.Value);
-        }
-        _sort = SortOptions.Any(option => option.Value == Sort) ? Sort! : SortUpdated;
+        _selectedGenreId = Genre;
+        _status = StatusParam;
+        _sort = SortOptions.Any(option => option.Value == SortParam) ? SortParam! : SortUpdated;
         _page = 1;
     }
 
@@ -433,42 +348,56 @@
         }
     }
 
-    private void SearchChanged(string value) { _query = value; _page = 1; }
-    private void SortChanged(string value) { _sort = value; _page = 1; }
-    private void StatusChanged(string? value) { _status = value; _page = 1; }
-
-    private void ToggleGenre(Guid genreId)
+    private void SearchChanged(string value)
     {
-        if (!_selectedGenreIds.Add(genreId))
-        {
-            _selectedGenreIds.Remove(genreId);
-        }
+        _query = value;
         _page = 1;
+        UpdateUrl();
     }
 
-    private void ClearSelectedGenres()
+    private void SelectGenre(Guid? genreId)
     {
-        _selectedGenreIds.Clear();
+        _selectedGenreId = genreId;
         _page = 1;
+        UpdateUrl();
     }
 
-    private void SetMatchAll(bool matchAll)
+    private void StatusChanged(string? value)
     {
-        if (_matchAllGenres == matchAll) return;
-        _matchAllGenres = matchAll;
+        _status = value;
         _page = 1;
+        UpdateUrl();
     }
 
-    private void ToggleExpandGenres() => _expandedGenres = !_expandedGenres;
+    private void SortChanged(string value)
+    {
+        _sort = value;
+        _page = 1;
+        UpdateUrl();
+    }
 
     private void ResetFilters()
     {
         _query = string.Empty;
         _status = null;
-        _selectedGenreIds.Clear();
-        _matchAllGenres = false;
+        _selectedGenreId = null;
         _genreSearchText = string.Empty;
+        _sort = SortUpdated;
         _page = 1;
+        UpdateUrl();
+    }
+
+    private void UpdateUrl()
+    {
+        var parameters = new Dictionary<string, object?>
+        {
+            ["q"] = string.IsNullOrWhiteSpace(_query) ? null : _query,
+            ["genre"] = _selectedGenreId,
+            ["status"] = string.IsNullOrWhiteSpace(_status) ? null : _status,
+            ["sort"] = _sort == SortUpdated ? null : _sort
+        };
+        var uri = Navigation.GetUriWithQueryParameters(parameters);
+        Navigation.NavigateTo(uri, replace: true);
     }
 
     public void Dispose()
