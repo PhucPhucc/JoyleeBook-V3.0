@@ -1,0 +1,19 @@
+<div id="components-reconnect-modal" class="jl-reconnect components-reconnect-hide" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="jl-reconnect-title">
+    <div class="jl-reconnect__panel">
+        <span class="jl-reconnect__spinner" aria-hidden="true"></span>
+        <h2 id="jl-reconnect-title" class="jl-reconnect__title">@T["Reconnect.Title"]</h2>
+
+        <p class="jl-reconnect__message jl-reconnect__intro">
+            @T["Reconnect.Showing"]
+            (<span id="components-reconnect-current-attempt"></span>/<span id="components-reconnect-max-retries"></span>)
+        </p>
+
+        <p class="jl-reconnect__message jl-reconnect__failed">@T["Reconnect.Failed"]</p>
+        <p class="jl-reconnect__message jl-reconnect__rejected">@T["Reconnect.Rejected"]</p>
+
+        <div class="jl-reconnect__actions">
+            <button type="button" class="jl-reconnect__button jl-reconnect__button--primary jl-reconnect__retry" data-reconnect-action="retry">@T["Reconnect.Retry"]</button>
+            <button type="button" class="jl-reconnect__button jl-reconnect__button--secondary jl-reconnect__reload" data-reconnect-action="reload">@T["Reconnect.Reload"]</button>
+        </div>
+    </div>
+</div>
