@@ -98,8 +98,27 @@
                                              <span aria-hidden="true">·</span>
                                              <time datetime="@AsUtc(item.CreatedAt).ToString("O")">@FormatCreated(item.CreatedAt)</time>
                                          </div>
-                                         <h3 class="notification-item__title">@item.Title</h3>
-                                         <p class="notification-item__message">@item.Message</p>
+                                         @if (HasNavigationUrl(item.Url))
+                                         {
+                                             <a class="notification-item__link"
+                                                href="@item.Url?.Trim()"
+                                                @onclick:preventDefault
+                                                @onclick="() => OpenNotificationAsync(item)">
+                                                 <div class="notification-item__text">
+                                                     <h3 class="notification-item__title">@item.Title</h3>
+                                                     <p class="notification-item__message">@item.Message</p>
+                                                 </div>
+                                                 <MudIcon Class="notification-item__chevron"
+                                                          Icon="@Icons.Material.Filled.ChevronRight"
+                                                          Size="Size.Small"
+                                                          aria-hidden="true" />
+                                             </a>
+                                         }
+                                         else
+                                         {
+                                             <h3 class="notification-item__title">@item.Title</h3>
+                                             <p class="notification-item__message">@item.Message</p>
+                                         }
                                          @if (!item.IsSeen)
                                          {
                                              <JoyleeButton Variant="Variant.Text"
@@ -344,6 +363,52 @@
                 StateHasChanged();
             }
         }
+    }
+
+    private async Task OpenNotificationAsync(NotificationResponse item)
+    {
+        if (!TryGetNavigationUrl(item.Url, out var url))
+        {
+            return;
+        }
+
+        _open = false;
+        _announcement = null;
+        StateHasChanged();
+
+        if (!item.IsSeen)
+        {
+            await MarkSeenAsync(item);
+        }
+
+        if (!_disposed && AuthenticationService.IsSignedIn)
+        {
+            NavigationManager.NavigateTo(url);
+        }
+    }
+
+    private static bool HasNavigationUrl(string? url) => TryGetNavigationUrl(url, out _);
+
+    // Backend chỉ gửi đường dẫn nội bộ; kiểm tra lại để không điều hướng ra ngoài app.
+    private static bool TryGetNavigationUrl(string? value, out string url)
+    {
+        url = string.Empty;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
+        var candidate = value.Trim();
+        if (!candidate.StartsWith('/')
+            || candidate.StartsWith("//", StringComparison.Ordinal)
+            || candidate.Contains('\\')
+            || candidate.Any(char.IsControl))
+        {
+            return false;
+        }
+
+        url = candidate;
+        return true;
     }
 
     private async Task HandleExpiredSessionAsync()

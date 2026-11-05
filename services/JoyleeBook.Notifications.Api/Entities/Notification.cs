@@ -16,6 +16,9 @@ public class Notification
     [MaxLength(1000)]
     public string Message { get; set; } = string.Empty;
 
+    [MaxLength(500)]
+    public string? Url { get; set; }
+
     public DateTime? ReadAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
