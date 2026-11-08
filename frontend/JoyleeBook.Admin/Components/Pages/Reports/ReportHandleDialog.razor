@@ -31,13 +31,14 @@
 
 @code {
     /// <summary>
-    /// Kết quả trả về trang danh sách: <see cref="Report"/> là bản ghi đã cập nhật;
-    /// <see cref="AlreadyHandled"/> nghĩa là người khác xử lý trước nên cần tải lại.
+    /// Kết quả trả về trang danh sách. <see cref="AlreadyHandled"/> nghĩa là người khác xử lý trước nên cần tải lại.
     /// </summary>
-    public sealed record Outcome(ContentReportResponse? Report, bool AlreadyHandled);
+    public sealed record Outcome(bool AlreadyHandled, string? Status, DateTime? HandledAt,
+        Guid? HandledByUserId, string? Note);
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
     [Parameter] public Guid ReportId { get; set; }
+    [Parameter] public bool IsContent { get; set; }
     [Parameter] public string Status { get; set; } = ReportStatuses.Resolved;
     [Parameter] public string TargetTitle { get; set; } = string.Empty;
 
@@ -62,14 +63,31 @@
         _error = null;
         try
         {
-            var result = await ReportClient.HandleContentAsync(ReportId, new(Status, note), _cts.Token);
-            if (_cts.IsCancellationRequested) return;
-            if (result is { IsSuccess: true, Data: { } report })
-                MudDialog.Close(DialogResult.Ok(new Outcome(report, false)));
-            else if (result.StatusCode == StatusCodes.Status409Conflict)
-                MudDialog.Close(DialogResult.Ok(new Outcome(null, true)));
+            // Report nội dung và report bình luận dùng endpoint khác nhau nhưng cùng contract trạng thái/ghi chú.
+            if (IsContent)
+            {
+                var result = await ReportClient.HandleContentAsync(ReportId, new(Status, note), _cts.Token);
+                if (_cts.IsCancellationRequested) return;
+                if (result is { IsSuccess: true, Data: { } report })
+                    MudDialog.Close(DialogResult.Ok(new Outcome(false, report.Status,
+                        report.HandledAt, report.HandledByUserId, report.ModeratorNote)));
+                else if (result.StatusCode == StatusCodes.Status409Conflict)
+                    MudDialog.Close(DialogResult.Ok(new Outcome(true, null, null, null, null)));
+                else
+                    _error = result.ErrorMessage ?? T["Admin.Report.HandleError"];
+            }
             else
-                _error = result.ErrorMessage ?? T["Admin.Report.HandleError"];
+            {
+                var result = await ReportClient.HandleCommentAsync(ReportId, new(Status, note), _cts.Token);
+                if (_cts.IsCancellationRequested) return;
+                if (result is { IsSuccess: true, Data: { } report })
+                    MudDialog.Close(DialogResult.Ok(new Outcome(false, report.Status,
+                        report.HandledAt, report.HandledByUserId, report.ModeratorNote)));
+                else if (result.StatusCode == StatusCodes.Status409Conflict)
+                    MudDialog.Close(DialogResult.Ok(new Outcome(true, null, null, null, null)));
+                else
+                    _error = result.ErrorMessage ?? T["Admin.Report.HandleError"];
+            }
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
         finally { _saving = false; }

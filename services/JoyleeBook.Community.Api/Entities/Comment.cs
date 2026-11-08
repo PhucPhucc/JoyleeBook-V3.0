@@ -21,6 +21,9 @@ public class Comment
 
     public DateTime UpdatedAt { get; set; }
 
+    // Bị ẩn khi kiểm duyệt viên xác nhận vi phạm; vẫn giữ dòng để lưu lịch sử báo cáo.
+    public bool IsHidden { get; set; }
+
     // Navigation: các báo cáo của bình luận này
     public ICollection<CommentReport> Reports { get; set; } = [];
 }

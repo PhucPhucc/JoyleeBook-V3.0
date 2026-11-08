@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using JoyleeBook.Community.Api.Authentication;
-using JoyleeBook.Community.Api.Entities;
 using JoyleeBook.Community.Api.Services.Interfaces;
 using Microsoft.Extensions.Options;
 
@@ -15,24 +14,18 @@ public sealed class ReportNotificationClient(
     // Giá trị số của NotificationType.Moderation bên Notification API.
     private const int ModerationNotificationType = 2;
 
-    public async Task<bool> NotifyReportHandledAsync(ContentReport report, CancellationToken cancellationToken)
+    public async Task<bool> NotifyReportHandledAsync(ReportNotificationPayload payload, CancellationToken cancellationToken)
     {
         // Không đưa ModeratorNote vào thông báo vì ghi chú có thể chỉ dành cho nội bộ kiểm duyệt.
-        var message = report.Status == ContentReportStatus.Resolved
-            ? $"Báo cáo của bạn về \"{report.TargetTitleSnapshot}\" đã được xác nhận vi phạm. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."
-            : $"Báo cáo của bạn về \"{report.TargetTitleSnapshot}\" đã được xem xét và không phát hiện vi phạm.";
-        var url = report.TargetType == ReportTargetType.Series
-            ? $"/series/{report.TargetId}"
-            : $"/series/{report.StoryId}/chapters/{report.TargetId}";
         using var request = new HttpRequestMessage(HttpMethod.Post, "internal/notifications")
         {
             Content = JsonContent.Create(new
             {
-                UserId = report.ReporterUserId,
+                UserId = payload.ReporterUserId,
                 Type = ModerationNotificationType,
                 Title = "Báo cáo của bạn đã được xử lý",
-                Message = message,
-                Url = url
+                Message = payload.Message,
+                Url = payload.Url
             })
         };
         request.Headers.Add("X-Gateway-Key", trustOptions.Value.Key);
@@ -43,8 +36,8 @@ public sealed class ReportNotificationClient(
             using var response = await httpClient.SendAsync(request, cancellationToken);
             if (response.IsSuccessStatusCode)
                 return true;
-            logger.LogWarning("Notification trả {StatusCode} khi gửi thông báo cho báo cáo {ReportId}",
-                (int)response.StatusCode, report.Id);
+            logger.LogWarning("Notification trả {StatusCode} khi gửi thông báo xử lý báo cáo cho user {UserId}",
+                (int)response.StatusCode, payload.ReporterUserId);
             return false;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -53,7 +46,7 @@ public sealed class ReportNotificationClient(
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            logger.LogWarning(exception, "Không gọi được Notification cho báo cáo {ReportId}", report.Id);
+            logger.LogWarning(exception, "Không gọi được Notification cho user {UserId}", payload.ReporterUserId);
             return false;
         }
     }

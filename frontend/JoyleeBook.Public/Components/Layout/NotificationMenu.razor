@@ -225,7 +225,10 @@
 
         _items.Insert(0, notification);
         _totalCount++;
-        Snackbar.Add(notification.Title, Severity.Info);
+        if (notification.Type != NotificationType.Account)
+        {
+            Snackbar.Add(notification.Title, Severity.Info);
+        }
         StateHasChanged();
     });
 
@@ -449,6 +452,7 @@
     {
         NotificationType.SubmissionStatus => T["Notifications.Type.SubmissionStatus"],
         NotificationType.Moderation => T["Notifications.Type.Moderation"],
+        NotificationType.Account => T["Notifications.Type.Account"],
         _ => T["Notifications.Type.System"]
     };
 
@@ -456,6 +460,7 @@
     {
         NotificationType.SubmissionStatus => Icons.Material.Outlined.AssignmentTurnedIn,
         NotificationType.Moderation => Icons.Material.Outlined.Gavel,
+        NotificationType.Account => Icons.Material.Outlined.ManageAccounts,
         _ => Icons.Material.Outlined.Campaign
     };
 

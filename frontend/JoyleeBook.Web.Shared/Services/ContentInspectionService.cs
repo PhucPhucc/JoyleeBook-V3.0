@@ -15,6 +15,8 @@ public sealed partial class ContentInspectionService : IContentInspectionService
         _localizer = localizer;
     }
 
+    private static readonly Regex HtmlTagSplitRegex = new("(<[^>]+>)", RegexOptions.Compiled);
+
     private static readonly Regex UrlRegex = new(
         @"(https?:\/\/[^\s]+|www\.[^\s]+|[a-zA-Z0-9.\-]+\.(?:com|net|org|vn|xyz|top|bet|vip|club|link|cc)[^\s]*)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -52,7 +54,9 @@ public sealed partial class ContentInspectionService : IContentInspectionService
             );
         }
 
-        var text = content.Trim();
+        var raw = content.Trim();
+        var isHtml = ChapterContentHelper.LooksLikeHtml(raw);
+        var text = ChapterContentHelper.ToPlainText(raw).Trim();
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var wordCount = words.Length;
         var charCount = text.Length;
@@ -120,12 +124,12 @@ public sealed partial class ContentInspectionService : IContentInspectionService
         }
 
         // Tạo Formatted HTML (không highlight)
-        var formattedHtml = WebUtility.HtmlEncode(text)
-            .Replace("\r\n", "<br/>")
-            .Replace("\n", "<br/>");
+        var formattedHtml = ChapterContentHelper.ToDisplayHtml(raw);
 
         // Tạo Highlighted HTML (có nhúng thẻ mark và id để scroll)
-        var highlightedHtml = BuildHighlightedHtml(text, allFoundRanges);
+        var highlightedHtml = isHtml
+            ? BuildHighlightedHtmlForHtml(raw)
+            : BuildHighlightedHtml(text, allFoundRanges);
 
         return new ChapterAnalysisResult(
             WordCount: wordCount,
@@ -183,14 +187,7 @@ public sealed partial class ContentInspectionService : IContentInspectionService
             // Đoạn chữ từ match
             var matchedText = text.Substring(range.Start, range.Length);
             var categoryClass = range.Category.ToString().ToLowerInvariant();
-            var categoryLabel = range.Category switch
-            {
-                SensitiveCategory.Profanity => _localizer["Admin.Moderation.Category.Profanity"],
-                SensitiveCategory.Adult => _localizer["Admin.Moderation.Category.Adult"],
-                SensitiveCategory.Violence => _localizer["Admin.Moderation.Category.Violence"],
-                SensitiveCategory.ScamOrAds => _localizer["Admin.Moderation.Category.ScamOrAds"],
-                _ => _localizer["Admin.Moderation.Category.Sensitive"]
-            };
+            var categoryLabel = CategoryLabel(range.Category);
 
             sb.Append($"<mark class=\"jl-issue-mark jl-issue--{categoryClass}\" id=\"mod-issue-{issueIndex}\" data-issue-index=\"{issueIndex}\" title=\"{categoryLabel}\">");
             sb.Append(WebUtility.HtmlEncode(matchedText));
@@ -211,4 +208,102 @@ public sealed partial class ContentInspectionService : IContentInspectionService
             .Replace("\r\n", "<br/>")
             .Replace("\n", "<br/>");
     }
+
+    private string BuildHighlightedHtmlForHtml(string html)
+    {
+        var parts = HtmlTagSplitRegex.Split(html);
+        var sb = new StringBuilder();
+        var issueIndex = 1;
+
+        foreach (var part in parts)
+        {
+            if (string.IsNullOrEmpty(part))
+            {
+                continue;
+            }
+
+            if (part.StartsWith('<') && part.EndsWith('>'))
+            {
+                sb.Append(part);
+                continue;
+            }
+
+            sb.Append(HighlightHtmlTextNode(part, ref issueIndex));
+        }
+
+        return sb.ToString();
+    }
+
+    private string HighlightHtmlTextNode(string text, ref int issueIndex)
+    {
+        var ranges = new List<(int Start, int Length, SensitiveCategory Category, string Word)>();
+
+        foreach (var (pattern, category) in SensitiveRules)
+        {
+            foreach (Match match in Regex.Matches(text, pattern, RegexOptions.IgnoreCase))
+            {
+                ranges.Add((match.Index, match.Length, category, match.Value));
+            }
+        }
+
+        if (ranges.Count == 0)
+        {
+            return text;
+        }
+
+        var sortedRanges = ranges
+            .OrderBy(r => r.Start)
+            .ThenByDescending(r => r.Length)
+            .ToList();
+
+        var nonOverlapping = new List<(int Start, int Length, SensitiveCategory Category, string Word)>();
+        var lastEnd = 0;
+
+        foreach (var range in sortedRanges)
+        {
+            if (range.Start >= lastEnd)
+            {
+                nonOverlapping.Add(range);
+                lastEnd = range.Start + range.Length;
+            }
+        }
+
+        var sb = new StringBuilder();
+        var currentIndex = 0;
+
+        foreach (var range in nonOverlapping)
+        {
+            if (range.Start > currentIndex)
+            {
+                sb.Append(text.Substring(currentIndex, range.Start - currentIndex));
+            }
+
+            var matchedText = text.Substring(range.Start, range.Length);
+            var categoryClass = range.Category.ToString().ToLowerInvariant();
+            var categoryLabel = WebUtility.HtmlEncode(CategoryLabel(range.Category));
+
+            sb.Append($"<mark class=\"jl-issue-mark jl-issue--{categoryClass}\" id=\"mod-issue-{issueIndex}\" data-issue-index=\"{issueIndex}\" title=\"{categoryLabel}\">");
+            sb.Append(matchedText);
+            sb.Append("</mark>");
+
+            issueIndex++;
+            currentIndex = range.Start + range.Length;
+        }
+
+        if (currentIndex < text.Length)
+        {
+            sb.Append(text.Substring(currentIndex));
+        }
+
+        return sb.ToString();
+    }
+
+    private string CategoryLabel(SensitiveCategory category) => category switch
+    {
+        SensitiveCategory.Profanity => _localizer["Admin.Moderation.Category.Profanity"],
+        SensitiveCategory.Adult => _localizer["Admin.Moderation.Category.Adult"],
+        SensitiveCategory.Violence => _localizer["Admin.Moderation.Category.Violence"],
+        SensitiveCategory.ScamOrAds => _localizer["Admin.Moderation.Category.ScamOrAds"],
+        _ => _localizer["Admin.Moderation.Category.Sensitive"]
+    };
 }

@@ -14,6 +14,9 @@ public sealed record SubmitContentReportRequest(string Reason);
 /// <summary><see cref="Status"/> là <see cref="ReportStatuses.Resolved"/> hoặc <see cref="ReportStatuses.Dismissed"/>.</summary>
 public sealed record UpdateContentReportStatusRequest(string Status, string? Note);
 
+/// <summary>Cùng contract trạng thái/ghi chú nhưng dành cho báo cáo bình luận.</summary>
+public sealed record UpdateCommentReportStatusRequest(string Status, string? Note);
+
 public static class ReportStatuses
 {
     public const string Pending = "Pending";

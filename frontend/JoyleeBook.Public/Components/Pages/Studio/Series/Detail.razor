@@ -82,12 +82,6 @@ else if (_series is not null)
                         @T["Admin.User.BackToList"]
                     </JoyleeButton>
                     <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">@T["Common.Edit"]</JoyleeButton>
-                    <MudButton Variant="Variant.Filled" 
-                               Color="Color.Primary" 
-                               StartIcon="@Icons.Material.Filled.Add"
-                               Href="@($"/studio/series/{Id}/chapters/create")">
-                        @T["Studio.SeriesDetail.AddChapter"]
-                    </MudButton>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Error"
                                StartIcon="@Icons.Material.Outlined.Delete"
@@ -117,7 +111,7 @@ else if (_series is not null)
             <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
                 <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
                 <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="#chapters">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="@($"/studio/series/{Id}/chapters")">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
                 <div class="studio-locked-metrics">
                     @if (_series.Metrics?.ChapterCount is int chapterCount)
@@ -141,7 +135,7 @@ else if (_series is not null)
         </div>
 
         <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
-            <StudioChapterManager SeriesId="Id" OnChapterChanged="LoadData" />
+            <StudioChapterManager SeriesId="Id" ShowCreateButton="false" OnChapterChanged="LoadData" />
         </section>
 
         <details class="studio-technical">
