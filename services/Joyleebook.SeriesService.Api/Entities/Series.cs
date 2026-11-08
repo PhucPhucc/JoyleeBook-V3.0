@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using JoyleeBook.SeriesService.Api.Entities;
 
 namespace Joyleebook.SeriesService.Api.Entities;
@@ -21,6 +21,9 @@ public class Series
 
     public bool IsPublish { get; set; }
     public bool IsDeleted { get; set; }
+    public bool IsLocked { get; set; }
+    [MaxLength(500)]
+    public string? LockedReason { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

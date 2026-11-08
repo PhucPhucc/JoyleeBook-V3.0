@@ -403,11 +403,7 @@ else if (_chapter is not null)
         _ => Color.Default
     };
 
-    private string FormatContent(string content)
-    {
-        var escaped = System.Net.WebUtility.HtmlEncode(content);
-        return escaped.Replace("\r\n", "<br/>").Replace("\n", "<br/>");
-    }
+    private static string FormatContent(string content) => ChapterContentHelper.ToDisplayHtml(content);
 
     private async Task JumpToIssueAsync(int issueIndex)
     {

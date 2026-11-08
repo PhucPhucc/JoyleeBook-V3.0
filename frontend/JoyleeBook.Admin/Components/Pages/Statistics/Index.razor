@@ -613,6 +613,24 @@
                                 <td>
                                     <div class="cell-item-label">
                                         <span class="status-dot status-dot--brand"></span>
+                                        <strong>@T["Admin.Statistics.OngoingSeriesStatus"]</strong>
+                                    </div>
+                                </td>
+                                <td class="table-col-num">@FormatNumber(seriesStats?.OngoingSeries ?? 0)</td>
+                                <td class="table-col-num">-</td>
+                                <td class="table-col-bar">
+                                    <div class="prop-bar-container">
+                                        <div class="prop-bar-track">
+                                            <div class="prop-bar-fill" style="width: @CalculateRatio(seriesStats?.OngoingSeries, seriesStats?.TotalSeries)%"></div>
+                                        </div>
+                                        <span class="prop-bar-percent">@CalculateRatio(seriesStats?.OngoingSeries, seriesStats?.TotalSeries)%</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="cell-item-label">
+                                        <span class="status-dot status-dot--brand"></span>
                                         <strong>@T["Admin.Statistics.PendingChaptersStatus"]</strong>
                                     </div>
                                 </td>
@@ -782,11 +800,11 @@
     };
 
     // --- Chart Data: Tab 3 (Content Pie & Bar Charts) ---
-    private string[] seriesStatusLabels => new[] { T["Admin.Statistics.PublishedLabel"], T["Admin.Statistics.DraftSeries"], T["Admin.Statistics.CompletedSeries"], T["Admin.Statistics.OngoingStatus"] };
+    private string[] seriesStatusLabels => new[] { T["Admin.Statistics.PublishedLabel"], T["Admin.Statistics.DraftSeries"] };
     private List<ChartSeries<double>> seriesStatusSeries = new();
     private ChartOptions seriesStatusChartOptions = new()
     {
-        ChartPalette = new[] { "#2D7B57", "#D58522", "#3976B8", "#773B8E" }
+        ChartPalette = new[] { "#2D7B57", "#D58522" }
     };
 
     private string[] chapterWorkflowLabels => new[] { T["Admin.Statistics.ApprovedStatus"], T["Admin.Statistics.PendingChapters"], T["Admin.Statistics.DraftChapters"], T["Admin.Statistics.NewInPeriodSeries"] };
@@ -890,19 +908,31 @@
         // 2. User Roles Donut Chart
         userRolesSeries = new List<ChartSeries<double>>
         {
-            new ChartSeries<double> { Name = T["Role.Reader"], Data = new ChartData<double>(new double[] { userStats?.Readers ?? 0 }) },
-            new ChartSeries<double> { Name = T["Role.Author"], Data = new ChartData<double>(new double[] { userStats?.Authors ?? 0 }) },
-            new ChartSeries<double> { Name = T["Role.Admin"], Data = new ChartData<double>(new double[] { userStats?.Admins ?? 0 }) },
-            new ChartSeries<double> { Name = T["Role.Censor"], Data = new ChartData<double>(new double[] { userStats?.Censors ?? 0 }) }
+            new ChartSeries<double>
+            {
+                Name = T["Admin.Statistics.RoleDistributionTitle"],
+                Data = new ChartData<double>(new double[]
+                {
+                    userStats?.Readers ?? 0,
+                    userStats?.Authors ?? 0,
+                    userStats?.Admins ?? 0,
+                    userStats?.Censors ?? 0
+                })
+            }
         };
 
         // 3. Series Status Pie Chart
         seriesStatusSeries = new List<ChartSeries<double>>
         {
-            new ChartSeries<double> { Name = T["Admin.Statistics.PublishedLabel"], Data = new ChartData<double>(new double[] { seriesStats?.PublishedSeries ?? 0 }) },
-            new ChartSeries<double> { Name = T["Admin.Statistics.DraftSeries"], Data = new ChartData<double>(new double[] { seriesStats?.DraftSeries ?? 0 }) },
-            new ChartSeries<double> { Name = T["Admin.Statistics.CompletedSeries"], Data = new ChartData<double>(new double[] { seriesStats?.CompletedSeries ?? 0 }) },
-            new ChartSeries<double> { Name = T["Admin.Statistics.OngoingStatus"], Data = new ChartData<double>(new double[] { seriesStats?.OngoingSeries ?? 0 }) }
+            new ChartSeries<double>
+            {
+                Name = T["Admin.Statistics.SeriesStatusChartTitle"],
+                Data = new ChartData<double>(new double[]
+                {
+                    seriesStats?.PublishedSeries ?? 0,
+                    seriesStats?.DraftSeries ?? 0
+                })
+            }
         };
 
         // 4. Chapter Queue Bar Chart

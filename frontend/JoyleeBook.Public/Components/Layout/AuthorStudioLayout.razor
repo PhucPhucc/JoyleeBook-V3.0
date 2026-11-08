@@ -17,6 +17,7 @@
         </a>
         <MudSpacer />
         <a class="studio-public-link" href="/series">@T["Navigation.Reader"]</a>
+        <NotificationMenu />
         <ThemePicker />
         <LanguagePicker />
         <AccountMenu ProfileHref="/profile" />
@@ -66,6 +67,13 @@
         : AuthenticationService.Username[..1].ToUpperInvariant();
 
     protected override void OnInitialized() => AuthenticationService.SessionChanged += HandleSessionChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthenticationService.InitializeAsync();
+        StateHasChanged();
+    }
 
     private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
 

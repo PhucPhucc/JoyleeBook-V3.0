@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +17,7 @@ public class SeriesDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Cấu hình Series
+        // Cáº¥u hÃ¬nh Series
         modelBuilder.Entity<Series>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -30,12 +30,14 @@ public class SeriesDbContext : DbContext
 
             entity.Property(e => e.IsPublish).IsRequired();
             entity.Property(e => e.IsDeleted).IsRequired();
+            entity.Property(e => e.IsLocked).IsRequired().HasDefaultValue(false);
+            entity.Property(e => e.LockedReason).HasMaxLength(500);
             entity.Property(e => e.CreatedAt).IsRequired();
             entity.Property(e => e.UpdatedAt).IsRequired();
             entity.Ignore(e => e.Genres);
         });
 
-        // Cấu hình Genre
+        // Cáº¥u hÃ¬nh Genre
         modelBuilder.Entity<Genre>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -66,7 +68,7 @@ public class SeriesDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Cấu hình hàng đợi đồng bộ Vector DB cho Series (US-63)
+        // Cáº¥u hÃ¬nh hÃ ng Ä‘á»£i Ä‘á»“ng bá»™ Vector DB cho Series (US-63)
         modelBuilder.Entity<SeriesVectorSyncJob>(entity =>
         {
             entity.HasKey(e => e.Id);

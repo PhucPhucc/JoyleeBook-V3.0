@@ -1,0 +1,477 @@
+@page "/series"
+@implements IDisposable
+@inject ISeriesClient SeriesClient
+@inject INotificationClient NotificationClient
+@inject IAuthenticationService AuthenticationService
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Quản lý Tác phẩm — JoyleeBook</PageTitle>
+
+<header class="admin-page-header">
+    <div>
+        <p class="jl-eyebrow">Quản lý nền tảng</p>
+        <h1>Quản lý Tác phẩm</h1>
+        <p>Xem, kiểm duyệt nội dung và quản lý trạng thái các tác phẩm trên toàn hệ thống.</p>
+    </div>
+    <JoyleeButton Variant="Variant.Text"
+                  Color="Color.Default"
+                  OnClick="ReloadAsync"
+                  StartIcon="@Icons.Material.Filled.Refresh">
+        @T["Common.Refresh"]
+    </JoyleeButton>
+</header>
+
+@if (_loading)
+{
+    <section class="series-stats" aria-label="Đang tải dữ liệu tổng quan">
+        @for (var index = 0; index < 4; index++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="116px" Class="rounded-lg" />
+        }
+    </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" Class="rounded-lg" />
+}
+else if (_error is not null)
+{
+    <JoyleeFeedback Error="true"
+                    Title="Lỗi tải danh sách tác phẩm"
+                    Description="@_error"
+                    OnRetry="LoadSeriesAsync" />
+}
+else
+{
+    <section class="series-stats" aria-label="Thống kê tác phẩm">
+        <MudPaper Class="series-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Color="Color.Primary" />
+            <span>Tổng tác phẩm</span>
+            <strong>@_seriesList.Count</strong>
+        </MudPaper>
+        <MudPaper Class="series-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Color="Color.Success" />
+            <span>Đã xuất bản</span>
+            <strong>@_seriesList.Count(s => s.IsPublish)</strong>
+        </MudPaper>
+        <MudPaper Class="series-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.VisibilityOff" Color="Color.Warning" />
+            <span>Chưa xuất bản</span>
+            <strong>@_seriesList.Count(s => !s.IsPublish)</strong>
+        </MudPaper>
+        <MudPaper Class="series-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.Timeline" Color="Color.Info" />
+            <span>Đang tiến hành</span>
+            <strong>@_seriesList.Count(s => s.Status == 1)</strong>
+        </MudPaper>
+    </section>
+
+    <section class="series-list-panel" aria-labelledby="series-list-title">
+        <div class="series-list-heading">
+            <div>
+                <h2 id="series-list-title">Danh sách tác phẩm</h2>
+                <p>@FilteredSeries.Count tác phẩm phù hợp</p>
+            </div>
+            <JoyleeButton Variant="Variant.Text"
+                          Color="Color.Default"
+                          OnClick="ReloadAsync"
+                          StartIcon="@Icons.Material.Filled.Refresh">
+                @T["Common.Refresh"]
+            </JoyleeButton>
+        </div>
+
+        <div class="series-toolbar">
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Label="Tìm kiếm theo tiêu đề..."
+                          Variant="Variant.Outlined"
+                          Immediate="true"
+                          Clearable="true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" />
+
+            <MudSelect T="int?" @bind-Value="_statusFilter"
+                       Label="Tiến độ" Variant="Variant.Outlined" Clearable="true">
+                <MudSelectItem Value="@((int?)null)">Tất cả tiến độ</MudSelectItem>
+                <MudSelectItem Value="@((int?)1)">Đang tiến hành</MudSelectItem>
+                <MudSelectItem Value="@((int?)0)">Hoàn thành</MudSelectItem>
+            </MudSelect>
+
+            <MudSelect T="string" @bind-Value="_publishFilter"
+                       Label="Xuất bản" Variant="Variant.Outlined">
+                <MudSelectItem Value="@("all")">Tất cả trạng thái</MudSelectItem>
+                <MudSelectItem Value="@("published")">Đã xuất bản</MudSelectItem>
+                <MudSelectItem Value="@("unpublished")">Chưa xuất bản</MudSelectItem>
+            </MudSelect>
+        </div>
+
+        <MudTable Items="FilteredSeries"
+                  Elevation="0"
+                  Hover="true"
+                  Breakpoint="Breakpoint.Sm"
+                  RowsPerPage="10"
+                  Class="series-table">
+            <HeaderContent>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<SeriesResponse, object>(s => s.Title))">
+                        Tác phẩm
+                    </MudTableSortLabel>
+                </MudTh>
+                <MudTh>Thể loại</MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<SeriesResponse, object>(s => s.Status))">
+                        Tiến độ
+                    </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<SeriesResponse, object>(s => s.IsPublish))">
+                        Xuất bản
+                    </MudTableSortLabel>
+                </MudTh>
+                <MudTh>
+                    <MudTableSortLabel SortBy="@(new Func<SeriesResponse, object>(s => s.UpdatedAt))">
+                        Cập nhật
+                    </MudTableSortLabel>
+                </MudTh>
+                <MudTh Class="series-actions">Thao tác</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Tác phẩm">
+                    <div class="series-identity">
+                        @if (!string.IsNullOrWhiteSpace(context.CoverImageUrl))
+                        {
+                            <img src="@context.CoverImageUrl" alt="@context.Title" class="series-cover-thumb" />
+                        }
+                        else
+                        {
+                            <div class="series-cover-placeholder">
+                                <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Small" Color="Color.Default" />
+                            </div>
+                        }
+                        <div class="series-identity-info">
+                            <strong title="@context.Title" class="text-truncate" style="max-width: 240px;">
+                                @context.Title
+                            </strong>
+                            <small>ID: @context.Id.ToString()[..8]…</small>
+                        </div>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Thể loại">
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach (var genre in context.Genres.Take(2))
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@genre.Name</MudChip>
+                        }
+                        @if (context.Genres.Count > 2)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">+@(context.Genres.Count - 2)</MudChip>
+                        }
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Tiến độ">
+                    <MudChip T="string" Size="Size.Small"
+                             Color="@(context.Status == 1 ? Color.Info : Color.Success)">
+                        @context.StatusLabel
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Xuất bản">
+                    @if (context.IsLocked)
+                    {
+                        <MudTooltip Text="@(!string.IsNullOrWhiteSpace(context.LockedReason) ? $"Lý do: {context.LockedReason}" : "Bị quản trị viên khóa do vi phạm")">
+                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Outlined.Lock">
+                                Đã bị khóa
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                    else if (context.IsPublish)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã xuất bản</MudChip>
+                    }
+                    else
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chưa xuất bản</MudChip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Cập nhật">
+                    @context.UpdatedAt.ToLocalTime().ToString("g")
+                </MudTd>
+                <MudTd Class="series-actions">
+                    <div class="d-flex gap-1 justify-end">
+                        <MudTooltip Text="Xem chi tiết & quản lý chương">
+                            <MudIconButton Icon="@Icons.Material.Outlined.ArrowForward"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           OnClick="@(() => Navigation.NavigateTo($"/series/{context.Id}"))" />
+                        </MudTooltip>
+                        @if (context.IsPublish)
+                        {
+                            <MudTooltip Text="Gỡ xuất bản tác phẩm">
+                                <MudIconButton Icon="@Icons.Material.Outlined.VisibilityOff"
+                                               Size="Size.Small"
+                                               Color="Color.Warning"
+                                               OnClick="@(() => UnpublishSeriesAsync(context))" />
+                            </MudTooltip>
+                        }
+                        else
+                        {
+                            <MudTooltip Text="Xuất bản lại tác phẩm">
+                                <MudIconButton Icon="@Icons.Material.Outlined.Visibility"
+                                               Size="Size.Small"
+                                               Color="Color.Success"
+                                               OnClick="@(() => PublishSeriesAsync(context))" />
+                            </MudTooltip>
+                        }
+                        <MudTooltip Text="Xóa vĩnh viễn tác phẩm">
+                            <MudIconButton Icon="@Icons.Material.Outlined.DeleteForever"
+                                           Size="Size.Small"
+                                           Color="Color.Error"
+                                           OnClick="@(() => DeleteSeriesAsync(context))" />
+                        </MudTooltip>
+                    </div>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <div class="pa-4 text-center text-secondary">
+                    Không tìm thấy tác phẩm nào phù hợp với bộ lọc.
+                </div>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+            </PagerContent>
+        </MudTable>
+    </section>
+}
+
+@code {
+    private readonly List<SeriesResponse> _seriesList = [];
+    private string _query = string.Empty;
+    private int? _statusFilter;
+    private string _publishFilter = "all";
+    private bool _loading = true;
+    private string? _error;
+    private bool _disposed;
+    private CancellationTokenSource? _load;
+
+    private List<SeriesResponse> FilteredSeries => _seriesList
+        .Where(s =>
+            (string.IsNullOrWhiteSpace(_query) || s.Title.Contains(_query, StringComparison.OrdinalIgnoreCase))
+            && (!_statusFilter.HasValue || s.Status == _statusFilter.Value)
+            && (_publishFilter == "all" || (_publishFilter == "published" ? s.IsPublish : !s.IsPublish)))
+        .OrderByDescending(s => s.UpdatedAt)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSeriesAsync();
+    }
+
+    private async Task LoadSeriesAsync()
+    {
+        _load?.Cancel();
+        _load?.Dispose();
+        var request = _load = new CancellationTokenSource();
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var response = await SeriesClient.GetAllManagedAsync(request.Token);
+            if (_disposed || request.IsCancellationRequested) return;
+
+            if (response.IsSuccess)
+            {
+                _seriesList.Clear();
+                _seriesList.AddRange(response.Data ?? []);
+            }
+            else if (response.StatusCode == 401)
+            {
+                await NavigateToLoginAsync();
+            }
+            else if (response.StatusCode == 403)
+            {
+                Navigation.NavigateTo("/access-denied", replace: true);
+            }
+            else
+            {
+                _error = response.ErrorMessage ?? "Không thể tải danh sách tác phẩm.";
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _error = $"Lỗi kết nối: {ex.Message}";
+        }
+        finally
+        {
+            if (!_disposed && !request.IsCancellationRequested)
+            {
+                _loading = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private Task ReloadAsync(MouseEventArgs _) => LoadSeriesAsync();
+
+    private async Task UnpublishSeriesAsync(SeriesResponse series)
+    {
+        var parameters = new DialogParameters<AdminActionReasonDialog>
+        {
+            { x => x.Title, "Gỡ xuất bản tác phẩm" },
+            { x => x.Description, "Tác phẩm sẽ bị ẩn khỏi danh sách công khai. Tác giả sẽ nhận được thông báo kèm lý do vi phạm." },
+            { x => x.TargetType, "Tác phẩm" },
+            { x => x.TargetName, series.Title },
+            { x => x.ConfirmText, "Gỡ xuất bản" },
+            { x => x.ActionIcon, Icons.Material.Outlined.VisibilityOff },
+            { x => x.ActionColor, Color.Warning }
+        };
+
+        var dialog = await DialogService.ShowAsync<AdminActionReasonDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result?.Canceled == true) return;
+
+        var reason = result?.Data as string ?? "";
+
+        var updateReq = new UpdateSeriesRequest
+        {
+            Title = series.Title,
+            Description = series.Description,
+            CoverImageUrl = string.IsNullOrWhiteSpace(series.CoverImageUrl) ? "https://picsum.photos/seed/joyleebook/600/900" : series.CoverImageUrl,
+            Status = series.Status,
+            IsPublish = false,
+            GenreIds = series.Genres.Select(g => g.Id).ToList(),
+            IsLocked = true,
+            LockedReason = reason
+        };
+
+        var resp = await SeriesClient.UpdateAsync(series.Id, updateReq);
+        if (resp.IsSuccess)
+        {
+            await SendNotificationAsync(series.AuthorId, series.Id, series.Title, "tác phẩm", "gỡ xuất bản", reason);
+            Snackbar.Add($"Đã gỡ xuất bản tác phẩm \"{series.Title}\".", Severity.Success);
+            await LoadSeriesAsync();
+        }
+        else
+        {
+            Snackbar.Add("Không thể gỡ xuất bản. Vui lòng thử lại.", Severity.Error);
+        }
+    }
+
+    private async Task PublishSeriesAsync(SeriesResponse series)
+    {
+        var parameters = new DialogParameters<AdminActionReasonDialog>
+        {
+            { x => x.Title, "Xuất bản lại tác phẩm" },
+            { x => x.Description, "Tác phẩm sẽ được hiển thị công khai trở lại trên hệ thống. Tác giả sẽ nhận được thông báo." },
+            { x => x.TargetType, "Tác phẩm" },
+            { x => x.TargetName, series.Title },
+            { x => x.ConfirmText, "Xuất bản lại" },
+            { x => x.ActionIcon, Icons.Material.Outlined.Visibility },
+            { x => x.ActionColor, Color.Success },
+            { x => x.ShowQuickReasons, false },
+            { x => x.IsReasonRequired, false },
+            { x => x.ReasonLabel, "Ghi chú gửi tác giả (tùy chọn)" },
+            { x => x.ReasonPlaceholder, "Nhập ghi chú hoặc lý do nếu có (ví dụ: Tác phẩm đã được duyệt lại đạt yêu cầu)..." }
+        };
+
+        var dialog = await DialogService.ShowAsync<AdminActionReasonDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result?.Canceled == true) return;
+
+        var reason = result?.Data as string ?? "";
+
+        var updateReq = new UpdateSeriesRequest
+        {
+            Title = series.Title,
+            Description = series.Description,
+            CoverImageUrl = string.IsNullOrWhiteSpace(series.CoverImageUrl) ? "https://picsum.photos/seed/joyleebook/600/900" : series.CoverImageUrl,
+            Status = series.Status,
+            IsPublish = true,
+            GenreIds = series.Genres.Select(g => g.Id).ToList(),
+            IsLocked = false,
+            LockedReason = null
+        };
+
+        var resp = await SeriesClient.UpdateAsync(series.Id, updateReq);
+        if (resp.IsSuccess)
+        {
+            await SendNotificationAsync(series.AuthorId, series.Id, series.Title, "tác phẩm", "xuất bản lại", reason);
+            Snackbar.Add($"Đã xuất bản lại tác phẩm \"{series.Title}\".", Severity.Success);
+            await LoadSeriesAsync();
+        }
+        else
+        {
+            Snackbar.Add("Không thể xuất bản tác phẩm. Vui lòng thử lại.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteSeriesAsync(SeriesResponse series)
+    {
+        var parameters = new DialogParameters<AdminActionReasonDialog>
+        {
+            { x => x.Title, "Xóa vĩnh viễn tác phẩm" },
+            { x => x.Description, "Tác phẩm và toàn bộ chương sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác." },
+            { x => x.TargetType, "Tác phẩm" },
+            { x => x.TargetName, series.Title },
+            { x => x.ConfirmText, "Xóa vĩnh viễn" },
+            { x => x.ActionIcon, Icons.Material.Outlined.DeleteForever },
+            { x => x.ActionColor, Color.Error }
+        };
+
+        var dialog = await DialogService.ShowAsync<AdminActionReasonDialog>("", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result?.Canceled == true) return;
+
+        var reason = result?.Data as string ?? "";
+
+        await SendNotificationAsync(series.AuthorId, series.Id, series.Title, "tác phẩm", "xóa vĩnh viễn", reason);
+
+        var resp = await SeriesClient.DeleteAsync(series.Id);
+        if (resp.IsSuccess)
+        {
+            Snackbar.Add($"Đã xóa tác phẩm \"{series.Title}\".", Severity.Success);
+            await LoadSeriesAsync();
+        }
+        else
+        {
+            Snackbar.Add("Không thể xóa tác phẩm. Vui lòng thử lại.", Severity.Error);
+        }
+    }
+
+    private async Task SendNotificationAsync(
+        Guid authorId, Guid contentId, string contentTitle,
+        string contentType, string action, string reason)
+    {
+        try
+        {
+            var capitalized = char.ToUpperInvariant(contentType[0]) + contentType[1..];
+            var request = new SendAdminNotificationRequest(
+                UserId: authorId,
+                Type: 2, // Moderation
+                Title: $"[Admin] {capitalized} \"{contentTitle}\" đã bị {action}",
+                Message: $"Quản trị viên đã thực hiện {action} đối với {contentType} \"{contentTitle}\" của bạn.\n\nLý do: {reason}",
+                Url: $"/studio/series"
+            );
+            await NotificationClient.SendAsync(request);
+        }
+        catch
+        {
+            // Notification failure không block hành động chính
+        }
+    }
+
+    private async Task NavigateToLoginAsync()
+    {
+        await AuthenticationService.ClearSessionAsync();
+        Navigation.NavigateTo("/login?returnUrl=%2Fseries", replace: true);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _load?.Cancel();
+        _load?.Dispose();
+    }
+}

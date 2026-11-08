@@ -1,4 +1,4 @@
-@using JoyleeBook.Web.Shared.Models.Series
+﻿@using JoyleeBook.Web.Shared.Models.Series
 
 <MudPaper Elevation="0">
 <article class="author-series-card">
@@ -53,7 +53,7 @@
                               StartIcon="@Icons.Material.Outlined.Visibility">
                     @T["Common.ViewDetails"]
                 </JoyleeButton>
-                <JoyleeButton Href="@($"/studio/series/{Series.Id}#chapters")"
+                <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
                               Size="Size.Small"
                               StartIcon="@Icons.Material.Outlined.EditNote">
                     @T["Studio.ChapterDetail.BreadcrumbChapters"]

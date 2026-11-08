@@ -14,4 +14,6 @@ public interface IReportClient
         CancellationToken cancellationToken = default);
     Task<ApiResponse<ContentReportResponse>> HandleContentAsync(Guid reportId, UpdateContentReportStatusRequest request,
         CancellationToken cancellationToken = default);
+    Task<ApiResponse<CommentReportResponse>> HandleCommentAsync(Guid reportId, UpdateCommentReportStatusRequest request,
+        CancellationToken cancellationToken = default);
 }
