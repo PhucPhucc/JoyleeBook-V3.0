@@ -15,40 +15,43 @@
 
         @if (!string.IsNullOrWhiteSpace(TargetName))
         {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+            <MudAlert Severity="@(ActionColor == Color.Success ? Severity.Success : Severity.Warning)" Dense="true" Class="mb-3">
                 <strong>@TargetType:</strong> @TargetName
             </MudAlert>
         }
 
-        <MudText Typo="Typo.subtitle2" Class="mb-2">Lý do thường gặp:</MudText>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            @foreach (var reason in _quickReasons)
-            {
-                <MudChip T="string"
-                         Color="@(_reason == reason ? Color.Primary : Color.Default)"
-                         Size="Size.Small"
-                         OnClick="@(() => SelectReason(reason))">
-                    @reason
-                </MudChip>
-            }
-        </div>
+        @if (ShowQuickReasons && QuickReasons is { Length: > 0 })
+        {
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Lý do thường gặp:</MudText>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                @foreach (var reason in QuickReasons)
+                {
+                    <MudChip T="string"
+                             Color="@(_reason == reason ? Color.Primary : Color.Default)"
+                             Size="Size.Small"
+                             OnClick="@(() => SelectReason(reason))">
+                        @reason
+                    </MudChip>
+                }
+            </div>
+        }
 
         <MudTextField T="string"
                       @bind-Value="_reason"
-                      Label="Lý do chi tiết *"
-                      Placeholder="Mô tả rõ lý do để tác giả hiểu và khắc phục..."
-                      Lines="4"
+                      Label="@ReasonLabel"
+                      Placeholder="@ReasonPlaceholder"
+                      Lines="3"
                       MaxLength="1000"
                       Counter="1000"
                       Variant="Variant.Outlined"
-                      Required="true"
+                      Required="@IsReasonRequired"
                       RequiredError="Vui lòng nhập lý do" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Variant="Variant.Text">Hủy</MudButton>
         <MudButton Color="@ActionColor"
                    Variant="Variant.Filled"
-                   Disabled="@string.IsNullOrWhiteSpace(_reason)"
+                   Disabled="@(IsReasonRequired && string.IsNullOrWhiteSpace(_reason))"
                    OnClick="Confirm">
             @ConfirmText
         </MudButton>
@@ -65,10 +68,15 @@
     [Parameter] public string ConfirmText { get; set; } = "Xác nhận";
     [Parameter] public string ActionIcon { get; set; } = Icons.Material.Outlined.Warning;
     [Parameter] public Color ActionColor { get; set; } = Color.Error;
+    [Parameter] public bool ShowQuickReasons { get; set; } = true;
+    [Parameter] public bool IsReasonRequired { get; set; } = true;
+    [Parameter] public string ReasonLabel { get; set; } = "Lý do chi tiết *";
+    [Parameter] public string ReasonPlaceholder { get; set; } = "Mô tả rõ lý do để tác giả hiểu và khắc phục...";
+    [Parameter] public string[] QuickReasons { get; set; } = DefaultQuickReasons;
 
     private string _reason = "";
 
-    private static readonly string[] _quickReasons =
+    private static readonly string[] DefaultQuickReasons =
     [
         "Vi phạm nội quy cộng đồng",
         "Nội dung không phù hợp / 18+",
@@ -83,7 +91,7 @@
 
     private void Confirm()
     {
-        if (!string.IsNullOrWhiteSpace(_reason))
-            MudDialog.Close(DialogResult.Ok(_reason));
+        if (!IsReasonRequired || !string.IsNullOrWhiteSpace(_reason))
+            MudDialog.Close(DialogResult.Ok(_reason?.Trim() ?? string.Empty));
     }
 }

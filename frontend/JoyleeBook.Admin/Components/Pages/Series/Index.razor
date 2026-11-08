@@ -367,7 +367,11 @@ else
             { x => x.TargetName, series.Title },
             { x => x.ConfirmText, "Xuất bản lại" },
             { x => x.ActionIcon, Icons.Material.Outlined.Visibility },
-            { x => x.ActionColor, Color.Success }
+            { x => x.ActionColor, Color.Success },
+            { x => x.ShowQuickReasons, false },
+            { x => x.IsReasonRequired, false },
+            { x => x.ReasonLabel, "Ghi chú gửi tác giả (tùy chọn)" },
+            { x => x.ReasonPlaceholder, "Nhập ghi chú hoặc lý do nếu có (ví dụ: Tác phẩm đã được duyệt lại đạt yêu cầu)..." }
         };
 
         var dialog = await DialogService.ShowAsync<AdminActionReasonDialog>("", parameters,
