@@ -45,6 +45,49 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
         return (items, totalCount);
     }
 
+    public Task<CommentReport?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        context.CommentReports
+            .AsNoTracking()
+            .Include(r => r.Comment)
+            .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    // Cập nhật trạng thái và ẩn bình luận trong cùng transaction; điều kiện Status == Pending
+    // để hai kiểm duyệt viên không ghi đè nhau.
+    public async Task<bool> TryHandleAsync(Guid id, CommentReportStatus status, Guid moderatorId, string? note,
+        DateTime handledAt, bool hideComment, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        var updated = await context.CommentReports
+            .Where(r => r.Id == id && r.Status == CommentReportStatus.Pending)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(r => r.Status, status)
+                .SetProperty(r => r.HandledAt, handledAt)
+                .SetProperty(r => r.HandledByUserId, moderatorId)
+                .SetProperty(r => r.ModeratorNote, note), cancellationToken);
+
+        if (updated != 1)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        if (hideComment)
+        {
+            var commentId = await context.CommentReports
+                .Where(r => r.Id == id)
+                .Select(r => r.CommentId)
+                .SingleAsync(cancellationToken);
+
+            await context.Comments
+                .Where(c => c.Id == commentId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsHidden, true), cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     // Đánh dấu thêm báo cáo, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(CommentReport report, CancellationToken cancellationToken = default)
     {

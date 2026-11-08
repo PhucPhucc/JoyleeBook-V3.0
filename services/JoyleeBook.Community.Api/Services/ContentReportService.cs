@@ -99,7 +99,13 @@ public sealed class ContentReportService(
             return Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."));
 
         // Trạng thái đã lưu; thông báo cho người báo cáo được gửi nền (best-effort) nên không làm chậm hay hỏng kết quả.
-        notifications.TryEnqueue(handled);
+        var message = handled.Status == ContentReportStatus.Resolved
+            ? $"Báo cáo của bạn về \"{handled.TargetTitleSnapshot}\" đã được xác nhận vi phạm. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."
+            : $"Báo cáo của bạn về \"{handled.TargetTitleSnapshot}\" đã được xem xét và không phát hiện vi phạm.";
+        var url = handled.TargetType == ReportTargetType.Series
+            ? $"/series/{handled.TargetId}"
+            : $"/series/{handled.StoryId}/chapters/{handled.TargetId}";
+        notifications.TryEnqueue(new ReportNotificationPayload(handled.ReporterUserId, message, url));
         return Result<ContentReportResponse>.Success(Map(handled));
     }
 

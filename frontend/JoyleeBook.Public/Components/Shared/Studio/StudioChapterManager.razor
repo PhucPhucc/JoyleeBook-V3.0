@@ -17,19 +17,22 @@
                 </h2>
                 <p class="studio-chapter-manager__subtitle">Danh sách các chương, sắp xếp thứ tự và phát hành</p>
             </div>
-            @if (IsSeriesLocked)
+            @if (ShowCreateButton)
             {
-                <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể thêm chương mới.">
-                    <MudButton Variant="Variant.Filled" Color="Color.Default" Disabled="true" StartIcon="@Icons.Material.Filled.Add">
+                @if (IsSeriesLocked)
+                {
+                    <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể thêm chương mới.">
+                        <MudButton Variant="Variant.Filled" Color="Color.Default" Disabled="true" StartIcon="@Icons.Material.Filled.Add">
+                            Thêm chương mới
+                        </MudButton>
+                    </MudTooltip>
+                }
+                else
+                {
+                    <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
                         Thêm chương mới
-                    </MudButton>
-                </MudTooltip>
-            }
-            else
-            {
-                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
-                    Thêm chương mới
-                </JoyleeButton>
+                    </JoyleeButton>
+                }
             }
         </div>
     }
@@ -51,7 +54,7 @@
                         Hủy bỏ
                     </MudButton>
                 }
-                @if (!ShowHeader)
+                @if (!ShowHeader && ShowCreateButton)
                 {
                     @if (IsSeriesLocked)
                     {
@@ -282,6 +285,9 @@
 
     [Parameter]
     public bool ShowHeader { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCreateButton { get; set; } = true;
 
     [Parameter]
     public EventCallback OnChapterChanged { get; set; }

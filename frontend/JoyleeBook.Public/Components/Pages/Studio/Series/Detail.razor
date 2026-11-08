@@ -90,26 +90,7 @@ else if (_series is not null)
                         @T["Admin.User.BackToList"]
                     </JoyleeButton>
                     <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">@T["Common.Edit"]</JoyleeButton>
-                    @if (_series?.IsLocked == true)
-                    {
-                        <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể thêm chương mới.">
-                            <MudButton Variant="Variant.Filled" 
-                                       Color="Color.Default" 
-                                       Disabled="true"
-                                       StartIcon="@Icons.Material.Filled.Add">
-                                @T["Studio.SeriesDetail.AddChapter"]
-                            </MudButton>
-                        </MudTooltip>
-                    }
-                    else
-                    {
-                        <MudButton Variant="Variant.Filled" 
-                                   Color="Color.Primary" 
-                                   StartIcon="@Icons.Material.Filled.Add"
-                                   Href="@($"/studio/series/{Id}/chapters/create")">
-                            @T["Studio.SeriesDetail.AddChapter"]
-                        </MudButton>
-                    }
+
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Error"
                                StartIcon="@Icons.Material.Outlined.Delete"
@@ -139,7 +120,7 @@ else if (_series is not null)
             <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
                 <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
                 <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="#chapters">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="@($"/studio/series/{Id}/chapters")">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
                 @if (_series?.IsLocked == true)
                 {
                     <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể viết chương mới.">
@@ -172,7 +153,7 @@ else if (_series is not null)
         </div>
 
         <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
-            <StudioChapterManager SeriesId="Id" IsSeriesLocked="@(_series?.IsLocked == true)" OnChapterChanged="LoadData" />
+            <StudioChapterManager SeriesId="Id" ShowCreateButton="false" IsSeriesLocked="@(_series?.IsLocked == true)" OnChapterChanged="LoadData" />
         </section>
 
         <details class="studio-technical">

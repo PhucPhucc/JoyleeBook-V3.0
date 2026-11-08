@@ -22,7 +22,8 @@
     "Notifications.WeeksAgo": "{0} tuần trước",
     "Notifications.Type.System": "Hệ thống",
     "Notifications.Type.SubmissionStatus": "Kết quả duyệt",
-    "Notifications.Type.Moderation": "Kiểm duyệt"
+    "Notifications.Type.Moderation": "Kiểm duyệt",
+    "Notifications.Type.Account": "Tài khoản"
   },
   "en": {
     "Notifications.Heading": "Notifications",
@@ -47,6 +48,7 @@
     "Notifications.WeeksAgo": "{0} wk ago",
     "Notifications.Type.System": "System",
     "Notifications.Type.SubmissionStatus": "Submission result",
-    "Notifications.Type.Moderation": "Moderation"
+    "Notifications.Type.Moderation": "Moderation",
+    "Notifications.Type.Account": "Account"
   }
 }

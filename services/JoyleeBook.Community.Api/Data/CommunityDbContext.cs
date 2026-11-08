@@ -86,6 +86,10 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             entity.Property(c => c.UpdatedAt)
                 .IsRequired();
 
+            entity.Property(c => c.IsHidden)
+                .IsRequired()
+                .HasDefaultValue(false);
+
             // Index cho truy vấn bình luận theo chương, sắp xếp theo thời gian
             entity.HasIndex(c => new { c.ChapterId, c.CreatedAt })
                 .HasDatabaseName("IX_Comments_ChapterId_CreatedAt");
@@ -113,6 +117,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
             entity.Property(r => r.CreatedAt)
                 .IsRequired();
+
+            entity.Property(r => r.ModeratorNote)
+                .HasMaxLength(500);
 
             // Khóa ngoại tới Comments; xóa bình luận => tự xóa các báo cáo của nó (Cascade)
             entity.HasOne(r => r.Comment)

@@ -16,6 +16,11 @@ public class CommentReport
 
     public DateTime CreatedAt { get; set; }
 
+    // Kết quả kiểm duyệt; null khi báo cáo còn Pending.
+    public DateTime? HandledAt { get; set; }
+    public Guid? HandledByUserId { get; set; }
+    public string? ModeratorNote { get; set; }
+
     // Navigation tới bình luận bị báo cáo
     public Comment Comment { get; set; } = null!;
 }
