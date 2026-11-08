@@ -7,6 +7,7 @@ public sealed record NotificationResponse(
     NotificationType Type,
     string Title,
     string Message,
+    string? Url,
     DateTime? ReadAt,
     DateTime CreatedAt,
     DateTime UpdatedAt)

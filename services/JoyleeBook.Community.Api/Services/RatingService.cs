@@ -85,7 +85,8 @@ public class RatingService(
                         target.Value.AuthorId,
                         0, // System
                         "⭐ Tác phẩm của bạn có đánh giá mới!",
-                        $"Độc giả vừa đánh giá {score} sao cho tác phẩm \"{target.Value.Title}\" của bạn."));
+                        $"Độc giả vừa đánh giá {score} sao cho tác phẩm \"{target.Value.Title}\" của bạn.",
+                        $"/series/{seriesId}"));
                 }
             }
             catch
