@@ -11,11 +11,21 @@ using JoyleeBook.Community.Api.Services.Notifications.Interfaces;
 namespace JoyleeBook.Community.Api.Services;
 
 // Service: chứa nghiệp vụ đánh giá (validate, quyết định tạo mới hay cập nhật)
-public class RatingService(
-    IRatingRepository ratingRepository,
-    IReportTargetClient targetClient,
-    ICommunityNotificationQueue notificationQueue) : IRatingService
+public class RatingService : IRatingService
 {
+    private readonly IRatingRepository _ratingRepository;
+    private readonly IReportTargetClient _targetClient;
+    private readonly ICommunityNotificationQueue _notificationQueue;
+
+    public RatingService(
+        IRatingRepository ratingRepository,
+        IReportTargetClient targetClient,
+        ICommunityNotificationQueue notificationQueue)
+    {
+        _ratingRepository = ratingRepository;
+        _targetClient = targetClient;
+        _notificationQueue = notificationQueue;
+    }
     private const int MaxBriefSeriesIds = 100;
 
     // US-35: đánh giá truyện
@@ -37,7 +47,7 @@ public class RatingService(
                 Error.Validation("Rating.InvalidScore", "Điểm đánh giá phải nằm trong khoảng từ 1 đến 5 sao."));
         }
 
-        var existingRating = await ratingRepository.GetByUserAndSeriesAsync(
+        var existingRating = await _ratingRepository.GetByUserAndSeriesAsync(
             request.SeriesId, userId, cancellationToken);
 
         var now = DateTime.UtcNow;
@@ -47,8 +57,8 @@ public class RatingService(
         {
             existingRating.Score = request.Score;
             existingRating.UpdatedAt = now;
-            ratingRepository.Update(existingRating);
-            await ratingRepository.SaveChangesAsync(cancellationToken);
+            _ratingRepository.Update(existingRating);
+            await _ratingRepository.SaveChangesAsync(cancellationToken);
 
             return Result<RatingResponse>.Success(MapToResponse(existingRating));
         }
@@ -64,8 +74,8 @@ public class RatingService(
             UpdatedAt = now
         };
 
-        await ratingRepository.AddAsync(rating, cancellationToken);
-        await ratingRepository.SaveChangesAsync(cancellationToken);
+        await _ratingRepository.AddAsync(rating, cancellationToken);
+        await _ratingRepository.SaveChangesAsync(cancellationToken);
 
         NotifyAuthor(request.SeriesId, userId, request.Score);
 
@@ -78,10 +88,10 @@ public class RatingService(
         {
             try
             {
-                var target = await targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
+                var target = await _targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
                 if (target.IsSuccess && target.Value.AuthorId != Guid.Empty && target.Value.AuthorId != voterUserId)
                 {
-                    notificationQueue.TryEnqueue(new CommunityNotificationPayload(
+                    _notificationQueue.TryEnqueue(new CommunityNotificationPayload(
                         target.Value.AuthorId,
                         0, // System
                         "⭐ Tác phẩm của bạn có đánh giá mới!",
@@ -115,7 +125,7 @@ public class RatingService(
                 Error.Validation("Rating.InvalidScore", "Điểm đánh giá phải nằm trong khoảng từ 1 đến 5 sao."));
         }
 
-        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
+        var rating = await _ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result<RatingResponse>.Failure(
@@ -125,8 +135,8 @@ public class RatingService(
         rating.Score = request.Score;
         rating.UpdatedAt = DateTime.UtcNow;
 
-        ratingRepository.Update(rating);
-        await ratingRepository.SaveChangesAsync(cancellationToken);
+        _ratingRepository.Update(rating);
+        await _ratingRepository.SaveChangesAsync(cancellationToken);
 
         return Result<RatingResponse>.Success(MapToResponse(rating));
     }
@@ -137,7 +147,7 @@ public class RatingService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
+        var rating = await _ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result<RatingResponse>.Failure(
@@ -158,7 +168,7 @@ public class RatingService(
                 Error.Validation("Rating.InvalidSeriesId", "Mã bộ truyện không hợp lệ."));
         }
 
-        var summary = await ratingRepository.GetSummaryBySeriesAsync(seriesId, cancellationToken);
+        var summary = await _ratingRepository.GetSummaryBySeriesAsync(seriesId, cancellationToken);
         return Result<SeriesRatingSummaryResponse>.Success(summary);
     }
 
@@ -174,7 +184,7 @@ public class RatingService(
                 Error.Validation("Rating.InvalidSeriesIds", $"Cần từ 1 đến {MaxBriefSeriesIds} mã bộ truyện."));
         }
 
-        var briefs = (await ratingRepository.GetBriefsBySeriesAsync(ids, cancellationToken))
+        var briefs = (await _ratingRepository.GetBriefsBySeriesAsync(ids, cancellationToken))
             .ToDictionary(brief => brief.SeriesId);
         IReadOnlyList<SeriesRatingBriefResponse> responses = ids
             .Select(id => briefs.GetValueOrDefault(id) ?? new SeriesRatingBriefResponse(id, 0.0, 0))
@@ -189,15 +199,15 @@ public class RatingService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rating = await ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
+        var rating = await _ratingRepository.GetByUserAndSeriesAsync(seriesId, userId, cancellationToken);
         if (rating == null)
         {
             return Result.Failure(
                 Error.NotFound("Rating.NotFound", "Không tìm thấy đánh giá để xóa."));
         }
 
-        ratingRepository.Delete(rating);
-        await ratingRepository.SaveChangesAsync(cancellationToken);
+        _ratingRepository.Delete(rating);
+        await _ratingRepository.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }

@@ -8,15 +8,33 @@ using Microsoft.Extensions.Options;
 namespace JoyleeBook.Export.Api.Services;
 
 // Điều phối một lần xuất: validate yêu cầu → Series (ẩn danh) → Chapters (nội bộ) → bìa → convert → builder.
-public sealed class SeriesExportService(
-    ISeriesCatalogClient seriesClient,
-    IChapterContentClient chapterClient,
-    ICoverImageFetcher coverFetcher,
-    IHtmlContentConverter converter,
-    IEnumerable<IBookBuilder> builders,
-    IOptions<ExportOptions> options,
-    ILogger<SeriesExportService> logger) : ISeriesExportService
+public sealed class SeriesExportService : ISeriesExportService
 {
+    private readonly ISeriesCatalogClient _seriesClient;
+    private readonly IChapterContentClient _chapterClient;
+    private readonly ICoverImageFetcher _coverFetcher;
+    private readonly IHtmlContentConverter _converter;
+    private readonly IEnumerable<IBookBuilder> _builders;
+    private readonly ExportOptions _options;
+    private readonly ILogger<SeriesExportService> _logger;
+
+    public SeriesExportService(
+        ISeriesCatalogClient seriesClient,
+        IChapterContentClient chapterClient,
+        ICoverImageFetcher coverFetcher,
+        IHtmlContentConverter converter,
+        IEnumerable<IBookBuilder> builders,
+        IOptions<ExportOptions> options,
+        ILogger<SeriesExportService> logger)
+    {
+        _seriesClient = seriesClient;
+        _chapterClient = chapterClient;
+        _coverFetcher = coverFetcher;
+        _converter = converter;
+        _builders = builders;
+        _options = options.Value;
+        _logger = logger;
+    }
     public async Task<Result<ExportedFile>> ExportAsync(
         Guid seriesId, ExportSeriesRequest request, CancellationToken cancellationToken = default)
     {
@@ -32,7 +50,7 @@ public sealed class SeriesExportService(
                 ResultError.Validation("Export.InvalidFormat", "Định dạng phải là \"pdf\" hoặc \"epub\"."));
         }
 
-        var maxChapters = options.Value.MaxChapters;
+        var maxChapters = _options.MaxChapters;
         IReadOnlyCollection<Guid>? chapterIds = null;
         if (request.ChapterIds is { Count: > 0 })
         {
@@ -50,7 +68,7 @@ public sealed class SeriesExportService(
             }
         }
 
-        var seriesResult = await seriesClient.GetPublishedSeriesAsync(seriesId, cancellationToken);
+        var seriesResult = await _seriesClient.GetPublishedSeriesAsync(seriesId, cancellationToken);
         if (seriesResult.IsFailure)
         {
             return Result<ExportedFile>.Failure(seriesResult.Error);
@@ -58,7 +76,7 @@ public sealed class SeriesExportService(
 
         var series = seriesResult.Value!;
 
-        var chaptersResult = await chapterClient.GetPublishedContentAsync(seriesId, chapterIds, cancellationToken);
+        var chaptersResult = await _chapterClient.GetPublishedContentAsync(seriesId, chapterIds, cancellationToken);
         if (chaptersResult.IsFailure)
         {
             return Result<ExportedFile>.Failure(chaptersResult.Error);
@@ -93,10 +111,10 @@ public sealed class SeriesExportService(
                 ResultError.NotFound("Export.NoPublishedChapters", "Bộ truyện chưa có chương đã xuất bản nào."));
         }
 
-        var cover = await coverFetcher.FetchAsync(series.CoverImageUrl, cancellationToken);
+        var cover = await _coverFetcher.FetchAsync(series.CoverImageUrl, cancellationToken);
 
         var chapters = batch.Chapters
-            .Select(chapter => new BookChapter(chapter.Id, chapter.SortOrder, chapter.Title, converter.Convert(chapter.Content)))
+            .Select(chapter => new BookChapter(chapter.Id, chapter.SortOrder, chapter.Title, _converter.Convert(chapter.Content)))
             .ToList();
 
         var source = new BookSource(
@@ -105,11 +123,11 @@ public sealed class SeriesExportService(
             chapters,
             DateTime.UtcNow);
 
-        var builder = builders.FirstOrDefault(candidate => candidate.Format == format)
+        var builder = _builders.FirstOrDefault(candidate => candidate.Format == format)
             ?? throw new InvalidOperationException($"Chưa đăng ký builder cho định dạng {format}.");
 
         var file = builder.Build(source);
-        logger.LogInformation(
+        _logger.LogInformation(
             "Đã xuất series {SeriesId} định dạng {Format} với {ChapterCount} chương ({Bytes} bytes).",
             seriesId, format, chapters.Count, file.Content.Length);
         return Result<ExportedFile>.Success(file);

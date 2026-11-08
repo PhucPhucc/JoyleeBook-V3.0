@@ -5,8 +5,16 @@ using JoyleeBook.PaymentService.Api.Services.Interfaces;
 
 namespace JoyleeBook.PaymentService.Api.Services;
 
-public sealed class SeriesServiceClient(HttpClient httpClient, ILogger<SeriesServiceClient> logger) : ISeriesServiceClient
+public sealed class SeriesServiceClient : ISeriesServiceClient
 {
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<SeriesServiceClient> _logger;
+
+    public SeriesServiceClient(HttpClient httpClient, ILogger<SeriesServiceClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -16,7 +24,7 @@ public sealed class SeriesServiceClient(HttpClient httpClient, ILogger<SeriesSer
     {
         try
         {
-            using var response = await httpClient.GetAsync($"api/series/{seriesId}", cancellationToken);
+            using var response = await _httpClient.GetAsync($"api/series/{seriesId}", cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
                 return null;
@@ -28,7 +36,7 @@ public sealed class SeriesServiceClient(HttpClient httpClient, ILogger<SeriesSer
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to retrieve series info for seriesId={SeriesId}", seriesId);
+            _logger.LogError(ex, "Failed to retrieve series info for seriesId={SeriesId}", seriesId);
             return null;
         }
     }

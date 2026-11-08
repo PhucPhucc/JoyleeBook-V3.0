@@ -5,11 +5,21 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
-public sealed class VectorSyncRetryWorker(
-    IServiceScopeFactory scopeFactory,
-    IOptions<VectorSearchOptions> options,
-    ILogger<VectorSyncRetryWorker> logger) : BackgroundService, IVectorSyncSignal
+public sealed class VectorSyncRetryWorker : BackgroundService, IVectorSyncSignal
 {
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly VectorSearchOptions _options;
+    private readonly ILogger<VectorSyncRetryWorker> _logger;
+
+    public VectorSyncRetryWorker(
+        IServiceScopeFactory scopeFactory,
+        IOptions<VectorSearchOptions> options,
+        ILogger<VectorSyncRetryWorker> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _options = options.Value;
+        _logger = logger;
+    }
     private readonly Channel<bool> _signal = Channel.CreateBounded<bool>(
         new BoundedChannelOptions(1) { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest });
 
@@ -45,14 +55,14 @@ public sealed class VectorSyncRetryWorker(
 
         await RunInitialBackfillSafeAsync(stoppingToken);
 
-        var intervalSeconds = Math.Max(5, options.Value.RetryIntervalSeconds);
+        var intervalSeconds = Math.Max(5, _options.RetryIntervalSeconds);
         var pollInterval = TimeSpan.FromSeconds(intervalSeconds);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await using var scope = scopeFactory.CreateAsyncScope();
+                await using var scope = _scopeFactory.CreateAsyncScope();
                 var syncService = scope.ServiceProvider.GetRequiredService<ISeriesVectorSyncService>();
                 await syncService.ProcessDueJobsBatchAsync(stoppingToken);
             }
@@ -62,7 +72,7 @@ public sealed class VectorSyncRetryWorker(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Lỗi không mong muốn trong vòng lặp VectorSyncRetryWorker.");
+                _logger.LogError(ex, "Lỗi không mong muốn trong vòng lặp VectorSyncRetryWorker.");
             }
 
             try
@@ -80,7 +90,7 @@ public sealed class VectorSyncRetryWorker(
     {
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
+            await using var scope = _scopeFactory.CreateAsyncScope();
             var syncService = scope.ServiceProvider.GetRequiredService<ISeriesVectorSyncService>();
             await syncService.EnqueueMissingPublishedSeriesAsync(stoppingToken);
         }
@@ -89,7 +99,7 @@ public sealed class VectorSyncRetryWorker(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Không thể kiểm tra danh sách Series cần backfill Vector DB lúc khởi động; worker sẽ tiếp tục thử lại ở chu kỳ sau.");
+            _logger.LogWarning(ex, "Không thể kiểm tra danh sách Series cần backfill Vector DB lúc khởi động; worker sẽ tiếp tục thử lại ở chu kỳ sau.");
         }
     }
 }

@@ -5,10 +5,18 @@ using JoyleeBook.SeriesService.Api.Services.Interfaces;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
-public sealed partial class ChapterContentClient(
-    HttpClient httpClient,
-    ILogger<ChapterContentClient> logger) : IChapterContentClient
+public sealed partial class ChapterContentClient : IChapterContentClient
 {
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<ChapterContentClient> _logger;
+
+    public ChapterContentClient(
+        HttpClient httpClient,
+        ILogger<ChapterContentClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
     private const int MaxChaptersForEmbedding = 10;
     private const int MaxCharsPerChapter = 400;
 
@@ -18,14 +26,14 @@ public sealed partial class ChapterContentClient(
     {
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(
+            using var response = await _httpClient.PostAsJsonAsync(
                 "internal/chapters/export-content",
                 new ExportContentContract(seriesId, null),
                 cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Chapters API trả mã {StatusCode} khi đọc nội dung chương để tạo embedding cho Series {SeriesId}.",
                     (int)response.StatusCode,
                     seriesId);
@@ -53,7 +61,7 @@ public sealed partial class ChapterContentClient(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            logger.LogWarning(ex, "Không thể tải nội dung chương cho Series {SeriesId}; tiếp tục tạo embedding từ metadata Series.", seriesId);
+            _logger.LogWarning(ex, "Không thể tải nội dung chương cho Series {SeriesId}; tiếp tục tạo embedding từ metadata Series.", seriesId);
             return [];
         }
     }

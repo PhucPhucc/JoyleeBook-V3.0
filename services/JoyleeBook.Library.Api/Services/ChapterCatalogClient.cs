@@ -5,8 +5,14 @@ using JoyleeBook.Library.Api.Services.Interfaces;
 
 namespace JoyleeBook.Library.Api.Services;
 
-public sealed class ChapterCatalogClient(HttpClient httpClient) : IChapterCatalogClient
+public sealed class ChapterCatalogClient : IChapterCatalogClient
 {
+    private readonly HttpClient _httpClient;
+
+    public ChapterCatalogClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
     public async Task<Result<PublishedChapter>> GetPublishedChapterAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
@@ -15,7 +21,7 @@ public sealed class ChapterCatalogClient(HttpClient httpClient) : IChapterCatalo
 
         try
         {
-            response = await httpClient.GetAsync($"api/chapters/{chapterId}", cancellationToken);
+            response = await _httpClient.GetAsync($"api/chapters/{chapterId}", cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -70,7 +76,7 @@ public sealed class ChapterCatalogClient(HttpClient httpClient) : IChapterCatalo
 
         try
         {
-            response = await httpClient.GetAsync(
+            response = await _httpClient.GetAsync(
                 $"api/chapters?seriesId={seriesId}&page=1&pageSize={Math.Clamp(pageSize, 1, 100)}",
                 cancellationToken);
         }

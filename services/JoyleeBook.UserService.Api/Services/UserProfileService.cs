@@ -8,11 +8,21 @@ using JoyleeBook.UserService.Api.Services.Interfaces;
 
 namespace JoyleeBook.UserService.Api.Services;
 
-public sealed class UserProfileService(
-    IUserProfileRepository profiles,
-    IAuthAccountClient authAccounts,
-    TimeProvider timeProvider) : IUserProfileService
+public sealed class UserProfileService : IUserProfileService
 {
+    private readonly IUserProfileRepository _profiles;
+    private readonly IAuthAccountClient _authAccounts;
+    private readonly TimeProvider _timeProvider;
+
+    public UserProfileService(
+        IUserProfileRepository profiles,
+        IAuthAccountClient authAccounts,
+        TimeProvider timeProvider)
+    {
+        _profiles = profiles;
+        _authAccounts = authAccounts;
+        _timeProvider = timeProvider;
+    }
     /// <summary>
     /// Chỉ đọc: người dùng chưa lưu hồ sơ nhận các trường trống, không tạo bản ghi.
     /// Thông tin tài khoản (email, ngày tham gia, điều khoản tác giả) lấy song song từ Authentication API.
@@ -22,8 +32,8 @@ public sealed class UserProfileService(
         string authorization,
         CancellationToken cancellationToken)
     {
-        var accountTask = authAccounts.GetAccountAsync(authorization, cancellationToken);
-        var profile = await profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
+        var accountTask = _authAccounts.GetAccountAsync(authorization, cancellationToken);
+        var profile = await _profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
         var account = await accountTask;
         if (account.IsFailure && account.Error.Type == ErrorType.Unauthorized)
         {
@@ -49,7 +59,7 @@ public sealed class UserProfileService(
         AccountInfo? account = null;
         if (request.Email is not null)
         {
-            var emailResult = await authAccounts.UpdateEmailAsync(
+            var emailResult = await _authAccounts.UpdateEmailAsync(
                 authorization, request.Email.Trim(), request.CurrentPassword, cancellationToken);
             if (emailResult.IsFailure)
             {
@@ -59,20 +69,20 @@ public sealed class UserProfileService(
             account = emailResult.Value;
         }
 
-        var now = timeProvider.GetUtcNow();
-        var profile = await profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
+        var now = _timeProvider.GetUtcNow();
+        var profile = await _profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
         if (profile is null)
         {
             profile = new UserProfile { UserId = currentUser.Id, CreatedAtUtc = now };
             Apply(profile, request, now);
-            if (await profiles.TryAddAsync(profile, cancellationToken))
+            if (await _profiles.TryAddAsync(profile, cancellationToken))
             {
                 return Result<ProfileResponse>.Success(ToResponse(
                     profile, currentUser, account ?? await TryGetAccountAsync(authorization, cancellationToken)));
             }
 
             // Một request đồng thời đã tạo hồ sơ trước; cập nhật bản ghi đó.
-            profile = await profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
+            profile = await _profiles.GetByUserIdAsync(currentUser.Id, cancellationToken);
             if (profile is null)
             {
                 return Result<ProfileResponse>.Failure(Error.Failure("Profile.SaveFailed", "Không thể lưu hồ sơ."));
@@ -80,14 +90,14 @@ public sealed class UserProfileService(
         }
 
         Apply(profile, request, now);
-        await profiles.SaveChangesAsync(cancellationToken);
+        await _profiles.SaveChangesAsync(cancellationToken);
         return Result<ProfileResponse>.Success(ToResponse(
             profile, currentUser, account ?? await TryGetAccountAsync(authorization, cancellationToken)));
     }
 
     private async Task<AccountInfo?> TryGetAccountAsync(string authorization, CancellationToken cancellationToken)
     {
-        var account = await authAccounts.GetAccountAsync(authorization, cancellationToken);
+        var account = await _authAccounts.GetAccountAsync(authorization, cancellationToken);
         return account.IsSuccess ? account.Value : null;
     }
 

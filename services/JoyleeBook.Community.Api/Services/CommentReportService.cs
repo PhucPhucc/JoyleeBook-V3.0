@@ -8,11 +8,21 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 namespace JoyleeBook.Community.Api.Services;
 
 // Service: nghiệp vụ báo cáo bình luận vi phạm
-public class CommentReportService(
-    ICommentRepository commentRepository,
-    ICommentReportRepository reportRepository,
-    IReportNotificationQueue notifications) : ICommentReportService
+public class CommentReportService : ICommentReportService
 {
+    private readonly ICommentRepository _commentRepository;
+    private readonly ICommentReportRepository _reportRepository;
+    private readonly IReportNotificationQueue _notifications;
+
+    public CommentReportService(
+        ICommentRepository commentRepository,
+        ICommentReportRepository reportRepository,
+        IReportNotificationQueue notifications)
+    {
+        _commentRepository = commentRepository;
+        _reportRepository = reportRepository;
+        _notifications = notifications;
+    }
     private const int MaxReasonLength = 500;
     private const int MaxPageSize = 50;
 
@@ -38,7 +48,7 @@ public class CommentReportService(
         }
 
         // Bình luận phải tồn tại và chưa bị kiểm duyệt ẩn
-        var comment = await commentRepository.GetByIdAsync(commentId, cancellationToken);
+        var comment = await _commentRepository.GetByIdAsync(commentId, cancellationToken);
         if (comment is null || comment.IsHidden)
         {
             return Result<CommentReportResponse>.Failure(
@@ -53,7 +63,7 @@ public class CommentReportService(
         }
 
         // Đã báo cáo rồi => 409 Conflict
-        if (await reportRepository.ExistsAsync(commentId, reporterUserId, cancellationToken))
+        if (await _reportRepository.ExistsAsync(commentId, reporterUserId, cancellationToken))
         {
             return Result<CommentReportResponse>.Failure(
                 Error.Conflict("Report.Duplicate", "Bạn đã báo cáo bình luận này rồi."));
@@ -71,8 +81,8 @@ public class CommentReportService(
             Comment = comment
         };
 
-        await reportRepository.AddAsync(report, cancellationToken);
-        await reportRepository.SaveChangesAsync(cancellationToken);
+        await _reportRepository.AddAsync(report, cancellationToken);
+        await _reportRepository.SaveChangesAsync(cancellationToken);
 
         return Result<CommentReportResponse>.Success(MapToResponse(report));
     }
@@ -106,7 +116,7 @@ public class CommentReportService(
                 Error.Validation("Report.InvalidNote", $"Ghi chú xử lý tối đa {MaxReasonLength} ký tự."));
         }
 
-        var report = await reportRepository.GetByIdAsync(reportId, cancellationToken);
+        var report = await _reportRepository.GetByIdAsync(reportId, cancellationToken);
         if (report is null)
         {
             return Result<CommentReportResponse>.Failure(
@@ -121,14 +131,14 @@ public class CommentReportService(
 
         // Resolved => ẩn bình luận vi phạm; Dismissed => giữ nguyên nội dung.
         var hideComment = status.Value == CommentReportStatus.Resolved;
-        if (!await reportRepository.TryHandleAsync(reportId, status.Value, moderatorId, note,
+        if (!await _reportRepository.TryHandleAsync(reportId, status.Value, moderatorId, note,
                 DateTime.UtcNow, hideComment, cancellationToken))
         {
             return Result<CommentReportResponse>.Failure(
                 Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
         }
 
-        var handled = await reportRepository.GetByIdAsync(reportId, cancellationToken);
+        var handled = await _reportRepository.GetByIdAsync(reportId, cancellationToken);
         if (handled is null)
         {
             return Result<CommentReportResponse>.Failure(
@@ -139,7 +149,7 @@ public class CommentReportService(
             ? "Báo cáo của bạn về một bình luận đã được xác nhận vi phạm. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."
             : "Báo cáo của bạn về một bình luận đã được xem xét và không phát hiện vi phạm.";
         var url = $"/series/{handled.Comment.SeriesId}/chapters/{handled.Comment.ChapterId}";
-        notifications.TryEnqueue(new ReportNotificationPayload(handled.ReporterUserId, message, url));
+        _notifications.TryEnqueue(new ReportNotificationPayload(handled.ReporterUserId, message, url));
 
         return Result<CommentReportResponse>.Success(MapToResponse(handled));
     }
@@ -154,7 +164,7 @@ public class CommentReportService(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var (items, totalCount) = await reportRepository.GetPageAsync(status, page, pageSize, cancellationToken);
+        var (items, totalCount) = await _reportRepository.GetPageAsync(status, page, pageSize, cancellationToken);
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
         return Result<PagedResponse<CommentReportResponse>>.Success(

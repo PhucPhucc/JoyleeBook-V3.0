@@ -8,12 +8,24 @@ using JoyleeBook.Analytics.Api.Services.Interfaces;
 
 namespace JoyleeBook.Analytics.Api.Services;
 
-public sealed class InteractionService(
-    IInteractionPublisher publisher,
-    IInteractionQueueMonitor queueMonitor,
-    IInteractionEventRepository repository,
-    TimeProvider time) : IInteractionService
+public sealed class InteractionService : IInteractionService
 {
+    private readonly IInteractionPublisher _publisher;
+    private readonly IInteractionQueueMonitor _queueMonitor;
+    private readonly IInteractionEventRepository _repository;
+    private readonly TimeProvider _time;
+
+    public InteractionService(
+        IInteractionPublisher publisher,
+        IInteractionQueueMonitor queueMonitor,
+        IInteractionEventRepository repository,
+        TimeProvider time)
+    {
+        _publisher = publisher;
+        _queueMonitor = queueMonitor;
+        _repository = repository;
+        _time = time;
+    }
     public const int MaxEvents = 50;
     public const int MaxDays = 90;
     private const int MaxUtcOffsetMinutes = 14 * 60;
@@ -31,7 +43,7 @@ public sealed class InteractionService(
             return Result<TrackInteractionsResponse>.Failure(Error.Validation(
                 "Analytics.InvalidBatch", $"Cần từ 1 đến {MaxEvents} tương tác mỗi lần gửi."));
 
-        var now = time.GetUtcNow().UtcDateTime;
+        var now = _time.GetUtcNow().UtcDateTime;
         var messages = new List<InteractionRecordedMessage>(items.Count);
         foreach (var item in items)
         {
@@ -52,7 +64,7 @@ public sealed class InteractionService(
                 new InteractionRecordedData(type, target, item.SeriesId, item.ChapterId, userId)));
         }
 
-        return await publisher.PublishAsync(messages, cancellationToken)
+        return await _publisher.PublishAsync(messages, cancellationToken)
             ? Result<TrackInteractionsResponse>.Success(new TrackInteractionsResponse(messages.Count))
             : Result<TrackInteractionsResponse>.Failure(Error.Unavailable(
                 "Analytics.QueueUnavailable", "Hàng đợi tương tác tạm thời không khả dụng."));
@@ -72,17 +84,17 @@ public sealed class InteractionService(
 
         // Khoảng thống kê bắt đầu từ nửa đêm theo múi giờ của người xem, gồm cả hôm nay.
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
-        var firstDay = (time.GetUtcNow().UtcDateTime + offset).Date.AddDays(1 - days);
+        var firstDay = (_time.GetUtcNow().UtcDateTime + offset).Date.AddDays(1 - days);
         var fromUtc = DateTime.SpecifyKind(firstDay - offset, DateTimeKind.Utc);
         var toUtc = fromUtc.AddDays(days);
 
         // Trạng thái queue đọc từ broker nên chạy song song với SQL; các truy vấn SQL dùng chung DbContext nên phải tuần tự.
-        var queueTask = queueMonitor.GetStatusAsync(cancellationToken);
-        var daily = await repository.CountDailyAsync(fromUtc, toUtc, utcOffsetMinutes, cancellationToken);
-        var uniqueUsers = await repository.CountDistinctUsersAsync(fromUtc, toUtc, cancellationToken);
-        var anonymous = await repository.CountAnonymousAsync(fromUtc, toUtc, cancellationToken);
-        var topTargets = await repository.TopClickTargetsAsync(fromUtc, toUtc, TopCount, cancellationToken);
-        var topSeries = await repository.TopReadSeriesAsync(fromUtc, toUtc, TopCount, cancellationToken);
+        var queueTask = _queueMonitor.GetStatusAsync(cancellationToken);
+        var daily = await _repository.CountDailyAsync(fromUtc, toUtc, utcOffsetMinutes, cancellationToken);
+        var uniqueUsers = await _repository.CountDistinctUsersAsync(fromUtc, toUtc, cancellationToken);
+        var anonymous = await _repository.CountAnonymousAsync(fromUtc, toUtc, cancellationToken);
+        var topTargets = await _repository.TopClickTargetsAsync(fromUtc, toUtc, TopCount, cancellationToken);
+        var topSeries = await _repository.TopReadSeriesAsync(fromUtc, toUtc, TopCount, cancellationToken);
         var queue = await queueTask;
 
         // Tổng tính từ cùng dữ liệu theo ngày nên luôn khớp với bảng Daily.

@@ -11,11 +11,21 @@ using JoyleeBook.Community.Api.Services.Notifications.Interfaces;
 namespace JoyleeBook.Community.Api.Services;
 
 // Service: nghiệp vụ bình luận (validate nội dung, kiểm tra quyền chủ sở hữu)
-public class CommentService(
-    ICommentRepository commentRepository,
-    IReportTargetClient targetClient,
-    ICommunityNotificationQueue notificationQueue) : ICommentService
+public class CommentService : ICommentService
 {
+    private readonly ICommentRepository _commentRepository;
+    private readonly IReportTargetClient _targetClient;
+    private readonly ICommunityNotificationQueue _notificationQueue;
+
+    public CommentService(
+        ICommentRepository commentRepository,
+        IReportTargetClient targetClient,
+        ICommunityNotificationQueue notificationQueue)
+    {
+        _commentRepository = commentRepository;
+        _targetClient = targetClient;
+        _notificationQueue = notificationQueue;
+    }
     private const int MaxContentLength = 1000;
     private const int MaxPageSize = 50;
 
@@ -37,7 +47,7 @@ public class CommentService(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
-        var (items, totalCount) = await commentRepository.GetPageAsync(
+        var (items, totalCount) = await _commentRepository.GetPageAsync(
             seriesId == Guid.Empty ? null : seriesId,
             chapterId == Guid.Empty ? null : chapterId,
             page,
@@ -84,8 +94,8 @@ public class CommentService(
             UpdatedAt = now
         };
 
-        await commentRepository.AddAsync(comment, cancellationToken);
-        await commentRepository.SaveChangesAsync(cancellationToken);
+        await _commentRepository.AddAsync(comment, cancellationToken);
+        await _commentRepository.SaveChangesAsync(cancellationToken);
 
         NotifyAuthor(request.SeriesId, userId, comment.Username);
 
@@ -98,10 +108,10 @@ public class CommentService(
         {
             try
             {
-                var target = await targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
+                var target = await _targetClient.GetAsync(ReportTargetType.Series, seriesId, CancellationToken.None);
                 if (target.IsSuccess && target.Value.AuthorId != Guid.Empty && target.Value.AuthorId != commenterUserId)
                 {
-                    notificationQueue.TryEnqueue(new CommunityNotificationPayload(
+                    _notificationQueue.TryEnqueue(new CommunityNotificationPayload(
                         target.Value.AuthorId,
                         0, // System
                         "💬 Tác phẩm của bạn có bình luận mới!",
@@ -123,7 +133,7 @@ public class CommentService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var comment = await commentRepository.GetByIdAsync(commentId, cancellationToken);
+        var comment = await _commentRepository.GetByIdAsync(commentId, cancellationToken);
         if (comment is null)
         {
             return Result<CommentResponse>.Failure(
@@ -147,8 +157,8 @@ public class CommentService(
         comment.Content = content;
         comment.UpdatedAt = DateTime.UtcNow;
 
-        commentRepository.Update(comment);
-        await commentRepository.SaveChangesAsync(cancellationToken);
+        _commentRepository.Update(comment);
+        await _commentRepository.SaveChangesAsync(cancellationToken);
 
         return Result<CommentResponse>.Success(MapToResponse(comment));
     }
@@ -160,7 +170,7 @@ public class CommentService(
         bool isModerator,
         CancellationToken cancellationToken = default)
     {
-        var comment = await commentRepository.GetByIdAsync(commentId, cancellationToken);
+        var comment = await _commentRepository.GetByIdAsync(commentId, cancellationToken);
         if (comment is null)
         {
             return Result.Failure(
@@ -174,8 +184,8 @@ public class CommentService(
                 Error.Forbidden("Comment.Forbidden", "Bạn chỉ có thể xóa bình luận của chính mình."));
         }
 
-        commentRepository.Delete(comment);
-        await commentRepository.SaveChangesAsync(cancellationToken);
+        _commentRepository.Delete(comment);
+        await _commentRepository.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }
