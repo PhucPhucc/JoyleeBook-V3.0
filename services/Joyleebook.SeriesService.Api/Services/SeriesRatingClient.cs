@@ -5,8 +5,14 @@ using JoyleeBook.SeriesService.Api.Services.Interfaces;
 namespace JoyleeBook.SeriesService.Api.Services;
 
 // Gọi Community API trực tiếp (ẩn danh) vì thống kê đánh giá là dữ liệu công khai.
-public sealed class SeriesRatingClient(HttpClient httpClient) : ISeriesRatingClient
+public sealed class SeriesRatingClient : ISeriesRatingClient
 {
+    private readonly HttpClient _httpClient;
+
+    public SeriesRatingClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
     public async Task<Result<IReadOnlyDictionary<Guid, SeriesRatingBrief>>> GetRatingBriefsAsync(
         IReadOnlyCollection<Guid> seriesIds,
         CancellationToken cancellationToken)
@@ -15,7 +21,7 @@ public sealed class SeriesRatingClient(HttpClient httpClient) : ISeriesRatingCli
 
         try
         {
-            using var response = await httpClient.GetAsync($"api/ratings/series?{query}", cancellationToken);
+            using var response = await _httpClient.GetAsync($"api/ratings/series?{query}", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return RatingsUnavailable();

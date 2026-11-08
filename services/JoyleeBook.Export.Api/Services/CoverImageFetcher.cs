@@ -6,12 +6,23 @@ using Microsoft.Extensions.Options;
 namespace JoyleeBook.Export.Api.Services;
 
 // Tải ảnh bìa công khai (Cloudinary) với giới hạn scheme, host, kích thước và content-type; lỗi không làm fail export.
-public sealed class CoverImageFetcher(
-    HttpClient httpClient,
-    IOptions<ExportOptions> options,
-    ILogger<CoverImageFetcher> logger) : ICoverImageFetcher
+public sealed class CoverImageFetcher : ICoverImageFetcher
 {
     private static readonly string[] AllowedMediaTypes = ["image/jpeg", "image/png"];
+
+    private readonly HttpClient _httpClient;
+    private readonly ExportOptions _options;
+    private readonly ILogger<CoverImageFetcher> _logger;
+
+    public CoverImageFetcher(
+        HttpClient httpClient,
+        IOptions<ExportOptions> options,
+        ILogger<CoverImageFetcher> logger)
+    {
+        _httpClient = httpClient;
+        _options = options.Value;
+        _logger = logger;
+    }
 
     public async Task<BookCover?> FetchAsync(string? coverImageUrl, CancellationToken cancellationToken = default)
     {
@@ -22,11 +33,11 @@ public sealed class CoverImageFetcher(
             return null;
         }
 
-        var settings = options.Value;
+        var settings = _options;
         if (settings.CoverAllowedHosts.Length > 0
             && !settings.CoverAllowedHosts.Any(host => string.Equals(host, uri.Host, StringComparison.OrdinalIgnoreCase)))
         {
-            logger.LogWarning("Bỏ qua ảnh bìa vì host {Host} không nằm trong danh sách cho phép.", uri.Host);
+            _logger.LogWarning("Bỏ qua ảnh bìa vì host {Host} không nằm trong danh sách cho phép.", uri.Host);
             return null;
         }
 
@@ -35,7 +46,7 @@ public sealed class CoverImageFetcher(
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(settings.CoverTimeoutSeconds));
 
-            using var response = await httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using var response = await _httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -73,7 +84,7 @@ public sealed class CoverImageFetcher(
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException or IOException)
         {
-            logger.LogWarning(exception, "Không tải được ảnh bìa; tiếp tục xuất file không có bìa.");
+            _logger.LogWarning(exception, "Không tải được ảnh bìa; tiếp tục xuất file không có bìa.");
             return null;
         }
     }

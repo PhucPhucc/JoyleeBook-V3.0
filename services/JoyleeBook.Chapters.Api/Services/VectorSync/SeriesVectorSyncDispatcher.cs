@@ -6,10 +6,18 @@ using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Chapters.Api.Services.VectorSync;
 
-public sealed class SeriesVectorSyncDispatcher(
-    IServiceScopeFactory scopeFactory,
-    ILogger<SeriesVectorSyncDispatcher> logger) : BackgroundService, ISeriesVectorSyncQueue
+public sealed class SeriesVectorSyncDispatcher : BackgroundService, ISeriesVectorSyncQueue
 {
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<SeriesVectorSyncDispatcher> _logger;
+
+    public SeriesVectorSyncDispatcher(
+        IServiceScopeFactory scopeFactory,
+        ILogger<SeriesVectorSyncDispatcher> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
     private const int MaxAttempts = 5;
 
     private readonly Channel<SyncWorkItem> _queue = Channel.CreateBounded<SyncWorkItem>(
@@ -37,7 +45,7 @@ public sealed class SeriesVectorSyncDispatcher(
             {
                 try
                 {
-                    await using var scope = scopeFactory.CreateAsyncScope();
+                    await using var scope = _scopeFactory.CreateAsyncScope();
                     var client = scope.ServiceProvider.GetRequiredService<ISeriesVectorSyncClient>();
                     var succeeded = await client.NotifySeriesUpdatedAsync(item.SeriesId, stoppingToken);
 
@@ -48,7 +56,7 @@ public sealed class SeriesVectorSyncDispatcher(
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    logger.LogError(
+                    _logger.LogError(
                         exception,
                         "Lỗi khi gửi yêu cầu đồng bộ Vector DB cho SeriesId {SeriesId}.",
                         item.SeriesId);

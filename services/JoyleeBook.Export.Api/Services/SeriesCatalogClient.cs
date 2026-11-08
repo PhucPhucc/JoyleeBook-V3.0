@@ -6,14 +6,22 @@ using JoyleeBook.Export.Api.Services.Interfaces;
 namespace JoyleeBook.Export.Api.Services;
 
 // Gọi Series API trực tiếp và ẩn danh (không chuyển tiếp X-User-*): chỉ truyện đã xuất bản mới trả 200.
-public sealed class SeriesCatalogClient(HttpClient httpClient, ILogger<SeriesCatalogClient> logger) : ISeriesCatalogClient
+public sealed class SeriesCatalogClient : ISeriesCatalogClient
 {
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<SeriesCatalogClient> _logger;
+
+    public SeriesCatalogClient(HttpClient httpClient, ILogger<SeriesCatalogClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
     public async Task<Result<SeriesSummary>> GetPublishedSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.GetAsync($"api/series/{seriesId}", cancellationToken);
+            response = await _httpClient.GetAsync($"api/series/{seriesId}", cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -63,7 +71,7 @@ public sealed class SeriesCatalogClient(HttpClient httpClient, ILogger<SeriesCat
             }
             catch (System.Text.Json.JsonException exception)
             {
-                logger.LogWarning(exception, "Phản hồi JSON không đúng hợp đồng.");
+                _logger.LogWarning(exception, "Phản hồi JSON không đúng hợp đồng.");
                 return Unavailable();
             }
         }

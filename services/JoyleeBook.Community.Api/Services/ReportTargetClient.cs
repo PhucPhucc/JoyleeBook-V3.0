@@ -7,8 +7,14 @@ using JoyleeBook.Community.Api.Services.Interfaces;
 namespace JoyleeBook.Community.Api.Services;
 
 // Gọi trực tiếp Series/Chapters để xác minh đối tượng; chỉ đọc API public, không chuyển tiếp danh tính người gửi report.
-public sealed class ReportTargetClient(IHttpClientFactory clients) : IReportTargetClient
+public sealed class ReportTargetClient : IReportTargetClient
 {
+    private readonly IHttpClientFactory _clients;
+
+    public ReportTargetClient(IHttpClientFactory clients)
+    {
+        _clients = clients;
+    }
     public async Task<Result<ReportTarget>> GetAsync(ReportTargetType type, Guid id, CancellationToken cancellationToken)
     {
         try
@@ -38,7 +44,7 @@ public sealed class ReportTargetClient(IHttpClientFactory clients) : IReportTarg
 
     private async Task<T?> ReadAsync<T>(string clientName, string path, CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient(clientName);
+        using var client = _clients.CreateClient(clientName);
         using var response = await client.GetAsync(path, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) return default;
         response.EnsureSuccessStatusCode();

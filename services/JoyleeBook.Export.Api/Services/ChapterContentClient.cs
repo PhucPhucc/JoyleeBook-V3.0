@@ -5,8 +5,16 @@ using JoyleeBook.Export.Api.Services.Interfaces;
 namespace JoyleeBook.Export.Api.Services;
 
 // Gọi endpoint nội bộ của Chapters API; endpoint chỉ trả chương đã xuất bản và không đi qua Gateway.
-public sealed class ChapterContentClient(HttpClient httpClient, ILogger<ChapterContentClient> logger) : IChapterContentClient
+public sealed class ChapterContentClient : IChapterContentClient
 {
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<ChapterContentClient> _logger;
+
+    public ChapterContentClient(HttpClient httpClient, ILogger<ChapterContentClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
     public async Task<Result<ChapterContentBatch>> GetPublishedContentAsync(
         Guid seriesId,
         IReadOnlyCollection<Guid>? chapterIds,
@@ -15,7 +23,7 @@ public sealed class ChapterContentClient(HttpClient httpClient, ILogger<ChapterC
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.PostAsJsonAsync(
+            response = await _httpClient.PostAsJsonAsync(
                 "internal/chapters/export-content",
                 new ExportContentRequest(seriesId, chapterIds),
                 cancellationToken);
@@ -55,7 +63,7 @@ public sealed class ChapterContentClient(HttpClient httpClient, ILogger<ChapterC
             }
             catch (System.Text.Json.JsonException exception)
             {
-                logger.LogWarning(exception, "Phản hồi JSON không đúng hợp đồng.");
+                _logger.LogWarning(exception, "Phản hồi JSON không đúng hợp đồng.");
                 return Unavailable();
             }
         }

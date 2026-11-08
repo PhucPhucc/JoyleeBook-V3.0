@@ -9,17 +9,38 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
-public sealed class SeriesVectorSyncService(
-    ISeriesRepository seriesRepository,
-    ISeriesVectorSyncRepository syncRepository,
-    IChapterContentClient chapterContentClient,
-    IEmbeddingService embeddingService,
-    IVectorStoreService vectorStoreService,
-    IVectorSyncSignal syncSignal,
-    IOptions<VectorSearchOptions> options,
-    ILogger<SeriesVectorSyncService> logger) : ISeriesVectorSyncService
+public sealed class SeriesVectorSyncService : ISeriesVectorSyncService
 {
     private const int MaxDocumentCharacters = 6500;
+
+    private readonly ISeriesRepository _seriesRepository;
+    private readonly ISeriesVectorSyncRepository _syncRepository;
+    private readonly IChapterContentClient _chapterContentClient;
+    private readonly IEmbeddingService _embeddingService;
+    private readonly IVectorStoreService _vectorStoreService;
+    private readonly IVectorSyncSignal _syncSignal;
+    private readonly VectorSearchOptions _options;
+    private readonly ILogger<SeriesVectorSyncService> _logger;
+
+    public SeriesVectorSyncService(
+        ISeriesRepository seriesRepository,
+        ISeriesVectorSyncRepository syncRepository,
+        IChapterContentClient chapterContentClient,
+        IEmbeddingService embeddingService,
+        IVectorStoreService vectorStoreService,
+        IVectorSyncSignal syncSignal,
+        IOptions<VectorSearchOptions> options,
+        ILogger<SeriesVectorSyncService> logger)
+    {
+        _seriesRepository = seriesRepository;
+        _syncRepository = syncRepository;
+        _chapterContentClient = chapterContentClient;
+        _embeddingService = embeddingService;
+        _vectorStoreService = vectorStoreService;
+        _syncSignal = syncSignal;
+        _options = options.Value;
+        _logger = logger;
+    }
 
     public async Task ScheduleUpsertAsync(Guid seriesId, CancellationToken cancellationToken)
     {
@@ -28,8 +49,8 @@ public sealed class SeriesVectorSyncService(
             return;
         }
 
-        await syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Upsert, cancellationToken);
-        syncSignal.NotifyWorkAvailable();
+        await _syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Upsert, cancellationToken);
+        _syncSignal.NotifyWorkAvailable();
     }
 
     public async Task ScheduleDeleteAsync(Guid seriesId, CancellationToken cancellationToken)
@@ -39,47 +60,47 @@ public sealed class SeriesVectorSyncService(
             return;
         }
 
-        await syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Delete, cancellationToken);
-        syncSignal.NotifyWorkAvailable();
+        await _syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Delete, cancellationToken);
+        _syncSignal.NotifyWorkAvailable();
     }
 
     public async Task EnqueueMissingPublishedSeriesAsync(CancellationToken cancellationToken)
     {
         // Nếu Qdrant volume mới khởi tạo (0 bản ghi) nhưng SQL vẫn lưu trạng thái Synced cũ thì đặt lại về Pending.
-        var pointCountResult = await vectorStoreService.GetPointCountAsync(cancellationToken);
+        var pointCountResult = await _vectorStoreService.GetPointCountAsync(cancellationToken);
         if (pointCountResult.IsSuccess && pointCountResult.Value == 0)
         {
-            await syncRepository.ResetAllSyncedToPendingAsync(cancellationToken);
+            await _syncRepository.ResetAllSyncedToPendingAsync(cancellationToken);
         }
 
-        var publishedSeriesIds = await seriesRepository.GetPublishedIdsAsync(cancellationToken);
+        var publishedSeriesIds = await _seriesRepository.GetPublishedIdsAsync(cancellationToken);
         if (publishedSeriesIds.Count == 0)
         {
             return;
         }
 
-        var trackedIds = (await syncRepository.GetSyncedOrQueuedSeriesIdsAsync(cancellationToken)).ToHashSet();
+        var trackedIds = (await _syncRepository.GetSyncedOrQueuedSeriesIdsAsync(cancellationToken)).ToHashSet();
         var missingIds = publishedSeriesIds.Where(id => !trackedIds.Contains(id)).ToList();
 
         foreach (var seriesId in missingIds)
         {
-            await syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Upsert, cancellationToken);
+            await _syncRepository.EnqueueAsync(seriesId, VectorSyncOperation.Upsert, cancellationToken);
         }
 
         if (missingIds.Count > 0)
         {
-            logger.LogInformation("Đã xếp hàng đồng bộ Vector DB ban đầu cho {Count} bộ truyện đã xuất bản.", missingIds.Count);
-            syncSignal.NotifyWorkAvailable();
+            _logger.LogInformation("Đã xếp hàng đồng bộ Vector DB ban đầu cho {Count} bộ truyện đã xuất bản.", missingIds.Count);
+            _syncSignal.NotifyWorkAvailable();
         }
     }
 
     public async Task<int> ProcessDueJobsBatchAsync(CancellationToken cancellationToken)
     {
-        var cfg = options.Value;
+        var cfg = _options;
         var maxRetries = cfg.MaxRetryCount > 0 ? cfg.MaxRetryCount : 10;
         var batchSize = cfg.BatchSize > 0 ? cfg.BatchSize : 10;
 
-        var dueJobs = await syncRepository.GetDueJobsAsync(
+        var dueJobs = await _syncRepository.GetDueJobsAsync(
             DateTime.UtcNow,
             maxRetries,
             batchSize,
@@ -99,24 +120,24 @@ public sealed class SeriesVectorSyncService(
 
     public async Task<bool> ProcessSingleSeriesSyncAsync(Guid seriesId, CancellationToken cancellationToken)
     {
-        var existingJob = await syncRepository.GetBySeriesIdAsync(seriesId, cancellationToken);
-        var series = await seriesRepository.GetByIdAsync(seriesId, cancellationToken);
+        var existingJob = await _syncRepository.GetBySeriesIdAsync(seriesId, cancellationToken);
+        var series = await _seriesRepository.GetByIdAsync(seriesId, cancellationToken);
 
         // Nếu truyện đã bị xóa mềm hoặc hủy xuất bản thì xóa vector khỏi Qdrant để không lộ vào gợi ý/tìm kiếm.
         if (series is null || series.IsDeleted || !series.IsPublish)
         {
-            var deleteResult = await vectorStoreService.DeleteStoryPointAsync(seriesId, cancellationToken);
+            var deleteResult = await _vectorStoreService.DeleteStoryPointAsync(seriesId, cancellationToken);
             if (deleteResult.IsFailure)
             {
                 var delay = ComputeBackoff((existingJob?.AttemptCount ?? 0) + 1);
-                logger.LogError(
+                _logger.LogError(
                     "Đồng bộ xóa Vector DB cho Series {SeriesId} thất bại ({ErrorCode}: {Description}). Lên lịch thử lại sau {DelaySeconds}s.",
                     seriesId,
                     deleteResult.Error.Code,
                     deleteResult.Error.Description,
                     (int)delay.TotalSeconds);
 
-                await syncRepository.MarkFailedAsync(
+                await _syncRepository.MarkFailedAsync(
                     seriesId,
                     VectorSyncOperation.Delete,
                     $"{deleteResult.Error.Code}: {deleteResult.Error.Description}",
@@ -125,12 +146,12 @@ public sealed class SeriesVectorSyncService(
                 return false;
             }
 
-            await syncRepository.MarkSyncedAsync(seriesId, VectorSyncOperation.Delete, contentHash: null, cancellationToken);
-            logger.LogInformation("Đã xóa bản ghi Vector DB của Series {SeriesId} (chưa xuất bản hoặc đã xóa).", seriesId);
+            await _syncRepository.MarkSyncedAsync(seriesId, VectorSyncOperation.Delete, contentHash: null, cancellationToken);
+            _logger.LogInformation("Đã xóa bản ghi Vector DB của Series {SeriesId} (chưa xuất bản hoặc đã xóa).", seriesId);
             return true;
         }
 
-        var chapters = await chapterContentClient.GetPublishedChapterSnippetsAsync(seriesId, cancellationToken);
+        var chapters = await _chapterContentClient.GetPublishedChapterSnippetsAsync(seriesId, cancellationToken);
         var documentText = BuildSemanticDocument(series, chapters);
         var genreIds = series.Genres.Select(g => g.Id).OrderBy(id => id).ToList();
         var contentHash = ComputeContentHash(documentText, genreIds, series.Status);
@@ -141,7 +162,7 @@ public sealed class SeriesVectorSyncService(
             return true;
         }
 
-        var embeddingResult = await embeddingService.GenerateDocumentEmbeddingAsync(
+        var embeddingResult = await _embeddingService.GenerateDocumentEmbeddingAsync(
             series.Title,
             documentText,
             cancellationToken);
@@ -149,14 +170,14 @@ public sealed class SeriesVectorSyncService(
         if (embeddingResult.IsFailure)
         {
             var delay = ComputeBackoff((existingJob?.AttemptCount ?? 0) + 1);
-            logger.LogError(
+            _logger.LogError(
                 "Không thể tạo vector embedding cho Series {SeriesId} ({ErrorCode}: {Description}). Lên lịch thử lại sau {DelaySeconds}s.",
                 seriesId,
                 embeddingResult.Error.Code,
                 embeddingResult.Error.Description,
                 (int)delay.TotalSeconds);
 
-            await syncRepository.MarkFailedAsync(
+            await _syncRepository.MarkFailedAsync(
                 seriesId,
                 VectorSyncOperation.Upsert,
                 $"{embeddingResult.Error.Code}: {embeddingResult.Error.Description}",
@@ -173,7 +194,7 @@ public sealed class SeriesVectorSyncService(
             GenreIds: genreIds,
             UpdatedAtUtc: series.UpdatedAt);
 
-        var upsertResult = await vectorStoreService.UpsertStoryPointAsync(
+        var upsertResult = await _vectorStoreService.UpsertStoryPointAsync(
             series.Id,
             embeddingResult.Value!,
             payload,
@@ -182,14 +203,14 @@ public sealed class SeriesVectorSyncService(
         if (upsertResult.IsFailure)
         {
             var delay = ComputeBackoff((existingJob?.AttemptCount ?? 0) + 1);
-            logger.LogError(
+            _logger.LogError(
                 "Không thể lưu vector của Series {SeriesId} vào Vector DB ({ErrorCode}: {Description}). Lên lịch thử lại sau {DelaySeconds}s.",
                 seriesId,
                 upsertResult.Error.Code,
                 upsertResult.Error.Description,
                 (int)delay.TotalSeconds);
 
-            await syncRepository.MarkFailedAsync(
+            await _syncRepository.MarkFailedAsync(
                 seriesId,
                 VectorSyncOperation.Upsert,
                 $"{upsertResult.Error.Code}: {upsertResult.Error.Description}",
@@ -198,8 +219,8 @@ public sealed class SeriesVectorSyncService(
             return false;
         }
 
-        await syncRepository.MarkSyncedAsync(series.Id, VectorSyncOperation.Upsert, contentHash, cancellationToken);
-        logger.LogInformation("Đồng bộ Vector DB thành công cho Series {SeriesId} ({Title}).", series.Id, series.Title);
+        await _syncRepository.MarkSyncedAsync(series.Id, VectorSyncOperation.Upsert, contentHash, cancellationToken);
+        _logger.LogInformation("Đồng bộ Vector DB thành công cho Series {SeriesId} ({Title}).", series.Id, series.Title);
         return true;
     }
 
