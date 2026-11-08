@@ -4,6 +4,7 @@ using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace JoyleeBook.SeriesService.Api.Repositories;
 
@@ -167,4 +168,7 @@ public class SeriesRepository : ISeriesRepository
         _dbContext.Series.Update(series);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
+        _dbContext.Database.BeginTransactionAsync(cancellationToken);
 }

@@ -10,6 +10,7 @@ namespace JoyleeBook.Community.Api.Services;
 public sealed class ContentReportService(
     IContentReportRepository repository,
     IReportTargetClient targets,
+    IReportContentClient contents,
     IReportNotificationQueue notifications) : IContentReportService
 {
     // Snapshot tiêu đề/tác giả lấy trực tiếp từ Series/Chapters lúc báo cáo, không tin dữ liệu client gửi.
@@ -72,12 +73,25 @@ public sealed class ContentReportService(
             return Result<ContentReportResponse>.Failure(
                 Error.Validation("Report.InvalidNote", "Ghi chú xử lý tối đa 500 ký tự."));
 
+        var report = await repository.GetByIdAsync(reportId, cancellationToken);
+        if (report is null)
+            return Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."));
+        if (report.Status != ContentReportStatus.Pending)
+            return Result<ContentReportResponse>.Failure(
+                Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
+
+        // Ẩn nội dung trước khi đánh dấu Resolved: nếu service nội dung lỗi, report vẫn Pending để thử lại.
+        if (status.Value == ContentReportStatus.Resolved)
+        {
+            var hideResult = await contents.HideAsync(report.TargetType, report.TargetId, cancellationToken);
+            if (hideResult.IsFailure)
+                return Result<ContentReportResponse>.Failure(hideResult.Error);
+        }
+
         if (!await repository.TryHandleAsync(reportId, status.Value, moderatorId, note, DateTime.UtcNow, cancellationToken))
         {
-            return await repository.GetByIdAsync(reportId, cancellationToken) is null
-                ? Result<ContentReportResponse>.Failure(Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."))
-                : Result<ContentReportResponse>.Failure(
-                    Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
+            return Result<ContentReportResponse>.Failure(
+                Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
         }
 
         var handled = await repository.GetByIdAsync(reportId, cancellationToken);
@@ -88,6 +102,12 @@ public sealed class ContentReportService(
         notifications.TryEnqueue(handled);
         return Result<ContentReportResponse>.Success(Map(handled));
     }
+
+    public Task<int> DeletePendingForChapterAsync(Guid chapterId, CancellationToken cancellationToken = default) =>
+        repository.DeletePendingForChapterAsync(chapterId, cancellationToken);
+
+    public Task<int> DeletePendingForStoryAsync(Guid storyId, CancellationToken cancellationToken = default) =>
+        repository.DeletePendingForStoryAsync(storyId, cancellationToken);
 
     private static Result<ContentReportResponse> Duplicate() => Result<ContentReportResponse>.Failure(
         Error.Conflict("Report.Duplicate", "Bạn đã báo cáo nội dung này rồi."));

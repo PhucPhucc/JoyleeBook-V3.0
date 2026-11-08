@@ -45,6 +45,7 @@ builder.Services.AddHttpClient("report-chapters", client =>
     client.Timeout = TimeSpan.FromSeconds(3);
 });
 builder.Services.AddScoped<IReportTargetClient, ReportTargetClient>();
+builder.Services.AddScoped<IReportContentClient, ReportContentClient>();
 builder.Services.AddHttpClient<IReportNotificationClient, ReportNotificationClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");

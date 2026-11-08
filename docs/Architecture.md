@@ -93,7 +93,9 @@ Cách chạy và thêm service nằm trong [README](../README.md#new-service); b
 
 Community sở hữu báo cáo; Series/Chapters vẫn sở hữu nội dung. Frontend chỉ gửi lý do; Community gọi trực tiếp API public của Series/Chapters để xác minh nội dung còn công khai và lấy StoryId, tiêu đề, tác giả. `ContentReports` lưu StoryId tham chiếu Series.Id và snapshot tiêu đề/tác giả; không có FK hay truy vấn xuyên database. Unique index chặn báo cáo trùng cả khi request đồng thời. Danh sách không phụ thuộc service đích đang online.
 
-Frontend gửi report tại trang Series/Chapter và xem ba tab ở trang `/reports` của app Admin qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú); sau khi lưu, Community gửi thông báo `Moderation` cho người báo cáo (best-effort, không đưa ghi chú kiểm duyệt vào nội dung). Tên người dùng được frontend tra qua `GET /api/users/lookup`. Chưa có thao tác ẩn nội dung. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).
+Frontend gửi report tại trang Series/Chapter và xem ba tab ở trang `/reports` của app Admin qua Gateway. Admin/Censor kết luận báo cáo Series/Chapter (`Resolved`/`Dismissed`, kèm ghi chú). `Resolved` ẩn nội dung trước khi lưu trạng thái: Chapter chuyển `Locked`; Series chuyển `IsPublish = false` và Chapters khóa toàn bộ chapter chưa xóa của series. `Dismissed` không đổi nội dung. Nếu ẩn nội dung lỗi, report vẫn `Pending` và API trả 503 để có thể thử lại. Sau khi lưu, Community gửi thông báo `Moderation` cho người báo cáo (best-effort, không đưa ghi chú kiểm duyệt vào nội dung). Tên người dùng được frontend tra qua `GET /api/users/lookup`.
+
+Khi tác giả xóa Series/Chapter, service sở hữu nội dung gọi Community để xóa report `Pending` tương ứng trong cùng transaction trước khi commit; report `Resolved`/`Dismissed` được giữ để audit. Series xóa report theo `StoryId`, gồm report của series và các chapter thuộc series. Nếu dọn report lỗi, thao tác xóa bị hủy và API trả 503 (Chapters/Series chưa xóa). Các endpoint nội bộ dùng `X-Gateway-Key` và Gateway không proxy `/internal/**`. Xem [contract và cấu hình](../services/JoyleeBook.Community.Api/README.md).
 
 ## 7. Gọi giữa các service
 
@@ -108,10 +110,13 @@ Các API được phép gọi nhau qua HTTP nhưng không tham chiếu project h
 | Series | Community `GET api/ratings/series?ids=` | Đánh giá cho Author Studio | Ẩn danh | `metrics.averageRating` null |
 | Community | Series/Chapters `api/series/{id}`, `api/chapters/{id}` | Xác minh đối tượng report | Ẩn danh | 503, không tạo report |
 | Community | Notification `POST internal/notifications` | Báo kết quả xử lý report | `X-Gateway-Key` (không có `X-User-*`) | Bỏ qua, ghi log |
+| Community | Series `PUT internal/series/{id}/hide`, Chapters `PUT internal/chapters/{id}/hide`, `PUT internal/chapters/series/{id}/hide` | Ẩn nội dung khi report `Resolved` | `X-Gateway-Key` | 503, report vẫn `Pending` |
+| Chapters | Community `DELETE internal/reports/content/chapters/{id}` | Dọn report `Pending` trước khi xóa chapter | `X-Gateway-Key` | 503, không xóa chapter |
+| Series | Community `DELETE internal/reports/content/series/{id}` | Dọn report `Pending` trước khi xóa series | `X-Gateway-Key` | 503, không xóa series |
 | Export | Series `GET api/series/{id}` | Tiêu đề, mô tả, thể loại, ảnh bìa cho file xuất | Ẩn danh (truyện chưa xuất bản trả 404) | 503, không tạo file |
 | Export | Chapters `POST internal/chapters/export-content` | Nội dung nhiều chương đã xuất bản (tối đa 300) | Ẩn danh (endpoint nội bộ, không qua Gateway) | 503, không tạo file |
 
-`/internal/notifications` dùng chính `GatewayTrust:Key`. Gateway tự gắn khóa này khi proxy tới cluster `notification`, vì vậy Gateway tuyệt đối không được có route tới `/internal/**`. `/internal/chapters/export-content` của Chapters chỉ trả chương đã xuất bản (dữ liệu vốn public qua `GET api/chapters/{id}`) và chưa xác minh khóa trust như phần còn lại của Chapters; endpoint chỉ an toàn trong mạng Compose.
+`/internal/notifications` dùng chính `GatewayTrust:Key`. Gateway tự gắn khóa này khi proxy tới cluster `notification`, vì vậy Gateway tuyệt đối không được có route tới `/internal/**`. Các endpoint nội bộ hide/cleanup của Series, Chapters và Community tự xác minh `X-Gateway-Key`; Community gọi trực tiếp, không qua Gateway. `/internal/chapters/export-content` của Chapters chỉ trả chương đã xuất bản (dữ liệu vốn public qua `GET api/chapters/{id}`) và chưa xác minh khóa trust như phần còn lại của Chapters; endpoint chỉ an toàn trong mạng Compose.
 
 Export (`services/JoyleeBook.Export.Api`, không database) nhận `POST /api/export/series/{id}` qua Gateway (policy `authenticated`, cluster có `ForwardGatewayTrust`), gọi Series rồi Chapters, tải ảnh bìa công khai (giới hạn 5 giây/5 MB, chỉ JPEG/PNG, lỗi thì bỏ bìa), chuyển HTML đã sanitize của chương thành mô hình block trung gian và dựng PDF (QuestPDF, font Noto Serif nhúng) hoặc EPUB 3 (ZipArchive + XmlWriter) trong bộ nhớ rồi trả `File(...)`. File không ghi tên tác giả vì Series chỉ lưu `AuthorId` và chưa có endpoint public tra tên.
 

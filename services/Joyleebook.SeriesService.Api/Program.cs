@@ -12,6 +12,7 @@ using JoyleeBook.SeriesService.Api.Options;
 using JoyleeBook.SeriesService.Api.Repositories;
 using JoyleeBook.SeriesService.Api.Repositories.Interfaces;
 using JoyleeBook.SeriesService.Api.Services;
+using JoyleeBook.SeriesService.Api.Services.Community;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -84,6 +85,11 @@ builder.Services.AddHttpClient<IChapterContentClient, ChapterContentClient>(clie
     client.Timeout = TimeSpan.FromSeconds(8);
 });
 builder.Services.AddHttpClient<ISeriesRatingClient, SeriesRatingClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Community:BaseUrl"] ?? "http://localhost:5105/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddHttpClient<IReportCleanupClient, ReportCleanupClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Community:BaseUrl"] ?? "http://localhost:5105/");
     client.Timeout = TimeSpan.FromSeconds(3);

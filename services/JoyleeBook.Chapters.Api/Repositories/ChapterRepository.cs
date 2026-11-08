@@ -3,6 +3,7 @@ using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace JoyleeBook.Chapters.Api.Repositories;
 
@@ -255,4 +256,16 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
         return stats ?? new ChapterStatisticsResponse(0, 0, 0, 0, 0);
     }
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
+        dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+    public Task<int> LockBySeriesAsync(Guid seriesId, DateTime updatedAt, CancellationToken cancellationToken = default) =>
+        dbContext.Chapters
+            .Where(c => c.SeriesId == seriesId
+                && c.DeletedAt == null
+                && c.Status != ChapterStatus.Locked)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(c => c.Status, ChapterStatus.Locked)
+                .SetProperty(c => c.UpdatedAt, updatedAt), cancellationToken);
 }
