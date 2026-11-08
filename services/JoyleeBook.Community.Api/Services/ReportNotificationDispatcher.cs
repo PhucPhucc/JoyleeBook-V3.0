@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using JoyleeBook.Community.Api.Entities;
 using JoyleeBook.Community.Api.Services.Interfaces;
 
 namespace JoyleeBook.Community.Api.Services;
@@ -10,14 +9,14 @@ public sealed class ReportNotificationDispatcher(
     IServiceScopeFactory scopeFactory,
     ILogger<ReportNotificationDispatcher> logger) : BackgroundService, IReportNotificationQueue
 {
-    private readonly Channel<ContentReport> _queue = Channel.CreateBounded<ContentReport>(
+    private readonly Channel<ReportNotificationPayload> _queue = Channel.CreateBounded<ReportNotificationPayload>(
         new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
 
-    public bool TryEnqueue(ContentReport report)
+    public bool TryEnqueue(ReportNotificationPayload payload)
     {
-        if (_queue.Writer.TryWrite(report))
+        if (_queue.Writer.TryWrite(payload))
             return true;
-        logger.LogWarning("Hàng đợi thông báo đầy, bỏ qua thông báo cho báo cáo {ReportId}", report.Id);
+        logger.LogWarning("Hàng đợi thông báo đầy, bỏ qua thông báo cho user {UserId}", payload.ReporterUserId);
         return false;
     }
 
@@ -25,18 +24,18 @@ public sealed class ReportNotificationDispatcher(
     {
         try
         {
-            await foreach (var report in _queue.Reader.ReadAllAsync(stoppingToken))
+            await foreach (var payload in _queue.Reader.ReadAllAsync(stoppingToken))
             {
                 try
                 {
                     await using var scope = scopeFactory.CreateAsyncScope();
                     var client = scope.ServiceProvider.GetRequiredService<IReportNotificationClient>();
-                    await client.NotifyReportHandledAsync(report, stoppingToken);
+                    await client.NotifyReportHandledAsync(payload, stoppingToken);
                 }
                 // Lỗi bất ngờ không được thoát khỏi BackgroundService, nếu không .NET 8 sẽ dừng cả API.
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    logger.LogError(exception, "Lỗi khi gửi thông báo cho báo cáo {ReportId}", report.Id);
+                    logger.LogError(exception, "Lỗi khi gửi thông báo cho user {UserId}", payload.ReporterUserId);
                 }
             }
         }

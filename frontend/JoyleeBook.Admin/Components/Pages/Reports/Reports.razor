@@ -110,7 +110,7 @@
                                       StartIcon="@Icons.Material.Outlined.OpenInNew">
                             @T["Admin.Report.ViewContent"]
                         </JoyleeButton>
-                        @if (item.IsContent && item.Status == ReportStatuses.Pending)
+                        @if (item.Status == ReportStatuses.Pending)
                         {
                             <span class="report-row__spacer"></span>
                             <JoyleeButton Variant="Variant.Outlined" Color="Color.Default"
@@ -183,7 +183,8 @@
                     _total = data.TotalCount; _totalPages = data.TotalPages;
                     _rows = data.Items.Select(r => new ReportRow(r.Id, false, T["Admin.Report.Comment"], r.CommentId,
                         r.ReporterUserId, r.CommentAuthorId, r.CommentAuthorUsername, r.Reason, r.Status, r.CreatedAt,
-                        Apps.Value.Public($"/chapters/{r.ChapterId}"), r.CommentContent)).ToList();
+                        Apps.Value.Public($"/chapters/{r.ChapterId}"), r.CommentContent,
+                        r.HandledAt, r.HandledByUserId, r.ModeratorNote)).ToList();
                 }
                 else _error = result.ErrorMessage;
             }
@@ -241,6 +242,7 @@
         var parameters = new DialogParameters<ReportHandleDialog>
         {
             { dialog => dialog.ReportId, row.Id },
+            { dialog => dialog.IsContent, row.IsContent },
             { dialog => dialog.Status, status },
             { dialog => dialog.TargetTitle, row.Title }
         };
@@ -250,7 +252,7 @@
         var result = await dialog.Result;
         if (_disposed || result is null || result.Canceled || result.Data is not ReportHandleDialog.Outcome outcome) return;
 
-        if (outcome.AlreadyHandled || outcome.Report is null)
+        if (outcome.AlreadyHandled || outcome.Status is null)
         {
             Snackbar.Add(T["Admin.Report.AlreadyHandled"], Severity.Info);
             await LoadAsync();
@@ -267,7 +269,7 @@
             ? T["Admin.Report.HandleSuccess.Resolved"]
             : T["Admin.Report.HandleSuccess.Dismissed"], Severity.Success);
 
-        if (!string.IsNullOrEmpty(_status) && outcome.Report.Status != _status)
+        if (!string.IsNullOrEmpty(_status) && outcome.Status != _status)
         {
             // Báo cáo không còn khớp bộ lọc; tải lại để tổng số và offset phân trang khớp với máy chủ.
             if (_rows.Count == 1 && _page > 1) _page--;
@@ -275,8 +277,15 @@
             return;
         }
 
+        // Cập nhật tại chỗ để không phải tải lại cả trang sau khi xử lý.
         var index = _rows.FindIndex(existing => existing.Id == row.Id);
-        if (index >= 0) _rows[index] = ToRow(outcome.Report);
+        if (index >= 0) _rows[index] = row with
+        {
+            Status = outcome.Status,
+            HandledAt = outcome.HandledAt,
+            HandledById = outcome.HandledByUserId,
+            Note = outcome.Note
+        };
         StateHasChanged();
     }
 

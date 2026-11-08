@@ -42,6 +42,10 @@ public sealed class ReportClient(IApiClient apiClient, IAppLocalizer text) : IRe
         UpdateContentReportStatusRequest request, CancellationToken cancellationToken = default) =>
         apiClient.PutAsync<ContentReportResponse>($"/api/reports/content/{reportId}/status", request, cancellationToken);
 
+    public Task<ApiResponse<CommentReportResponse>> HandleCommentAsync(Guid reportId,
+        UpdateCommentReportStatusRequest request, CancellationToken cancellationToken = default) =>
+        apiClient.PutAsync<CommentReportResponse>($"/api/reports/comments/{reportId}/status", request, cancellationToken);
+
     private static string StatusQuery(string? status) => string.IsNullOrEmpty(status)
         ? string.Empty : $"&status={Uri.EscapeDataString(status)}";
 }

@@ -53,6 +53,20 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : HandleResult(result);
     }
 
+    // Admin/Censor đánh dấu báo cáo bình luận là Resolved (ẩn bình luận) hoặc Dismissed, kèm ghi chú tùy chọn.
+    [HttpPut("comments/{id:guid}/status")]
+    [Authorize(Roles = "Admin,Censor")]
+    [ProducesResponseType(typeof(CommentReportResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult> HandleCommentReport(Guid id, UpdateCommentReportStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUserId(out var moderatorId)) return Unauthorized();
+        return HandleResult(await reportService.HandleAsync(id, request, moderatorId, cancellationToken));
+    }
+
     // Chỉ Admin/Censor: danh sách báo cáo bình luận, ?status=Pending để lọc
     [HttpGet("comments")]
     [Authorize(Roles = "Admin,Censor")]

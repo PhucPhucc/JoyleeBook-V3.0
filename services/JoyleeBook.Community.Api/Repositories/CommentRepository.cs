@@ -23,7 +23,8 @@ public class CommentRepository(CommunityDbContext context) : ICommentRepository
         CancellationToken cancellationToken = default)
     {
         // Chỉ đọc => AsNoTracking cho nhẹ; query chưa chạy cho tới ToListAsync/CountAsync
-        var query = context.Comments.AsNoTracking();
+        // Bình luận bị kiểm duyệt ẩn không hiển thị công khai.
+        var query = context.Comments.AsNoTracking().Where(c => !c.IsHidden);
 
         // Lọc theo bộ truyện (tab Thảo luận & Đánh giá)
         if (seriesId.HasValue)

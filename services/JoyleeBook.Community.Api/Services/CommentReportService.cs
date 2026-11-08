@@ -10,7 +10,8 @@ namespace JoyleeBook.Community.Api.Services;
 // Service: nghiệp vụ báo cáo bình luận vi phạm
 public class CommentReportService(
     ICommentRepository commentRepository,
-    ICommentReportRepository reportRepository) : ICommentReportService
+    ICommentReportRepository reportRepository,
+    IReportNotificationQueue notifications) : ICommentReportService
 {
     private const int MaxReasonLength = 500;
     private const int MaxPageSize = 50;
@@ -36,9 +37,9 @@ public class CommentReportService(
                 Error.Validation("Report.ReasonTooLong", $"Lý do báo cáo tối đa {MaxReasonLength} ký tự."));
         }
 
-        // Bình luận phải tồn tại
+        // Bình luận phải tồn tại và chưa bị kiểm duyệt ẩn
         var comment = await commentRepository.GetByIdAsync(commentId, cancellationToken);
-        if (comment is null)
+        if (comment is null || comment.IsHidden)
         {
             return Result<CommentReportResponse>.Failure(
                 Error.NotFound("Comment.NotFound", "Không tìm thấy bình luận."));
@@ -76,6 +77,73 @@ public class CommentReportService(
         return Result<CommentReportResponse>.Success(MapToResponse(report));
     }
 
+    // Admin/Censor xử lý báo cáo: Resolved ẩn bình luận, Dismissed bỏ qua; gửi thông báo nền cho người báo cáo.
+    public async Task<Result<CommentReportResponse>> HandleAsync(
+        Guid reportId,
+        UpdateCommentReportStatusRequest request,
+        Guid moderatorId,
+        CancellationToken cancellationToken = default)
+    {
+        // So khớp đúng tên trạng thái; Enum.TryParse nhận cả số và chuỗi ghép như "Pending,Resolved".
+        CommentReportStatus? status = request.Status?.Trim() switch
+        {
+            var value when string.Equals(value, nameof(CommentReportStatus.Resolved), StringComparison.OrdinalIgnoreCase)
+                => CommentReportStatus.Resolved,
+            var value when string.Equals(value, nameof(CommentReportStatus.Dismissed), StringComparison.OrdinalIgnoreCase)
+                => CommentReportStatus.Dismissed,
+            _ => null
+        };
+        if (reportId == Guid.Empty || moderatorId == Guid.Empty || status is null)
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.Validation("Report.InvalidStatus", "Trạng thái xử lý phải là Resolved hoặc Dismissed."));
+        }
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note?.Length > MaxReasonLength)
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.Validation("Report.InvalidNote", $"Ghi chú xử lý tối đa {MaxReasonLength} ký tự."));
+        }
+
+        var report = await reportRepository.GetByIdAsync(reportId, cancellationToken);
+        if (report is null)
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."));
+        }
+
+        if (report.Status != CommentReportStatus.Pending)
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
+        }
+
+        // Resolved => ẩn bình luận vi phạm; Dismissed => giữ nguyên nội dung.
+        var hideComment = status.Value == CommentReportStatus.Resolved;
+        if (!await reportRepository.TryHandleAsync(reportId, status.Value, moderatorId, note,
+                DateTime.UtcNow, hideComment, cancellationToken))
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.Conflict("Report.AlreadyHandled", "Báo cáo này đã được xử lý trước đó."));
+        }
+
+        var handled = await reportRepository.GetByIdAsync(reportId, cancellationToken);
+        if (handled is null)
+        {
+            return Result<CommentReportResponse>.Failure(
+                Error.NotFound("Report.NotFound", "Không tìm thấy báo cáo."));
+        }
+
+        var message = handled.Status == CommentReportStatus.Resolved
+            ? "Báo cáo của bạn về một bình luận đã được xác nhận vi phạm. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."
+            : "Báo cáo của bạn về một bình luận đã được xem xét và không phát hiện vi phạm.";
+        var url = $"/series/{handled.Comment.SeriesId}/chapters/{handled.Comment.ChapterId}";
+        notifications.TryEnqueue(new ReportNotificationPayload(handled.ReporterUserId, message, url));
+
+        return Result<CommentReportResponse>.Success(MapToResponse(handled));
+    }
+
     // Kiểm duyệt viên xem danh sách báo cáo, có lọc trạng thái
     public async Task<Result<PagedResponse<CommentReportResponse>>> GetReportsAsync(
         CommentReportStatus? status,
@@ -105,5 +173,8 @@ public class CommentReportService(
             r.CreatedAt,
             r.Comment.UserId,
             r.Comment.Username,
-            r.Comment.Content);
+            r.Comment.Content,
+            r.HandledAt,
+            r.HandledByUserId,
+            r.ModeratorNote);
 }

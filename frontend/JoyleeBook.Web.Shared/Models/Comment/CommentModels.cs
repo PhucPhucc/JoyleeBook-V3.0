@@ -27,4 +27,7 @@ public sealed record CommentReportResponse(
     DateTime CreatedAt,
     Guid CommentAuthorId,
     string CommentAuthorUsername,
-    string CommentContent);
+    string CommentContent,
+    DateTime? HandledAt = null,
+    Guid? HandledByUserId = null,
+    string? ModeratorNote = null);
