@@ -49,6 +49,10 @@ namespace JoyleeBook.Notifications.Api.Data.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 

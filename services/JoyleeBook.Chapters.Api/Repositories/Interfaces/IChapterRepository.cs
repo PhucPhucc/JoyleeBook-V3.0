@@ -1,5 +1,6 @@
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace JoyleeBook.Chapters.Api.Repositories.Interfaces;
 
@@ -38,4 +39,6 @@ public interface IChapterRepository
     Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default);
     Task<JoyleeBook.Chapters.Api.DTOs.Response.ChapterStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken = default);
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+    Task<int> LockBySeriesAsync(Guid seriesId, DateTime updatedAt, CancellationToken cancellationToken = default);
 }

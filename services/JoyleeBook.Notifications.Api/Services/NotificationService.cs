@@ -55,6 +55,10 @@ public sealed class NotificationService(
             return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_TITLE_INVALID", "Tiêu đề không được để trống và tối đa 200 ký tự."));
         if (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1000)
             return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_MESSAGE_INVALID", "Nội dung không được để trống và tối đa 1000 ký tự."));
+        if (!TryNormalizeUrl(request.Url, out var url))
+            return Result<NotificationResponse>.Failure(Invalid(
+                "NOTIFICATION_URL_INVALID",
+                "Url phải là đường dẫn nội bộ bắt đầu bằng /, không chứa \\ hoặc ký tự điều khiển và tối đa 500 ký tự."));
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var notification = new Notification
@@ -64,6 +68,7 @@ public sealed class NotificationService(
             Type = request.Type,
             Title = request.Title.Trim(),
             Message = request.Message.Trim(),
+            Url = url,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -103,10 +108,29 @@ public sealed class NotificationService(
     }
 
     private static NotificationResponse ToResponse(Notification n) => new(
-        n.Id, n.UserId, n.Type, n.Title, n.Message,
+        n.Id, n.UserId, n.Type, n.Title, n.Message, n.Url,
         n.ReadAt is { } readAt ? DateTime.SpecifyKind(readAt, DateTimeKind.Utc) : null,
         DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc),
         DateTime.SpecifyKind(n.UpdatedAt, DateTimeKind.Utc));
+
+    // Chỉ nhận đường dẫn tương đối trong app để tránh điều hướng ra ngoài hoặc scheme lạ.
+    private static bool TryNormalizeUrl(string? value, out string? url)
+    {
+        url = null;
+        if (string.IsNullOrWhiteSpace(value))
+            return true;
+
+        var candidate = value.Trim();
+        if (candidate.Length > 500
+            || !candidate.StartsWith('/')
+            || candidate.StartsWith("//", StringComparison.Ordinal)
+            || candidate.Contains('\\')
+            || candidate.Any(char.IsControl))
+            return false;
+
+        url = candidate;
+        return true;
+    }
 
     private static Error Invalid(string code, string message) => Error.Validation(code, message);
     private static Error Forbidden(string code = "NOTIFICATION_FORBIDDEN", string message = "Bạn không có quyền thực hiện thao tác này.") => Error.Forbidden(code, message);

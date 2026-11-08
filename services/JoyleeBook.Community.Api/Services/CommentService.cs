@@ -105,7 +105,8 @@ public class CommentService(
                         target.Value.AuthorId,
                         0, // System
                         "💬 Tác phẩm của bạn có bình luận mới!",
-                        $"Độc giả {commenterName} vừa bình luận trên tác phẩm \"{target.Value.Title}\"."));
+                        $"Độc giả {commenterName} vừa bình luận trên tác phẩm \"{target.Value.Title}\".",
+                        $"/series/{seriesId}"));
                 }
             }
             catch

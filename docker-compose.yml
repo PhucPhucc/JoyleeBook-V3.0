@@ -111,8 +111,9 @@ services:
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       Notifications__BaseUrl: http://notification:8080/
       Library__BaseUrl: http://library:8080/
-      # Không khai depends_on series: series đã phụ thuộc chapters, Compose không cho vòng phụ thuộc.
+      # Không khai depends_on series/community: các service đó đã phụ thuộc chapters, Compose không cho vòng phụ thuộc.
       Series__BaseUrl: http://series:8080/
+      Community__BaseUrl: http://community:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully

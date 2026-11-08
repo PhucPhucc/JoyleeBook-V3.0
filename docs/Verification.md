@@ -1,5 +1,26 @@
 # Kiểm chứng JoyleeBook
 
+## 2026-11-04 — Report Resolved ẩn nội dung và dọn pending report khi xóa
+
+### Phạm vi
+
+- Community gọi endpoint nội bộ của Series/Chapters để ẩn nội dung khi Admin/Censor chọn `Resolved`; `Dismissed` không đổi nội dung. Lỗi ẩn nội dung trả 503 và report vẫn `Pending`.
+- Chapters/Series gọi Community để xóa report `Pending` trong transaction trước khi commit xóa nội dung; lỗi dọn report trả 503 và nội dung chưa bị xóa.
+- Endpoint nội bộ mới dùng `X-Gateway-Key`, không qua Gateway. Compose thêm `Community__BaseUrl` cho Chapters; không thêm `depends_on` để tránh vòng phụ thuộc.
+- Cập nhật mô tả dialog Resolved VI/EN và tài liệu kiến trúc/Community.
+- Xóa file `GatewayHeaderAuthentiactionHandler.cs` (tên typo) trùng lớp với handler chuẩn; trước đó lớp global che lớp có namespace nên thiếu hằng số khóa.
+
+### Build và cấu hình
+
+- `dotnet build JoyleeBook.sln --no-restore -m:1`: thành công, 0 warning/0 error.
+- `docker compose config --quiet`: thành công.
+- Không có migration mới; không thay đổi schema.
+
+### Chưa kiểm chứng runtime
+
+- Chưa chạy Compose/API để xác minh ẩn Series/Chapter, transaction rollback khi Community lỗi, xóa report `Pending`, và giữ report `Resolved`/`Dismissed`.
+- Chưa kiểm tra UI dialog Resolved và thông báo thành công trên browser.
+
 ## 2026-10-31 — Ghi nhận tương tác bất đồng bộ qua RabbitMQ (service Analytics mới)
 
 ### Phạm vi

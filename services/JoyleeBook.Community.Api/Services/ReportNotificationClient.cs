@@ -21,6 +21,9 @@ public sealed class ReportNotificationClient(
         var message = report.Status == ContentReportStatus.Resolved
             ? $"Báo cáo của bạn về \"{report.TargetTitleSnapshot}\" đã được xác nhận vi phạm. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."
             : $"Báo cáo của bạn về \"{report.TargetTitleSnapshot}\" đã được xem xét và không phát hiện vi phạm.";
+        var url = report.TargetType == ReportTargetType.Series
+            ? $"/series/{report.TargetId}"
+            : $"/series/{report.StoryId}/chapters/{report.TargetId}";
         using var request = new HttpRequestMessage(HttpMethod.Post, "internal/notifications")
         {
             Content = JsonContent.Create(new
@@ -28,7 +31,8 @@ public sealed class ReportNotificationClient(
                 UserId = report.ReporterUserId,
                 Type = ModerationNotificationType,
                 Title = "Báo cáo của bạn đã được xử lý",
-                Message = message
+                Message = message,
+                Url = url
             })
         };
         request.Headers.Add("X-Gateway-Key", trustOptions.Value.Key);

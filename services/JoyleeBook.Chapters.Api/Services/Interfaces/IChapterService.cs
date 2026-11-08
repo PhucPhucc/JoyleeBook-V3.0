@@ -48,6 +48,8 @@ public interface IChapterService
     Task<Result> LockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default);
     Task<Result> UnlockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default);
     Task<Result> ReorderAsync(ReorderChaptersRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result> HideForViolationAsync(Guid chapterId, CancellationToken cancellationToken = default);
+    Task<Result> HideSeriesForViolationAsync(Guid seriesId, CancellationToken cancellationToken = default);
     Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default);
     Task<Result<ExportContentResponse>> GetExportContentAsync(ExportContentRequest request, CancellationToken cancellationToken = default);
 }

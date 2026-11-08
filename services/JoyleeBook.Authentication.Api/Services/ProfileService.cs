@@ -224,7 +224,8 @@ public sealed class ProfileService : IProfileService
             userId,
             0, // System
             "🎉 Chúc mừng bạn đã trở thành Tác giả!",
-            "Tài khoản của bạn đã được nâng cấp thành công lên quyền Tác giả. Bạn có thể bắt đầu sáng tác và quản lý tác phẩm tại Author Studio."));
+            "Tài khoản của bạn đã được nâng cấp thành công lên quyền Tác giả. Bạn có thể bắt đầu sáng tác và quản lý tác phẩm tại Author Studio.",
+            "/studio/series"));
 
         return new BecomeAuthorResult(
             await _refreshTokenService.IssueAsync(account, cancellationToken),
