@@ -168,7 +168,7 @@ else if (_chapter is not null)
                         else
                         {
                             <div class="chapter-content-text">
-                                @((MarkupString)FormattedContent)
+                                @((MarkupString)ChapterContentHelper.ToDisplayHtml(_chapter.Content))
                             </div>
                         }
                     </MudCardContent>
@@ -325,17 +325,10 @@ else if (_chapter is not null)
         new(_chapter?.Title ?? T["Studio.ChapterDetail.BreadcrumbDetail"], null, disabled: true)
     ];
 
-    private int WordCount =>
-        string.IsNullOrWhiteSpace(_chapter?.Content)
-            ? 0
-            : _chapter.Content.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+    private int WordCount => ChapterContentHelper.ToPlainText(_chapter?.Content)
+        .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
     private int EstimatedReadMinutes => Math.Max(1, (int)Math.Ceiling(WordCount / 200.0));
-
-    private string FormattedContent =>
-        string.IsNullOrWhiteSpace(_chapter?.Content)
-            ? string.Empty
-            : System.Net.WebUtility.HtmlEncode(_chapter.Content).Replace("\n", "<br />");
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

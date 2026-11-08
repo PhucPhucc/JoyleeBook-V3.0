@@ -17,9 +17,12 @@
                 </h2>
                 <p class="studio-chapter-manager__subtitle">Danh sách các chương, sắp xếp thứ tự và phát hành</p>
             </div>
-            <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
-                Thêm chương mới
-            </JoyleeButton>
+            @if (ShowCreateButton)
+            {
+                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
+                    Thêm chương mới
+                </JoyleeButton>
+            }
         </div>
     }
 
@@ -40,7 +43,7 @@
                         Hủy bỏ
                     </MudButton>
                 }
-                @if (!ShowHeader)
+                @if (!ShowHeader && ShowCreateButton)
                 {
                     <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
                         Thêm chương mới
@@ -248,6 +251,9 @@
 
     [Parameter]
     public bool ShowHeader { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCreateButton { get; set; } = true;
 
     [Parameter]
     public EventCallback OnChapterChanged { get; set; }

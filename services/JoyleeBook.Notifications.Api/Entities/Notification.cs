@@ -30,5 +30,6 @@ public enum NotificationType
 {
     System,
     SubmissionStatus,
-    Moderation
+    Moderation,
+    Account
 }
