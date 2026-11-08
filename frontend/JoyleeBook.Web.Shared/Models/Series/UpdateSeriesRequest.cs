@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace JoyleeBook.Web.Shared.Models.Series;
 
@@ -19,4 +19,6 @@ public class UpdateSeriesRequest
 
     public bool IsPublish { get; set; }
     public List<Guid> GenreIds { get; set; } = new();
+    public bool? IsLocked { get; set; }
+    public string? LockedReason { get; set; }
 }

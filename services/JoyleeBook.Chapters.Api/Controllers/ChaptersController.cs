@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
@@ -36,9 +36,10 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
+        var isAdmin = User.IsInRole("Admin");
 
         var result = await chapterService.GetPageBySeriesAsync(
-            seriesId, userId, search, sortDescending, page, pageSize, cancellationToken);
+            seriesId, userId, isAdmin, search, sortDescending, page, pageSize, cancellationToken);
 
         return HandleResult(result);
     }
@@ -163,7 +164,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
             return Unauthorized();
         }
 
-        var result = await chapterService.DeleteAsync(chapterId, currentUserId, cancellationToken);
+        var isAdmin = User.IsInRole("Admin");
+        var result = await chapterService.DeleteAsync(chapterId, currentUserId, isAdmin, cancellationToken);
         return HandleResult(result);
     }
 
@@ -176,7 +178,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     public async Task<ActionResult> Publish(Guid chapterId, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
-        var result = await chapterService.PublishAsync(chapterId, currentUserId, cancellationToken);
+        var isAdminPub = User.IsInRole("Admin");
+        var result = await chapterService.PublishAsync(chapterId, currentUserId, isAdminPub, cancellationToken);
         return HandleResult(result);
     }
 
@@ -189,7 +192,8 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     public async Task<ActionResult> Unpublish(Guid chapterId, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
-        var result = await chapterService.UnpublishAsync(chapterId, currentUserId, cancellationToken);
+        var isAdminUnp = User.IsInRole("Admin");
+        var result = await chapterService.UnpublishAsync(chapterId, currentUserId, isAdminUnp, cancellationToken);
         return HandleResult(result);
     }
 

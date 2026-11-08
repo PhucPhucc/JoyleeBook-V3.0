@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 using System.Globalization;
 
@@ -14,6 +14,8 @@ public class SeriesResponse
     public int Status { get; set; }
     public bool IsPublish { get; set; }
     public bool IsDeleted { get; set; }
+    public bool IsLocked { get; set; }
+    public string? LockedReason { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 

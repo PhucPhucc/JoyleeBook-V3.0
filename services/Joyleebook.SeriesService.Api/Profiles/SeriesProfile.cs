@@ -1,4 +1,4 @@
-using AutoMapper;
+﻿using AutoMapper;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using Joyleebook.SeriesService.Api.Entities;
@@ -23,6 +23,8 @@ public class SeriesProfile : Profile
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
             .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
             .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(_ => false))
+            .ForMember(dest => dest.IsLocked, opt => opt.MapFrom(_ => false))
+            .ForMember(dest => dest.LockedReason, opt => opt.Ignore())
             .ForMember(dest => dest.CreatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
             .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
             .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore());
@@ -33,6 +35,8 @@ public class SeriesProfile : Profile
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
             .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
             .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
-            .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore());
+            .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore())
+            .ForMember(dest => dest.IsLocked, opt => opt.Ignore())
+            .ForMember(dest => dest.LockedReason, opt => opt.Ignore());
     }
 }
