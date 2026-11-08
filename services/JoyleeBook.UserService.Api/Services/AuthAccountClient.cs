@@ -6,8 +6,16 @@ using JoyleeBook.UserService.Api.Services.Interfaces;
 namespace JoyleeBook.UserService.Api.Services;
 
 // Authentication tự xác thực JWT nên chỉ cần chuyển tiếp nguyên header Authorization; không log giá trị header.
-public sealed class AuthAccountClient(HttpClient httpClient, ILogger<AuthAccountClient> logger) : IAuthAccountClient
+public sealed class AuthAccountClient : IAuthAccountClient
 {
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<AuthAccountClient> _logger;
+
+    public AuthAccountClient(HttpClient httpClient, ILogger<AuthAccountClient> logger)
+    {
+        _httpClient = httpClient;
+        _logger = logger;
+    }
     public Task<Result<AccountInfo>> GetAccountAsync(string authorization, CancellationToken cancellationToken) =>
         SendAsync(HttpMethod.Get, "api/auth/me/account", authorization, content: null, cancellationToken);
 
@@ -35,7 +43,7 @@ public sealed class AuthAccountClient(HttpClient httpClient, ILogger<AuthAccount
 
         try
         {
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
             switch (response.StatusCode)
             {
                 case HttpStatusCode.Unauthorized:
@@ -68,7 +76,7 @@ public sealed class AuthAccountClient(HttpClient httpClient, ILogger<AuthAccount
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("Authentication trả {StatusCode} cho {Method} {Path}", (int)response.StatusCode, method, path);
+                _logger.LogWarning("Authentication trả {StatusCode} cho {Method} {Path}", (int)response.StatusCode, method, path);
                 return AccountUnavailable();
             }
 
@@ -81,7 +89,7 @@ public sealed class AuthAccountClient(HttpClient httpClient, ILogger<AuthAccount
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            logger.LogWarning(exception, "Không gọi được Authentication cho {Method} {Path}", method, path);
+            _logger.LogWarning(exception, "Không gọi được Authentication cho {Method} {Path}", method, path);
             return AccountUnavailable();
         }
     }

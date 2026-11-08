@@ -6,10 +6,18 @@ using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Community.Api.Services.Notifications;
 
-public sealed class CommunityNotificationDispatcher(
-    IServiceScopeFactory scopeFactory,
-    ILogger<CommunityNotificationDispatcher> logger) : BackgroundService, ICommunityNotificationQueue
+public sealed class CommunityNotificationDispatcher : BackgroundService, ICommunityNotificationQueue
 {
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<CommunityNotificationDispatcher> _logger;
+
+    public CommunityNotificationDispatcher(
+        IServiceScopeFactory scopeFactory,
+        ILogger<CommunityNotificationDispatcher> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
     private readonly Channel<CommunityNotificationPayload> _queue = Channel.CreateBounded<CommunityNotificationPayload>(
         new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
 
@@ -20,7 +28,7 @@ public sealed class CommunityNotificationDispatcher(
             return true;
         }
 
-        logger.LogWarning("Hàng đợi thông báo Community đã đầy, bỏ qua thông báo cho UserId {UserId}", payload.UserId);
+        _logger.LogWarning("Hàng đợi thông báo Community đã đầy, bỏ qua thông báo cho UserId {UserId}", payload.UserId);
         return false;
     }
 
@@ -32,13 +40,13 @@ public sealed class CommunityNotificationDispatcher(
             {
                 try
                 {
-                    await using var scope = scopeFactory.CreateAsyncScope();
+                    await using var scope = _scopeFactory.CreateAsyncScope();
                     var client = scope.ServiceProvider.GetRequiredService<ICommunityNotificationClient>();
                     await client.SendNotificationAsync(payload, stoppingToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    logger.LogError(exception, "Lỗi khi gửi thông báo Community cho UserId {UserId}", payload.UserId);
+                    _logger.LogError(exception, "Lỗi khi gửi thông báo Community cho UserId {UserId}", payload.UserId);
                 }
             }
         }

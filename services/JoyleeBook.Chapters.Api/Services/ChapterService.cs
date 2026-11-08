@@ -15,16 +15,36 @@ using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Chapters.Api.Services;
 
-public sealed class ChapterService(
-    IChapterRepository repository,
-    IMapper mapper,
-    IChapterHtmlSanitizer htmlSanitizer,
-    IChapterNotificationQueue notificationQueue,
-    ISeriesVectorSyncQueue vectorSyncQueue,
-    ILibraryCatalogClient libraryClient,
-    IReportCleanupClient reportCleanupClient,
-    ILogger<ChapterService> logger) : IChapterService
+public sealed class ChapterService : IChapterService
 {
+    private readonly IChapterRepository _chapterRepository;
+    private readonly IMapper _mapper;
+    private readonly IChapterHtmlSanitizer _htmlSanitizer;
+    private readonly IChapterNotificationQueue _notificationQueue;
+    private readonly ISeriesVectorSyncQueue _vectorSyncQueue;
+    private readonly ILibraryCatalogClient _libraryClient;
+    private readonly IReportCleanupClient _reportCleanupClient;
+    private readonly ILogger<ChapterService> _logger;
+
+    public ChapterService(
+        IChapterRepository chapterRepository,
+        IMapper mapper,
+        IChapterHtmlSanitizer htmlSanitizer,
+        IChapterNotificationQueue notificationQueue,
+        ISeriesVectorSyncQueue vectorSyncQueue,
+        ILibraryCatalogClient libraryClient,
+        IReportCleanupClient reportCleanupClient,
+        ILogger<ChapterService> logger)
+    {
+        _chapterRepository = chapterRepository;
+        _mapper = mapper;
+        _htmlSanitizer = htmlSanitizer;
+        _notificationQueue = notificationQueue;
+        _vectorSyncQueue = vectorSyncQueue;
+        _libraryClient = libraryClient;
+        _reportCleanupClient = reportCleanupClient;
+        _logger = logger;
+    }
     private const int MinContentLength = 10;
     private const int MaxContentLength = 200_000;
     private const int MaxSeriesStatsIds = 100;
@@ -48,10 +68,10 @@ public sealed class ChapterService(
         }
 
         var skip = (page - 1) * pageSize;
-        var (items, totalCount) = await repository.GetPageBySeriesAsync(
+        var (items, totalCount) = await _chapterRepository.GetPageBySeriesAsync(
             seriesId, currentUserId, isAdmin, search, sortDescending, skip, pageSize, cancellationToken);
 
-        var responses = mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
+        var responses = _mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
 
         return Result<PagedResponse<ChapterSummaryResponse>>.Success(
             new PagedResponse<ChapterSummaryResponse>(
@@ -68,10 +88,10 @@ public sealed class ChapterService(
         if (page < 1) page = 1;
         if (pageSize is < 1 or > 100) pageSize = 20;
 
-        var (items, totalCount) = await repository.GetModerationPageAsync(
+        var (items, totalCount) = await _chapterRepository.GetModerationPageAsync(
             status, search, (page - 1) * pageSize, pageSize, cancellationToken);
 
-        var responses = mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
+        var responses = _mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
 
         return Result<PagedResponse<ChapterSummaryResponse>>.Success(
             new PagedResponse<ChapterSummaryResponse>(
@@ -89,7 +109,7 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_SERIES_IDS_INVALID", $"Cần từ 1 đến {MaxSeriesStatsIds} seriesId."));
         }
 
-        var stats = (await repository.GetSeriesStatsAsync(ids, currentUserId, cancellationToken))
+        var stats = (await _chapterRepository.GetSeriesStatsAsync(ids, currentUserId, cancellationToken))
             .ToDictionary(item => item.SeriesId);
         IReadOnlyList<SeriesChapterStatsResponse> responses = ids
             .Select(id => stats.GetValueOrDefault(id) ?? new SeriesChapterStatsResponse(id, 0, 0))
@@ -119,8 +139,8 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
         }
 
-        var sanitizedContent = htmlSanitizer.Sanitize(request.Content);
-        var plainText = htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
+        var sanitizedContent = _htmlSanitizer.Sanitize(request.Content);
+        var plainText = _htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
 
         if (string.IsNullOrWhiteSpace(plainText))
         {
@@ -144,7 +164,7 @@ public sealed class ChapterService(
         if (request.SortOrder.HasValue && request.SortOrder.Value > 0)
         {
             sortOrder = request.SortOrder.Value;
-            var exists = await repository.ExistsSortOrderAsync(request.SeriesId, sortOrder, null, cancellationToken);
+            var exists = await _chapterRepository.ExistsSortOrderAsync(request.SeriesId, sortOrder, null, cancellationToken);
             if (exists)
             {
                 return Result<ChapterSummaryResponse>.Failure(
@@ -153,7 +173,7 @@ public sealed class ChapterService(
         }
         else
         {
-            sortOrder = await repository.GetNextSortOrderAsync(request.SeriesId, cancellationToken);
+            sortOrder = await _chapterRepository.GetNextSortOrderAsync(request.SeriesId, cancellationToken);
         }
 
         var chapter = new Chapter
@@ -170,10 +190,10 @@ public sealed class ChapterService(
             UpdatedAt = DateTime.UtcNow
         };
 
-        await repository.AddAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.AddAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
-        var response = mapper.Map<ChapterSummaryResponse>(chapter);
+        var response = _mapper.Map<ChapterSummaryResponse>(chapter);
         return Result<ChapterSummaryResponse>.Success(response);
     }
 
@@ -185,7 +205,7 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
         }
 
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
@@ -198,9 +218,9 @@ public sealed class ChapterService(
                 Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         }
 
-        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
+        var totalChapters = await _chapterRepository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
 
-        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        var response = _mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
 
         return Result<ChapterDetailResponse>.Success(response);
     }
@@ -214,15 +234,15 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
         }
 
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
                 Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         }
 
-        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, null, cancellationToken);
-        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        var totalChapters = await _chapterRepository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, null, cancellationToken);
+        var response = _mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
         return Result<ChapterDetailResponse>.Success(response);
     }
 
@@ -235,7 +255,7 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_ID_REQUIRED", "chapterId không hợp lệ."));
         }
 
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
@@ -248,16 +268,16 @@ public sealed class ChapterService(
                 Error.Forbidden("CHAPTERS_ACCESS_DENIED", "Bạn không có quyền xem chi tiết chương của tác giả khác."));
         }
 
-        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, authorId, cancellationToken);
+        var totalChapters = await _chapterRepository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, authorId, cancellationToken);
 
-        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        var response = _mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
 
         return Result<ChapterDetailResponse>.Success(response);
     }
 
     public async Task<Result<ChapterDetailResponse>> UpdateAsync(Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result<ChapterDetailResponse>.Failure(
@@ -282,8 +302,8 @@ public sealed class ChapterService(
                 Error.Validation("CHAPTERS_CONTENT_REQUIRED", "Nội dung chương không được để trống."));
         }
 
-        var sanitizedContent = htmlSanitizer.Sanitize(request.Content);
-        var plainText = htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
+        var sanitizedContent = _htmlSanitizer.Sanitize(request.Content);
+        var plainText = _htmlSanitizer.StripHtmlToPlainText(sanitizedContent);
 
         if (string.IsNullOrWhiteSpace(plainText))
         {
@@ -311,7 +331,7 @@ public sealed class ChapterService(
 
         if (chapter.SortOrder != request.SortOrder)
         {
-            var exists = await repository.ExistsSortOrderAsync(chapter.SeriesId, request.SortOrder, chapterId, cancellationToken);
+            var exists = await _chapterRepository.ExistsSortOrderAsync(chapter.SeriesId, request.SortOrder, chapterId, cancellationToken);
             if (exists)
             {
                 return Result<ChapterDetailResponse>.Failure(
@@ -326,17 +346,17 @@ public sealed class ChapterService(
         chapter.Status = ChapterStatus.Draft;
         chapter.UpdatedAt = DateTime.UtcNow;
 
-        await repository.UpdateAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
-        var totalChapters = await repository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
-        var response = mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
+        var totalChapters = await _chapterRepository.GetTotalChaptersBySeriesIdAsync(chapter.SeriesId, currentUserId, cancellationToken);
+        var response = _mapper.Map<ChapterDetailResponse>(chapter) with { TotalChapters = totalChapters };
         return Result<ChapterDetailResponse>.Success(response);
     }
 
     public async Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
@@ -352,11 +372,11 @@ public sealed class ChapterService(
             return Result.Failure(Error.Validation("CHAPTERS_LOCKED", "Chương đã bị khóa, không thể xóa."));
         }
 
-        await using var transaction = await repository.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _chapterRepository.BeginTransactionAsync(cancellationToken);
         chapter.DeletedAt = DateTime.UtcNow;
-        await repository.UpdateAsync(chapter, cancellationToken);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
 
-        if (!await reportCleanupClient.DeletePendingForChapterAsync(chapterId, cancellationToken))
+        if (!await _reportCleanupClient.DeletePendingForChapterAsync(chapterId, cancellationToken))
         {
             return Result.Failure(Error.Unavailable(
                 "CHAPTERS_REPORT_CLEANUP_FAILED",
@@ -364,22 +384,22 @@ public sealed class ChapterService(
         }
 
         await transaction.CommitAsync(cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         return Result.Success();
     }
 
     public async Task<Result> HideForViolationAsync(Guid chapterId, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Success();
 
         if (chapter.Status == ChapterStatus.Locked) return Result.Success();
 
         chapter.Status = ChapterStatus.Locked;
         chapter.UpdatedAt = DateTime.UtcNow;
-        await repository.UpdateAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
         return Result.Success();
     }
@@ -391,15 +411,15 @@ public sealed class ChapterService(
             return Result.Failure(Error.Validation("CHAPTERS_SERIES_ID_REQUIRED", "seriesId không hợp lệ."));
         }
 
-        var updated = await repository.LockBySeriesAsync(seriesId, DateTime.UtcNow, cancellationToken);
-        if (updated > 0) vectorSyncQueue.TryEnqueue(seriesId);
+        var updated = await _chapterRepository.LockBySeriesAsync(seriesId, DateTime.UtcNow, cancellationToken);
+        if (updated > 0) _vectorSyncQueue.TryEnqueue(seriesId);
 
         return Result.Success();
     }
 
     public async Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         if (chapter.AuthorId != currentUserId && !isAdmin) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
@@ -413,9 +433,9 @@ public sealed class ChapterService(
             chapter.Status = ChapterStatus.Pending;
             chapter.RejectionReason = null;
             chapter.UpdatedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(chapter, cancellationToken);
+            await _chapterRepository.UpdateAsync(chapter, cancellationToken);
 
-            notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+            _notificationQueue.TryEnqueue(new ChapterNotificationPayload(
                 chapter.AuthorId,
                 1,
                 "Chương truyện đã gửi duyệt ⏳",
@@ -427,7 +447,7 @@ public sealed class ChapterService(
 
     public async Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         if (chapter.AuthorId != currentUserId && !isAdmin) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
@@ -440,15 +460,15 @@ public sealed class ChapterService(
         {
             chapter.Status = ChapterStatus.Draft;
             chapter.UpdatedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(chapter, cancellationToken);
-            vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+            await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+            _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         }
         return Result.Success();
     }
 
     public async Task<Result> ApproveAsync(Guid chapterId, Guid reviewerId, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
 
         if (chapter.Status != ChapterStatus.Pending)
@@ -464,10 +484,10 @@ public sealed class ChapterService(
         chapter.ReviewedAt = DateTime.UtcNow;
         chapter.RejectionReason = null;
         if (!chapter.PublishedAt.HasValue) chapter.PublishedAt = DateTime.UtcNow;
-        await repository.UpdateAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
 
-        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+        _notificationQueue.TryEnqueue(new ChapterNotificationPayload(
             chapter.AuthorId,
             1,
             "Chương truyện đã được duyệt xuất bản 🎉",
@@ -485,12 +505,12 @@ public sealed class ChapterService(
         {
             try
             {
-                var readers = await libraryClient.GetReadersBySeriesIdAsync(seriesId, CancellationToken.None);
+                var readers = await _libraryClient.GetReadersBySeriesIdAsync(seriesId, CancellationToken.None);
                 foreach (var readerId in readers)
                 {
                     if (readerId != authorId)
                     {
-                        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+                        _notificationQueue.TryEnqueue(new ChapterNotificationPayload(
                             readerId,
                             0, // System
                             "📖 Chương mới vừa ra mắt!",
@@ -501,14 +521,14 @@ public sealed class ChapterService(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Lỗi khi gửi thông báo chương mới cho độc giả Series {SeriesId}", seriesId);
+                _logger.LogWarning(ex, "Lỗi khi gửi thông báo chương mới cho độc giả Series {SeriesId}", seriesId);
             }
         });
     }
 
     public async Task<Result> RejectAsync(Guid chapterId, Guid reviewerId, RejectChapterRequest request, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
 
         if (chapter.Status != ChapterStatus.Pending)
@@ -530,9 +550,9 @@ public sealed class ChapterService(
         chapter.ReviewedBy = reviewerId;
         chapter.ReviewedAt = DateTime.UtcNow;
         chapter.UpdatedAt = DateTime.UtcNow;
-        await repository.UpdateAsync(chapter, cancellationToken);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
 
-        notificationQueue.TryEnqueue(new ChapterNotificationPayload(
+        _notificationQueue.TryEnqueue(new ChapterNotificationPayload(
             chapter.AuthorId,
             1,
             "Chương truyện bị từ chối phê duyệt ⚠️",
@@ -544,7 +564,7 @@ public sealed class ChapterService(
 
     public async Task<Result> LockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
@@ -558,14 +578,14 @@ public sealed class ChapterService(
         chapter.Status = ChapterStatus.Locked;
         chapter.UpdatedAt = DateTime.UtcNow;
 
-        await repository.UpdateAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         return Result.Success();
     }
 
     public async Task<Result> UnlockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default)
     {
-        var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
+        var chapter = await _chapterRepository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
         {
             return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
@@ -579,8 +599,8 @@ public sealed class ChapterService(
         chapter.Status = chapter.PublishedAt.HasValue ? ChapterStatus.Published : ChapterStatus.Draft;
         chapter.UpdatedAt = DateTime.UtcNow;
 
-        await repository.UpdateAsync(chapter, cancellationToken);
-        vectorSyncQueue.TryEnqueue(chapter.SeriesId);
+        await _chapterRepository.UpdateAsync(chapter, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(chapter.SeriesId);
         return Result.Success();
     }
 
@@ -613,7 +633,7 @@ public sealed class ChapterService(
             return Result.Failure(Error.Validation("CHAPTERS_SORT_ORDER_INVALID", "Thứ tự chương phải lớn hơn 0."));
         }
 
-        var existingChapters = await repository.GetChaptersByIdsAsync(chapterIds, cancellationToken);
+        var existingChapters = await _chapterRepository.GetChaptersByIdsAsync(chapterIds, cancellationToken);
         if (existingChapters.Count != chapterIds.Count)
         {
             return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Một số chương không tồn tại."));
@@ -631,7 +651,7 @@ public sealed class ChapterService(
 
         // Các chương không có trong request giữ nguyên thứ tự; thứ tự cuối cùng của cả series không được trùng.
         var requested = request.Chapters.ToDictionary(c => c.ChapterId, c => c.SortOrder);
-        var seriesOrders = await repository.GetSortOrdersBySeriesAsync(request.SeriesId, cancellationToken);
+        var seriesOrders = await _chapterRepository.GetSortOrdersBySeriesAsync(request.SeriesId, cancellationToken);
         var finalOrders = seriesOrders
             .Select(c => requested.TryGetValue(c.ChapterId, out var sortOrder) ? sortOrder : c.SortOrder)
             .ToList();
@@ -643,8 +663,8 @@ public sealed class ChapterService(
         }
 
         var reorderedItems = request.Chapters.Select(c => (c.ChapterId, c.SortOrder)).ToList();
-        await repository.UpdateSortOrdersAsync(reorderedItems, cancellationToken);
-        vectorSyncQueue.TryEnqueue(request.SeriesId);
+        await _chapterRepository.UpdateSortOrdersAsync(reorderedItems, cancellationToken);
+        _vectorSyncQueue.TryEnqueue(request.SeriesId);
 
         return Result.Success();
     }
@@ -652,7 +672,7 @@ public sealed class ChapterService(
     public async Task<Result<ChapterStatisticsResponse>> GetStatisticsAsync(string? period, CancellationToken cancellationToken = default)
     {
         var fromDate = ParsePeriod(period);
-        var stats = await repository.GetStatisticsAsync(fromDate, cancellationToken);
+        var stats = await _chapterRepository.GetStatisticsAsync(fromDate, cancellationToken);
         return Result<ChapterStatisticsResponse>.Success(stats);
     }
 
@@ -692,12 +712,12 @@ public sealed class ChapterService(
             }
         }
 
-        var (items, totalPublished) = await repository.GetPublishedForExportAsync(
+        var (items, totalPublished) = await _chapterRepository.GetPublishedForExportAsync(
             request.SeriesId, chapterIds, MaxExportChapters, cancellationToken);
 
         var truncated = items.Count > MaxExportChapters;
         var limited = truncated ? items.Take(MaxExportChapters).ToList() : items;
-        var responses = mapper.Map<IReadOnlyList<ChapterExportItem>>(limited);
+        var responses = _mapper.Map<IReadOnlyList<ChapterExportItem>>(limited);
 
         return Result<ExportContentResponse>.Success(
             new ExportContentResponse(request.SeriesId, responses, totalPublished, truncated));

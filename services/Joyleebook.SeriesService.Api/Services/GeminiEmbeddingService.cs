@@ -8,17 +8,28 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
-public sealed class GeminiEmbeddingService(
-    HttpClient httpClient,
-    IOptions<GeminiEmbeddingOptions> options,
-    ILogger<GeminiEmbeddingService> logger) : IEmbeddingService
+public sealed class GeminiEmbeddingService : IEmbeddingService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
+    private readonly HttpClient _httpClient;
+    private readonly GeminiEmbeddingOptions _options;
+    private readonly ILogger<GeminiEmbeddingService> _logger;
+
+    public GeminiEmbeddingService(
+        HttpClient httpClient,
+        IOptions<GeminiEmbeddingOptions> options,
+        ILogger<GeminiEmbeddingService> logger)
+    {
+        _httpClient = httpClient;
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.ApiKey);
 
     public Task<Result<float[]>> GenerateDocumentEmbeddingAsync(
         string title,
@@ -45,7 +56,7 @@ public sealed class GeminiEmbeddingService(
         string? title,
         CancellationToken cancellationToken)
     {
-        var cfg = options.Value;
+        var cfg = _options;
         if (string.IsNullOrWhiteSpace(cfg.ApiKey))
         {
             return Result<float[]>.Failure(
@@ -80,10 +91,10 @@ public sealed class GeminiEmbeddingService(
 
         try
         {
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Gemini Embedding API trả mã lỗi {StatusCode} cho model {Model} (taskType={TaskType}).",
                     (int)response.StatusCode,
                     modelName,
@@ -98,7 +109,7 @@ public sealed class GeminiEmbeddingService(
             var values = body?.Embedding?.Values;
             if (values is null || values.Length == 0)
             {
-                logger.LogWarning("Gemini Embedding API trả về vector rỗng cho model {Model}.", modelName);
+                _logger.LogWarning("Gemini Embedding API trả về vector rỗng cho model {Model}.", modelName);
                 return Result<float[]>.Failure(
                     Error.Unavailable("EMBEDDING_EMPTY_VECTOR", "Dịch vụ AI Embedding trả về vector rỗng."));
             }
@@ -111,7 +122,7 @@ public sealed class GeminiEmbeddingService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Không thể kết nối tới Gemini Embedding API (model={Model}).", modelName);
+            _logger.LogError(ex, "Không thể kết nối tới Gemini Embedding API (model={Model}).", modelName);
             return Result<float[]>.Failure(
                 Error.Unavailable("EMBEDDING_UNREACHABLE", "Không thể kết nối tới dịch vụ AI Embedding."));
         }

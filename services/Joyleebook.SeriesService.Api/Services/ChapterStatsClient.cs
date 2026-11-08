@@ -6,8 +6,14 @@ namespace JoyleeBook.SeriesService.Api.Services;
 
 // Gọi Chapters API trực tiếp. Chuyển tiếp danh tính người gọi (đã được Gateway xác minh) để
 // Chapters đếm cả chapter nháp của chính tác giả.
-public sealed class ChapterStatsClient(HttpClient httpClient) : IChapterStatsClient
+public sealed class ChapterStatsClient : IChapterStatsClient
 {
+    private readonly HttpClient _httpClient;
+
+    public ChapterStatsClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
     public async Task<Result<IReadOnlyDictionary<Guid, SeriesChapterStats>>> GetSeriesStatsAsync(
         IReadOnlyCollection<Guid> seriesIds,
         Guid viewerId,
@@ -21,7 +27,7 @@ public sealed class ChapterStatsClient(HttpClient httpClient) : IChapterStatsCli
 
         try
         {
-            using var response = await httpClient.SendAsync(request, cancellationToken);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return ChaptersUnavailable();

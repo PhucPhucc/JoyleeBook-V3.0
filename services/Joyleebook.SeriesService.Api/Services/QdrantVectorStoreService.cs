@@ -9,10 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
-public sealed class QdrantVectorStoreService(
-    HttpClient httpClient,
-    IOptions<VectorSearchOptions> options,
-    ILogger<QdrantVectorStoreService> logger) : IVectorStoreService
+public sealed class QdrantVectorStoreService : IVectorStoreService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -21,6 +18,20 @@ public sealed class QdrantVectorStoreService(
 
     private static volatile bool _collectionInitialized;
 
+    private readonly HttpClient _httpClient;
+    private readonly VectorSearchOptions _options;
+    private readonly ILogger<QdrantVectorStoreService> _logger;
+
+    public QdrantVectorStoreService(
+        HttpClient httpClient,
+        IOptions<VectorSearchOptions> options,
+        ILogger<QdrantVectorStoreService> logger)
+    {
+        _httpClient = httpClient;
+        _options = options.Value;
+        _logger = logger;
+    }
+
     public async Task<Result> EnsureCollectionAsync(CancellationToken cancellationToken)
     {
         if (_collectionInitialized)
@@ -28,12 +39,12 @@ public sealed class QdrantVectorStoreService(
             return Result.Success();
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var collectionPath = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}";
 
         try
         {
-            using var checkResponse = await httpClient.GetAsync(collectionPath, cancellationToken);
+            using var checkResponse = await _httpClient.GetAsync(collectionPath, cancellationToken);
             if (checkResponse.IsSuccessStatusCode)
             {
                 _collectionInitialized = true;
@@ -42,7 +53,7 @@ public sealed class QdrantVectorStoreService(
 
             if (checkResponse.StatusCode != HttpStatusCode.NotFound)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Qdrant trả mã {StatusCode} khi kiểm tra collection {Collection}.",
                     (int)checkResponse.StatusCode,
                     cfg.CollectionName);
@@ -55,7 +66,7 @@ public sealed class QdrantVectorStoreService(
                     Size: cfg.VectorDimensions > 0 ? cfg.VectorDimensions : 768,
                     Distance: "Cosine"));
 
-            using var createResponse = await httpClient.PutAsJsonAsync(
+            using var createResponse = await _httpClient.PutAsJsonAsync(
                 collectionPath,
                 createRequest,
                 JsonOptions,
@@ -64,7 +75,7 @@ public sealed class QdrantVectorStoreService(
             // Chấp nhận cả 409 nếu một tiến trình khác vừa tạo đồng thời.
             if (!createResponse.IsSuccessStatusCode && createResponse.StatusCode != HttpStatusCode.Conflict)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Không thể khởi tạo collection Qdrant {Collection} (HTTP {StatusCode}).",
                     cfg.CollectionName,
                     (int)createResponse.StatusCode);
@@ -76,7 +87,7 @@ public sealed class QdrantVectorStoreService(
             await CreatePayloadIndexSafeAsync(collectionPath, "genreIds", "keyword", cancellationToken);
 
             _collectionInitialized = true;
-            logger.LogInformation("Đã khởi tạo collection Qdrant '{Collection}' (size={Dimensions}, Cosine).",
+            _logger.LogInformation("Đã khởi tạo collection Qdrant '{Collection}' (size={Dimensions}, Cosine).",
                 cfg.CollectionName, cfg.VectorDimensions);
             return Result.Success();
         }
@@ -86,7 +97,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Không thể kết nối tới Vector DB (Qdrant) khi kiểm tra collection '{Collection}'.", cfg.CollectionName);
+            _logger.LogError(ex, "Không thể kết nối tới Vector DB (Qdrant) khi kiểm tra collection '{Collection}'.", cfg.CollectionName);
             return Result.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -100,12 +111,12 @@ public sealed class QdrantVectorStoreService(
             return Result<long>.Failure(ensureResult.Error);
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var collectionPath = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}";
 
         try
         {
-            using var response = await httpClient.GetAsync(collectionPath, cancellationToken);
+            using var response = await _httpClient.GetAsync(collectionPath, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 _collectionInitialized = false;
@@ -122,7 +133,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Lỗi khi đọc số lượng bản ghi từ collection Qdrant '{Collection}'.", cfg.CollectionName);
+            _logger.LogError(ex, "Lỗi khi đọc số lượng bản ghi từ collection Qdrant '{Collection}'.", cfg.CollectionName);
             return Result<long>.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -140,7 +151,7 @@ public sealed class QdrantVectorStoreService(
             return ensureResult;
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points?wait=true";
 
         var body = new UpsertPointsRequest([
@@ -158,7 +169,7 @@ public sealed class QdrantVectorStoreService(
 
         try
         {
-            using var response = await httpClient.PutAsJsonAsync(path, body, JsonOptions, cancellationToken);
+            using var response = await _httpClient.PutAsJsonAsync(path, body, JsonOptions, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
@@ -166,7 +177,7 @@ public sealed class QdrantVectorStoreService(
                     _collectionInitialized = false;
                 }
 
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Qdrant trả mã {StatusCode} khi upsert vector cho Series {SeriesId}.",
                     (int)response.StatusCode,
                     seriesId);
@@ -182,7 +193,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Không thể kết nối tới Vector DB khi upsert Series {SeriesId}.", seriesId);
+            _logger.LogError(ex, "Không thể kết nối tới Vector DB khi upsert Series {SeriesId}.", seriesId);
             return Result.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -196,16 +207,16 @@ public sealed class QdrantVectorStoreService(
             return ensureResult;
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points/delete?wait=true";
         var body = new DeletePointsRequest([seriesId.ToString()]);
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+            using var response = await _httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
             if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Qdrant trả mã {StatusCode} khi xóa vector của Series {SeriesId}.",
                     (int)response.StatusCode,
                     seriesId);
@@ -221,7 +232,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Không thể kết nối tới Vector DB khi xóa vector của Series {SeriesId}.", seriesId);
+            _logger.LogError(ex, "Không thể kết nối tới Vector DB khi xóa vector của Series {SeriesId}.", seriesId);
             return Result.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -239,7 +250,7 @@ public sealed class QdrantVectorStoreService(
             return Result<IReadOnlyList<VectorScoredMatch>>.Failure(ensureResult.Error);
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points/recommend";
         var body = new RecommendPointsRequest(
             Positive: [seriesId.ToString()],
@@ -251,7 +262,7 @@ public sealed class QdrantVectorStoreService(
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+            using var response = await _httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
 
             // Khi truyện nguồn chưa có vector trong Qdrant (404/400), trả danh sách rỗng để kích hoạt fallback theo thể loại (AC-02).
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
@@ -261,7 +272,7 @@ public sealed class QdrantVectorStoreService(
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Qdrant trả mã {StatusCode} khi gợi ý truyện tương tự cho Series {SeriesId}.",
                     (int)response.StatusCode,
                     seriesId);
@@ -279,7 +290,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogWarning(ex, "Không thể kết nối tới Vector DB khi tìm truyện tương tự cho Series {SeriesId}.", seriesId);
+            _logger.LogWarning(ex, "Không thể kết nối tới Vector DB khi tìm truyện tương tự cho Series {SeriesId}.", seriesId);
             return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -298,7 +309,7 @@ public sealed class QdrantVectorStoreService(
             return Result<IReadOnlyList<VectorScoredMatch>>.Failure(ensureResult.Error);
         }
 
-        var cfg = options.Value;
+        var cfg = _options;
         var path = $"collections/{Uri.EscapeDataString(cfg.CollectionName)}/points/search";
         var body = new SearchPointsRequest(
             Vector: queryVector,
@@ -310,7 +321,7 @@ public sealed class QdrantVectorStoreService(
 
         try
         {
-            using var response = await httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
+            using var response = await _httpClient.PostAsJsonAsync(path, body, JsonOptions, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
@@ -318,7 +329,7 @@ public sealed class QdrantVectorStoreService(
                     _collectionInitialized = false;
                 }
 
-                logger.LogWarning(
+                _logger.LogWarning(
                     "Qdrant trả mã {StatusCode} khi tìm kiếm ngữ nghĩa trên collection '{Collection}'.",
                     (int)response.StatusCode,
                     cfg.CollectionName);
@@ -336,7 +347,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogError(ex, "Không thể kết nối tới Vector DB khi tìm kiếm ngữ nghĩa.");
+            _logger.LogError(ex, "Không thể kết nối tới Vector DB khi tìm kiếm ngữ nghĩa.");
             return Result<IReadOnlyList<VectorScoredMatch>>.Failure(
                 Error.Unavailable("VECTOR_DB_UNREACHABLE", "Không thể kết nối tới Vector DB."));
         }
@@ -388,7 +399,7 @@ public sealed class QdrantVectorStoreService(
     {
         try
         {
-            using var response = await httpClient.PutAsJsonAsync(
+            using var response = await _httpClient.PutAsJsonAsync(
                 $"{collectionPath}/index?wait=true",
                 new CreateFieldIndexRequest(fieldName, fieldSchema),
                 JsonOptions,
@@ -396,7 +407,7 @@ public sealed class QdrantVectorStoreService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            logger.LogDebug(ex, "Bỏ qua lỗi khởi tạo payload index '{FieldName}' trên Qdrant.", fieldName);
+            _logger.LogDebug(ex, "Bỏ qua lỗi khởi tạo payload index '{FieldName}' trên Qdrant.", fieldName);
         }
     }
 

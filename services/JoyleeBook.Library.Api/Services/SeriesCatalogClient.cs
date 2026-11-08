@@ -5,8 +5,14 @@ using JoyleeBook.Library.Api.Services.Interfaces;
 namespace JoyleeBook.Library.Api.Services;
 
 // Gọi Series API trực tiếp (ẩn danh) để lấy tiêu đề và ảnh bìa của các Series đã xuất bản.
-public sealed class SeriesCatalogClient(HttpClient httpClient) : ISeriesCatalogClient
+public sealed class SeriesCatalogClient : ISeriesCatalogClient
 {
+    private readonly HttpClient _httpClient;
+
+    public SeriesCatalogClient(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
     public async Task<Result<IReadOnlyDictionary<Guid, SeriesSummary>>> GetPublishedSeriesAsync(
         IReadOnlyCollection<Guid> seriesIds,
         CancellationToken cancellationToken = default)
@@ -21,7 +27,7 @@ public sealed class SeriesCatalogClient(HttpClient httpClient) : ISeriesCatalogC
 
         try
         {
-            response = await httpClient.GetAsync($"api/series/lookup?{query}", cancellationToken);
+            response = await _httpClient.GetAsync($"api/series/lookup?{query}", cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

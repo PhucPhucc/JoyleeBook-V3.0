@@ -8,22 +8,37 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Authentication.Api.Services;
 
-public sealed class EmailVerificationService(
-    AuthenticationDbContext database,
-    IEmailService emailService,
-    IConfiguration configuration,
-    TimeProvider timeProvider,
-    ILogger<EmailVerificationService> logger) : IEmailVerificationService
+public sealed class EmailVerificationService : IEmailVerificationService
 {
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(30);
     // Chống spam hộp thư: gửi lại cùng địa chỉ cách nhau tối thiểu 60 giây, tối đa 5 yêu cầu mỗi giờ.
     private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
     private const int MaxRequestsPerHour = 5;
 
+    private readonly AuthenticationDbContext _database;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<EmailVerificationService> _logger;
+
+    public EmailVerificationService(
+        AuthenticationDbContext database,
+        IEmailService emailService,
+        IConfiguration configuration,
+        TimeProvider timeProvider,
+        ILogger<EmailVerificationService> logger)
+    {
+        _database = database;
+        _emailService = emailService;
+        _configuration = configuration;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
     public async Task<string?> GetPendingEmailAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow();
-        return await database.EmailVerificationTokens
+        var now = _timeProvider.GetUtcNow();
+        return await _database.EmailVerificationTokens
             .AsNoTracking()
             .Where(t => t.UserId == userId && t.UsedAtUtc == null && t.ExpiresAtUtc > now)
             .OrderByDescending(t => t.CreatedAtUtc)
@@ -36,9 +51,9 @@ public sealed class EmailVerificationService(
         string newEmail,
         CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow();
+        var now = _timeProvider.GetUtcNow();
         var hourAgo = now.AddHours(-1);
-        var recent = await database.EmailVerificationTokens
+        var recent = await _database.EmailVerificationTokens
             .AsNoTracking()
             .Where(t => t.UserId == account.Id && t.CreatedAtUtc > hourAgo)
             .Select(t => new { t.NewEmail, t.CreatedAtUtc })
@@ -60,35 +75,35 @@ public sealed class EmailVerificationService(
             CreatedAtUtc = now,
             ExpiresAtUtc = now + TokenLifetime
         };
-        database.EmailVerificationTokens.Add(token);
-        await database.SaveChangesAsync(cancellationToken);
+        _database.EmailVerificationTokens.Add(token);
+        await _database.SaveChangesAsync(cancellationToken);
 
-        var frontendOrigin = configuration["Frontend:Origin"]?.TrimEnd('/') ?? "http://localhost:5080";
+        var frontendOrigin = _configuration["Frontend:Origin"]?.TrimEnd('/') ?? "http://localhost:5080";
         var verifyUrl = $"{frontendOrigin}/verify-email?token={Uri.EscapeDataString(rawToken)}";
         try
         {
-            await emailService.SendEmailVerificationAsync(newEmail, verifyUrl, cancellationToken);
+            await _emailService.SendEmailVerificationAsync(newEmail, verifyUrl, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Không gửi được thì hủy token để người dùng có thể thử lại ngay, không vướng giới hạn gửi lại.
-            logger.LogWarning("Hủy yêu cầu xác minh email {TokenId} vì gửi email thất bại", token.Id);
-            database.EmailVerificationTokens.Remove(token);
-            await database.SaveChangesAsync(CancellationToken.None);
+            _logger.LogWarning("Hủy yêu cầu xác minh email {TokenId} vì gửi email thất bại", token.Id);
+            _database.EmailVerificationTokens.Remove(token);
+            await _database.SaveChangesAsync(CancellationToken.None);
             return EmailChangeRequestError.SendFailed;
         }
 
         // Chỉ vô hiệu hóa yêu cầu cũ khi email mới đã gửi được, để gửi lỗi không làm mất link đang có trong hộp thư.
         // Email đã đi nên không để việc hủy request bỏ dở bước này.
         await MarkPendingAsUsedAsync(account.Id, now, CancellationToken.None, keepTokenId: token.Id);
-        await database.SaveChangesAsync(CancellationToken.None);
+        await _database.SaveChangesAsync(CancellationToken.None);
         return EmailChangeRequestError.None;
     }
 
     public async Task CancelPendingAsync(Guid userId, CancellationToken cancellationToken)
     {
-        await MarkPendingAsUsedAsync(userId, timeProvider.GetUtcNow(), cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
+        await MarkPendingAsUsedAsync(userId, _timeProvider.GetUtcNow(), cancellationToken);
+        await _database.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<VerifyEmailResult> VerifyAsync(string token, CancellationToken cancellationToken)
@@ -98,16 +113,16 @@ public sealed class EmailVerificationService(
             return new VerifyEmailResult(null, VerifyEmailError.InvalidOrExpired);
         }
 
-        var now = timeProvider.GetUtcNow();
+        var now = _timeProvider.GetUtcNow();
         var tokenHash = HashToken(token.Trim());
-        var verification = await database.EmailVerificationTokens
+        var verification = await _database.EmailVerificationTokens
             .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
         if (verification is null || verification.UsedAtUtc is not null || verification.ExpiresAtUtc <= now)
         {
             return new VerifyEmailResult(null, VerifyEmailError.InvalidOrExpired);
         }
 
-        var account = await database.UserAccounts
+        var account = await _database.UserAccounts
             .FirstOrDefaultAsync(a => a.Id == verification.UserId && a.IsActive, cancellationToken);
         if (account is null)
         {
@@ -116,13 +131,13 @@ public sealed class EmailVerificationService(
 
         var normalizedEmail = verification.NewEmail.ToLowerInvariant();
         // Email có thể đã được tài khoản khác xác minh trong lúc chờ.
-        var taken = await database.UserAccounts.AnyAsync(
+        var taken = await _database.UserAccounts.AnyAsync(
             a => a.Id != account.Id && a.Email != null && a.Email.ToLower() == normalizedEmail,
             cancellationToken);
         if (taken)
         {
             verification.UsedAtUtc = now;
-            await database.SaveChangesAsync(cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
             return new VerifyEmailResult(null, VerifyEmailError.Taken);
         }
 
@@ -131,7 +146,7 @@ public sealed class EmailVerificationService(
         await MarkPendingAsUsedAsync(account.Id, now, cancellationToken);
         try
         {
-            await database.SaveChangesAsync(cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
@@ -148,7 +163,7 @@ public sealed class EmailVerificationService(
         CancellationToken cancellationToken,
         Guid? keepTokenId = null)
     {
-        var pending = await database.EmailVerificationTokens
+        var pending = await _database.EmailVerificationTokens
             .Where(t => t.UserId == userId && t.UsedAtUtc == null && t.ExpiresAtUtc > now && t.Id != keepTokenId)
             .ToListAsync(cancellationToken);
         foreach (var item in pending)

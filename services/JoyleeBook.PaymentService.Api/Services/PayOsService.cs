@@ -9,13 +9,24 @@ using JoyleeBook.PaymentService.Api.Services.Options;
 
 namespace JoyleeBook.PaymentService.Api.Services;
 
-public sealed class PayOsService(
-    HttpClient httpClient,
-    IOptions<PayOsOptions> options,
-    ILogger<PayOsService> logger,
-    IWebHostEnvironment environment) : IPayOsService
+public sealed class PayOsService : IPayOsService
 {
-    private readonly PayOsOptions _options = options.Value;
+    private readonly HttpClient _httpClient;
+    private readonly PayOsOptions _options;
+    private readonly ILogger<PayOsService> _logger;
+    private readonly IWebHostEnvironment _environment;
+
+    public PayOsService(
+        HttpClient httpClient,
+        IOptions<PayOsOptions> options,
+        ILogger<PayOsService> logger,
+        IWebHostEnvironment environment)
+    {
+        _httpClient = httpClient;
+        _options = options.Value;
+        _logger = logger;
+        _environment = environment;
+    }
 
     public async Task<CreatePaymentLinkResult> CreatePaymentLinkAsync(
         long orderCode,
@@ -29,9 +40,9 @@ public sealed class PayOsService(
 
         if (!isConfigured)
         {
-            if (environment.IsDevelopment())
+            if (_environment.IsDevelopment())
             {
-                logger.LogWarning(
+                _logger.LogWarning(
                     "PayOS credentials are not configured. Returning mock payment link and QR code in Development for orderCode={OrderCode}.",
                     orderCode);
 
@@ -50,7 +61,7 @@ public sealed class PayOsService(
                     $"mock-link-{orderCode}");
             }
 
-            logger.LogError("PayOS credentials are not configured in production.");
+            _logger.LogError("PayOS credentials are not configured in production.");
             throw new PaymentGatewayUnavailableException("Cổng thanh toán PayOS chưa được cấu hình.");
         }
 
@@ -74,12 +85,12 @@ public sealed class PayOsService(
             request.Headers.Add("x-api-key", _options.ApiKey);
             request.Content = new StringContent(JsonSerializer.Serialize(requestBody), Encoding.UTF8, "application/json");
 
-            var response = await httpClient.SendAsync(request, cancellationToken);
+            var response = await _httpClient.SendAsync(request, cancellationToken);
             var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogError("PayOS responded with HTTP status {StatusCode}. Response: {Response}",
+                _logger.LogError("PayOS responded with HTTP status {StatusCode}. Response: {Response}",
                     response.StatusCode, responseContent);
                 throw new PaymentGatewayUnavailableException("Không thể kết nối đến cổng thanh toán PayOS.");
             }
@@ -90,7 +101,7 @@ public sealed class PayOsService(
             if (code != "00")
             {
                 var desc = root.TryGetProperty("desc", out var descElem) ? descElem.GetString() : "Unknown error";
-                logger.LogError("PayOS error code {Code}: {Desc}", code, desc);
+                _logger.LogError("PayOS error code {Code}: {Desc}", code, desc);
                 throw new PaymentGatewayUnavailableException($"Cổng thanh toán từ chối yêu cầu: {desc}");
             }
 
@@ -121,7 +132,7 @@ public sealed class PayOsService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to connect to PayOS API for orderCode={OrderCode}.", orderCode);
+            _logger.LogError(ex, "Failed to connect to PayOS API for orderCode={OrderCode}.", orderCode);
             throw new PaymentGatewayUnavailableException("Cổng thanh toán PayOS tạm thời không phản hồi. Vui lòng thử lại sau.", ex);
         }
     }
@@ -158,7 +169,7 @@ public sealed class PayOsService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Lỗi khi xác minh chữ ký webhook PayOS.");
+            _logger.LogError(ex, "Lỗi khi xác minh chữ ký webhook PayOS.");
             return false;
         }
     }
@@ -182,12 +193,12 @@ public sealed class PayOsService(
                 cancellationReason = string.IsNullOrWhiteSpace(cancellationReason) ? "User cancelled" : cancellationReason
             });
 
-            using var response = await httpClient.SendAsync(request, cancellationToken);
-            logger.LogInformation("PayOS cancel payment link response: {StatusCode} for orderCode={OrderCode}", response.StatusCode, orderCode);
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            _logger.LogInformation("PayOS cancel payment link response: {StatusCode} for orderCode={OrderCode}", response.StatusCode, orderCode);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to call PayOS cancel API for orderCode={OrderCode}. Continuing with local cancellation.", orderCode);
+            _logger.LogWarning(ex, "Failed to call PayOS cancel API for orderCode={OrderCode}. Continuing with local cancellation.", orderCode);
         }
     }
 

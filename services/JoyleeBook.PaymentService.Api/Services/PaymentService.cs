@@ -12,22 +12,37 @@ using JoyleeBook.PaymentService.Api.Services.Options;
 
 namespace JoyleeBook.PaymentService.Api.Services;
 
-public sealed class PaymentService(
-    PaymentDbContext dbContext,
-    IPayOsService payOsService,
-    ISeriesServiceClient seriesServiceClient,
-    IOptions<PaymentOptions> paymentOptions,
-    ILogger<PaymentService> logger,
-    TimeProvider timeProvider) : IPaymentService
+public sealed class PaymentService : IPaymentService
 {
-    private readonly PaymentOptions _paymentOptions = paymentOptions.Value;
+    private readonly PaymentDbContext _dbContext;
+    private readonly IPayOsService _payOsService;
+    private readonly ISeriesServiceClient _seriesServiceClient;
+    private readonly PaymentOptions _paymentOptions;
+    private readonly ILogger<PaymentService> _logger;
+    private readonly TimeProvider _timeProvider;
+
+    public PaymentService(
+        PaymentDbContext dbContext,
+        IPayOsService payOsService,
+        ISeriesServiceClient seriesServiceClient,
+        IOptions<PaymentOptions> paymentOptions,
+        ILogger<PaymentService> logger,
+        TimeProvider timeProvider)
+    {
+        _dbContext = dbContext;
+        _payOsService = payOsService;
+        _seriesServiceClient = seriesServiceClient;
+        _paymentOptions = paymentOptions.Value;
+        _logger = logger;
+        _timeProvider = timeProvider;
+    }
 
     public async Task<DepositResponse> CreateDepositAsync(
         Guid userId,
         CreateDepositRequest request,
         CancellationToken cancellationToken = default)
     {
-        // AC-02: Validation
+        // Validation
         if (request.AmountVnd < _paymentOptions.MinDepositAmountVnd)
         {
             throw new ValidationException(
@@ -47,7 +62,7 @@ public sealed class PaymentService(
             throw new ValidationException("Số tiền nạp quy đổi ra xu không hợp lệ.");
         }
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         var expiredAt = now.AddMinutes(15);
 
         // Sinh orderCode (15 chữ số: yyMMddHHmmss + 3 số ngẫu nhiên)
@@ -60,8 +75,8 @@ public sealed class PaymentService(
             description = description[..25];
         }
 
-        // AC-01 & AC-03: Gọi PayOS
-        var payLinkResult = await payOsService.CreatePaymentLinkAsync(
+        // Gọi PayOS
+        var payLinkResult = await _payOsService.CreatePaymentLinkAsync(
             orderCode,
             request.AmountVnd,
             description,
@@ -83,10 +98,10 @@ public sealed class PaymentService(
             ExpiredAtUtc = expiredAt
         };
 
-        dbContext.PaymentTransactions.Add(transaction);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        _dbContext.PaymentTransactions.Add(transaction);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation(
+        _logger.LogInformation(
             "Deposit request created: TransactionId={TransactionId}, OrderCode={OrderCode}, UserId={UserId}, Amount={AmountVnd}, Coins={Coins}",
             transaction.Id, transaction.OrderCode, userId, transaction.AmountVnd, transaction.Coins);
 
@@ -108,13 +123,13 @@ public sealed class PaymentService(
 
     public async Task<WalletResponse> GetOrCreateWalletAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var wallet = await dbContext.Wallets
+        var wallet = await _dbContext.Wallets
             .AsNoTracking()
             .FirstOrDefaultAsync(w => w.UserId == userId, cancellationToken);
 
         if (wallet == null)
         {
-            var now = timeProvider.GetUtcNow().UtcDateTime;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
             wallet = new Wallet
             {
                 Id = Guid.NewGuid(),
@@ -124,16 +139,16 @@ public sealed class PaymentService(
                 UpdatedAtUtc = now
             };
 
-            dbContext.Wallets.Add(wallet);
+            _dbContext.Wallets.Add(wallet);
             try
             {
-                await dbContext.SaveChangesAsync(cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
             }
             catch (DbUpdateException)
             {
                 // Có thể bị race condition khi 2 request cùng gọi GetOrCreate, đọc lại từ DB
-                dbContext.Entry(wallet).State = EntityState.Detached;
-                wallet = await dbContext.Wallets
+                _dbContext.Entry(wallet).State = EntityState.Detached;
+                wallet = await _dbContext.Wallets
                     .AsNoTracking()
                     .FirstAsync(w => w.UserId == userId, cancellationToken);
             }
@@ -146,7 +161,7 @@ public sealed class PaymentService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var transactions = await dbContext.PaymentTransactions
+        var transactions = await _dbContext.PaymentTransactions
             .AsNoTracking()
             .Where(t => t.UserId == userId)
             .OrderByDescending(t => t.CreatedAtUtc)
@@ -169,7 +184,7 @@ public sealed class PaymentService(
         long orderCode,
         CancellationToken cancellationToken = default)
     {
-        var transaction = await dbContext.PaymentTransactions
+        var transaction = await _dbContext.PaymentTransactions
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.OrderCode == orderCode, cancellationToken);
 
@@ -189,7 +204,7 @@ public sealed class PaymentService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var transaction = await dbContext.PaymentTransactions
+        var transaction = await _dbContext.PaymentTransactions
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.OrderCode == orderCode && t.UserId == userId, cancellationToken);
 
@@ -197,7 +212,7 @@ public sealed class PaymentService(
             return null;
 
         var qrDataUrl = !string.IsNullOrEmpty(transaction.QrCode)
-            ? payOsService.GenerateQrSvgDataUrl(transaction.QrCode)
+            ? _payOsService.GenerateQrSvgDataUrl(transaction.QrCode)
             : null;
 
         return new DepositResponse(
@@ -222,7 +237,7 @@ public sealed class PaymentService(
         string? reason = null,
         CancellationToken cancellationToken = default)
     {
-        var transaction = await dbContext.PaymentTransactions
+        var transaction = await _dbContext.PaymentTransactions
             .FirstOrDefaultAsync(t => t.OrderCode == orderCode && t.UserId == userId, cancellationToken);
 
         if (transaction == null)
@@ -231,17 +246,17 @@ public sealed class PaymentService(
         if (PaymentTransactionStatus.IsFinal(transaction.Status))
             return false;
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         transaction.Status = PaymentTransactionStatus.Cancelled;
         transaction.FailureReason = string.IsNullOrWhiteSpace(reason) ? "Người dùng chủ động hủy giao dịch." : reason;
         transaction.CompletedAtUtc = now;
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
         // Hủy link thanh toán trên PayOS (nếu có thể)
-        await payOsService.CancelPaymentLinkAsync(orderCode, transaction.FailureReason, cancellationToken);
+        await _payOsService.CancelPaymentLinkAsync(orderCode, transaction.FailureReason, cancellationToken);
 
-        logger.LogInformation("Giao dịch OrderCode={OrderCode} đã bị hủy bởi UserId={UserId}.", orderCode, userId);
+        _logger.LogInformation("Giao dịch OrderCode={OrderCode} đã bị hủy bởi UserId={UserId}.", orderCode, userId);
         return true;
     }
 
@@ -256,7 +271,7 @@ public sealed class PaymentService(
         }
 
         // Lấy thông tin truyện từ SeriesService
-        var series = await seriesServiceClient.GetSeriesAsync(request.StoryId, cancellationToken);
+        var series = await _seriesServiceClient.GetSeriesAsync(request.StoryId, cancellationToken);
         if (series == null)
         {
             throw new KeyNotFoundException("Không tìm thấy thông tin truyện.");
@@ -272,15 +287,15 @@ public sealed class PaymentService(
             throw new ValidationException("Bạn không thể tự ủng hộ truyện của chính mình.");
         }
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        var strategy = dbContext.Database.CreateExecutionStrategy();
+        var strategy = _dbContext.Database.CreateExecutionStrategy();
         return await strategy.ExecuteAsync(async () =>
         {
-            await using var dbTx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            await using var dbTx = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
             // 1. Kiểm tra ví người gửi
-            var senderWallet = await dbContext.Wallets
+            var senderWallet = await _dbContext.Wallets
                 .FirstOrDefaultAsync(w => w.UserId == senderUserId, cancellationToken);
 
             if (senderWallet == null || senderWallet.Balance < request.Coins)
@@ -290,7 +305,7 @@ public sealed class PaymentService(
             }
 
             // 2. Lấy hoặc tạo ví tác giả
-            var authorWallet = await dbContext.Wallets
+            var authorWallet = await _dbContext.Wallets
                 .FirstOrDefaultAsync(w => w.UserId == series.AuthorId, cancellationToken);
 
             if (authorWallet == null)
@@ -303,7 +318,7 @@ public sealed class PaymentService(
                     CreatedAtUtc = now,
                     UpdatedAtUtc = now
                 };
-                dbContext.Wallets.Add(authorWallet);
+                _dbContext.Wallets.Add(authorWallet);
             }
 
             // 3. Trừ xu ví người gửi, cộng xu ví tác giả
@@ -324,7 +339,7 @@ public sealed class PaymentService(
                 Message = string.IsNullOrWhiteSpace(request.Message) ? null : request.Message.Trim(),
                 CreatedAtUtc = now
             };
-            dbContext.DonationTransactions.Add(donation);
+            _dbContext.DonationTransactions.Add(donation);
 
             // 5. Ghi nhận lịch sử cho người gửi (DonateSend)
             var senderHistory = new WalletTransactionHistory
@@ -339,7 +354,7 @@ public sealed class PaymentService(
                 Description = $"Ủng hộ truyện \"{series.Title}\" (-{request.Coins:N0} xu)",
                 CreatedAtUtc = now
             };
-            dbContext.WalletTransactionHistories.Add(senderHistory);
+            _dbContext.WalletTransactionHistories.Add(senderHistory);
 
             // 6. Ghi nhận lịch sử cho tác giả (DonateReceive)
             var authorHistory = new WalletTransactionHistory
@@ -354,12 +369,12 @@ public sealed class PaymentService(
                 Description = $"Nhận ủng hộ từ độc giả cho truyện \"{series.Title}\" (+{request.Coins:N0} xu)",
                 CreatedAtUtc = now
             };
-            dbContext.WalletTransactionHistories.Add(authorHistory);
+            _dbContext.WalletTransactionHistories.Add(authorHistory);
 
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
             await dbTx.CommitAsync(cancellationToken);
 
-            logger.LogInformation(
+            _logger.LogInformation(
                 "Donation processed: DonationId={DonationId}, Sender={SenderUserId}, Author={AuthorId}, Story={StoryId}, Coins={Coins}",
                 donation.Id, senderUserId, series.AuthorId, request.StoryId, request.Coins);
 
@@ -377,7 +392,7 @@ public sealed class PaymentService(
         Guid storyId,
         CancellationToken cancellationToken = default)
     {
-        var donations = await dbContext.DonationTransactions
+        var donations = await _dbContext.DonationTransactions
             .AsNoTracking()
             .Where(d => d.StoryId == storyId)
             .OrderByDescending(d => d.CreatedAtUtc)
@@ -398,51 +413,51 @@ public sealed class PaymentService(
         // AC-03: Kiểm tra chữ ký & data
         if (!rootElement.TryGetProperty("signature", out var sigElem) || string.IsNullOrWhiteSpace(sigElem.GetString()))
         {
-            logger.LogWarning("SECURITY ALERT: Webhook request missing signature. Request rejected.");
+            _logger.LogWarning("SECURITY ALERT: Webhook request missing signature. Request rejected.");
             return WebhookProcessResult.InvalidSignature("Thiếu chữ ký webhook.");
         }
 
         var signature = sigElem.GetString()!;
         if (!rootElement.TryGetProperty("data", out var dataElem))
         {
-            logger.LogWarning("SECURITY ALERT: Webhook request missing data payload.");
+            _logger.LogWarning("SECURITY ALERT: Webhook request missing data payload.");
             return WebhookProcessResult.InvalidSignature("Dữ liệu webhook không hợp lệ.");
         }
 
         // Xác thực chữ ký HMAC-SHA256 chuẩn PayOS
-        var isValid = payOsService.VerifyWebhookSignature(dataElem, signature);
+        var isValid = _payOsService.VerifyWebhookSignature(dataElem, signature);
         if (!isValid)
         {
-            logger.LogWarning("SECURITY ALERT: Webhook request contains invalid or tampered signature! Signature={Signature}", signature);
+            _logger.LogWarning("SECURITY ALERT: Webhook request contains invalid or tampered signature! Signature={Signature}", signature);
             return WebhookProcessResult.InvalidSignature("Chữ ký webhook không hợp lệ hoặc đã bị thay đổi.");
         }
 
         // Đọc orderCode
         if (!dataElem.TryGetProperty("orderCode", out var orderCodeElem) || !orderCodeElem.TryGetInt64(out var orderCode))
         {
-            logger.LogWarning("Webhook PayOS không chứa orderCode hợp lệ.");
+            _logger.LogWarning("Webhook PayOS không chứa orderCode hợp lệ.");
             return WebhookProcessResult.Success("Bỏ qua vì orderCode không hợp lệ.");
         }
 
-        var transaction = await dbContext.PaymentTransactions
+        var transaction = await _dbContext.PaymentTransactions
             .FirstOrDefaultAsync(t => t.OrderCode == orderCode, cancellationToken);
 
         if (transaction == null)
         {
-            logger.LogWarning("Không tìm thấy giao dịch với OrderCode={OrderCode} từ Webhook PayOS.", orderCode);
+            _logger.LogWarning("Không tìm thấy giao dịch với OrderCode={OrderCode} từ Webhook PayOS.", orderCode);
             return WebhookProcessResult.Success("Không tìm thấy giao dịch trong hệ thống.");
         }
 
         // AC-04: Xử lý trùng lặp (Idempotency) - Nếu đã xử lý rồi thì trả về 200 không cộng tiền lần 2
         if (PaymentTransactionStatus.IsFinal(transaction.Status))
         {
-            logger.LogInformation(
+            _logger.LogInformation(
                 "Idempotency: Webhook cho OrderCode={OrderCode} đã được xử lý trước đó với trạng thái={Status}. Trả về HTTP 200 mà không cộng tiền lần hai.",
                 orderCode, transaction.Status);
             return WebhookProcessResult.Success("Giao dịch đã được xử lý trước đó.");
         }
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
         // Đọc mã kết quả từ webhook payload (code == "00" là thành công)
         var rootCode = rootElement.TryGetProperty("code", out var rc) ? rc.GetString() : null;
@@ -462,9 +477,9 @@ public sealed class PaymentService(
             transaction.FailureReason = desc;
             transaction.CompletedAtUtc = now;
 
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
 
-            logger.LogInformation(
+            _logger.LogInformation(
                 "Xử lý webhook giao dịch thất bại/hủy (AC-02): OrderCode={OrderCode}, Status={Status}, Lý do: {Reason}. Không thay đổi số dư ví người dùng.",
                 orderCode, transaction.Status, desc);
 
@@ -479,7 +494,7 @@ public sealed class PaymentService(
         transaction.ExternalTransactionId = reference;
 
         // Cộng xu vào ví người dùng
-        var wallet = await dbContext.Wallets
+        var wallet = await _dbContext.Wallets
             .FirstOrDefaultAsync(w => w.UserId == transaction.UserId, cancellationToken);
 
         if (wallet == null)
@@ -492,7 +507,7 @@ public sealed class PaymentService(
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
-            dbContext.Wallets.Add(wallet);
+            _dbContext.Wallets.Add(wallet);
         }
         else
         {
@@ -513,11 +528,11 @@ public sealed class PaymentService(
             Description = $"Nạp {transaction.Coins:N0} xu qua PayOS (Đơn {transaction.OrderCode})",
             CreatedAtUtc = now
         };
-        dbContext.WalletTransactionHistories.Add(history);
+        _dbContext.WalletTransactionHistories.Add(history);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation(
+        _logger.LogInformation(
             "Xử lý webhook PayOS thành công (AC-01): OrderCode={OrderCode}, UserId={UserId}, +{Coins} xu. Số dư mới: {NewBalance}",
             orderCode, transaction.UserId, transaction.Coins, wallet.Balance);
 

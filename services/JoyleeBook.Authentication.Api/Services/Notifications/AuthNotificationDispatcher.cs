@@ -6,10 +6,18 @@ using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Authentication.Api.Services.Notifications;
 
-public sealed class AuthNotificationDispatcher(
-    IServiceScopeFactory scopeFactory,
-    ILogger<AuthNotificationDispatcher> logger) : BackgroundService, IAuthNotificationQueue
+public sealed class AuthNotificationDispatcher : BackgroundService, IAuthNotificationQueue
 {
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<AuthNotificationDispatcher> _logger;
+
+    public AuthNotificationDispatcher(
+        IServiceScopeFactory scopeFactory,
+        ILogger<AuthNotificationDispatcher> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+    }
     private readonly Channel<AuthNotificationPayload> _queue = Channel.CreateBounded<AuthNotificationPayload>(
         new BoundedChannelOptions(256) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
 
@@ -20,7 +28,7 @@ public sealed class AuthNotificationDispatcher(
             return true;
         }
 
-        logger.LogWarning("Hàng đợi thông báo Auth đã đầy, bỏ qua thông báo cho UserId {UserId}", payload.UserId);
+        _logger.LogWarning("Hàng đợi thông báo Auth đã đầy, bỏ qua thông báo cho UserId {UserId}", payload.UserId);
         return false;
     }
 
@@ -32,13 +40,13 @@ public sealed class AuthNotificationDispatcher(
             {
                 try
                 {
-                    await using var scope = scopeFactory.CreateAsyncScope();
+                    await using var scope = _scopeFactory.CreateAsyncScope();
                     var client = scope.ServiceProvider.GetRequiredService<IAuthNotificationClient>();
                     await client.SendNotificationAsync(payload, stoppingToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    logger.LogError(exception, "Lỗi khi gửi thông báo Auth cho UserId {UserId}", payload.UserId);
+                    _logger.LogError(exception, "Lỗi khi gửi thông báo Auth cho UserId {UserId}", payload.UserId);
                 }
             }
         }

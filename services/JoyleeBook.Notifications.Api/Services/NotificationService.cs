@@ -11,13 +11,24 @@ using Microsoft.Extensions.Logging;
 
 namespace JoyleeBook.Notifications.Api.Services;
 
-public sealed class NotificationService(
-    INotificationRepository repository,
-    TimeProvider timeProvider,
-    IHubContext<NotificationHub, INotificationHubClient> hubContext,
-    ILogger<NotificationService> logger)
-    : INotificationService
+public sealed class NotificationService : INotificationService
 {
+    private readonly INotificationRepository _repository;
+    private readonly TimeProvider _timeProvider;
+    private readonly IHubContext<NotificationHub, INotificationHubClient> _hubContext;
+    private readonly ILogger<NotificationService> _logger;
+
+    public NotificationService(
+        INotificationRepository repository,
+        TimeProvider timeProvider,
+        IHubContext<NotificationHub, INotificationHubClient> hubContext,
+        ILogger<NotificationService> logger)
+    {
+        _repository = repository;
+        _timeProvider = timeProvider;
+        _hubContext = hubContext;
+        _logger = logger;
+    }
     public async Task<Result<PagedNotificationsResponse>> GetByUserIdAsync(
         Guid userId, Guid currentUserId, NotificationListRequest request, CancellationToken cancellationToken)
     {
@@ -29,7 +40,7 @@ public sealed class NotificationService(
             || (long)(request.Page - 1) * request.PageSize > int.MaxValue)
             return Result<PagedNotificationsResponse>.Failure(Invalid("NOTIFICATION_PAGING_INVALID", "Thông số phân trang không hợp lệ."));
 
-        var (items, totalCount) = await repository.GetByUserIdAsync(
+        var (items, totalCount) = await _repository.GetByUserIdAsync(
             userId, request.Page, request.PageSize, cancellationToken);
         return Result<PagedNotificationsResponse>.Success(new(
             items.Select(ToResponse).ToArray(), request.Page, request.PageSize, totalCount));
@@ -60,7 +71,7 @@ public sealed class NotificationService(
                 "NOTIFICATION_URL_INVALID",
                 "Url phải là đường dẫn nội bộ bắt đầu bằng /, không chứa \\ hoặc ký tự điều khiển và tối đa 500 ký tự."));
 
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
         var notification = new Notification
         {
             Id = Guid.NewGuid(),
@@ -72,16 +83,16 @@ public sealed class NotificationService(
             CreatedAt = now,
             UpdatedAt = now
         };
-        var saved = await repository.CreateAsync(notification, cancellationToken);
+        var saved = await _repository.CreateAsync(notification, cancellationToken);
         var response = ToResponse(saved);
 
         try
         {
-            await hubContext.Clients.User(saved.UserId.ToString()).ReceiveNotification(response);
+            await _hubContext.Clients.User(saved.UserId.ToString()).ReceiveNotification(response);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Không thể gửi realtime notification cho UserId {UserId}", saved.UserId);
+            _logger.LogWarning(ex, "Không thể gửi realtime notification cho UserId {UserId}", saved.UserId);
         }
 
         return Result<NotificationResponse>.Success(response);
@@ -92,7 +103,7 @@ public sealed class NotificationService(
     {
         if (notificationId == Guid.Empty)
             return Result<NotificationResponse>.Failure(Invalid("NOTIFICATION_ID_REQUIRED", "NotificationId không được rỗng."));
-        var notification = await repository.GetByIdAsync(notificationId, cancellationToken);
+        var notification = await _repository.GetByIdAsync(notificationId, cancellationToken);
         if (notification is null)
             return Result<NotificationResponse>.Failure(NotFound());
         if (currentUserId == Guid.Empty || notification.UserId != currentUserId)
@@ -100,8 +111,8 @@ public sealed class NotificationService(
         if (notification.ReadAt is not null)
             return Result<NotificationResponse>.Success(ToResponse(notification));
 
-        var updated = await repository.MarkSeenAsync(
-            notificationId, currentUserId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        var updated = await _repository.MarkSeenAsync(
+            notificationId, currentUserId, _timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
         return updated is null
             ? Result<NotificationResponse>.Failure(NotFound())
             : Result<NotificationResponse>.Success(ToResponse(updated));
