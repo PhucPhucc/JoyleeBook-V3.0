@@ -79,7 +79,19 @@
     "Series.Filter.SelectedQuery": "Từ khóa: \"{0}\"",
     "Series.Filter.MatchAny": "Khớp bất kỳ",
     "Series.Filter.MatchAll": "Khớp tất cả",
-    "Series.Filter.GenresSelected": "{0} thể loại đã chọn"
+    "Series.Filter.GenresSelected": "{0} thể loại đã chọn",
+    "Series.Similar.Title": "Truyện tương tự",
+    "Series.Similar.AiHint": "AI gợi ý theo nội dung",
+    "Series.Similar.FallbackHint": "Cùng thể loại",
+    "Series.Similar.Match": "Giống {0}%",
+    "Series.AiSearch.Title": "Tìm bằng mô tả (AI)",
+    "Series.AiSearch.Placeholder": "Ví dụ: truyện tu tiên nam chính bị phản bội rồi trả thù",
+    "Series.AiSearch.Button": "Tìm",
+    "Series.AiSearch.Results": "{0} truyện phù hợp với “{1}”",
+    "Series.AiSearch.Empty": "Chưa tìm thấy truyện phù hợp với mô tả này. Thử mô tả theo cách khác.",
+    "Series.AiSearch.Error": "Tìm kiếm AI đang tạm ngưng. Bạn thử lại sau ít phút.",
+    "Series.AiSearch.Clear": "Đóng kết quả",
+    "Series.AiSearch.Relevance": "Liên quan {0}%"
   },
   "en": {
     "Series.Index.Title": "Series — JoyleeBook",
@@ -161,6 +173,18 @@
     "Series.Filter.SelectedQuery": "Keyword: \"{0}\"",
     "Series.Filter.MatchAny": "Match any",
     "Series.Filter.MatchAll": "Match all",
-    "Series.Filter.GenresSelected": "{0} genres selected"
+    "Series.Filter.GenresSelected": "{0} genres selected",
+    "Series.Similar.Title": "Similar stories",
+    "Series.Similar.AiHint": "AI picks by content",
+    "Series.Similar.FallbackHint": "Same genres",
+    "Series.Similar.Match": "{0}% match",
+    "Series.AiSearch.Title": "Search by description (AI)",
+    "Series.AiSearch.Placeholder": "Example: cultivation story where the hero is betrayed and takes revenge",
+    "Series.AiSearch.Button": "Search",
+    "Series.AiSearch.Results": "{0} stories match “{1}”",
+    "Series.AiSearch.Empty": "No story matches this description yet. Try describing it another way.",
+    "Series.AiSearch.Error": "AI search is unavailable right now. Try again in a few minutes.",
+    "Series.AiSearch.Clear": "Close results",
+    "Series.AiSearch.Relevance": "{0}% relevant"
   }
 }
