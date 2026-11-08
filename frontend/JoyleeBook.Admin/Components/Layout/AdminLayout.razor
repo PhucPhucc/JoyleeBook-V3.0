@@ -1,4 +1,4 @@
-@* Quyền vào khu quản trị do policy trên trang quyết định (CanModerate, thêm CanManageUsers); layout chỉ dựng khung. *@
+﻿@* Quyền vào khu quản trị do policy trên trang quyết định (CanModerate, thêm CanManageUsers); layout chỉ dựng khung. *@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
@@ -54,6 +54,11 @@
                             Match="NavLinkMatch.Prefix"
                             Icon="@Icons.Material.Outlined.ManageAccounts">
                     @T["Admin.Users"]
+                </MudNavLink>
+                <MudNavLink Href="/series"
+                            Match="NavLinkMatch.Prefix"
+                            Icon="@Icons.Material.Outlined.AutoStories">
+                    @T["Admin.Series"]
                 </MudNavLink>
                 <MudNavLink Href="/genres"
                             Match="NavLinkMatch.Prefix"

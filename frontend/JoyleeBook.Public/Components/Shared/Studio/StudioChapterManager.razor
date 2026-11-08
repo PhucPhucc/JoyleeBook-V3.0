@@ -1,4 +1,4 @@
-@using JoyleeBook.Web.Shared.Models.Chapter
+﻿@using JoyleeBook.Web.Shared.Models.Chapter
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject IChapterClient ChapterClient
@@ -19,9 +19,20 @@
             </div>
             @if (ShowCreateButton)
             {
-                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
-                    Thêm chương mới
-                </JoyleeButton>
+                @if (IsSeriesLocked)
+                {
+                    <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể thêm chương mới.">
+                        <MudButton Variant="Variant.Filled" Color="Color.Default" Disabled="true" StartIcon="@Icons.Material.Filled.Add">
+                            Thêm chương mới
+                        </MudButton>
+                    </MudTooltip>
+                }
+                else
+                {
+                    <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
+                        Thêm chương mới
+                    </JoyleeButton>
+                }
             }
         </div>
     }
@@ -45,9 +56,20 @@
                 }
                 @if (!ShowHeader && ShowCreateButton)
                 {
-                    <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
-                        Thêm chương mới
-                    </JoyleeButton>
+                    @if (IsSeriesLocked)
+                    {
+                        <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể thêm chương mới.">
+                            <MudButton Variant="Variant.Filled" Color="Color.Default" Disabled="true" StartIcon="@Icons.Material.Filled.Add">
+                                Thêm chương mới
+                            </MudButton>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters/create")" StartIcon="@Icons.Material.Filled.Add">
+                            Thêm chương mới
+                        </JoyleeButton>
+                    }
                 }
             </div>
         </div>
@@ -193,10 +215,19 @@
                                         {
                                             @if (chapter.Status == ChapterStatus.Draft || chapter.Status == ChapterStatus.Rejected)
                                             {
-                                                <MudTooltip Text="Xuất bản (Gửi duyệt)">
-                                                    <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small"
-                                                                   OnClick="@(() => PublishChapter(chapter))" />
-                                                </MudTooltip>
+                                                @if (IsSeriesLocked)
+                                                {
+                                                    <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể xuất bản chương.">
+                                                        <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Default" Size="Size.Small" Disabled="true" />
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <MudTooltip Text="Xuất bản (Gửi duyệt)">
+                                                        <MudIconButton Icon="@Icons.Material.Filled.Publish" Color="Color.Primary" Size="Size.Small"
+                                                                       OnClick="@(() => PublishChapter(chapter))" />
+                                                    </MudTooltip>
+                                                }
                                             }
                                             else if (chapter.Status == ChapterStatus.Published || chapter.Status == ChapterStatus.Pending)
                                             {
@@ -248,6 +279,9 @@
 @code {
     [Parameter, EditorRequired]
     public Guid SeriesId { get; set; }
+
+    [Parameter]
+    public bool IsSeriesLocked { get; set; }
 
     [Parameter]
     public bool ShowHeader { get; set; } = true;

@@ -1,4 +1,4 @@
-using JoyleeBook.Chapters.Api.DTOs.Response;
+﻿using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -10,6 +10,7 @@ public interface IChapterRepository
     GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
+        bool isAdmin = false,
         string? search = null,
         bool sortDescending = false,
         int skip = 0,

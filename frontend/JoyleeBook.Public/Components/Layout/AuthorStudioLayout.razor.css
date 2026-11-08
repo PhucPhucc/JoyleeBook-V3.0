@@ -1,8 +1,8 @@
 .studio-layout { min-height: 100dvh; background: var(--jl-color-bg-canvas); }
-.studio-layout ::deep .studio-appbar { background: color-mix(in srgb, var(--jl-color-bg-canvas) 94%, transparent); color: var(--jl-color-text-primary); border-bottom: 1px solid var(--jl-color-border-default); backdrop-filter: blur(14px); }
+.studio-layout ::deep .studio-appbar { background: color-mix(in srgb, var(--jl-color-bg-canvas) 94%, transparent); color: var(--jl-color-text-primary); border-bottom: 1px solid var(--jl-color-border-default); backdrop-filter: blur(14px); gap: var(--jl-space-2); }
 .studio-wordmark { display: flex; align-items: center; gap: var(--jl-space-2); color: var(--jl-color-text-primary); text-decoration: none; font-weight: 700; }
 .studio-wordmark small { padding-left: var(--jl-space-2); border-left: 1px solid var(--jl-color-border-default); color: var(--jl-color-text-secondary); font-size: .65rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.studio-public-link { color: var(--jl-color-text-secondary); font-size: .8125rem; font-weight: 600; text-decoration: none; }
+.studio-public-link { color: var(--jl-color-text-secondary); font-size: .8125rem; font-weight: 600; text-decoration: none; margin-right: var(--jl-space-1); }
 .studio-public-link:hover { color: var(--jl-color-text-link); }
 .studio-layout ::deep .studio-drawer { background: var(--jl-color-bg-surface); border-right: 1px solid var(--jl-color-border-default); }
 .studio-profile { display: flex; align-items: center; gap: var(--jl-space-3); padding: var(--jl-space-6) var(--jl-space-5); border-bottom: 1px solid var(--jl-color-border-default); }

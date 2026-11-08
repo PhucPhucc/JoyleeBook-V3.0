@@ -1,4 +1,4 @@
-@page "/studio/series/{Id:guid}"
+﻿@page "/studio/series/{Id:guid}"
 @implements IDisposable
 @using JoyleeBook.Public.Components.Shared.Studio
 @inject ISeriesClient SeriesClient
@@ -36,6 +36,14 @@ else if (_error is not null)
 }
 else if (_series is not null)
 {
+    @if (_series.IsLocked)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4">
+            <strong>Tác phẩm đã bị Quản trị viên gỡ bỏ do vi phạm quy định.</strong>
+            @(!string.IsNullOrWhiteSpace(_series.LockedReason) ? $" Lý do: {_series.LockedReason}." : "")
+            Bạn không thể xuất bản lại tác phẩm này. Vui lòng liên hệ quản trị viên để được hỗ trợ.
+        </MudAlert>
+    }
     <article class="studio-detail">
         <section class="studio-detail-hero" aria-labelledby="studio-series-title">
             <div class="studio-detail-cover">
@@ -82,6 +90,7 @@ else if (_series is not null)
                         @T["Admin.User.BackToList"]
                     </JoyleeButton>
                     <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">@T["Common.Edit"]</JoyleeButton>
+
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Error"
                                StartIcon="@Icons.Material.Outlined.Delete"
@@ -112,7 +121,16 @@ else if (_series is not null)
                 <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
                 <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="@($"/studio/series/{Id}/chapters")">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
+                @if (_series?.IsLocked == true)
+                {
+                    <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể viết chương mới.">
+                        <MudButton Variant="Variant.Filled" Color="Color.Default" FullWidth="true" Disabled="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
+                    </MudTooltip>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
+                }
                 <div class="studio-locked-metrics">
                     @if (_series.Metrics?.ChapterCount is int chapterCount)
                     {
@@ -135,7 +153,7 @@ else if (_series is not null)
         </div>
 
         <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
-            <StudioChapterManager SeriesId="Id" ShowCreateButton="false" OnChapterChanged="LoadData" />
+            <StudioChapterManager SeriesId="Id" ShowCreateButton="false" IsSeriesLocked="@(_series?.IsLocked == true)" OnChapterChanged="LoadData" />
         </section>
 
         <details class="studio-technical">

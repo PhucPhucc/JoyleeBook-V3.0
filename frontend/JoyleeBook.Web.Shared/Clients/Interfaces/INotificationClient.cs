@@ -14,4 +14,11 @@ public interface INotificationClient
     Task<ApiResponse<NotificationResponse>> MarkSeenAsync(
         Guid notificationId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gửi thông báo từ Admin đến Author (POST /api/notifications). Yêu cầu role Admin.
+    /// </summary>
+    Task<ApiResponse<NotificationResponse>> SendAsync(
+        SendAdminNotificationRequest request,
+        CancellationToken cancellationToken = default);
 }

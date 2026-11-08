@@ -1,4 +1,4 @@
-using Joyleebook.SeriesService.Api.Entities;
+﻿using Joyleebook.SeriesService.Api.Entities;
 
 namespace JoyleeBook.SeriesService.Api.DTOs.Responses;
 
@@ -11,6 +11,8 @@ public sealed record SeriesResponse(
     StatusEnum Status,
     bool IsPublish,
     bool IsDeleted,
+    bool IsLocked,
+    string? LockedReason,
     DateTime CreatedAt,
     DateTime UpdatedAt,
     IReadOnlyList<GenreResponse> Genres = default!,

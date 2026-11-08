@@ -1,4 +1,4 @@
-{
+﻿{
   "vi": {
     "Admin.BackToDashboard": "Về trang quản trị",
     "Admin.OpenNavigation": "Mở điều hướng quản trị",
@@ -6,6 +6,7 @@
     "Admin.Navigation": "Điều hướng quản trị",
     "Admin.PlatformManagement": "Quản lý nền tảng",
     "Admin.Users": "Người dùng",
+    "Admin.Series": "Tác phẩm",
     "Admin.Genres": "Thể loại",
     "Admin.SystemStatistics": "Thống kê hệ thống",
     "Admin.UserInteractions": "Tương tác người dùng",
@@ -20,6 +21,7 @@
     "Admin.Navigation": "Administration navigation",
     "Admin.PlatformManagement": "Platform management",
     "Admin.Users": "Users",
+    "Admin.Series": "Series",
     "Admin.Genres": "Genres",
     "Admin.SystemStatistics": "System statistics",
     "Admin.UserInteractions": "User interactions",

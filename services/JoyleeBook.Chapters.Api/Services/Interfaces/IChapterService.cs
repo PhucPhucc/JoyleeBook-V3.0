@@ -1,4 +1,4 @@
-using JoyleeBook.Chapters.Api.Common;
+﻿using JoyleeBook.Chapters.Api.Common;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
@@ -10,6 +10,7 @@ public interface IChapterService
     Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
+        bool isAdmin = false,
         string? search = null,
         bool sortDescending = false,
         int page = 1,
@@ -39,10 +40,10 @@ public interface IChapterService
     Task<Result<ChapterDetailResponse>> UpdateAsync(
         Guid chapterId, UpdateChapterRequest request, Guid currentUserId, CancellationToken cancellationToken = default);
 
-    Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default);
 
-    Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
-    Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default);
+    Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default);
+    Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default);
     Task<Result> ApproveAsync(Guid chapterId, Guid reviewerId, CancellationToken cancellationToken = default);
     Task<Result> RejectAsync(Guid chapterId, Guid reviewerId, RejectChapterRequest request, CancellationToken cancellationToken = default);
     Task<Result> LockAsync(Guid chapterId, Guid currentUserId, bool isModerator, CancellationToken cancellationToken = default);

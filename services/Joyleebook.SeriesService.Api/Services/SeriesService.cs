@@ -1,4 +1,4 @@
-using AutoMapper;
+﻿using AutoMapper;
 using JoyleeBook.SeriesService.Api.Common;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
@@ -419,6 +419,8 @@ public class SeriesService : ISeriesService
 
     public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)
     {
+
+
         if (request.GenreIds is { Count: > 0 })
         {
             var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
@@ -430,6 +432,8 @@ public class SeriesService : ISeriesService
         }
 
         var series = _mapper.Map<Series>(request);
+
+
 
         if (request.GenreIds is { Count: > 0 })
         {
@@ -472,6 +476,13 @@ public class SeriesService : ISeriesService
                 Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền chỉnh sửa Series này."));
         }
 
+        if (series.IsLocked && !canManageAll && request.IsPublish)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Validation("SERIES_LOCKED_BY_ADMIN",
+                    $"Tác phẩm đã bị Quản trị viên gỡ bỏ do vi phạm. Bạn không thể xuất bản lại tác phẩm này.{(string.IsNullOrWhiteSpace(series.LockedReason) ? "" : " Lý do: " + series.LockedReason)}"));
+        }
+
         if (request.GenreIds is { Count: > 0 })
         {
             var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
@@ -483,6 +494,22 @@ public class SeriesService : ISeriesService
         }
 
         _mapper.Map(request, series);
+
+        if (canManageAll)
+        {
+            if (request.IsLocked.HasValue)
+            {
+                series.IsLocked = request.IsLocked.Value;
+                series.LockedReason = request.IsLocked.Value ? request.LockedReason : null;
+            }
+        }
+        else
+        {
+            if (series.IsLocked)
+            {
+                series.IsPublish = false;
+            }
+        }
 
         await _seriesRepository.UpdateAsync(series, request.GenreIds, cancellationToken);
 

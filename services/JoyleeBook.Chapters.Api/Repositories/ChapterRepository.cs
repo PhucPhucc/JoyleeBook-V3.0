@@ -1,4 +1,4 @@
-using JoyleeBook.Chapters.Api.Data;
+﻿using JoyleeBook.Chapters.Api.Data;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.DTOs.Response;
@@ -12,6 +12,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
     public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
+        bool isAdmin = false,
         string? search = null,
         bool sortDescending = false,
         int skip = 0,
@@ -22,7 +23,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId
                      && c.DeletedAt == null
-                     && (c.Status == ChapterStatus.Published || (currentUserId.HasValue && c.AuthorId == currentUserId.Value)));
+                     && (isAdmin || c.Status == ChapterStatus.Published || (currentUserId.HasValue && c.AuthorId == currentUserId.Value)));
 
         if (!string.IsNullOrWhiteSpace(search))
         {

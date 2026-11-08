@@ -1,4 +1,4 @@
-using AutoMapper;
+﻿using AutoMapper;
 using JoyleeBook.Chapters.Api.Common;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
@@ -34,6 +34,7 @@ public sealed class ChapterService(
     public async Task<Result<PagedResponse<ChapterSummaryResponse>>> GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
+        bool isAdmin = false,
         string? search = null,
         bool sortDescending = false,
         int page = 1,
@@ -48,7 +49,7 @@ public sealed class ChapterService(
 
         var skip = (page - 1) * pageSize;
         var (items, totalCount) = await repository.GetPageBySeriesAsync(
-            seriesId, currentUserId, search, sortDescending, skip, pageSize, cancellationToken);
+            seriesId, currentUserId, isAdmin, search, sortDescending, skip, pageSize, cancellationToken);
 
         var responses = mapper.Map<IReadOnlyList<ChapterSummaryResponse>>(items);
 
@@ -333,7 +334,7 @@ public sealed class ChapterService(
         return Result<ChapterDetailResponse>.Success(response);
     }
 
-    public async Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null)
@@ -341,7 +342,7 @@ public sealed class ChapterService(
             return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
         }
 
-        if (chapter.AuthorId != currentUserId)
+        if (chapter.AuthorId != currentUserId && !isAdmin)
         {
             return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền xoá chapter này."));
         }
@@ -396,11 +397,11 @@ public sealed class ChapterService(
         return Result.Success();
     }
 
-    public async Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    public async Task<Result> PublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
-        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+        if (chapter.AuthorId != currentUserId && !isAdmin) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
         if (chapter.Status == ChapterStatus.Locked)
         {
@@ -424,11 +425,11 @@ public sealed class ChapterService(
         return Result.Success();
     }
 
-    public async Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, CancellationToken cancellationToken = default)
+    public async Task<Result> UnpublishAsync(Guid chapterId, Guid currentUserId, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
         var chapter = await repository.GetChapterAsyncById(chapterId, publishedOnly: false, cancellationToken);
         if (chapter is null) return Result.Failure(Error.NotFound("CHAPTERS_NOT_FOUND", "Không tìm thấy chapter."));
-        if (chapter.AuthorId != currentUserId) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
+        if (chapter.AuthorId != currentUserId && !isAdmin) return Result.Failure(Error.Forbidden("CHAPTERS_NOT_AUTHORIZED", "Bạn không có quyền thực hiện."));
 
         if (chapter.Status == ChapterStatus.Locked)
         {

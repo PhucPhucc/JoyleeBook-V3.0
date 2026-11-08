@@ -7,7 +7,7 @@ namespace JoyleeBook.Web.Shared.Clients;
 
 public sealed class NotificationClient(IApiClient apiClient) : INotificationClient
 {
-    // API chỉ cho phép userId trùng người gọi; truyền Id của phiên hiện tại.
+    // API chỉ cho phép userId trùng người gửi; truyền Id của phiên hiện tại.
     public Task<ApiResponse<PagedNotificationsResponse>> GetMineAsync(
         Guid userId,
         int page,
@@ -23,4 +23,13 @@ public sealed class NotificationClient(IApiClient apiClient) : INotificationClie
         apiClient.PatchAsync<NotificationResponse>(
             $"/api/notifications/{notificationId}/seen",
             cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Gửi thông báo Admin đến Author qua POST /api/notifications (gateway policy: admin).
+    /// Type: 2 = Moderation.
+    /// </summary>
+    public Task<ApiResponse<NotificationResponse>> SendAsync(
+        SendAdminNotificationRequest request,
+        CancellationToken cancellationToken = default) =>
+        apiClient.PostAsync<NotificationResponse>("/api/notifications", request, cancellationToken);
 }
