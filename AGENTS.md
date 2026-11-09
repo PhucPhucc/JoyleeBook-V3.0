@@ -60,7 +60,7 @@ Use `services/Joyleebook.SeriesService.Api` for Series instead of the generic pa
 ## Infrastructure contracts
 
 - `/health/live` must not depend on SQL Server. `/health/ready` and the service health API must return HTTP 503 when the database is unavailable, without exposing connection strings or internal exception details.
-- YARP preserves API paths and must match both route roots and child paths. Current primary prefixes are `auth`, `series`, `chapters`, `library`, `comments`, `notifications`, `profiles`, `export`, and `analytics`; inspect gateway configuration for additional route groups. Legacy Story routes still exist but have no active backend; do not use them for new integrations.
+- YARP preserves API paths and must match both route roots and child paths. Current primary prefixes are `auth`, `series`, `chapters`, `library`, `comments`, `notifications`, `profiles`, `export`, and `analytics`; inspect gateway configuration for additional route groups.
 - Swagger and `/docs/<service>/swagger/...` routes are enabled only in Development. Remove `/docs/<service>` when proxying, keep the relative JSON path `./v1/swagger.json`, and keep the OpenAPI server URL `/`.
 - `Gateway:BaseUrl` must be reachable from the frontend server (`http://gateway:8080` in Docker). `Frontend:Origin` must exactly match the frontend origin.
 

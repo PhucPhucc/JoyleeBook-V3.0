@@ -127,27 +127,6 @@ else
                                     <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
                                 }
                             </MudSelect>
-
-                            @if (selectedGenreIds.Count > 0)
-                            {
-                                <div class="d-flex flex-wrap gap-2 mt-2">
-                                    @foreach (var genreId in selectedGenreIds)
-                                    {
-                                        var genre = availableGenres.FirstOrDefault(g => g.Id == genreId);
-                                        if (genre is not null)
-                                        {
-                                            <MudChip T="string"
-                                                     Color="Color.Primary"
-                                                     Variant="Variant.Filled"
-                                                     Size="Size.Small"
-                                                     Icon="@Icons.Material.Outlined.Label"
-                                                     OnClose="@(() => RemoveGenre(genre.Id))">
-                                                @genre.Name
-                                            </MudChip>
-                                        }
-                                    }
-                                </div>
-                            }
                         </MudItem>
 
                         <MudItem xs="12" sm="6">
@@ -440,11 +419,6 @@ else
             .ToList();
 
         return names.Count > 0 ? string.Join(", ", names) : string.Empty;
-    }
-
-    private void RemoveGenre(Guid genreId)
-    {
-        selectedGenreIds = selectedGenreIds.Where(id => id != genreId).ToList();
     }
 
     private async Task ConfirmDeleteAsync()
