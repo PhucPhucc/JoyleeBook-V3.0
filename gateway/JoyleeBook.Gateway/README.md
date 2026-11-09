@@ -34,8 +34,6 @@ Gateway kiểm tra JWT signature/issuer/audience/lifetime, claims và gọi inte
 
 Series hiện tin trực tiếp header nếu bị gọi bỏ qua Gateway. Xác thực tại Gateway không khắc phục được đường vào trực tiếp này; xem [review](../../docs/Project-Review.md).
 
-Routes `/api/story`, `/api/authors`, `/api/categories` và `/docs/story` còn sót, trỏ `localhost:5102`, không có Story API hiện hành. Chúng được liệt kê để dọn, chưa bị xóa trong lần cập nhật tài liệu.
-
 ## Kiểm tra
 
 ```bash

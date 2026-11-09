@@ -138,7 +138,7 @@ dotnet watch --project frontend/JoyleeBook.Public run --launch-profile http
 dotnet watch --project frontend/JoyleeBook.Admin run --launch-profile http
 ```
 
-Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Analytics 5111, Gateway 5081, FE Public 5080, FE Admin 5082. Cổng 5102 thuộc cấu hình Story cũ, không có API hiện hành.
+Có thể dùng `dotnet run --project <project> --launch-profile http` nếu không cần watch. Các profile đặt Development. Cổng: Authentication 5101, Series 5107, Chapters 5103, Library 5104, Community 5105, Notification 5106, Media 5108, User 5109, Export 5110, Analytics 5111, Gateway 5081, FE Public 5080, FE Admin 5082.
 
 Chỉ chạy project cần phát triển và dependency cần thiết. Kiểm tra Author Studio cần Authentication, Series, Gateway và FE; muốn mọi dòng health đều Healthy thì chạy đủ các API. Trang hồ sơ cần Authentication, User, Gateway và FE. Ghi nhận tương tác và trang Admin `/interactions` cần RabbitMQ (đã bật bởi lệnh ở bước 1), Analytics, Gateway và FE; thiếu Analytics thì frontend vẫn chạy, chỉ bỏ qua việc ghi nhận. Frontend nghiệp vụ dùng Gateway.
 
