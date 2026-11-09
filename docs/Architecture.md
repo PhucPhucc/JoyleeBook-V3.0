@@ -27,7 +27,7 @@ Gateway quản lý routing, CORS, JWT/policy và kiểm tra token/tài khoản v
 - `/api/profiles` → User. `/api/profiles/health` public; còn lại dùng policy `authenticated`.
 - `/api/analytics` → Analytics. `GET /api/analytics/health` và `POST /api/analytics/events` public (khách cũng được ghi nhận, Gateway giới hạn route ghi nhận 120 request/phút mỗi user đăng nhập và 1200 request/phút chung cho khách); còn lại (`/summary`) dùng policy `admin`.
 
-Route phải bao phủ gốc/con và giữ nguyên path. Gateway hiện còn routes Story/authors/categories và Swagger Story trỏ cluster không có API; đây là cấu hình dư chưa xóa. Không dùng alias `/api/authors/...` để gọi Series.
+Route phải bao phủ gốc/con và giữ nguyên path. Không dùng alias `/api/authors/...` để gọi Series.
 
 Swagger chỉ bật Development: `/docs/<service>/swagger/...` bỏ prefix `/docs/<service>` trước khi proxy; API dùng JSON tương đối `./v1/swagger.json` và OpenAPI server `/`.
 
