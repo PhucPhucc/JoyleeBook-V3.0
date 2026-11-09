@@ -470,6 +470,8 @@ public class SeriesService : ISeriesService
         }
 
         var series = _mapper.Map<Series>(request);
+        series.Status = StatusEnum.Ongoing;
+        series.IsPublish = false; // Khi tạo mới, luôn đưa về bản nháp (Draft)
         series.SeriesGenres = distinctGenreIds
             .Select(gid => new SeriesGenre { SeriesId = series.Id, GenreId = gid })
             .ToList();
@@ -544,24 +546,33 @@ public class SeriesService : ISeriesService
             }
         }
 
-        // Rule 4: Chuyển trạng thái Completed phải có ít nhất 1 chương đã xuất bản
-        if (request.Status == StatusEnum.Completed && series.Status != StatusEnum.Completed)
+        // Ràng buộc số liệu chương: Không thể xuất bản hoặc đánh dấu hoàn thành nếu chưa có chương xuất bản
+        var isPublishing = request.IsPublish && !series.IsPublish;
+        var isCompleting = request.Status == StatusEnum.Completed && series.Status != StatusEnum.Completed;
+
+        if (isPublishing || isCompleting)
         {
             var statsResult = await _chapterStatsClient.GetSeriesStatsAsync(
                 [id], currentUserId, canManageAll ? "Admin" : "Author", cancellationToken);
 
-            if (statsResult.IsSuccess && statsResult.Value != null)
+            var publishedChapters = 0;
+            if (statsResult.IsSuccess && statsResult.Value != null && statsResult.Value.TryGetValue(id, out var stats) && stats != null)
             {
-                var publishedChapters = statsResult.Value.TryGetValue(id, out var stats) && stats != null
-                    ? stats.PublishedChapters
-                    : 0;
+                publishedChapters = stats.PublishedChapters;
+            }
 
-                if (publishedChapters <= 0)
-                {
-                    return Result<SeriesResponse>.Failure(
-                        Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
-                            "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi đánh dấu Đã hoàn thành."));
-                }
+            if (isPublishing && publishedChapters <= 0)
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("SERIES_CANNOT_PUBLISH_WITHOUT_CHAPTERS",
+                        "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi có thể xuất bản công khai."));
+            }
+
+            if (isCompleting && publishedChapters <= 0)
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
+                        "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi đánh dấu Đã hoàn thành."));
             }
         }
 

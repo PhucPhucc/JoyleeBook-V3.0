@@ -1,67 +1,136 @@
-﻿@using JoyleeBook.Web.Shared.Models.Series
+@using JoyleeBook.Web.Shared.Models.Series
 
-<MudPaper Elevation="0">
-<article class="author-series-card">
-    <a class="author-cover" href="@($"/studio/series/{Series.Id}")" tabindex="-1" aria-hidden="true">
-        <JoyleeCover Source="@Series.CoverImageUrl" Title="@Series.Title" />
-    </a>
-
-    <div class="author-series-content">
-        <div class="author-series-heading">
-            <div class="jl-badges">
-                <MudChip T="string"
-                         Color="@(Series.Status == 0 ? Color.Success : Color.Primary)"
-                         Variant="Variant.Text"
-                         Size="Size.Small">
-                    @Series.StatusLabel
-                </MudChip>
-                <MudChip T="string"
-                         Color="@(Series.IsPublish ? Color.Default : Color.Warning)"
-                         Variant="Variant.Text"
-                         Size="Size.Small">
-                    @(Series.IsPublish ? T["Series.Published"] : T["Series.Draft"])
-                </MudChip>
-            </div>
-            <span class="author-updated">@T.Format("Series.Updated", Series.UpdatedAt.ToString("d"))</span>
-        </div>
-
-        <h2><a href="@($"/studio/series/{Series.Id}")">@Series.Title</a></h2>
-        <p class="author-description">
-            @(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)
-        </p>
-
-        <div class="author-metrics" aria-label="@T["Studio.Metrics"]">
-            <div class="is-live" title="@T.Format("Studio.PublishedChapters", Series.Metrics?.PublishedChapterCount ?? 0)">
-                <span>@T["Metric.Chapters"]</span>
-                <strong>@(Series.Metrics?.ChapterCount ?? 0)</strong>
-            </div>
-            @if (Series.Metrics?.RatingCount is int ratings && ratings > 0)
+<MudPaper Class="author-series-card-wrapper" Elevation="0">
+    <article class="author-series-card @(Series.IsLocked ? "is-locked" : null)">
+        <div class="author-cover-container">
+            <a class="author-cover" href="@($"/studio/series/{Series.Id}")" tabindex="-1" aria-hidden="true">
+                <JoyleeCover Source="@Series.CoverImageUrl" Title="@Series.Title" />
+            </a>
+            @if (Series.IsLocked)
             {
-                <div class="is-live" title="@T.Format("Studio.SeriesIndex.RatingSummary", ratings)">
-                    <span>@T["Studio.SeriesIndex.AverageRating"]</span>
-                    <strong>@(Series.Metrics.AverageRating?.ToString("0.0") ?? "—")</strong>
+                <div class="locked-overlay" title="@(Series.LockedReason ?? T["Studio.SeriesIndex.LockedNotice"])">
+                    <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Color="Color.Error" />
                 </div>
             }
         </div>
 
-        <div class="author-card-footer">
-            <span>@T.Format("Series.Created", Series.CreatedAt.ToString("d"))</span>
-            <div class="author-actions">
-                <JoyleeButton Href="@($"/studio/series/{Series.Id}")"
-                              Variant="Variant.Outlined"
-                              Size="Size.Small"
-                              StartIcon="@Icons.Material.Outlined.Visibility">
-                    @T["Common.ViewDetails"]
-                </JoyleeButton>
-                <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
-                              Size="Size.Small"
-                              StartIcon="@Icons.Material.Outlined.EditNote">
-                    @T["Studio.ChapterDetail.BreadcrumbChapters"]
-                </JoyleeButton>
+        <div class="author-series-content">
+            <div class="author-series-heading">
+                <div class="jl-badges">
+                    @if (Series.IsLocked)
+                    {
+                        <MudTooltip Text="@(!string.IsNullOrWhiteSpace(Series.LockedReason) ? $"Lý do: {Series.LockedReason}" : T["Studio.SeriesIndex.LockedNotice"])">
+                            <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" Icon="@Icons.Material.Outlined.Lock">
+                                @T["Studio.SeriesIndex.LockedNotice"]
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                    <MudChip T="string"
+                             Color="@(Series.Status == 0 ? Color.Success : Color.Primary)"
+                             Variant="Variant.Text"
+                             Size="Size.Small">
+                        @Series.StatusLabel
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(Series.IsPublish ? Color.Success : Color.Warning)"
+                             Variant="Variant.Text"
+                             Size="Size.Small">
+                        @(Series.IsPublish ? T["Series.Published"] : T["Series.Draft"])
+                    </MudChip>
+                </div>
+                <span class="author-updated">@T.Format("Series.Updated", Series.UpdatedAt.ToLocalTime().ToString("d"))</span>
+            </div>
+
+            <h2 class="author-title">
+                <a href="@($"/studio/series/{Series.Id}")" title="@Series.Title">@Series.Title</a>
+            </h2>
+
+            @if (Series.Genres is { Count: > 0 })
+            {
+                <div class="author-genres">
+                    @foreach (var genre in Series.Genres.Take(3))
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="genre-chip">@genre.Name</MudChip>
+                    }
+                    @if (Series.Genres.Count > 3)
+                    {
+                        <MudTooltip Text="@string.Join(", ", Series.Genres.Skip(3).Select(g => g.Name))">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="genre-chip">+@(Series.Genres.Count - 3)</MudChip>
+                        </MudTooltip>
+                    }
+                </div>
+            }
+
+            <p class="author-description">
+                @(string.IsNullOrWhiteSpace(Series.Description) ? T["Series.NoDescription"] : Series.Description)
+            </p>
+
+            <div class="author-metrics" aria-label="@T["Studio.Metrics"]">
+                <div class="metric-item is-live" title="@T.Format("Studio.PublishedChapters", Series.Metrics?.PublishedChapterCount ?? 0)">
+                    <MudIcon Icon="@Icons.Material.Outlined.MenuBook" Size="Size.Small" Color="Color.Primary" />
+                    <div>
+                        <span>@T["Metric.Chapters"]</span>
+                        <strong>@(Series.Metrics?.ChapterCount ?? 0) <small class="text-secondary">(@(Series.Metrics?.PublishedChapterCount ?? 0) @T["Studio.SeriesIndex.Published"].ToLower())</small></strong>
+                    </div>
+                </div>
+                <div class="metric-item @(Series.Metrics?.RatingCount is int r && r > 0 ? "is-live" : "is-empty")">
+                    <MudIcon Icon="@Icons.Material.Outlined.Star" Size="Size.Small" Color="@(Series.Metrics?.RatingCount is int rc && rc > 0 ? Color.Warning : Color.Default)" />
+                    <div>
+                        <span>@T["Studio.SeriesIndex.AverageRating"]</span>
+                        <strong>@(Series.Metrics?.AverageRating?.ToString("0.0") ?? "—") <small class="text-secondary">(@(Series.Metrics?.RatingCount ?? 0))</small></strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="author-card-footer">
+                <span class="created-date">@T.Format("Series.Created", Series.CreatedAt.ToLocalTime().ToString("d"))</span>
+                <div class="author-actions">
+                    <JoyleeButton Href="@($"/studio/series/{Series.Id}/chapters")"
+                                  Size="Size.Small"
+                                  Color="Color.Primary"
+                                  StartIcon="@Icons.Material.Outlined.FormatListNumbered">
+                        @T["Studio.SeriesIndex.ManageChapters"]
+                    </JoyleeButton>
+
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                             Size="Size.Small"
+                             Dense="true"
+                             AriaLabel="@T["Common.Actions"]"
+                             AnchorOrigin="Origin.BottomRight"
+                             TransformOrigin="Origin.TopRight">
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
+                                     Href="@($"/studio/series/{Series.Id}")">
+                            @T["Common.ViewDetails"]
+                        </MudMenuItem>
+                        @if (!Series.IsLocked)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Outlined.AddCircleOutline"
+                                         Href="@($"/studio/series/{Series.Id}/chapters/create")">
+                                @T["Studio.SeriesIndex.AddChapter"]
+                            </MudMenuItem>
+                        }
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                     Href="@($"/studio/series/{Series.Id}/edit")">
+                            @T["Studio.SeriesIndex.EditSeries"]
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.FormatListNumbered"
+                                     Href="@($"/studio/series/{Series.Id}/chapters")">
+                            @T["Studio.SeriesIndex.ManageChapters"]
+                        </MudMenuItem>
+                        @if (Series.IsPublish)
+                        {
+                            <MudDivider />
+                            <MudMenuItem Icon="@Icons.Material.Outlined.OpenInNew"
+                                         Href="@($"/series/{Series.Id}")"
+                                         Target="_blank">
+                                @T["Studio.SeriesIndex.ViewReader"]
+                            </MudMenuItem>
+                        }
+                    </MudMenu>
+                </div>
             </div>
         </div>
-    </div>
-</article>
+    </article>
 </MudPaper>
 
 @code {

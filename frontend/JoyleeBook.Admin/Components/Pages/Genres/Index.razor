@@ -16,7 +16,7 @@
         <h1>@T["Admin.Genre.Heading"]</h1>
         <p>@T["Admin.Genre.PageDescription"]</p>
     </div>
-    <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Filled.Add">
+    <JoyleeButton OnClick="OpenCreateDialogAsync" StartIcon="@Icons.Material.Outlined.Add">
         @T["Admin.Genre.Create"]
     </JoyleeButton>
 </header>
@@ -45,16 +45,19 @@ else
             <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Primary" />
             <span>@T["Admin.Genre.Total"]</span>
             <strong>@_genres.Count</strong>
+            <small>Toàn bộ thể loại hệ thống</small>
         </MudPaper>
         <MudPaper Class="genre-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Info" />
             <span>@T["Admin.Genre.WithDescription"]</span>
             <strong>@_genres.Count(g => !string.IsNullOrWhiteSpace(g.Description))</strong>
+            <small>@(_genres.Count > 0 ? $"{_genres.Count(g => !string.IsNullOrWhiteSpace(g.Description)) * 100 / _genres.Count}% đã có mô tả" : "0%")</small>
         </MudPaper>
         <MudPaper Class="genre-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.NewReleases" Color="Color.Success" />
             <span>@T["Admin.Genre.LatestUpdated"]</span>
             <strong>@(LatestUpdatedGenreName)</strong>
+            <small>Cập nhật gần nhất</small>
         </MudPaper>
     </section>
 
@@ -67,7 +70,7 @@ else
             <JoyleeButton Variant="Variant.Text"
                           Color="Color.Default"
                           OnClick="ReloadAsync"
-                          StartIcon="@Icons.Material.Filled.Refresh">
+                          StartIcon="@Icons.Material.Outlined.Refresh">
                 @T["Common.Refresh"]
             </JoyleeButton>
         </div>
@@ -80,82 +83,92 @@ else
                           Immediate="true"
                           Clearable="true"
                           Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" />
+                          AdornmentIcon="@Icons.Material.Outlined.Search"
+                          Class="genre-search-field" />
         </div>
 
-        <MudTable Items="FilteredGenres"
-                  Elevation="0"
-                  Hover="true"
-                  Breakpoint="Breakpoint.Sm"
-                  RowsPerPage="10"
-                  Class="genre-table">
-            <HeaderContent>
-                <MudTh>
-                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.Name))">
-                        @T["Admin.Genre.Name"]
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh>@T["Admin.Genre.Description"]</MudTh>
-                <MudTh>
-                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.CreatedAt))">
-                        @T["Admin.Genre.CreatedAt"]
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh>
-                    <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.UpdatedAt))">
-                        @T["Admin.Genre.UpdatedAt"]
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh Class="genre-actions">@T["Admin.Genre.Actions"]</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="@T["Admin.Genre.Name"]">
-                    <span class="genre-name-badge">
-                        <MudIcon Icon="@Icons.Material.Outlined.Label" Size="Size.Small" Color="Color.Primary" />
-                        @context.Name
-                    </span>
-                </MudTd>
-                <MudTd DataLabel="@T["Admin.Genre.Description"]">
-                    @if (!string.IsNullOrWhiteSpace(context.Description))
-                    {
-                        <span class="genre-description-text">@context.Description</span>
-                    }
-                    else
-                    {
-                        <span class="text-secondary fst-italic">@T["Admin.Genre.NoDescription"]</span>
-                    }
-                </MudTd>
-                <MudTd DataLabel="@T["Admin.Genre.CreatedAt"]">
-                    @context.CreatedAt.ToLocalTime().ToString("g")
-                </MudTd>
-                <MudTd DataLabel="@T["Admin.Genre.UpdatedAt"]">
-                    @context.UpdatedAt.ToLocalTime().ToString("g")
-                </MudTd>
-                <MudTd DataLabel="@T["Admin.Genre.Actions"]" Class="genre-actions">
-                    <JoyleeIconButton Label="@T["Admin.Genre.EditAria"]"
-                                      Icon="@Icons.Material.Outlined.Edit"
-                                      Color="Color.Primary"
-                                      Disabled="IsBusy(context.Id)"
-                                      OnClick="@(_ => OpenEditDialogAsync(context))" />
-                    <JoyleeIconButton Label="@T["Admin.Genre.DeleteAria"]"
-                                      Icon="@Icons.Material.Outlined.Delete"
-                                      Color="Color.Error"
-                                      Disabled="IsBusy(context.Id)"
-                                      OnClick="@(_ => ConfirmDeleteAsync(context))" />
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <div class="pa-8 text-center">
-                    <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Secondary" Style="font-size: 2.5rem; opacity: 0.5;" Class="mb-2" />
-                    <MudText Typo="Typo.body1" Class="fw-semibold">
-                        @(string.IsNullOrWhiteSpace(_query) ? T["Admin.Genre.Empty"] : T["Admin.Genre.NoSearchResult"])
-                    </MudText>
-                </div>
-            </NoRecordsContent>
-            <PagerContent>
-                <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
-            </PagerContent>
-        </MudTable>
+        <div class="genre-table-container">
+            <MudTable Items="FilteredGenres"
+                      Elevation="0"
+                      Hover="true"
+                      Breakpoint="Breakpoint.None"
+                      RowsPerPage="10"
+                      Class="genre-table">
+                <HeaderContent>
+                    <MudTh Class="col-name">
+                        <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.Name))">
+                            @T["Admin.Genre.Name"]
+                        </MudTableSortLabel>
+                    </MudTh>
+                    <MudTh Class="col-desc">@T["Admin.Genre.Description"]</MudTh>
+                    <MudTh Class="col-created">
+                        <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.CreatedAt))">
+                            @T["Admin.Genre.CreatedAt"]
+                        </MudTableSortLabel>
+                    </MudTh>
+                    <MudTh Class="col-updated">
+                        <MudTableSortLabel SortBy="@(new Func<GenreResponse, object>(g => g.UpdatedAt))">
+                            @T["Admin.Genre.UpdatedAt"]
+                        </MudTableSortLabel>
+                    </MudTh>
+                    <MudTh Class="col-actions">@T["Admin.Genre.Actions"]</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="@T["Admin.Genre.Name"]" Class="col-name">
+                        <span class="genre-name-badge">
+                            <MudIcon Icon="@Icons.Material.Outlined.Label" Size="Size.Small" Color="Color.Primary" />
+                            <strong>@context.Name</strong>
+                        </span>
+                    </MudTd>
+                    <MudTd DataLabel="@T["Admin.Genre.Description"]" Class="col-desc">
+                        @if (!string.IsNullOrWhiteSpace(context.Description))
+                        {
+                            <span class="genre-description-text" title="@context.Description">@context.Description</span>
+                        }
+                        else
+                        {
+                            <span class="text-secondary fst-italic">@T["Admin.Genre.NoDescription"]</span>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="@T["Admin.Genre.CreatedAt"]" Class="col-created">
+                        <span class="table-date-text">@context.CreatedAt.ToLocalTime().ToString("d")</span>
+                    </MudTd>
+                    <MudTd DataLabel="@T["Admin.Genre.UpdatedAt"]" Class="col-updated">
+                        <span class="table-date-text">@context.UpdatedAt.ToLocalTime().ToString("d")</span>
+                    </MudTd>
+                    <MudTd Class="col-actions">
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                 Size="Size.Small"
+                                 Dense="true"
+                                 AriaLabel="@T["Admin.Genre.Actions"]"
+                                 AnchorOrigin="Origin.BottomRight"
+                                 TransformOrigin="Origin.TopRight">
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                         OnClick="@(() => OpenEditDialogAsync(context))">
+                                @T["Common.Edit"]
+                            </MudMenuItem>
+                            <MudDivider />
+                            <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline"
+                                         IconColor="Color.Error"
+                                         OnClick="@(() => ConfirmDeleteAsync(context))">
+                                <span style="color: var(--jl-color-error, #ef4444);">@T["Admin.Genre.DeleteSubmit"]</span>
+                            </MudMenuItem>
+                        </MudMenu>
+                    </MudTd>
+                </RowTemplate>
+                <NoRecordsContent>
+                    <div class="pa-8 text-center text-secondary">
+                        <MudIcon Icon="@Icons.Material.Outlined.Category" Color="Color.Default" Style="font-size: 2.5rem; opacity: 0.4;" Class="mb-2" />
+                        <MudText Typo="Typo.body1" Class="fw-semibold">
+                            @(string.IsNullOrWhiteSpace(_query) ? T["Admin.Genre.Empty"] : T["Admin.Genre.NoSearchResult"])
+                        </MudText>
+                    </div>
+                </NoRecordsContent>
+                <PagerContent>
+                    <MudTablePager PageSizeOptions="new[] { 10, 25, 50 }" />
+                </PagerContent>
+            </MudTable>
+        </div>
     </section>
 }
 

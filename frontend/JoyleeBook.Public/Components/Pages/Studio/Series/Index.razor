@@ -3,6 +3,8 @@
 @inject ISeriesClient SeriesClient
 @inject IAuthenticationService AuthenticationService
 @inject NavigationManager Navigation
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>@T["Studio.SeriesIndex.Title"]</PageTitle>
 
@@ -13,18 +15,21 @@
         <p>@T["Studio.SeriesIndex.Description"]</p>
     </div>
     <div class="studio-header-actions">
-        <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">@T["Studio.SeriesIndex.Create"]</JoyleeButton>
+        <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">
+            @T["Studio.SeriesIndex.Create"]
+        </JoyleeButton>
     </div>
 </header>
 
 @if (_loading)
 {
-    <section class="studio-loading" aria-label="@T["Studio.SeriesIndex.Loading"]">
-        @for (var index = 0; index < 3; index++)
+    <section class="studio-stats" aria-label="@T["Studio.SeriesIndex.Loading"]">
+        @for (var index = 0; index < 4; index++)
         {
-            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="150px" Class="rounded-lg" />
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="112px" Class="rounded-lg" />
         }
     </section>
+    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="360px" Class="rounded-lg" />
 }
 else if (_error is not null)
 {
@@ -33,13 +38,28 @@ else if (_error is not null)
 else
 {
     <section class="studio-stats" aria-label="@T["Studio.SeriesIndex.Overview"]">
-        <MudPaper Class="studio-stat is-live" Elevation="0">
+        <MudPaper Class="studio-stat" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Color="Color.Primary" />
             <span>@T["Studio.SeriesIndex.Total"]</span>
             <strong>@_series.Count</strong>
             <small>@T.Format("Studio.SeriesIndex.Summary", OngoingCount, DraftCount)</small>
         </MudPaper>
-        <MudPaper Class="@(AverageRating is null ? "studio-stat is-locked" : "studio-stat is-live")" Elevation="0">
+
+        <MudPaper Class="studio-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Color="Color.Success" />
+            <span>@T["Studio.SeriesIndex.Published"]</span>
+            <strong>@PublishedCount</strong>
+            <small>@T.Format("Studio.SeriesIndex.PublishedRate", PublishedRate)</small>
+        </MudPaper>
+
+        <MudPaper Class="studio-stat" Elevation="0">
+            <MudIcon Icon="@Icons.Material.Outlined.EditNote" Color="Color.Warning" />
+            <span>@T["Studio.SeriesIndex.Drafts"]</span>
+            <strong>@DraftCount</strong>
+            <small>@T["Studio.SeriesIndex.DraftHint"]</small>
+        </MudPaper>
+
+        <MudPaper Class="@(AverageRating is null ? "studio-stat is-locked" : "studio-stat")" Elevation="0">
             <MudIcon Icon="@Icons.Material.Outlined.StarOutline" Color="@(AverageRating is null ? Color.Default : Color.Warning)" />
             <span>@T["Studio.SeriesIndex.AverageRating"]</span>
             <strong>@(AverageRating is double average ? average.ToString("0.0") : "—")</strong>
@@ -48,7 +68,7 @@ else
     </section>
 
     <section class="studio-list-panel" aria-labelledby="series-list-title">
-        <h2 id="series-list-title" class="visually-hidden">@T["Studio.SeriesIndex.List"]</h2>
+
         <MudTabs ActivePanelIndex="_filterIndex" ActivePanelIndexChanged="FilterChanged" Elevation="0" Rounded="true" Class="studio-tabs">
             <MudTabPanel Text="@T.Format("Studio.SeriesIndex.All", _series.Count)" />
             <MudTabPanel Text="@T.Format("Studio.SeriesIndex.Ongoing", OngoingCount)" />
@@ -65,30 +85,199 @@ else
                           Immediate="true"
                           Clearable="true"
                           Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" />
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Class="studio-search-field" />
+
             <MudSelect T="string"
                        Value="_sort"
                        ValueChanged="SortChanged"
                        Label="@T["Studio.SeriesIndex.Sort"]"
-                       Variant="Variant.Outlined">
+                       Variant="Variant.Outlined"
+                       Class="studio-sort-field">
                 <MudSelectItem Value="@("updated-desc")">@T["Studio.SeriesIndex.SortNewest"]</MudSelectItem>
                 <MudSelectItem Value="@("updated-asc")">@T["Studio.SeriesIndex.SortOldest"]</MudSelectItem>
                 <MudSelectItem Value="@("title")">@T["Studio.SeriesIndex.SortTitle"]</MudSelectItem>
             </MudSelect>
         </div>
 
-        @if (Filtered.Count == 0)
+        @if (_series.Count == 0)
         {
-            <JoyleeFeedback Title="@T["Studio.SeriesIndex.EmptyTitle"]"
-                            Description="@T["Studio.SeriesIndex.EmptyDescription"]" />
+            <div class="studio-empty-state">
+                <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Large" Color="Color.Primary" />
+                <h3>@T["Studio.SeriesIndex.EmptyTitle"]</h3>
+                <p>@T["Studio.SeriesIndex.NoSeriesNotice"]</p>
+                <JoyleeButton Href="/studio/series/create" StartIcon="@Icons.Material.Filled.Add">
+                    @T["Studio.SeriesIndex.CreateFirstSeries"]
+                </JoyleeButton>
+            </div>
+        }
+        else if (Filtered.Count == 0)
+        {
+            <div class="studio-empty-state">
+                <MudIcon Icon="@Icons.Material.Outlined.SearchOff" Size="Size.Large" Color="Color.Default" />
+                <h3>@T["Studio.SeriesIndex.EmptyTitle"]</h3>
+                <p>@T["Studio.SeriesIndex.EmptyDescription"]</p>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ResetFilters" StartIcon="@Icons.Material.Outlined.Clear">
+                    @T["Common.ClearFilters"]
+                </MudButton>
+            </div>
         }
         else
         {
-            <div class="studio-series-list">
-                @foreach (var item in PagedSeries)
-                {
-                    <AuthorSeriesCard @key="item.Id" Series="item" />
-                }
+            <div class="studio-table-container">
+                <MudTable Items="PagedSeries"
+                          Elevation="0"
+                          Hover="true"
+                          Breakpoint="Breakpoint.None"
+                          Class="studio-series-table">
+                    <HeaderContent>
+                        <MudTh Class="col-identity">@T["Studio.SeriesIndex.TableTitle"]</MudTh>
+                        <MudTh Class="col-genres">@T["Studio.SeriesIndex.TableGenres"]</MudTh>
+                        <MudTh Class="col-progress">@T["Studio.SeriesIndex.TableProgress"]</MudTh>
+                        <MudTh Class="col-publish">@T["Studio.SeriesIndex.TablePublish"]</MudTh>
+                        <MudTh Class="col-updated">@T["Studio.SeriesIndex.TableUpdated"]</MudTh>
+                        <MudTh Class="col-actions">@T["Studio.SeriesIndex.TableActions"]</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="@T["Studio.SeriesIndex.TableTitle"]" Class="col-identity">
+                            <div class="table-series-identity">
+                                <a href="@($"/studio/series/{context.Id}")" class="table-cover-thumb" tabindex="-1" aria-hidden="true">
+                                    @if (!string.IsNullOrWhiteSpace(context.CoverImageUrl))
+                                    {
+                                        <img src="@context.CoverImageUrl" alt="@context.Title" />
+                                    }
+                                    else
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Small" Color="Color.Default" />
+                                    }
+                                </a>
+                                <div class="table-series-info">
+                                    <a href="@($"/studio/series/{context.Id}")" class="table-series-title" title="@context.Title">
+                                        @context.Title
+                                    </a>
+                                    <div class="table-series-sub">
+                                        <span>ID: @context.Id.ToString()[..8]…</span>
+                                        <span class="table-sub-dot">·</span>
+                                        <span>@(context.Metrics?.ChapterCount ?? 0) @T["Metric.Chapters"].ToLower()</span>
+                                        @if (context.Metrics?.RatingCount is int r && r > 0)
+                                        {
+                                            <span class="table-sub-dot">·</span>
+                                            <span class="table-rating-snippet" title="@T.Format("Studio.SeriesIndex.RatingSummary", r)">
+                                                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Color="Color.Warning" />
+                                                @(context.Metrics.AverageRating?.ToString("0.0"))
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="@T["Studio.SeriesIndex.TableGenres"]" Class="col-genres">
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var genre in context.Genres.Take(2))
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="genre-chip-compact">@genre.Name</MudChip>
+                                }
+                                @if (context.Genres.Count > 2)
+                                {
+                                    <MudTooltip Text="@string.Join(", ", context.Genres.Skip(2).Select(g => g.Name))">
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="genre-chip-compact">+@(context.Genres.Count - 2)</MudChip>
+                                    </MudTooltip>
+                                }
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="@T["Studio.SeriesIndex.TableProgress"]" Class="col-progress">
+                            <MudChip T="string" Size="Size.Small"
+                                     Color="@(context.Status == 0 ? Color.Success : Color.Primary)"
+                                     Variant="Variant.Text">
+                                @context.StatusLabel
+                            </MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="@T["Studio.SeriesIndex.TablePublish"]" Class="col-publish">
+                            @if (context.IsLocked)
+                            {
+                                <MudTooltip Text="@(!string.IsNullOrWhiteSpace(context.LockedReason) ? $"Lý do: {context.LockedReason}" : T["Studio.SeriesIndex.LockedNotice"])">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Outlined.Lock">
+                                        @T["Studio.SeriesIndex.LockedNotice"]
+                                    </MudChip>
+                                </MudTooltip>
+                            }
+                            else if (context.IsPublish)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">
+                                    @T["Series.Published"]
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
+                                    @T["Series.Draft"]
+                                </MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="@T["Studio.SeriesIndex.TableUpdated"]" Class="col-updated">
+                            <span class="table-updated-text">@context.UpdatedAt.ToLocalTime().ToString("d")</span>
+                        </MudTd>
+                        <MudTd Class="col-actions">
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                     Size="Size.Small"
+                                     Dense="true"
+                                     AriaLabel="@T["Common.Actions"]"
+                                     AnchorOrigin="Origin.BottomRight"
+                                     TransformOrigin="Origin.TopRight">
+                                @* 1. Xem chi tiết *@
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
+                                             Href="@($"/studio/series/{context.Id}")">
+                                    @T["Common.ViewDetails"]
+                                </MudMenuItem>
+
+                                @* 2. Xuất bản (gỡ xuất bản) nếu đúng điều kiện sẽ hiện *@
+                                @if (!context.IsPublish && !context.IsLocked && (context.Metrics?.PublishedChapterCount ?? 0) > 0)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Public"
+                                                 OnClick="@(() => PublishSeriesAsync(context))">
+                                        @T["Studio.SeriesIndex.PublishAction"]
+                                    </MudMenuItem>
+                                }
+                                else if (context.IsPublish && !context.IsLocked)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Unpublished"
+                                                 OnClick="@(() => UnpublishSeriesAsync(context))">
+                                        @T["Studio.SeriesIndex.UnpublishAction"]
+                                    </MudMenuItem>
+                                }
+
+                                @* 3. Sửa tác phẩm *@
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                             Href="@($"/studio/series/{context.Id}/edit")">
+                                    @T["Studio.SeriesIndex.EditSeries"]
+                                </MudMenuItem>
+
+                                @* 4. Quản lý chương *@
+                                <MudMenuItem Icon="@Icons.Material.Outlined.FormatListNumbered"
+                                             Href="@($"/studio/series/{context.Id}/chapters")">
+                                    @T["Studio.SeriesIndex.ManageChapters"]
+                                </MudMenuItem>
+
+                                @if (context.IsPublish)
+                                {
+                                    <MudDivider />
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.OpenInNew"
+                                                 Href="@($"/series/{context.Id}")"
+                                                 Target="_blank">
+                                        @T["Studio.SeriesIndex.ViewReader"]
+                                    </MudMenuItem>
+                                }
+
+                                <MudDivider />
+                                <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline"
+                                             IconColor="Color.Error"
+                                             OnClick="@(() => ConfirmDeleteAsync(context))">
+                                    <span style="color: var(--jl-color-error, #ef4444);">@T["Studio.SeriesDetail.Delete"]</span>
+                                </MudMenuItem>
+                            </MudMenu>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
             </div>
 
             @if (PageCount > 1)
@@ -116,6 +305,8 @@ else
     private int OngoingCount => _series.Count(item => item.Status == 1);
     private int CompletedCount => _series.Count(item => item.Status == 0);
     private int DraftCount => _series.Count(item => !item.IsPublish);
+    private int PublishedCount => _series.Count(item => item.IsPublish);
+    private int PublishedRate => _series.Count == 0 ? 0 : (int)Math.Round(PublishedCount * 100.0 / _series.Count);
 
     // Trung bình có trọng số theo số lượt đánh giá; null khi Community API không trả số liệu cho Series nào.
     private IEnumerable<SeriesMetrics> RatedMetrics => _series
@@ -186,10 +377,128 @@ else
         }
     }
 
+    private async Task PublishSeriesAsync(SeriesResponse series)
+    {
+        if (series.IsLocked)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishLocked"], Severity.Error);
+            return;
+        }
+
+        if ((series.Metrics?.PublishedChapterCount ?? 0) <= 0)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishNoChapters"], Severity.Warning);
+            return;
+        }
+
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            T["Studio.SeriesIndex.PublishConfirmTitle"],
+            T.Format("Studio.SeriesIndex.PublishConfirmMessage", series.Title),
+            yesText: T["Studio.SeriesIndex.PublishAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirm != true) return;
+
+        var request = new UpdateSeriesRequest
+        {
+            Title = series.Title,
+            Description = series.Description,
+            CoverImageUrl = series.CoverImageUrl,
+            Status = series.Status,
+            IsPublish = true,
+            GenreIds = series.Genres.Select(g => g.Id).ToList()
+        };
+
+        var response = await SeriesClient.UpdateAsync(series.Id, request);
+        if (response.IsSuccess)
+        {
+            series.IsPublish = true;
+            Snackbar.Add(T.Format("Studio.SeriesIndex.PublishSuccess", series.Title), Severity.Success);
+            await InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+        }
+    }
+
+    private async Task UnpublishSeriesAsync(SeriesResponse series)
+    {
+        if (series.IsLocked)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishLocked"], Severity.Error);
+            return;
+        }
+
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            T["Studio.SeriesIndex.UnpublishConfirmTitle"],
+            T.Format("Studio.SeriesIndex.UnpublishConfirmMessage", series.Title),
+            yesText: T["Studio.SeriesIndex.UnpublishAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirm != true) return;
+
+        var request = new UpdateSeriesRequest
+        {
+            Title = series.Title,
+            Description = series.Description,
+            CoverImageUrl = series.CoverImageUrl,
+            Status = series.Status,
+            IsPublish = false,
+            GenreIds = series.Genres.Select(g => g.Id).ToList()
+        };
+
+        var response = await SeriesClient.UpdateAsync(series.Id, request);
+        if (response.IsSuccess)
+        {
+            series.IsPublish = false;
+            Snackbar.Add(T.Format("Studio.SeriesIndex.UnpublishSuccess", series.Title), Severity.Success);
+            await InvokeAsync(StateHasChanged);
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+        }
+    }
+
+    private async Task ConfirmDeleteAsync(SeriesResponse series)
+    {
+        if (series is null) return;
+
+        var parameters = new DialogParameters
+        {
+            [nameof(DeleteSeriesDialog.SeriesTitle)] = series.Title
+        };
+        var options = new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Small };
+        var dialog = await DialogService.ShowAsync<DeleteSeriesDialog>(T["Studio.SeriesDetail.DeleteConfirmTitle"], parameters, options);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is null || dialogResult.Canceled) return;
+
+        try
+        {
+            var response = await SeriesClient.DeleteAsync(series.Id);
+            if (response.IsSuccess)
+            {
+                Snackbar.Add(T["Studio.SeriesDetail.DeleteSuccess"], Severity.Success);
+                _series.Remove(series);
+                await InvokeAsync(StateHasChanged);
+            }
+            else
+            {
+                Snackbar.Add(response.ErrorMessage ?? T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add(T["Studio.SeriesDetail.DeleteError"], Severity.Error);
+        }
+    }
+
     private void FilterChanged(int value) { _filterIndex = value; _page = 1; }
     private void SearchChanged(string? value) { _query = value; _page = 1; }
     private void SortChanged(string value) { _sort = value; _page = 1; }
     private void PageChanged(int value) => _page = value;
+    private void ResetFilters() { _query = null; _filterIndex = 0; _page = 1; }
 
     private async Task NavigateToLoginAsync()
     {
