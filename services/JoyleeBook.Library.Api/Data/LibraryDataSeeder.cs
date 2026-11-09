@@ -3,11 +3,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Library.Api.Data;
 
-public sealed class LibraryDataSeeder(
-    LibraryDbContext database,
-    IChapterCatalogClient chapterCatalogClient,
-    ILogger<LibraryDataSeeder> logger)
+public sealed class LibraryDataSeeder
 {
+    private readonly LibraryDbContext _database;
+    private readonly IChapterCatalogClient _chapterCatalogClient;
+    private readonly ILogger<LibraryDataSeeder> _logger;
+
+    public LibraryDataSeeder(
+        LibraryDbContext database,
+        IChapterCatalogClient chapterCatalogClient,
+        ILogger<LibraryDataSeeder> logger)
+    {
+        _database = database;
+        _chapterCatalogClient = chapterCatalogClient;
+        _logger = logger;
+    }
     // Khớp với các tài khoản trong Authentication DemoDataSeeder và Series trong SeriesDataSeeder.
     // Danh sách đầy đủ ở docs/Seed-Data.md.
     public static readonly Guid DemoReaderId = UserId(1);
@@ -87,18 +97,18 @@ public sealed class LibraryDataSeeder(
         Guid seriesId,
         CancellationToken cancellationToken)
     {
-        if (!await database.Bookmarks.AnyAsync(
+        if (!await _database.Bookmarks.AnyAsync(
                 b => b.UserId == userId && b.SeriesId == seriesId,
                 cancellationToken))
         {
-            await database.Bookmarks.AddAsync(new Entities.Bookmark
+            await _database.Bookmarks.AddAsync(new Entities.Bookmark
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
                 SeriesId = seriesId,
                 CreatedAt = DateTime.UtcNow.AddDays(-2)
             }, cancellationToken);
-            await database.SaveChangesAsync(cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
         }
     }
 
@@ -119,19 +129,19 @@ public sealed class LibraryDataSeeder(
 
         if (chapters.Count <= currentChapterIndex)
         {
-            logger.LogWarning(
+            _logger.LogWarning(
                 "Bỏ qua Library seed cho series {SeriesId} vì không có đủ published chapter.",
                 seriesId);
             return;
         }
 
         var now = DateTime.UtcNow;
-        if (!await database.Libraries.AnyAsync(
+        if (!await _database.Libraries.AnyAsync(
                 progress => progress.UserId == userId && progress.SeriesId == seriesId,
                 cancellationToken))
         {
             var currentChapter = chapters[currentChapterIndex];
-            await database.Libraries.AddAsync(new Entities.Library
+            await _database.Libraries.AddAsync(new Entities.Library
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
@@ -146,14 +156,14 @@ public sealed class LibraryDataSeeder(
 
         foreach (var chapter in chapters.Take(completedChapterCount))
         {
-            if (await database.CompletedChapters.AnyAsync(
+            if (await _database.CompletedChapters.AnyAsync(
                     completed => completed.UserId == userId && completed.ChapterId == chapter.Id,
                     cancellationToken))
             {
                 continue;
             }
 
-            await database.CompletedChapters.AddAsync(new Entities.CompletedChapter
+            await _database.CompletedChapters.AddAsync(new Entities.CompletedChapter
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
@@ -164,8 +174,8 @@ public sealed class LibraryDataSeeder(
             }, cancellationToken);
         }
 
-        await database.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Đã đồng bộ Library seed cho reader {UserId}, series {SeriesId}.", userId, seriesId);
+        await _database.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Đã đồng bộ Library seed cho reader {UserId}, series {SeriesId}.", userId, seriesId);
     }
 
     private async Task<IReadOnlyList<PublishedChapter>> LoadChaptersWithRetryAsync(
@@ -175,7 +185,7 @@ public sealed class LibraryDataSeeder(
         const int maximumAttempts = 10;
         for (var attempt = 1; attempt <= maximumAttempts; attempt++)
         {
-            var result = await chapterCatalogClient.GetPublishedChaptersBySeriesAsync(
+            var result = await _chapterCatalogClient.GetPublishedChaptersBySeriesAsync(
                 seriesId,
                 pageSize: 20,
                 cancellationToken);

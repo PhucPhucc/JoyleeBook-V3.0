@@ -4,8 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Analytics.Api.Data;
 
-public sealed class AnalyticsDbContext(DbContextOptions<AnalyticsDbContext> options) : DbContext(options)
+public sealed class AnalyticsDbContext : DbContext
 {
+    public AnalyticsDbContext(DbContextOptions<AnalyticsDbContext> options) : base(options)
+    {
+    }
     public DbSet<InteractionEvent> InteractionEvents => Set<InteractionEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

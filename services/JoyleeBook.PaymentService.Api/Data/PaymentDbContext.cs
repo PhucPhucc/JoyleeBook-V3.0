@@ -3,8 +3,11 @@ using JoyleeBook.PaymentService.Api.Entities;
 
 namespace JoyleeBook.PaymentService.Api.Data;
 
-public sealed class PaymentDbContext(DbContextOptions<PaymentDbContext> options) : DbContext(options)
+public sealed class PaymentDbContext : DbContext
 {
+    public PaymentDbContext(DbContextOptions<PaymentDbContext> options) : base(options)
+    {
+    }
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<DonationTransaction> DonationTransactions => Set<DonationTransaction>();

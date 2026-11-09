@@ -3,13 +3,19 @@ using JoyleeBook.PaymentService.Api.Data;
 
 namespace JoyleeBook.PaymentService.Api.HealthChecks;
 
-public sealed class DatabaseHealthCheck(PaymentDbContext database) : IHealthCheck
+public sealed class DatabaseHealthCheck : IHealthCheck
 {
+    private readonly PaymentDbContext _database;
+
+    public DatabaseHealthCheck(PaymentDbContext database)
+    {
+        _database = database;
+    }
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            return await database.Database.CanConnectAsync(cancellationToken)
+            return await _database.Database.CanConnectAsync(cancellationToken)
                 ? HealthCheckResult.Healthy()
                 : HealthCheckResult.Unhealthy("Database unavailable.");
         }

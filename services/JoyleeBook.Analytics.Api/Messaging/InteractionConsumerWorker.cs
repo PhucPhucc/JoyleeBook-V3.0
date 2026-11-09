@@ -13,13 +13,27 @@ namespace JoyleeBook.Analytics.Api.Messaging;
 /// khi ghi được. Message sai hợp đồng, hoặc vẫn ghi lỗi sau <see cref="MaxWriteAttempts"/> lần dù database vẫn kết nối được,
 /// đi sang dead-letter để không chặn các message phía sau. Giao lại cùng message không tạo bản ghi trùng vì Id = EventId.
 /// </summary>
-public sealed class InteractionConsumerWorker(
-    RabbitMqConnectionProvider connections,
-    IServiceScopeFactory scopes,
-    IOptions<RabbitMqOptions> options,
-    TimeProvider time,
-    ILogger<InteractionConsumerWorker> logger) : BackgroundService
+public sealed class InteractionConsumerWorker : BackgroundService
 {
+    private readonly RabbitMqConnectionProvider _connections;
+    private readonly IServiceScopeFactory _scopes;
+    private readonly IOptions<RabbitMqOptions> _options;
+    private readonly TimeProvider _time;
+    private readonly ILogger<InteractionConsumerWorker> _logger;
+
+    public InteractionConsumerWorker(
+        RabbitMqConnectionProvider connections,
+        IServiceScopeFactory scopes,
+        IOptions<RabbitMqOptions> options,
+        TimeProvider time,
+        ILogger<InteractionConsumerWorker> logger)
+    {
+        _connections = connections;
+        _scopes = scopes;
+        _options = options;
+        _time = time;
+        _logger = logger;
+    }
     private const int MaxWriteAttempts = 5;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
 
@@ -40,13 +54,13 @@ public sealed class InteractionConsumerWorker(
             }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "Consumer tương tác mất kết nối RabbitMQ; thử lại sau {Seconds} giây.",
+                _logger.LogWarning(exception, "Consumer tương tác mất kết nối RabbitMQ; thử lại sau {Seconds} giây.",
                     RetryDelay.TotalSeconds);
             }
 
             try
             {
-                await Task.Delay(RetryDelay, time, stoppingToken);
+                await Task.Delay(RetryDelay, _time, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -57,8 +71,8 @@ public sealed class InteractionConsumerWorker(
 
     private async Task ConsumeAsync(CancellationToken stoppingToken)
     {
-        var settings = options.Value;
-        var connection = await connections.GetConnectionAsync(stoppingToken);
+        var settings = _options.Value;
+        var connection = await _connections.GetConnectionAsync(stoppingToken);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: stoppingToken);
         await RabbitMqTopology.DeclareAsync(channel, stoppingToken);
         await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: settings.PrefetchCount, global: false, stoppingToken);
@@ -83,7 +97,7 @@ public sealed class InteractionConsumerWorker(
             await deliveries.Writer.WriteAsync(new Delivery(args.DeliveryTag, message), stoppingToken);
         };
         await channel.BasicConsumeAsync(RabbitMqTopology.InteractionQueue, autoAck: false, consumer, stoppingToken);
-        logger.LogInformation("Đang nhận tương tác từ queue {Queue}.", RabbitMqTopology.InteractionQueue);
+        _logger.LogInformation("Đang nhận tương tác từ queue {Queue}.", RabbitMqTopology.InteractionQueue);
 
         var batchWindow = TimeSpan.FromMilliseconds(Math.Max(50, settings.BatchWindowMilliseconds));
         var batch = new List<Delivery>(settings.PrefetchCount);
@@ -130,7 +144,7 @@ public sealed class InteractionConsumerWorker(
     {
         foreach (var invalid in batch.Where(d => d.Message is null))
         {
-            logger.LogWarning("Message tương tác sai hợp đồng (delivery {Tag}) được chuyển sang dead-letter.", invalid.Tag);
+            _logger.LogWarning("Message tương tác sai hợp đồng (delivery {Tag}) được chuyển sang dead-letter.", invalid.Tag);
             await channel.BasicNackAsync(invalid.Tag, multiple: false, requeue: false, stoppingToken);
         }
 
@@ -151,9 +165,9 @@ public sealed class InteractionConsumerWorker(
         // Database không kết nối được là lỗi tạm thời: trả cả lô lại queue, không tính vào số lần thử.
         if (!await IsDatabaseAvailableAsync(stoppingToken))
         {
-            logger.LogError("Không ghi được {Count} tương tác vì database không kết nối được; trả lại queue sau {Seconds} giây.",
+            _logger.LogError("Không ghi được {Count} tương tác vì database không kết nối được; trả lại queue sau {Seconds} giây.",
                 valid.Count, RetryDelay.TotalSeconds);
-            await Task.Delay(RetryDelay, time, stoppingToken);
+            await Task.Delay(RetryDelay, _time, stoppingToken);
             await channel.BasicNackAsync(lastTag, multiple: true, requeue: true, stoppingToken);
             return;
         }
@@ -178,7 +192,7 @@ public sealed class InteractionConsumerWorker(
                 continue;
             }
 
-            logger.LogError("Tương tác {EventId} ghi lỗi {Attempts} lần; chuyển sang dead-letter.", eventId, attempts);
+            _logger.LogError("Tương tác {EventId} ghi lỗi {Attempts} lần; chuyển sang dead-letter.", eventId, attempts);
             _failedAttempts.Remove(eventId);
             await channel.BasicNackAsync(delivery.Tag, multiple: false, requeue: false, stoppingToken);
         }
@@ -186,7 +200,7 @@ public sealed class InteractionConsumerWorker(
         if (retry.Count == 0)
             return;
 
-        await Task.Delay(RetryDelay, time, stoppingToken);
+        await Task.Delay(RetryDelay, _time, stoppingToken);
         foreach (var delivery in retry)
             await channel.BasicNackAsync(delivery.Tag, multiple: false, requeue: true, stoppingToken);
     }
@@ -195,12 +209,12 @@ public sealed class InteractionConsumerWorker(
     {
         try
         {
-            var recordedAt = time.GetUtcNow().UtcDateTime;
+            var recordedAt = _time.GetUtcNow().UtcDateTime;
             var events = deliveries.Select(d => ToEntity(d.Message!, recordedAt)).ToList();
-            await using var scope = scopes.CreateAsyncScope();
+            await using var scope = _scopes.CreateAsyncScope();
             var repository = scope.ServiceProvider.GetRequiredService<IInteractionEventRepository>();
             var added = await repository.AddMissingAsync(events, stoppingToken);
-            logger.LogDebug("Đã ghi {Added}/{Received} tương tác.", added, deliveries.Count);
+            _logger.LogDebug("Đã ghi {Added}/{Received} tương tác.", added, deliveries.Count);
             return true;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -210,7 +224,7 @@ public sealed class InteractionConsumerWorker(
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Không ghi được {Count} tương tác.", deliveries.Count);
+            _logger.LogWarning(exception, "Không ghi được {Count} tương tác.", deliveries.Count);
             return false;
         }
     }
@@ -219,7 +233,7 @@ public sealed class InteractionConsumerWorker(
     {
         try
         {
-            await using var scope = scopes.CreateAsyncScope();
+            await using var scope = _scopes.CreateAsyncScope();
             var repository = scope.ServiceProvider.GetRequiredService<IInteractionEventRepository>();
             return await repository.CanConnectAsync(stoppingToken);
         }

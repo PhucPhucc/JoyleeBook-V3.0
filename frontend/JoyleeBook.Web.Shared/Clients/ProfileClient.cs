@@ -6,28 +6,35 @@ using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class ProfileClient(IApiClient apiClient) : IProfileClient
+public sealed class ProfileClient : IProfileClient
 {
+    private readonly IApiClient _apiClient;
+
+    public ProfileClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     public Task<ApiResponse<ProfileResponse>> GetAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<ProfileResponse>("/api/profiles/me", cancellationToken);
+        _apiClient.GetAuthorizedAsync<ProfileResponse>("/api/profiles/me", cancellationToken);
 
     public Task<ApiResponse<ProfileResponse>> UpdateAsync(
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutAsync<ProfileResponse>("/api/profiles/me", request, cancellationToken);
+        _apiClient.PutAsync<ProfileResponse>("/api/profiles/me", request, cancellationToken);
 
     public Task<ApiResponse<VerifyEmailResponse>> VerifyEmailAsync(
         string token,
         CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<VerifyEmailResponse>("/api/auth/verify-email", new VerifyEmailRequest(token), cancellationToken);
+        _apiClient.PostAsync<VerifyEmailResponse>("/api/auth/verify-email", new VerifyEmailRequest(token), cancellationToken);
 
     public Task<ApiResponse<bool>> ChangePasswordAsync(
         ChangePasswordRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutNoContentAsync("/api/auth/me/password", request, cancellationToken);
+        _apiClient.PutNoContentAsync("/api/auth/me/password", request, cancellationToken);
 
     public Task<ApiResponse<SignInResponse>> BecomeAuthorAsync(
         BecomeAuthorRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<SignInResponse>("/api/auth/me/become-author", request, cancellationToken);
+        _apiClient.PostAsync<SignInResponse>("/api/auth/me/become-author", request, cancellationToken);
 }

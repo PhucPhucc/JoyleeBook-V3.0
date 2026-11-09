@@ -5,26 +5,33 @@ using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class LibraryClient(IApiClient apiClient) : ILibraryClient
+public sealed class LibraryClient : ILibraryClient
 {
+    private readonly IApiClient _apiClient;
+
+    public LibraryClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     public Task<ApiResponse<ReadingProgressResponse>> GetProgressAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<ReadingProgressResponse>(
+        _apiClient.GetAuthorizedAsync<ReadingProgressResponse>(
             $"/api/library/progress?seriesId={seriesId}",
             cancellationToken);
 
     public Task<ApiResponse<ReadingProgressResponse>> UpsertProgressAsync(
         UpsertReadingProgressRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutAsync<ReadingProgressResponse>(
+        _apiClient.PutAsync<ReadingProgressResponse>(
             "/api/library/progress",
             request,
             cancellationToken);
 
     public Task<ApiResponse<IReadOnlyList<ReadingProgressResponse>>> GetHistoryAsync(
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<IReadOnlyList<ReadingProgressResponse>>(
+        _apiClient.GetAuthorizedAsync<IReadOnlyList<ReadingProgressResponse>>(
             "/api/library/history",
             cancellationToken);
 
@@ -32,21 +39,21 @@ public sealed class LibraryClient(IApiClient apiClient) : ILibraryClient
         int days,
         int utcOffsetMinutes,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<ReadingStatisticsResponse>(
+        _apiClient.GetAuthorizedAsync<ReadingStatisticsResponse>(
             $"/api/library/stats?days={days}&utcOffsetMinutes={utcOffsetMinutes}",
             cancellationToken);
 
     public Task<ApiResponse<IReadOnlyList<CompletedChapterResponse>>> GetCompletedChaptersAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<IReadOnlyList<CompletedChapterResponse>>(
+        _apiClient.GetAuthorizedAsync<IReadOnlyList<CompletedChapterResponse>>(
             $"/api/library/completed-chapters?seriesId={seriesId}",
             cancellationToken);
 
     public Task<ApiResponse<BookmarkedSeriesResponse>> BookmarkSeriesAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<BookmarkedSeriesResponse>(
+        _apiClient.PostAsync<BookmarkedSeriesResponse>(
             "/api/library/bookmarks",
             new BookmarkSeriesRequest(seriesId),
             cancellationToken);
@@ -54,20 +61,20 @@ public sealed class LibraryClient(IApiClient apiClient) : ILibraryClient
     public Task<ApiResponse<bool>> UnbookmarkSeriesAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>
-        apiClient.DeleteAsync(
+        _apiClient.DeleteAsync(
             $"/api/library/bookmarks/{seriesId}",
             cancellationToken);
 
     public Task<ApiResponse<IReadOnlyList<BookmarkedSeriesResponse>>> GetReadingListAsync(
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<IReadOnlyList<BookmarkedSeriesResponse>>(
+        _apiClient.GetAuthorizedAsync<IReadOnlyList<BookmarkedSeriesResponse>>(
             "/api/library/bookmarks",
             cancellationToken);
 
     public Task<ApiResponse<BookmarkStatusResponse>> GetBookmarkStatusAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<BookmarkStatusResponse>(
+        _apiClient.GetAuthorizedAsync<BookmarkStatusResponse>(
             $"/api/library/bookmarks/{seriesId}/status",
             cancellationToken);
 }

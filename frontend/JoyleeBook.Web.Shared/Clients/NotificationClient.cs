@@ -5,22 +5,29 @@ using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class NotificationClient(IApiClient apiClient) : INotificationClient
+public sealed class NotificationClient : INotificationClient
 {
+    private readonly IApiClient _apiClient;
+
+    public NotificationClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     // API chỉ cho phép userId trùng người gửi; truyền Id của phiên hiện tại.
     public Task<ApiResponse<PagedNotificationsResponse>> GetMineAsync(
         Guid userId,
         int page,
         int pageSize,
         CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<PagedNotificationsResponse>(
+        _apiClient.GetAuthorizedAsync<PagedNotificationsResponse>(
             $"/api/notifications/user/{userId}?page={page}&pageSize={pageSize}",
             cancellationToken);
 
     public Task<ApiResponse<NotificationResponse>> MarkSeenAsync(
         Guid notificationId,
         CancellationToken cancellationToken = default) =>
-        apiClient.PatchAsync<NotificationResponse>(
+        _apiClient.PatchAsync<NotificationResponse>(
             $"/api/notifications/{notificationId}/seen",
             cancellationToken: cancellationToken);
 
@@ -31,5 +38,5 @@ public sealed class NotificationClient(IApiClient apiClient) : INotificationClie
     public Task<ApiResponse<NotificationResponse>> SendAsync(
         SendAdminNotificationRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<NotificationResponse>("/api/notifications", request, cancellationToken);
+        _apiClient.PostAsync<NotificationResponse>("/api/notifications", request, cancellationToken);
 }
