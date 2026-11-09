@@ -9,10 +9,19 @@ namespace JoyleeBook.Community.Api.Controllers;
 
 // API bình luận: /api/comments. Controller chỉ lấy user hiện tại rồi gọi Service
 [Route("api/comments")]
-public class CommentsController(
-    ICommentService commentService,
-    ICommentReportService reportService) : BaseApiController
+public class CommentsController : BaseApiController
 {
+    private readonly ICommentService _commentService;
+    private readonly ICommentReportService _reportService;
+
+    public CommentsController(
+        ICommentService commentService,
+        ICommentReportService reportService)
+    {
+        _commentService = commentService;
+        _reportService = reportService;
+    }
+
     // Các role được xóa bình luận của người khác
     private static readonly string[] ModeratorRoles = ["Admin", "Censor"];
 
@@ -27,7 +36,7 @@ public class CommentsController(
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        var result = await commentService.GetPageAsync(seriesId, chapterId, page, pageSize, cancellationToken);
+        var result = await _commentService.GetPageAsync(seriesId, chapterId, page, pageSize, cancellationToken);
         return HandleResult(result);
     }
 
@@ -46,7 +55,7 @@ public class CommentsController(
 
         // Tên người viết lấy từ header X-User-Name do Gateway gửi
         var username = User.FindFirstValue(ClaimTypes.Name) ?? string.Empty;
-        var result = await commentService.CreateAsync(request, userId, username, cancellationToken);
+        var result = await _commentService.CreateAsync(request, userId, username, cancellationToken);
         return HandleResult(result);
     }
 
@@ -68,7 +77,7 @@ public class CommentsController(
             return Unauthorized();
         }
 
-        var result = await commentService.UpdateAsync(commentId, request, userId, cancellationToken);
+        var result = await _commentService.UpdateAsync(commentId, request, userId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -88,7 +97,7 @@ public class CommentsController(
 
         // Kiểm tra user có phải Admin/Censor không
         var isModerator = ModeratorRoles.Any(User.IsInRole);
-        var result = await commentService.DeleteAsync(commentId, userId, isModerator, cancellationToken);
+        var result = await _commentService.DeleteAsync(commentId, userId, isModerator, cancellationToken);
         return HandleResult(result);
     }
 
@@ -110,7 +119,7 @@ public class CommentsController(
             return Unauthorized();
         }
 
-        var result = await reportService.ReportAsync(commentId, request, userId, cancellationToken);
+        var result = await _reportService.ReportAsync(commentId, request, userId, cancellationToken);
         return HandleResult(result);
     }
 }

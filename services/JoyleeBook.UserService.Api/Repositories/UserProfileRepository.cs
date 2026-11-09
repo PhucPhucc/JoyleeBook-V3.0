@@ -6,27 +6,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.UserService.Api.Repositories;
 
-public sealed class UserProfileRepository(UserDbContext database) : IUserProfileRepository
+public sealed class UserProfileRepository : IUserProfileRepository
 {
+    private readonly UserDbContext _database;
+
+    public UserProfileRepository(UserDbContext database)
+    {
+        _database = database;
+    }
     public Task<UserProfile?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
-        database.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        _database.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
 
     public async Task<bool> TryAddAsync(UserProfile profile, CancellationToken cancellationToken)
     {
-        database.UserProfiles.Add(profile);
+        _database.UserProfiles.Add(profile);
         try
         {
-            await database.SaveChangesAsync(cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
             return true;
         }
         catch (DbUpdateException exception) when (
             exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            database.Entry(profile).State = EntityState.Detached;
+            _database.Entry(profile).State = EntityState.Detached;
             return false;
         }
     }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) =>
-        database.SaveChangesAsync(cancellationToken);
+        _database.SaveChangesAsync(cancellationToken);
 }

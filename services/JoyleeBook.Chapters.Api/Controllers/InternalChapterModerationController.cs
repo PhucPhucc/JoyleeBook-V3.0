@@ -11,21 +11,30 @@ namespace JoyleeBook.Chapters.Api.Controllers;
 [ApiController]
 [Route("internal/chapters")]
 [AllowAnonymous]
-public sealed class InternalChapterModerationController(
-    IChapterService chapterService,
-    IOptions<GatewayTrustOptions> trustOptions) : BaseApiController
+public sealed class InternalChapterModerationController : BaseApiController
 {
+    private readonly IChapterService _chapterService;
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public InternalChapterModerationController(
+        IChapterService chapterService,
+        IOptions<GatewayTrustOptions> trustOptions)
+    {
+        _chapterService = chapterService;
+        _trustOptions = trustOptions;
+    }
+
     [HttpPut("{chapterId:guid}/hide")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult> Hide(Guid chapterId, CancellationToken cancellationToken)
     {
-        if (!GatewayKeyVerifier.IsValid(Request, trustOptions.Value))
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
 
-        return HandleResult(await chapterService.HideForViolationAsync(chapterId, cancellationToken));
+        return HandleResult(await _chapterService.HideForViolationAsync(chapterId, cancellationToken));
     }
 
     [HttpPut("series/{seriesId:guid}/hide")]
@@ -34,11 +43,11 @@ public sealed class InternalChapterModerationController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult> HideSeries(Guid seriesId, CancellationToken cancellationToken)
     {
-        if (!GatewayKeyVerifier.IsValid(Request, trustOptions.Value))
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
 
-        return HandleResult(await chapterService.HideSeriesForViolationAsync(seriesId, cancellationToken));
+        return HandleResult(await _chapterService.HideSeriesForViolationAsync(seriesId, cancellationToken));
     }
 }

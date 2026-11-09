@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using JoyleeBook.Chapters.Api.DTOs.Requests;
 using JoyleeBook.Chapters.Api.DTOs.Response;
 using JoyleeBook.Chapters.Api.Entities;
@@ -9,8 +9,15 @@ using Microsoft.AspNetCore.Mvc;
 namespace JoyleeBook.Chapters.Api.Controllers;
 
 [Route("api/chapters")]
-public sealed class ChaptersController(IChapterService chapterService) : BaseApiController
+public sealed class ChaptersController : BaseApiController
 {
+    private readonly IChapterService _chapterService;
+
+    public ChaptersController(IChapterService chapterService)
+    {
+        _chapterService = chapterService;
+    }
+
     private const int DefaultPageSize = 20;
     private const int MaxPageSize = 100;
     // Chỉ kiểm duyệt viên và quản trị viên được duyệt hoặc từ chối chương chờ xuất bản.
@@ -38,7 +45,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
         var isAdmin = User.IsInRole("Admin");
 
-        var result = await chapterService.GetPageBySeriesAsync(
+        var result = await _chapterService.GetPageBySeriesAsync(
             seriesId, userId, isAdmin, search, sortDescending, page, pageSize, cancellationToken);
 
         return HandleResult(result);
@@ -52,7 +59,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         CancellationToken cancellationToken = default)
     {
         Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
-        var result = await chapterService.GetSeriesStatsAsync(seriesIds, userId, cancellationToken);
+        var result = await _chapterService.GetSeriesStatsAsync(seriesIds, userId, cancellationToken);
 
         return HandleResult(result);
     }
@@ -61,7 +68,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     public async Task<ActionResult<ChapterDetailResponse>> GetById(Guid chapterId, CancellationToken cancellationToken = default)
     {
         Guid? userId = TryGetCurrentUserId(out var id) ? id : null;
-        var result = await chapterService.GetChapterDetailByIdAsync(chapterId, userId, cancellationToken);
+        var result = await _chapterService.GetChapterDetailByIdAsync(chapterId, userId, cancellationToken);
 
         return HandleResult(result);
     }
@@ -75,7 +82,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         [FromQuery] string? period,
         CancellationToken cancellationToken = default)
     {
-        var result = await chapterService.GetStatisticsAsync(period, cancellationToken);
+        var result = await _chapterService.GetStatisticsAsync(period, cancellationToken);
         return HandleResult(result);
     }
 
@@ -93,7 +100,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var isAdmin = User.IsInRole("Admin");
-        var result = await chapterService.GetAuthorChapterDetailAsync(chapterId, currentUserId, isAdmin, cancellationToken);
+        var result = await _chapterService.GetAuthorChapterDetailAsync(chapterId, currentUserId, isAdmin, cancellationToken);
 
         return HandleResult(result);
     }
@@ -110,7 +117,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
             return Unauthorized();
         }
 
-        var result = await chapterService.CreateAsync(request, currentUserId, cancellationToken);
+        var result = await _chapterService.CreateAsync(request, currentUserId, cancellationToken);
         return HandleCreatedResult(result, $"/api/chapters/{result.Value?.Id}");
     }
 
@@ -128,7 +135,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
             return Unauthorized();
         }
 
-        var result = await chapterService.UpdateAsync(chapterId, request, currentUserId, cancellationToken);
+        var result = await _chapterService.UpdateAsync(chapterId, request, currentUserId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -147,7 +154,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
             return Unauthorized();
         }
 
-        var result = await chapterService.ReorderAsync(request, currentUserId, cancellationToken);
+        var result = await _chapterService.ReorderAsync(request, currentUserId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -165,7 +172,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var isAdmin = User.IsInRole("Admin");
-        var result = await chapterService.DeleteAsync(chapterId, currentUserId, isAdmin, cancellationToken);
+        var result = await _chapterService.DeleteAsync(chapterId, currentUserId, isAdmin, cancellationToken);
         return HandleResult(result);
     }
 
@@ -179,7 +186,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     {
         if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
         var isAdminPub = User.IsInRole("Admin");
-        var result = await chapterService.PublishAsync(chapterId, currentUserId, isAdminPub, cancellationToken);
+        var result = await _chapterService.PublishAsync(chapterId, currentUserId, isAdminPub, cancellationToken);
         return HandleResult(result);
     }
 
@@ -193,7 +200,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     {
         if (!TryGetCurrentUserId(out var currentUserId)) return Unauthorized();
         var isAdminUnp = User.IsInRole("Admin");
-        var result = await chapterService.UnpublishAsync(chapterId, currentUserId, isAdminUnp, cancellationToken);
+        var result = await _chapterService.UnpublishAsync(chapterId, currentUserId, isAdminUnp, cancellationToken);
         return HandleResult(result);
     }
 
@@ -209,7 +216,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         [FromQuery] int pageSize = DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        var result = await chapterService.GetModerationChaptersPageAsync(status, search, page, pageSize, cancellationToken);
+        var result = await _chapterService.GetModerationChaptersPageAsync(status, search, page, pageSize, cancellationToken);
         return HandleResult(result);
     }
 
@@ -222,7 +229,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     public async Task<ActionResult<ChapterDetailResponse>> GetModerationChapterDetail(
         Guid chapterId, CancellationToken cancellationToken = default)
     {
-        var result = await chapterService.GetModerationChapterDetailAsync(chapterId, cancellationToken);
+        var result = await _chapterService.GetModerationChapterDetailAsync(chapterId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -237,7 +244,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
     public async Task<ActionResult> Approve(Guid chapterId, CancellationToken cancellationToken)
     {
         Guid? reviewerId = TryGetCurrentUserId(out var id) ? id : null;
-        var result = await chapterService.ApproveAsync(chapterId, reviewerId ?? Guid.Empty, cancellationToken);
+        var result = await _chapterService.ApproveAsync(chapterId, reviewerId ?? Guid.Empty, cancellationToken);
         return HandleResult(result);
     }
 
@@ -253,7 +260,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         Guid chapterId, [FromBody] RejectChapterRequest request, CancellationToken cancellationToken)
     {
         Guid? reviewerId = TryGetCurrentUserId(out var id) ? id : null;
-        var result = await chapterService.RejectAsync(chapterId, reviewerId ?? Guid.Empty, request, cancellationToken);
+        var result = await _chapterService.RejectAsync(chapterId, reviewerId ?? Guid.Empty, request, cancellationToken);
         return HandleResult(result);
     }
 
@@ -272,7 +279,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
-        var result = await chapterService.LockAsync(chapterId, currentUserId, isModerator, cancellationToken);
+        var result = await _chapterService.LockAsync(chapterId, currentUserId, isModerator, cancellationToken);
         return HandleResult(result);
     }
 
@@ -291,7 +298,7 @@ public sealed class ChaptersController(IChapterService chapterService) : BaseApi
         }
 
         var isModerator = User.IsInRole("Admin") || User.IsInRole("Censor");
-        var result = await chapterService.UnlockAsync(chapterId, currentUserId, isModerator, cancellationToken);
+        var result = await _chapterService.UnlockAsync(chapterId, currentUserId, isModerator, cancellationToken);
         return HandleResult(result);
     }
 

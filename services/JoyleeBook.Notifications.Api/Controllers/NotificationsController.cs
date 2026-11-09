@@ -11,8 +11,15 @@ namespace JoyleeBook.Notifications.Api.Controllers;
 [Route("api/notifications")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
-public sealed class NotificationsController(INotificationService notifications) : BaseApiController
+public sealed class NotificationsController : BaseApiController
 {
+    private readonly INotificationService _notifications;
+
+    public NotificationsController(INotificationService notifications)
+    {
+        _notifications = notifications;
+    }
+
     /// <summary>Lấy danh sách thông báo của chính người gọi, có phân trang.</summary>
     [HttpGet("user/{userId:guid}")]
     [ProducesResponseType(typeof(PagedNotificationsResponse), StatusCodes.Status200OK)]
@@ -23,7 +30,7 @@ public sealed class NotificationsController(INotificationService notifications) 
         if (!TryGetCurrentUserId(out var currentUserId))
             return Unauthorized();
 
-        return HandleResult(await notifications.GetByUserIdAsync(userId, currentUserId, request, cancellationToken));
+        return HandleResult(await _notifications.GetByUserIdAsync(userId, currentUserId, request, cancellationToken));
     }
 
     /// <summary>Admin gửi một thông báo cho một người nhận.</summary>
@@ -33,7 +40,7 @@ public sealed class NotificationsController(INotificationService notifications) 
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<NotificationResponse>> Send(
         [FromBody] SendNotificationRequest request, CancellationToken cancellationToken) =>
-        HandleResult(await notifications.SendAsync(
+        HandleResult(await _notifications.SendAsync(
             request, User.IsInRole(NotificationAuthorization.AdminRole), cancellationToken), StatusCodes.Status201Created);
 
     /// <summary>Người nhận đánh dấu một thông báo đã xem; giữ thời điểm xem đầu tiên.</summary>
@@ -46,6 +53,6 @@ public sealed class NotificationsController(INotificationService notifications) 
         if (!TryGetCurrentUserId(out var currentUserId))
             return Unauthorized();
 
-        return HandleResult(await notifications.MarkSeenAsync(notificationId, currentUserId, cancellationToken));
+        return HandleResult(await _notifications.MarkSeenAsync(notificationId, currentUserId, cancellationToken));
     }
 }

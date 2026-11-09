@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.SeriesService.Api.Authorization;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;

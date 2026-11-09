@@ -125,8 +125,9 @@ public class SeriesService : ISeriesService
             _vectorOptions.SimilarScoreThreshold,
             cancellationToken);
 
-        if (vectorResult.IsSuccess && vectorResult.Value is { Count: > 0 } vectorMatches)
+        if (vectorResult.IsSuccess && vectorResult.Value is { Count: > 0 } rawMatches)
         {
+            var vectorMatches = KeepNearTop(rawMatches, _vectorOptions.SimilarRelativeMargin);
             var matchedIds = vectorMatches.Select(m => m.SeriesId).Distinct().ToList();
             var matchedEntities = await _seriesRepository.GetPublishedByIdsAsync(matchedIds, cancellationToken);
 
@@ -248,7 +249,7 @@ public class SeriesService : ISeriesService
             return Result<SemanticSearchResponse>.Failure(searchResult.Error);
         }
 
-        var matches = searchResult.Value!;
+        var matches = KeepNearTop(searchResult.Value!, _vectorOptions.SearchRelativeMargin);
         if (matches.Count == 0)
         {
             return Result<SemanticSearchResponse>.Success(
@@ -326,6 +327,19 @@ public class SeriesService : ISeriesService
 
         var response = await AttachMetricsAsync([_mapper.Map<SeriesResponse>(series)], viewer, cancellationToken);
         return Result<SeriesResponse>.Success(response[0]);
+    }
+
+    // Điểm Cosine của Gemini dồn trong khoảng hẹp (truyện không liên quan vẫn ~0.55–0.75),
+    // nên ngoài ngưỡng tuyệt đối còn giữ lại chỉ các kết quả cách kết quả tốt nhất không quá `margin`.
+    private static IReadOnlyList<VectorScoredMatch> KeepNearTop(IReadOnlyList<VectorScoredMatch> matches, double margin)
+    {
+        if (matches.Count == 0 || margin <= 0)
+        {
+            return matches;
+        }
+
+        var cutoff = matches.Max(m => m.Score) - margin;
+        return matches.Where(m => m.Score >= cutoff).ToList();
     }
 
     private SeriesResponse MapSeriesWithRatings(

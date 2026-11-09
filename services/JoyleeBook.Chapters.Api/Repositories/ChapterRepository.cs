@@ -1,4 +1,4 @@
-﻿using JoyleeBook.Chapters.Api.Data;
+using JoyleeBook.Chapters.Api.Data;
 using JoyleeBook.Chapters.Api.Entities;
 using JoyleeBook.Chapters.Api.Repositories.Interfaces;
 using JoyleeBook.Chapters.Api.DTOs.Response;
@@ -7,8 +7,14 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace JoyleeBook.Chapters.Api.Repositories;
 
-public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRepository
+public sealed class ChapterRepository : IChapterRepository
 {
+    private readonly ChaptersDbContext _dbContext;
+
+    public ChapterRepository(ChaptersDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
     public async Task<(IReadOnlyList<Chapter> Items, int TotalCount)> GetPageBySeriesAsync(
         Guid seriesId,
         Guid? currentUserId = null,
@@ -19,7 +25,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         int take = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Chapters
+        var query = _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId
                      && c.DeletedAt == null
@@ -59,7 +65,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         int take = 20,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Chapters
+        var query = _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.DeletedAt == null);
 
@@ -95,19 +101,19 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
     public async Task AddAsync(Chapter chapter, CancellationToken cancellationToken = default)
     {
-        await dbContext.Chapters.AddAsync(chapter, cancellationToken);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.Chapters.AddAsync(chapter, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task UpdateAsync(Chapter chapter, CancellationToken cancellationToken = default)
     {
-        dbContext.Chapters.Update(chapter);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        _dbContext.Chapters.Update(chapter);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<Chapter?> GetChapterAsyncById(Guid chapterId, bool publishedOnly = true, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Chapters
+        var query = _dbContext.Chapters
         .AsNoTracking()
         .Where(c => c.Id == chapterId && c.DeletedAt == null);
 
@@ -121,7 +127,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
     public async Task<int> GetTotalChaptersBySeriesIdAsync(Guid seriesId, Guid? currentUserId = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Chapters
+        var query = _dbContext.Chapters
         .AsNoTracking()
         .Where(
             c => c.SeriesId == seriesId
@@ -134,7 +140,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
     public async Task<IReadOnlyList<SeriesChapterStatsResponse>> GetSeriesStatsAsync(
         IReadOnlyCollection<Guid> seriesIds, Guid? currentUserId = null, CancellationToken cancellationToken = default)
     {
-        return await dbContext.Chapters
+        return await _dbContext.Chapters
             .AsNoTracking()
             .Where(c => seriesIds.Contains(c.SeriesId)
                 && c.DeletedAt == null
@@ -149,7 +155,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
     public async Task<bool> ExistsSortOrderAsync(Guid seriesId, int sortOrder, Guid? excludeChapterId = null, CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Chapters
+        var query = _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId && c.DeletedAt == null && c.SortOrder == sortOrder);
 
@@ -163,7 +169,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
     public async Task<int> GetNextSortOrderAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
-        var maxSortOrder = await dbContext.Chapters
+        var maxSortOrder = await _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId && c.DeletedAt == null)
             .Select(c => (int?)c.SortOrder)
@@ -175,7 +181,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
     public async Task<IReadOnlyList<Chapter>> GetChaptersByIdsAsync(IEnumerable<Guid> chapterIds, CancellationToken cancellationToken = default)
     {
         var idList = chapterIds.ToList();
-        return await dbContext.Chapters
+        return await _dbContext.Chapters
             .Where(c => idList.Contains(c.Id) && c.DeletedAt == null)
             .ToListAsync(cancellationToken);
     }
@@ -186,7 +192,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
         int take,
         CancellationToken cancellationToken = default)
     {
-        var published = dbContext.Chapters
+        var published = _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId && c.DeletedAt == null && c.Status == ChapterStatus.Published);
 
@@ -211,7 +217,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
 
     public async Task<IReadOnlyList<(Guid ChapterId, int SortOrder)>> GetSortOrdersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
-        var items = await dbContext.Chapters
+        var items = await _dbContext.Chapters
             .AsNoTracking()
             .Where(c => c.SeriesId == seriesId && c.DeletedAt == null)
             .Select(c => new { c.Id, c.SortOrder })
@@ -222,7 +228,7 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
     public async Task UpdateSortOrdersAsync(IReadOnlyList<(Guid ChapterId, int SortOrder)> reorderedItems, CancellationToken cancellationToken = default)
     {
         var ids = reorderedItems.Select(x => x.ChapterId).ToList();
-        var chapters = await dbContext.Chapters
+        var chapters = await _dbContext.Chapters
             .Where(c => ids.Contains(c.Id) && c.DeletedAt == null)
             .ToListAsync(cancellationToken);
 
@@ -238,12 +244,12 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
             }
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<ChapterStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken = default)
     {
-        var stats = await dbContext.Chapters
+        var stats = await _dbContext.Chapters
             .Where(c => c.DeletedAt == null)
             .GroupBy(_ => 1)
             .Select(g => new ChapterStatisticsResponse(
@@ -259,10 +265,10 @@ public sealed class ChapterRepository(ChaptersDbContext dbContext) : IChapterRep
     }
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
-        dbContext.Database.BeginTransactionAsync(cancellationToken);
+        _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
     public Task<int> LockBySeriesAsync(Guid seriesId, DateTime updatedAt, CancellationToken cancellationToken = default) =>
-        dbContext.Chapters
+        _dbContext.Chapters
             .Where(c => c.SeriesId == seriesId
                 && c.DeletedAt == null
                 && c.Status != ChapterStatus.Locked)

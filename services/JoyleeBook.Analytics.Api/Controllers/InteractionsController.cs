@@ -11,8 +11,15 @@ namespace JoyleeBook.Analytics.Api.Controllers;
 [Authorize]
 [Route("api/analytics")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-public sealed class InteractionsController(IInteractionService interactions) : BaseApiController
+public sealed class InteractionsController : BaseApiController
 {
+    private readonly IInteractionService _interactions;
+
+    public InteractionsController(IInteractionService interactions)
+    {
+        _interactions = interactions;
+    }
+
     /// <summary>Ghi nhận một lô lượt đọc/lượt click. Chỉ đưa lên hàng đợi rồi trả 202; consumer ghi database sau.</summary>
     [HttpPost("events")]
     [ProducesResponseType(typeof(TrackInteractionsResponse), StatusCodes.Status202Accepted)]
@@ -21,7 +28,7 @@ public sealed class InteractionsController(IInteractionService interactions) : B
     public async Task<ActionResult> Track(TrackInteractionsRequest request, CancellationToken cancellationToken)
     {
         Guid? userId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
-        return HandleResult(await interactions.TrackAsync(userId, request, cancellationToken),
+        return HandleResult(await _interactions.TrackAsync(userId, request, cancellationToken),
             StatusCodes.Status202Accepted);
     }
 
@@ -35,5 +42,5 @@ public sealed class InteractionsController(IInteractionService interactions) : B
         [FromQuery] int days = 7,
         [FromQuery] int utcOffsetMinutes = 0,
         CancellationToken cancellationToken = default) =>
-        HandleResult(await interactions.GetSummaryAsync(days, utcOffsetMinutes, cancellationToken));
+        HandleResult(await _interactions.GetSummaryAsync(days, utcOffsetMinutes, cancellationToken));
 }

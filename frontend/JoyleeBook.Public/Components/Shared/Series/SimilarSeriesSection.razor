@@ -1,0 +1,87 @@
+@implements IDisposable
+@inject ISeriesClient SeriesClient
+@using JoyleeBook.Web.Shared.Models.Series
+
+@* US-64: gợi ý truyện tương tự. Ẩn hẳn khi lỗi hoặc không có kết quả để không làm phiền người đọc. *@
+@if (_loading)
+{
+    <section class="similar-section" aria-busy="true" aria-labelledby="similar-title">
+        <h2 id="similar-title" class="similar-title">@T["Series.Similar.Title"]</h2>
+        <SeriesSkeleton Count="4" />
+    </section>
+}
+else if (_items.Count > 0)
+{
+    <section class="similar-section" aria-labelledby="similar-title">
+        <header class="similar-header">
+            <h2 id="similar-title" class="similar-title">@T["Series.Similar.Title"]</h2>
+            <span class="similar-source @(_isFallback ? "is-fallback" : "is-ai")">
+                <MudIcon Icon="@(_isFallback ? Icons.Material.Outlined.Category : Icons.Material.Outlined.AutoAwesome)" Size="Size.Small" aria-hidden="true" />
+                @(_isFallback ? T["Series.Similar.FallbackHint"] : T["Series.Similar.AiHint"])
+            </span>
+        </header>
+        <div class="jl-series-grid">
+            @foreach (var item in _items)
+            {
+                <div class="similar-item" @key="item.Series.Id">
+                    @if (item.SimilarityScore is { } score)
+                    {
+                        <span class="similar-score">@T.Format("Series.Similar.Match", Math.Round(score * 100))</span>
+                    }
+                    <SeriesCard Item="ToOverview(item.Series)" HeadingLevel="3" />
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid SeriesId { get; set; }
+
+    private List<SimilarSeriesItem> _items = [];
+    private bool _isFallback;
+    private bool _loading = true;
+    private Guid? _loadedId;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == SeriesId)
+        {
+            return;
+        }
+
+        _loadedId = SeriesId;
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var request = _cts = new CancellationTokenSource();
+        _loading = true;
+        _items = [];
+
+        try
+        {
+            var response = await SeriesClient.GetSimilarAsync(SeriesId, 6, request.Token);
+            if (request.IsCancellationRequested) return;
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _items = response.Data.Items;
+                _isFallback = response.Data.IsFallbackByGenre;
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception) { }
+        finally
+        {
+            if (!request.IsCancellationRequested) _loading = false;
+        }
+    }
+
+    internal static SeriesOverview ToOverview(SeriesResponse series) =>
+        new(series, series.Metrics?.AverageRating, series.Metrics?.RatingCount ?? 0, null);
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

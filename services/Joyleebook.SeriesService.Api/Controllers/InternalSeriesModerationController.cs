@@ -10,20 +10,29 @@ namespace JoyleeBook.SeriesService.Api.Controllers;
 [ApiController]
 [Route("internal/series")]
 [AllowAnonymous]
-public sealed class InternalSeriesModerationController(
-    ISeriesService seriesService,
-    IOptions<GatewayTrustOptions> trustOptions) : BaseApiController
+public sealed class InternalSeriesModerationController : BaseApiController
 {
+    private readonly ISeriesService _seriesService;
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public InternalSeriesModerationController(
+        ISeriesService seriesService,
+        IOptions<GatewayTrustOptions> trustOptions)
+    {
+        _seriesService = seriesService;
+        _trustOptions = trustOptions;
+    }
+
     [HttpPut("{id:guid}/hide")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Hide(Guid id, CancellationToken cancellationToken)
     {
-        if (!GatewayKeyVerifier.IsValid(Request, trustOptions.Value))
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
 
-        return HandleResult(await seriesService.HideForViolationAsync(id, cancellationToken));
+        return HandleResult(await _seriesService.HideForViolationAsync(id, cancellationToken));
     }
 }

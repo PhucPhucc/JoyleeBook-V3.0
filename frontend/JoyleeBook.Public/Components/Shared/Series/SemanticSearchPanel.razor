@@ -1,0 +1,123 @@
+@implements IDisposable
+@inject ISeriesClient SeriesClient
+@using JoyleeBook.Web.Shared.Models.Series
+
+@* US-65: tìm truyện bằng câu mô tả tự nhiên qua Series API (Gemini embedding + Qdrant). *@
+<section class="ai-search" aria-labelledby="ai-search-title">
+    <form class="ai-search__form" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+        <label id="ai-search-title" for="ai-search-input" class="ai-search__label">
+            <MudIcon Icon="@Icons.Material.Outlined.AutoAwesome" Size="Size.Small" aria-hidden="true" />
+            @T["Series.AiSearch.Title"]
+        </label>
+        <div class="ai-search__row">
+            <input id="ai-search-input"
+                   class="ai-search__input"
+                   type="search"
+                   maxlength="500"
+                   placeholder="@T["Series.AiSearch.Placeholder"]"
+                   @bind="_query"
+                   @bind:event="oninput" />
+            <JoyleeButton ButtonType="ButtonType.Submit"
+                          Loading="_searching"
+                          Disabled="@(string.IsNullOrWhiteSpace(_query))"
+                          StartIcon="@Icons.Material.Filled.Search">
+                @T["Series.AiSearch.Button"]
+            </JoyleeButton>
+        </div>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p class="ai-search__message is-error" role="alert">@_error</p>
+    }
+    else if (_result is not null)
+    {
+        <div class="ai-search__results" aria-live="polite">
+            <div class="ai-search__results-head">
+                <p class="ai-search__message">@T.Format("Series.AiSearch.Results", _result.TotalFound, _result.Query)</p>
+                <button type="button" class="ai-search__clear" @onclick="Clear">@T["Series.AiSearch.Clear"]</button>
+            </div>
+            @if (_result.Items.Count == 0)
+            {
+                <p class="ai-search__message">@T["Series.AiSearch.Empty"]</p>
+            }
+            else
+            {
+                <div class="jl-series-grid">
+                    @foreach (var item in _result.Items)
+                    {
+                        <div class="ai-search__item" @key="item.Series.Id">
+                            <span class="ai-search__score">@T.Format("Series.AiSearch.Relevance", Math.Round(item.RelevanceScore * 100))</span>
+                            <SeriesCard Item="SimilarSeriesSection.ToOverview(item.Series)" HeadingLevel="3" />
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Thể loại đang chọn ở trang danh sách; dùng để lọc kết quả tìm kiếm AI.</summary>
+    [Parameter] public Guid? GenreId { get; set; }
+
+    private string? _query;
+    private bool _searching;
+    private string? _error;
+    private SemanticSearchResponse? _result;
+    private CancellationTokenSource? _cts;
+
+    private async Task SearchAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_query) || _searching)
+        {
+            return;
+        }
+
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var request = _cts = new CancellationTokenSource();
+        _searching = true;
+        _error = null;
+
+        try
+        {
+            var response = await SeriesClient.SemanticSearchAsync(_query.Trim(), 12, GenreId, request.Token);
+            if (request.IsCancellationRequested) return;
+            if (response.IsSuccess && response.Data is not null)
+            {
+                _result = response.Data;
+            }
+            else
+            {
+                _result = null;
+                _error = response.StatusCode == 400
+                    ? response.ErrorMessage ?? T["Series.AiSearch.Error"]
+                    : T["Series.AiSearch.Error"];
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            _result = null;
+            _error = T["Series.AiSearch.Error"];
+        }
+        finally
+        {
+            if (!request.IsCancellationRequested) _searching = false;
+        }
+    }
+
+    private void Clear()
+    {
+        _result = null;
+        _error = null;
+        _query = null;
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}
