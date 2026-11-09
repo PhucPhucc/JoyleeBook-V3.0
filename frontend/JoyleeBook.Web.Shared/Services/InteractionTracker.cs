@@ -9,11 +9,21 @@ namespace JoyleeBook.Web.Shared.Services;
 /// Scoped theo circuit. Gom sự kiện rồi gửi một lô khi đủ <see cref="BatchSize"/> hoặc sau <see cref="FlushDelay"/>;
 /// các lô gửi lần lượt. Khi circuit đóng, phần còn lại được gửi (chờ tối đa <see cref="DisposeWait"/>).
 /// </summary>
-public sealed partial class InteractionTracker(
-    IAnalyticsClient analytics,
-    TimeProvider time,
-    ILogger<InteractionTracker> logger) : IInteractionTracker, IAsyncDisposable
+public sealed partial class InteractionTracker : IInteractionTracker, IAsyncDisposable
 {
+    private readonly IAnalyticsClient _analytics;
+    private readonly TimeProvider _time;
+    private readonly ILogger<InteractionTracker> _logger;
+
+    public InteractionTracker(
+        IAnalyticsClient analytics,
+        TimeProvider time,
+        ILogger<InteractionTracker> logger)
+    {
+        _analytics = analytics;
+        _time = time;
+        _logger = logger;
+    }
     private const int BatchSize = 20;
     // Analytics không nhận được trong lúc dài thì bỏ bớt thay vì giữ vô hạn trong bộ nhớ.
     private const int MaxPending = 200;
@@ -43,7 +53,7 @@ public sealed partial class InteractionTracker(
 
     private void Enqueue(string type, string target, Guid? seriesId, Guid? chapterId)
     {
-        var item = new InteractionEventRequest(type, target, seriesId, chapterId, time.GetUtcNow().UtcDateTime, Guid.NewGuid());
+        var item = new InteractionEventRequest(type, target, seriesId, chapterId, _time.GetUtcNow().UtcDateTime, Guid.NewGuid());
         lock (_sync)
         {
             if (_disposed || _pending.Count >= MaxPending)
@@ -53,7 +63,7 @@ public sealed partial class InteractionTracker(
             if (_pending.Count >= BatchSize)
                 StartFlush();
             else
-                _timer ??= time.CreateTimer(_ => { lock (_sync) StartFlush(); }, null, FlushDelay, Timeout.InfiniteTimeSpan);
+                _timer ??= _time.CreateTimer(_ => { lock (_sync) StartFlush(); }, null, FlushDelay, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -77,12 +87,12 @@ public sealed partial class InteractionTracker(
         await previous;
         try
         {
-            if (!await analytics.TrackAsync(batch))
-                logger.LogDebug("Analytics không nhận {Count} tương tác; bỏ qua lô này.", batch.Count);
+            if (!await _analytics.TrackAsync(batch))
+                _logger.LogDebug("Analytics không nhận {Count} tương tác; bỏ qua lô này.", batch.Count);
         }
         catch (Exception exception)
         {
-            logger.LogDebug(exception, "Không gửi được {Count} tương tác.", batch.Count);
+            _logger.LogDebug(exception, "Không gửi được {Count} tương tác.", batch.Count);
         }
     }
 
@@ -98,7 +108,7 @@ public sealed partial class InteractionTracker(
             sending = _sending;
         }
 
-        await Task.WhenAny(sending, Task.Delay(DisposeWait, time));
+        await Task.WhenAny(sending, Task.Delay(DisposeWait, _time));
     }
 
     private static Guid? NullIfEmpty(Guid? id) => id == Guid.Empty ? null : id;

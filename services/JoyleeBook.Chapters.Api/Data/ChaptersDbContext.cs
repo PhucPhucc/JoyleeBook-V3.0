@@ -2,8 +2,11 @@ using JoyleeBook.Chapters.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace JoyleeBook.Chapters.Api.Data;
 
-public sealed class ChaptersDbContext(DbContextOptions<ChaptersDbContext> options) : DbContext(options)
+public sealed class ChaptersDbContext : DbContext
 {
+    public ChaptersDbContext(DbContextOptions<ChaptersDbContext> options) : base(options)
+    {
+    }
     public DbSet<Chapter> Chapters => Set<Chapter>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

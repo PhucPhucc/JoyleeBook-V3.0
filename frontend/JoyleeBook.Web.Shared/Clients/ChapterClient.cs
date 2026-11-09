@@ -5,8 +5,15 @@ using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Web.Shared.Clients;
 
-public class ChapterClient(IApiClient apiClient) : IChapterClient
+public class ChapterClient : IChapterClient
 {
+    private readonly IApiClient _apiClient;
+
+    public ChapterClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetPublishedPageBySeriesAsync(
         Guid seriesId,
         string? search = null,
@@ -20,7 +27,7 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         {
             url += $"&search={Uri.EscapeDataString(search.Trim())}";
         }
-        return await apiClient.GetAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
+        return await _apiClient.GetAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
     }
 
     public async Task<ApiResponse<IReadOnlyList<SeriesChapterStatsResponse>>> GetSeriesStatsAsync(
@@ -28,7 +35,7 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         CancellationToken cancellationToken = default)
     {
         var query = string.Join("&", seriesIds.Select(id => $"seriesIds={id}"));
-        return await apiClient.GetAsync<IReadOnlyList<SeriesChapterStatsResponse>>(
+        return await _apiClient.GetAsync<IReadOnlyList<SeriesChapterStatsResponse>>(
             $"/api/chapters/series-stats?{query}",
             cancellationToken);
     }
@@ -46,21 +53,21 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         {
             url += $"&search={Uri.EscapeDataString(search.Trim())}";
         }
-        return await apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
+        return await _apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{id}", cancellationToken);
+        return await _apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{id}", cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> CreateAsync(
         CreateChapterRequest request,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PostAsync<ChapterDetailResponse>("/api/chapters", request, cancellationToken);
+        return await _apiClient.PostAsync<ChapterDetailResponse>("/api/chapters", request, cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> UpdateAsync(
@@ -68,49 +75,49 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         UpdateChapterRequest request,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<ChapterDetailResponse>($"/api/chapters/{id}", request, cancellationToken);
+        return await _apiClient.PutAsync<ChapterDetailResponse>($"/api/chapters/{id}", request, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> DeleteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.DeleteAsync($"/api/chapters/{id}", cancellationToken);
+        return await _apiClient.DeleteAsync($"/api/chapters/{id}", cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> PublishAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/publish", new { }, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{id}/publish", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> UnpublishAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{id}/unpublish", new { }, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{id}/unpublish", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> GetChapterDetailByIdAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}", cancellationToken);
+        return await _apiClient.GetAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}", cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> GetAuthorChapterDetailAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/author", cancellationToken);
+        return await _apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/author", cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> ReorderAsync(
         ReorderChaptersRequest request,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync("/api/chapters/reorder", request, cancellationToken);
+        return await _apiClient.PutNoContentAsync("/api/chapters/reorder", request, cancellationToken);
     }
 
     public async Task<ApiResponse<PagedResponse<ChapterSummaryResponse>>> GetModerationChaptersAsync(
@@ -130,21 +137,21 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
             url += $"&search={Uri.EscapeDataString(search.Trim())}";
         }
 
-        return await apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
+        return await _apiClient.GetAuthorizedAsync<PagedResponse<ChapterSummaryResponse>>(url, cancellationToken);
     }
 
     public async Task<ApiResponse<ChapterDetailResponse>> GetModerationChapterDetailAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/moderation", cancellationToken);
+        return await _apiClient.GetAuthorizedAsync<ChapterDetailResponse>($"/api/chapters/{chapterId}/moderation", cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> ApproveChapterAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/approve", new { }, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/approve", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> RejectChapterAsync(
@@ -152,20 +159,20 @@ public class ChapterClient(IApiClient apiClient) : IChapterClient
         RejectChapterRequest request,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/reject", request, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/reject", request, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> LockAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/lock", new { }, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/lock", new { }, cancellationToken);
     }
 
     public async Task<ApiResponse<bool>> UnlockAsync(
         Guid chapterId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/unlock", new { }, cancellationToken);
+        return await _apiClient.PutNoContentAsync($"/api/chapters/{chapterId}/unlock", new { }, cancellationToken);
     }
 }

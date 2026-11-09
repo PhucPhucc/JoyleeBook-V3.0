@@ -6,14 +6,21 @@ using JoyleeBook.Web.Shared.Http;
 namespace JoyleeBook.Web.Shared.Clients;
 
 // Gọi API đánh giá qua Gateway; ApiClient tự gắn Bearer token khi đã đăng nhập
-public class RatingClient(IApiClient apiClient) : IRatingClient
+public class RatingClient : IRatingClient
 {
+    private readonly IApiClient _apiClient;
+
+    public RatingClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     // Thống kê đánh giá (không cần đăng nhập)
     public async Task<ApiResponse<SeriesRatingSummaryResponse>> GetSeriesRatingSummaryAsync(
         Guid seriesId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAsync<SeriesRatingSummaryResponse>(
+        return await _apiClient.GetAsync<SeriesRatingSummaryResponse>(
             $"/api/ratings/series/{seriesId}",
             cancellationToken);
     }
@@ -24,7 +31,7 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
         CancellationToken cancellationToken = default)
     {
         var query = string.Join("&", seriesIds.Select(id => $"ids={id}"));
-        return await apiClient.GetAsync<IReadOnlyList<SeriesRatingBriefResponse>>(
+        return await _apiClient.GetAsync<IReadOnlyList<SeriesRatingBriefResponse>>(
             $"/api/ratings/series?{query}",
             cancellationToken);
     }
@@ -34,7 +41,7 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
         Guid seriesId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAuthorizedAsync<RatingResponse>(
+        return await _apiClient.GetAuthorizedAsync<RatingResponse>(
             $"/api/ratings/series/{seriesId}/my-rating",
             cancellationToken);
     }
@@ -45,7 +52,7 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
         int score,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PostAsync<RatingResponse>(
+        return await _apiClient.PostAsync<RatingResponse>(
             "/api/ratings",
             new RateSeriesRequest(seriesId, score),
             cancellationToken);
@@ -57,7 +64,7 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
         int score,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<RatingResponse>(
+        return await _apiClient.PutAsync<RatingResponse>(
             $"/api/ratings/series/{seriesId}",
             new UpdateRatingRequest(score),
             cancellationToken);
@@ -68,7 +75,7 @@ public class RatingClient(IApiClient apiClient) : IRatingClient
         Guid seriesId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.DeleteAsync(
+        return await _apiClient.DeleteAsync(
             $"/api/ratings/series/{seriesId}",
             cancellationToken);
     }

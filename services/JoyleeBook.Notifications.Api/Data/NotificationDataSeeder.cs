@@ -7,8 +7,16 @@ namespace JoyleeBook.Notifications.Api.Data;
 /// Seed Development: mỗi tài khoản demo có ít nhất 2 thông báo (đã đọc và chưa đọc).
 /// UserId khớp Authentication DemoDataSeeder; danh sách ở docs/Seed-Data.md.
 /// </summary>
-public sealed class NotificationDataSeeder(NotificationDbContext database, ILogger<NotificationDataSeeder> logger)
+public sealed class NotificationDataSeeder
 {
+    private readonly NotificationDbContext _database;
+    private readonly ILogger<NotificationDataSeeder> _logger;
+
+    public NotificationDataSeeder(NotificationDbContext database, ILogger<NotificationDataSeeder> logger)
+    {
+        _database = database;
+        _logger = logger;
+    }
     private sealed record NotificationSeed(
         int User,
         int Number,
@@ -70,7 +78,7 @@ public sealed class NotificationDataSeeder(NotificationDbContext database, ILogg
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var ids = SampleNotifications.Select(seed => seed.Id).ToList();
-        var existing = await database.Notifications
+        var existing = await _database.Notifications
             .Where(notification => ids.Contains(notification.Id))
             .ToListAsync(cancellationToken);
         var existingIds = existing.Select(notification => notification.Id).ToHashSet();
@@ -118,11 +126,11 @@ public sealed class NotificationDataSeeder(NotificationDbContext database, ILogg
 
         if (missing.Count > 0)
         {
-            await database.Notifications.AddRangeAsync(missing, cancellationToken);
+            await _database.Notifications.AddRangeAsync(missing, cancellationToken);
         }
 
-        await database.SaveChangesAsync(cancellationToken);
-        logger.LogInformation(
+        await _database.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
             "Đã khởi tạo {Created} thông báo mẫu và bổ sung URL cho {Updated} thông báo cũ.",
             missing.Count,
             updated);

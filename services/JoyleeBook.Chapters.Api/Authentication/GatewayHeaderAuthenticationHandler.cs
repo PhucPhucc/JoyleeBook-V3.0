@@ -5,11 +5,15 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.Chapters.Api.Authentication;
 
-public sealed class GatewayHeaderAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+public sealed class GatewayHeaderAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    public GatewayHeaderAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : base(options, logger, encoder)
+    {
+    }
     public const string SchemeName = "GatewayHeader";
     public const string HeaderGatewayKey = "X-Gateway-Key";
     public const string HeaderUserId = "X-User-Id";

@@ -20,12 +20,24 @@ public sealed record SessionAccessToken(string Value, DateTimeOffset ExpiresAtUt
 /// hoặc role bằng cách cập nhật store, không cần ghi lại cookie. Lưu trong bộ nhớ: restart app thì người dùng
 /// đăng nhập lại và mỗi app chỉ chạy một instance.
 /// </summary>
-public sealed class SessionStore(
-    IMemoryCache cache,
-    IHttpClientFactory httpClientFactory,
-    TimeProvider timeProvider,
-    ILogger<SessionStore> logger) : ITicketStore
+public sealed class SessionStore : ITicketStore
 {
+    private readonly IMemoryCache _cache;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<SessionStore> _logger;
+
+    public SessionStore(
+        IMemoryCache cache,
+        IHttpClientFactory httpClientFactory,
+        TimeProvider timeProvider,
+        ILogger<SessionStore> logger)
+    {
+        _cache = cache;
+        _httpClientFactory = httpClientFactory;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
     public const string HttpClientName = "gateway-auth";
     public const string SessionIdClaimType = "jl:sid";
     private const string AuthenticationType = "JoyleeSession";
@@ -72,7 +84,7 @@ public sealed class SessionStore(
             entry.Ended = true;
         }
 
-        cache.Remove(Key(sessionId));
+        _cache.Remove(Key(sessionId));
     }
 
     /// <summary>
@@ -169,7 +181,7 @@ public sealed class SessionStore(
     {
         try
         {
-            var client = httpClientFactory.CreateClient(HttpClientName);
+            var client = _httpClientFactory.CreateClient(HttpClientName);
             // Không dùng token hủy của caller: API đã xoay vòng refresh token thì phải nhận kết quả,
             // nếu không phiên sẽ mất vì token cũ bị coi là dùng lại.
             using var response = await client.PostAsJsonAsync("/api/auth/refresh", new { refreshToken });
@@ -180,7 +192,7 @@ public sealed class SessionStore(
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("Token refresh failed with status {StatusCode}.", (int)response.StatusCode);
+                _logger.LogWarning("Token refresh failed with status {StatusCode}.", (int)response.StatusCode);
                 return new RefreshResult(RefreshStatus.Unavailable);
             }
 
@@ -191,22 +203,22 @@ public sealed class SessionStore(
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
-            logger.LogWarning(exception, "Could not reach the gateway to refresh the access token.");
+            _logger.LogWarning(exception, "Could not reach the gateway to refresh the access token.");
             return new RefreshResult(RefreshStatus.Unavailable);
         }
     }
 
     private Entry? TryGet(string sessionId) =>
-        cache.TryGetValue(Key(sessionId), out Entry? entry) ? entry : null;
+        _cache.TryGetValue(Key(sessionId), out Entry? entry) ? entry : null;
 
     private void Save(string sessionId, Entry entry) =>
-        cache.Set(Key(sessionId), entry, entry.Tokens.RefreshTokenExpiresAtUtc);
+        _cache.Set(Key(sessionId), entry, entry.Tokens.RefreshTokenExpiresAtUtc);
 
     private bool IsFresh(SessionTokens tokens) =>
-        tokens.AccessTokenExpiresAtUtc - RefreshBeforeExpiry > timeProvider.GetUtcNow();
+        tokens.AccessTokenExpiresAtUtc - RefreshBeforeExpiry > _timeProvider.GetUtcNow();
 
     private SessionAccessToken? Usable(SessionTokens tokens) =>
-        tokens.AccessTokenExpiresAtUtc > timeProvider.GetUtcNow() ? tokens.ToAccessToken() : null;
+        tokens.AccessTokenExpiresAtUtc > _timeProvider.GetUtcNow() ? tokens.ToAccessToken() : null;
 
     private static string Key(string sessionId) => "auth-session:" + sessionId;
 
@@ -222,13 +234,18 @@ public sealed class SessionStore(
             ClaimTypes.Name,
             ClaimTypes.Role));
 
-    private sealed class Entry(SessionTokens tokens)
+    private sealed class Entry
     {
-        public SessionTokens Tokens { get; set; } = tokens;
+        public SessionTokens Tokens { get; set; }
         public AuthenticationProperties? Properties { get; set; }
         public string Scheme { get; set; } = CookieAuthenticationDefaults.AuthenticationScheme;
         public bool Ended { get; set; }
         public SemaphoreSlim Gate { get; } = new(1, 1);
+
+        public Entry(SessionTokens tokens)
+        {
+            Tokens = tokens;
+        }
     }
 
     private sealed record SessionTokens(

@@ -3,8 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Chapters.Api.Data;
 
-public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<ChapterDataSeeder> logger)
+public sealed class ChapterDataSeeder
 {
+    private readonly ChaptersDbContext _database;
+    private readonly ILogger<ChapterDataSeeder> _logger;
+
+    public ChapterDataSeeder(ChaptersDbContext database, ILogger<ChapterDataSeeder> logger)
+    {
+        _database = database;
+        _logger = logger;
+    }
     // GUID mặc định đại diện cho bộ truyện mẫu để test; SampleAuthorId là demo.author trong Authentication.
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid SampleAuthorId = Guid.Parse("d0000000-0000-4000-8000-000000000002");
@@ -45,15 +53,15 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
         var hasChanges = false;
         foreach (var sId in sampleSeriesIds)
         {
-            var existingChapters = await database.Chapters
+            var existingChapters = await _database.Chapters
                 .Where(c => c.SeriesId == sId)
                 .ToListAsync(cancellationToken);
 
             if (existingChapters.Count == 0)
             {
-                logger.LogInformation("Khởi tạo 25 chương mẫu cho bộ truyện {SeriesId}...", sId);
+                _logger.LogInformation("Khởi tạo 25 chương mẫu cho bộ truyện {SeriesId}...", sId);
                 var chapters = GenerateSampleChapters(sId, SampleAuthorId);
-                await database.Chapters.AddRangeAsync(chapters, cancellationToken);
+                await _database.Chapters.AddRangeAsync(chapters, cancellationToken);
                 hasChanges = true;
                 continue;
             }
@@ -75,19 +83,19 @@ public sealed class ChapterDataSeeder(ChaptersDbContext database, ILogger<Chapte
 
         foreach (var seed in ShortSeries)
         {
-            if (await database.Chapters.AnyAsync(c => c.SeriesId == seed.SeriesId, cancellationToken))
+            if (await _database.Chapters.AnyAsync(c => c.SeriesId == seed.SeriesId, cancellationToken))
             {
                 continue;
             }
 
-            await database.Chapters.AddRangeAsync(GenerateShortSeriesChapters(seed), cancellationToken);
+            await _database.Chapters.AddRangeAsync(GenerateShortSeriesChapters(seed), cancellationToken);
             hasChanges = true;
         }
 
         if (hasChanges)
         {
-            await database.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Đã khởi tạo thành công chương mẫu cho các bộ truyện mẫu.");
+            await _database.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Đã khởi tạo thành công chương mẫu cho các bộ truyện mẫu.");
         }
     }
 

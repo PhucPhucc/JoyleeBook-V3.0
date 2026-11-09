@@ -6,12 +6,24 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.Web.Shared.Auth;
 
-public sealed class AccountSessionMonitor(
-    IOptions<GatewayOptions> gateway,
-    IAuthenticationService authentication,
-    UserSession session,
-    ILogger<AccountSessionMonitor> logger) : IAccountSessionMonitor, IAsyncDisposable
+public sealed class AccountSessionMonitor : IAccountSessionMonitor, IAsyncDisposable
 {
+    private readonly IOptions<GatewayOptions> _gateway;
+    private readonly IAuthenticationService _authentication;
+    private readonly UserSession _session;
+    private readonly ILogger<AccountSessionMonitor> _logger;
+
+    public AccountSessionMonitor(
+        IOptions<GatewayOptions> gateway,
+        IAuthenticationService authentication,
+        UserSession session,
+        ILogger<AccountSessionMonitor> logger)
+    {
+        _gateway = gateway;
+        _authentication = authentication;
+        _session = session;
+        _logger = logger;
+    }
     private const string HubPath = "hubs/account";
     private static readonly TimeSpan InitialRestartDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxRestartDelay = TimeSpan.FromMinutes(1);
@@ -28,8 +40,8 @@ public sealed class AccountSessionMonitor(
         try
         {
             // Read the session while still on the circuit; SignalR reconnects run outside it.
-            var accessToken = authentication.IsSignedIn
-                ? (await session.GetAccessTokenAsync(cancellationToken: cancellationToken))?.Value
+            var accessToken = _authentication.IsSignedIn
+                ? (await _session.GetAccessTokenAsync(cancellationToken: cancellationToken))?.Value
                 : null;
 
             // Đăng nhập, đăng xuất hoặc đổi role (token mới) thì kết nối lại; refresh định kỳ không cần
@@ -46,8 +58,8 @@ public sealed class AccountSessionMonitor(
             }
 
             var connection = new HubConnectionBuilder()
-                .WithUrl(new Uri(gateway.Value.BaseUrl, HubPath), options =>
-                    options.AccessTokenProvider = async () => (await session.GetAccessTokenAsync())?.Value)
+                .WithUrl(new Uri(_gateway.Value.BaseUrl, HubPath), options =>
+                    options.AccessTokenProvider = async () => (await _session.GetAccessTokenAsync())?.Value)
                 .WithAutomaticReconnect()
                 .Build();
             connection.On<string>("ForceLogout", reason => ForcedLogout?.Invoke(reason));
@@ -82,7 +94,7 @@ public sealed class AccountSessionMonitor(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Realtime logout is an enhancement; the Gateway still rejects banned or revoked tokens.
-            logger.LogWarning(exception, "Could not connect to the account hub.");
+            _logger.LogWarning(exception, "Could not connect to the account hub.");
         }
         finally
         {
@@ -94,7 +106,7 @@ public sealed class AccountSessionMonitor(
     private async Task RestartAsync(HubConnection connection, CancellationToken cancellationToken)
     {
         var delay = InitialRestartDelay;
-        while (!cancellationToken.IsCancellationRequested && authentication.IsSignedIn)
+        while (!cancellationToken.IsCancellationRequested && _authentication.IsSignedIn)
         {
             try
             {
@@ -109,12 +121,12 @@ public sealed class AccountSessionMonitor(
             catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
             {
                 // Token bị thu hồi hoặc tài khoản bị khóa: Gateway sẽ từ chối các request tiếp theo.
-                logger.LogInformation("Account hub rejected the access token; stopped reconnecting.");
+                _logger.LogInformation("Account hub rejected the access token; stopped reconnecting.");
                 return;
             }
             catch (Exception exception)
             {
-                logger.LogDebug(exception, "Account hub restart failed; retrying in {Delay}.", delay);
+                _logger.LogDebug(exception, "Account hub restart failed; retrying in {Delay}.", delay);
             }
 
             delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaxRestartDelay.Ticks));

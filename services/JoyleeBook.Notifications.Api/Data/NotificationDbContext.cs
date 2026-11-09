@@ -3,8 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Notifications.Api.Data;
 
-public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext> options) : DbContext(options)
+public sealed class NotificationDbContext : DbContext
 {
+    public NotificationDbContext(DbContextOptions<NotificationDbContext> options) : base(options)
+    {
+    }
     public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

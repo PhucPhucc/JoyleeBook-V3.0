@@ -10,10 +10,18 @@ namespace JoyleeBook.Analytics.Api.Messaging;
 /// chờ xác nhận chung. Lỗi giữa lô có thể để lại một phần message đã vào queue dù trả false, nên caller retry phải gửi lại
 /// cùng EventId để consumer bỏ qua bản trùng.
 /// </summary>
-public sealed class RabbitMqInteractionPublisher(
-    RabbitMqConnectionProvider connections,
-    ILogger<RabbitMqInteractionPublisher> logger) : IInteractionPublisher, IAsyncDisposable
+public sealed class RabbitMqInteractionPublisher : IInteractionPublisher, IAsyncDisposable
 {
+    private readonly RabbitMqConnectionProvider _connections;
+    private readonly ILogger<RabbitMqInteractionPublisher> _logger;
+
+    public RabbitMqInteractionPublisher(
+        RabbitMqConnectionProvider connections,
+        ILogger<RabbitMqInteractionPublisher> logger)
+    {
+        _connections = connections;
+        _logger = logger;
+    }
     private static readonly TimeSpan PublishTimeout = TimeSpan.FromSeconds(5);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IChannel? _channel;
@@ -60,7 +68,7 @@ public sealed class RabbitMqInteractionPublisher(
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "RabbitMQ không nhận {Count} tương tác.", messages.Count);
+            _logger.LogWarning(exception, "RabbitMQ không nhận {Count} tương tác.", messages.Count);
             await ResetChannelAsync();
             return false;
         }
@@ -76,7 +84,7 @@ public sealed class RabbitMqInteractionPublisher(
             return channel;
 
         await ResetChannelAsync();
-        var connection = await connections.GetConnectionAsync(cancellationToken);
+        var connection = await _connections.GetConnectionAsync(cancellationToken);
         channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
             cancellationToken);
@@ -96,7 +104,7 @@ public sealed class RabbitMqInteractionPublisher(
         }
         catch (Exception exception)
         {
-            logger.LogDebug(exception, "Bỏ qua lỗi khi đóng channel publisher.");
+            _logger.LogDebug(exception, "Bỏ qua lỗi khi đóng channel publisher.");
         }
 
         _channel = null;
