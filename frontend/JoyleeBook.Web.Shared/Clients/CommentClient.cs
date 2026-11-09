@@ -6,8 +6,15 @@ using JoyleeBook.Web.Shared.Http;
 namespace JoyleeBook.Web.Shared.Clients;
 
 // Gọi API bình luận qua Gateway; ApiClient tự gắn Bearer token khi đã đăng nhập
-public class CommentClient(IApiClient apiClient) : ICommentClient
+public class CommentClient : ICommentClient
 {
+    private readonly IApiClient _apiClient;
+
+    public CommentClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     // Bình luận của cả bộ truyện (tab Thảo luận & Đánh giá)
     public async Task<ApiResponse<PagedResponse<CommentResponse>>> GetBySeriesAsync(
         Guid seriesId,
@@ -15,7 +22,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAsync<PagedResponse<CommentResponse>>(
+        return await _apiClient.GetAsync<PagedResponse<CommentResponse>>(
             $"/api/comments?seriesId={seriesId}&page={page}&pageSize={pageSize}",
             cancellationToken);
     }
@@ -27,7 +34,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.GetAsync<PagedResponse<CommentResponse>>(
+        return await _apiClient.GetAsync<PagedResponse<CommentResponse>>(
             $"/api/comments?chapterId={chapterId}&page={page}&pageSize={pageSize}",
             cancellationToken);
     }
@@ -39,7 +46,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         string content,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PostAsync<CommentResponse>(
+        return await _apiClient.PostAsync<CommentResponse>(
             "/api/comments",
             new CreateCommentRequest(seriesId, chapterId, content),
             cancellationToken);
@@ -51,7 +58,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         string content,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PutAsync<CommentResponse>(
+        return await _apiClient.PutAsync<CommentResponse>(
             $"/api/comments/{commentId}",
             new UpdateCommentRequest(content),
             cancellationToken);
@@ -62,7 +69,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         Guid commentId,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.DeleteAsync(
+        return await _apiClient.DeleteAsync(
             $"/api/comments/{commentId}",
             cancellationToken);
     }
@@ -73,7 +80,7 @@ public class CommentClient(IApiClient apiClient) : ICommentClient
         string reason,
         CancellationToken cancellationToken = default)
     {
-        return await apiClient.PostAsync<CommentReportResponse>(
+        return await _apiClient.PostAsync<CommentReportResponse>(
             $"/api/comments/{commentId}/reports",
             new ReportCommentRequest(reason),
             cancellationToken);

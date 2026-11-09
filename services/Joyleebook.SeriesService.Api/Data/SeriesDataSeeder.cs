@@ -7,8 +7,16 @@ namespace JoyleeBook.SeriesService.Api.Data;
 /// <summary>
 /// Seed Development: 25 thể loại (5 cơ bản + 20 mở rộng) và 12 Series mẫu (4 author x 3 Series). Danh sách đầy đủ ở docs/Seed-Data.md.
 /// </summary>
-public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDataSeeder> logger)
+public sealed class SeriesDataSeeder
 {
+    private readonly SeriesDbContext _database;
+    private readonly ILogger<SeriesDataSeeder> _logger;
+
+    public SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDataSeeder> logger)
+    {
+        _database = database;
+        _logger = logger;
+    }
     // GUID mẫu khớp với ChapterDataSeeder; AuthorId khớp với Authentication DemoDataSeeder.
     public static readonly Guid SampleSeriesId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid SampleAuthorId = Guid.Parse("d0000000-0000-4000-8000-000000000002");
@@ -280,11 +288,11 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
 
         // Chỉ thêm thể loại mẫu còn thiếu theo Id; bỏ qua tên đã được admin dùng để không vi phạm unique index.
         var sampleGenreIds = sampleGenres.Select(genre => genre.Id).ToList();
-        var existingGenreIds = await database.Genres
+        var existingGenreIds = await _database.Genres
             .Where(genre => sampleGenreIds.Contains(genre.Id))
             .Select(genre => genre.Id)
             .ToListAsync(cancellationToken);
-        var activeGenreNames = await database.Genres
+        var activeGenreNames = await _database.Genres
             .Where(genre => !genre.IsDeleted)
             .Select(genre => genre.Name)
             .ToListAsync(cancellationToken);
@@ -295,13 +303,13 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
 
         if (missingGenres.Count > 0)
         {
-            await database.Genres.AddRangeAsync(missingGenres, cancellationToken);
-            await database.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", missingGenres.Count);
+            await _database.Genres.AddRangeAsync(missingGenres, cancellationToken);
+            await _database.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Đã khởi tạo {Count} thể loại mẫu.", missingGenres.Count);
         }
 
         var sampleSeriesIds = SampleSeries.Select(series => series.Id).ToList();
-        var existingSeries = await database.Series
+        var existingSeries = await _database.Series
             .Where(series => sampleSeriesIds.Contains(series.Id))
             .ToListAsync(cancellationToken);
 
@@ -311,7 +319,7 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
 
         // Chỉ thêm Series mẫu còn thiếu theo Id, không sửa Series đã có.
         // Chỉ liên kết với thể loại mẫu thực sự tồn tại để tránh lỗi FK khi admin đã đổi dữ liệu thể loại.
-        var availableGenreIds = await database.Genres
+        var availableGenreIds = await _database.Genres
             .Where(genre => sampleGenreIds.Contains(genre.Id) && !genre.IsDeleted)
             .Select(genre => genre.Id)
             .ToListAsync(cancellationToken);
@@ -342,9 +350,9 @@ public sealed class SeriesDataSeeder(SeriesDbContext database, ILogger<SeriesDat
             return;
         }
 
-        await database.Series.AddRangeAsync(missingSeries, cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
-        logger.LogInformation(
+        await _database.Series.AddRangeAsync(missingSeries, cancellationToken);
+        await _database.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
             "Series seed: thêm {Added} bộ truyện mẫu, chuyển {Moved} bộ sang demo.author.",
             missingSeries.Count,
             legacySeries.Count);

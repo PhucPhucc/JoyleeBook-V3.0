@@ -8,12 +8,24 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.Web.Shared.Notifications;
 
-public sealed class NotificationRealtimeMonitor(
-    IOptions<GatewayOptions> gateway,
-    IAuthenticationService authentication,
-    UserSession session,
-    ILogger<NotificationRealtimeMonitor> logger) : INotificationRealtimeMonitor, IAsyncDisposable
+public sealed class NotificationRealtimeMonitor : INotificationRealtimeMonitor, IAsyncDisposable
 {
+    private readonly IOptions<GatewayOptions> _gateway;
+    private readonly IAuthenticationService _authentication;
+    private readonly UserSession _session;
+    private readonly ILogger<NotificationRealtimeMonitor> _logger;
+
+    public NotificationRealtimeMonitor(
+        IOptions<GatewayOptions> gateway,
+        IAuthenticationService authentication,
+        UserSession session,
+        ILogger<NotificationRealtimeMonitor> logger)
+    {
+        _gateway = gateway;
+        _authentication = authentication;
+        _session = session;
+        _logger = logger;
+    }
     private const string HubPath = "hubs/notifications";
     private static readonly TimeSpan InitialRestartDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxRestartDelay = TimeSpan.FromMinutes(1);
@@ -29,8 +41,8 @@ public sealed class NotificationRealtimeMonitor(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var accessToken = authentication.IsSignedIn
-                ? (await session.GetAccessTokenAsync(cancellationToken: cancellationToken))?.Value
+            var accessToken = _authentication.IsSignedIn
+                ? (await _session.GetAccessTokenAsync(cancellationToken: cancellationToken))?.Value
                 : null;
 
             if (_connection is not null && accessToken == _connectedToken)
@@ -45,8 +57,8 @@ public sealed class NotificationRealtimeMonitor(
             }
 
             var connection = new HubConnectionBuilder()
-                .WithUrl(new Uri(gateway.Value.BaseUrl, HubPath), options =>
-                    options.AccessTokenProvider = async () => (await session.GetAccessTokenAsync())?.Value)
+                .WithUrl(new Uri(_gateway.Value.BaseUrl, HubPath), options =>
+                    options.AccessTokenProvider = async () => (await _session.GetAccessTokenAsync())?.Value)
                 .WithAutomaticReconnect()
                 .Build();
 
@@ -83,7 +95,7 @@ public sealed class NotificationRealtimeMonitor(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogWarning(exception, "Could not connect to the notifications hub.");
+            _logger.LogWarning(exception, "Could not connect to the notifications hub.");
         }
         finally
         {
@@ -94,7 +106,7 @@ public sealed class NotificationRealtimeMonitor(
     private async Task RestartAsync(HubConnection connection, CancellationToken cancellationToken)
     {
         var delay = InitialRestartDelay;
-        while (!cancellationToken.IsCancellationRequested && authentication.IsSignedIn)
+        while (!cancellationToken.IsCancellationRequested && _authentication.IsSignedIn)
         {
             try
             {
@@ -108,12 +120,12 @@ public sealed class NotificationRealtimeMonitor(
             }
             catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized)
             {
-                logger.LogInformation("Notifications hub rejected the access token; stopped reconnecting.");
+                _logger.LogInformation("Notifications hub rejected the access token; stopped reconnecting.");
                 return;
             }
             catch (Exception exception)
             {
-                logger.LogDebug(exception, "Notifications hub restart failed; retrying in {Delay}.", delay);
+                _logger.LogDebug(exception, "Notifications hub restart failed; retrying in {Delay}.", delay);
             }
 
             delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaxRestartDelay.Ticks));

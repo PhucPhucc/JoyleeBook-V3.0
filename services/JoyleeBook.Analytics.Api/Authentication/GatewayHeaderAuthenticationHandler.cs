@@ -11,12 +11,19 @@ namespace JoyleeBook.Analytics.Api.Authentication;
 /// Mọi request phải mang đúng <c>X-Gateway-Key</c>. Khách vãng lai qua Gateway vẫn được xác thực (không có claim người dùng)
 /// để endpoint ghi nhận tương tác nhận cả khách lẫn người đã đăng nhập; X-User-* chỉ được đọc sau khi khóa khớp.
 /// </summary>
-public sealed class GatewayHeaderAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder,
-    IOptions<GatewayTrustOptions> trustOptions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+public sealed class GatewayHeaderAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public GatewayHeaderAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder,
+        IOptions<GatewayTrustOptions> trustOptions)
+        : base(options, logger, encoder)
+    {
+        _trustOptions = trustOptions;
+    }
     public const string SchemeName = "TrustedGateway";
     public const string HeaderGatewayKey = "X-Gateway-Key";
     public const string HeaderUserId = "X-User-Id";
@@ -25,7 +32,7 @@ public sealed class GatewayHeaderAuthenticationHandler(
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var expectedKey = trustOptions.Value.Key;
+        var expectedKey = _trustOptions.Value.Key;
         if (string.IsNullOrWhiteSpace(expectedKey) || Encoding.UTF8.GetByteCount(expectedKey) < 32
             || !Request.Headers.TryGetValue(HeaderGatewayKey, out var keys) || keys.Count != 1
             || string.IsNullOrWhiteSpace(keys[0])

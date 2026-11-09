@@ -5,12 +5,19 @@ using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.Notifications.Api.Authentication;
 
-public sealed class GatewayHeaderAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder,
-    IOptions<GatewayTrustOptions> trustOptions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+public sealed class GatewayHeaderAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public GatewayHeaderAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder,
+        IOptions<GatewayTrustOptions> trustOptions)
+        : base(options, logger, encoder)
+    {
+        _trustOptions = trustOptions;
+    }
     public const string SchemeName = "TrustedGateway";
     public const string HeaderGatewayKey = GatewayKeyVerifier.HeaderGatewayKey;
     public const string HeaderUserId = "X-User-Id";
@@ -19,7 +26,7 @@ public sealed class GatewayHeaderAuthenticationHandler(
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(HeaderGatewayKey, out var keys)
-            || !GatewayKeyVerifier.IsValid(trustOptions.Value.Key, keys))
+            || !GatewayKeyVerifier.IsValid(_trustOptions.Value.Key, keys))
             return Task.FromResult(AuthenticateResult.Fail("Request không đến từ Gateway đã xác minh."));
 
         if (!Request.Headers.TryGetValue(HeaderUserId, out var userIds) || userIds.Count != 1

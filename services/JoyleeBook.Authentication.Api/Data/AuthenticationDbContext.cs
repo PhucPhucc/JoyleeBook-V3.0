@@ -4,8 +4,11 @@ using JoyleeBook.Authentication.Api.Entities;
 
 namespace JoyleeBook.Authentication.Api.Data;
 
-public sealed class AuthenticationDbContext(DbContextOptions<AuthenticationDbContext> options) : DbContext(options)
+public sealed class AuthenticationDbContext : DbContext
 {
+    public AuthenticationDbContext(DbContextOptions<AuthenticationDbContext> options) : base(options)
+    {
+    }
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();

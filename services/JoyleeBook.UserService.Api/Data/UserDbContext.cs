@@ -3,8 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.UserService.Api.Data;
 
-public sealed class UserDbContext(DbContextOptions<UserDbContext> options) : DbContext(options)
+public sealed class UserDbContext : DbContext
 {
+    public UserDbContext(DbContextOptions<UserDbContext> options) : base(options)
+    {
+    }
     public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

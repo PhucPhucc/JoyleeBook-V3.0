@@ -2,8 +2,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Library.Api.Data;
 
-public sealed class LibraryDbContext(DbContextOptions<LibraryDbContext> options) : DbContext(options)
+public sealed class LibraryDbContext : DbContext
 {
+    public LibraryDbContext(DbContextOptions<LibraryDbContext> options) : base(options)
+    {
+    }
     public DbSet<Entities.Library> Libraries => Set<Entities.Library>();
     public DbSet<Entities.CompletedChapter> CompletedChapters => Set<Entities.CompletedChapter>();
     public DbSet<Entities.Bookmark> Bookmarks => Set<Entities.Bookmark>();

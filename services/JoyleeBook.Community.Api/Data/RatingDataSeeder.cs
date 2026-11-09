@@ -7,8 +7,16 @@ namespace JoyleeBook.Community.Api.Data;
 /// Seed Development: đánh giá sao của reader/author demo cho các Series mẫu đã xuất bản.
 /// UserId khớp Authentication DemoDataSeeder, SeriesId khớp Series SeriesDataSeeder; danh sách ở docs/Seed-Data.md.
 /// </summary>
-public sealed class RatingDataSeeder(CommunityDbContext database, ILogger<RatingDataSeeder> logger)
+public sealed class RatingDataSeeder
 {
+    private readonly CommunityDbContext _database;
+    private readonly ILogger<RatingDataSeeder> _logger;
+
+    public RatingDataSeeder(CommunityDbContext database, ILogger<RatingDataSeeder> logger)
+    {
+        _database = database;
+        _logger = logger;
+    }
     private static Guid UserId(int number) => Guid.Parse($"d0000000-0000-4000-8000-{number:D12}");
 
     private static Guid SeriesId(int number) => Guid.Parse($"e0000000-0000-4000-8000-{number:D12}");
@@ -32,7 +40,7 @@ public sealed class RatingDataSeeder(CommunityDbContext database, ILogger<Rating
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         var seriesIds = SampleRatings.Select(rating => rating.SeriesId).Distinct().ToList();
-        var existingPairs = (await database.Ratings
+        var existingPairs = (await _database.Ratings
                 .Where(rating => seriesIds.Contains(rating.SeriesId))
                 .Select(rating => new { rating.SeriesId, rating.UserId })
                 .ToListAsync(cancellationToken))
@@ -58,8 +66,8 @@ public sealed class RatingDataSeeder(CommunityDbContext database, ILogger<Rating
             return;
         }
 
-        await database.Ratings.AddRangeAsync(missing, cancellationToken);
-        await database.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Đã khởi tạo {Count} đánh giá mẫu.", missing.Count);
+        await _database.Ratings.AddRangeAsync(missing, cancellationToken);
+        await _database.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Đã khởi tạo {Count} đánh giá mẫu.", missing.Count);
     }
 }

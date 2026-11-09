@@ -2,13 +2,19 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using JoyleeBook.Notifications.Api.Data;
 
 namespace JoyleeBook.Notifications.Api.HealthChecks;
-public sealed class DatabaseHealthCheck(NotificationDbContext database) : IHealthCheck
+public sealed class DatabaseHealthCheck : IHealthCheck
 {
+    private readonly NotificationDbContext _database;
+
+    public DatabaseHealthCheck(NotificationDbContext database)
+    {
+        _database = database;
+    }
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            return await database.Database.CanConnectAsync(cancellationToken)
+            return await _database.Database.CanConnectAsync(cancellationToken)
                 ? HealthCheckResult.Healthy()
                 : HealthCheckResult.Unhealthy("Database unavailable.");
         }

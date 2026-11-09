@@ -6,13 +6,26 @@ using JoyleeBook.Web.Shared.Models.Series;
 namespace JoyleeBook.Public.Services;
 
 // Danh sách Series công khai kèm đánh giá (Community) và số chương (Chapters), dùng chung cho trang chủ và /series.
-public sealed class SeriesCatalog(ISeriesClient seriesClient, IRatingClient ratingClient, IChapterClient chapterClient)
+public sealed class SeriesCatalog
 {
+    private readonly ISeriesClient _seriesClient;
+    private readonly IRatingClient _ratingClient;
+    private readonly IChapterClient _chapterClient;
+
+    public SeriesCatalog(
+        ISeriesClient seriesClient,
+        IRatingClient ratingClient,
+        IChapterClient chapterClient)
+    {
+        _seriesClient = seriesClient;
+        _ratingClient = ratingClient;
+        _chapterClient = chapterClient;
+    }
     private const int BatchSize = 100;
 
     public async Task<ApiResponse<List<SeriesOverview>>> GetPublishedAsync(CancellationToken cancellationToken = default)
     {
-        var response = await seriesClient.GetAllAsync(cancellationToken);
+        var response = await _seriesClient.GetAllAsync(cancellationToken);
         if (!response.IsSuccess)
         {
             return new ApiResponse<List<SeriesOverview>>
@@ -32,8 +45,8 @@ public sealed class SeriesCatalog(ISeriesClient seriesClient, IRatingClient rati
     private async Task<List<SeriesOverview>> AttachMetricsAsync(List<SeriesResponse> series, CancellationToken cancellationToken)
     {
         var chunks = series.Select(item => item.Id).Chunk(BatchSize).ToList();
-        var ratingsTask = Task.WhenAll(chunks.Select(ids => ratingClient.GetSeriesRatingBriefsAsync(ids, cancellationToken)));
-        var chaptersTask = Task.WhenAll(chunks.Select(ids => chapterClient.GetSeriesStatsAsync(ids, cancellationToken)));
+        var ratingsTask = Task.WhenAll(chunks.Select(ids => _ratingClient.GetSeriesRatingBriefsAsync(ids, cancellationToken)));
+        var chaptersTask = Task.WhenAll(chunks.Select(ids => _chapterClient.GetSeriesStatsAsync(ids, cancellationToken)));
         await Task.WhenAll(ratingsTask, chaptersTask);
 
         var ratings = (await ratingsTask).Where(r => r.IsSuccess && r.Data is not null).SelectMany(r => r.Data!)

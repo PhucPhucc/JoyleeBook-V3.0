@@ -10,19 +10,26 @@ namespace JoyleeBook.Notifications.Api.Authentication;
 /// Xác thực service nội bộ (Community...) gọi trực tiếp bằng X-Gateway-Key, không cần X-User-*.
 /// Gateway cũng gắn khóa này khi proxy tới Notification, vì vậy Gateway không được có route tới /internal.
 /// </summary>
-public sealed class ServiceKeyAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder,
-    IOptions<GatewayTrustOptions> trustOptions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+public sealed class ServiceKeyAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public ServiceKeyAuthenticationHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder,
+        IOptions<GatewayTrustOptions> trustOptions)
+        : base(options, logger, encoder)
+    {
+        _trustOptions = trustOptions;
+    }
     public const string SchemeName = "ServiceKey";
     public const string HeaderServiceName = "X-Service-Name";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(GatewayKeyVerifier.HeaderGatewayKey, out var keys)
-            || !GatewayKeyVerifier.IsValid(trustOptions.Value.Key, keys))
+            || !GatewayKeyVerifier.IsValid(_trustOptions.Value.Key, keys))
             return Task.FromResult(AuthenticateResult.Fail("Service gọi nội bộ không có khóa hợp lệ."));
 
         var serviceName = Request.Headers.TryGetValue(HeaderServiceName, out var names) && !string.IsNullOrWhiteSpace(names[0])

@@ -3,8 +3,11 @@ using JoyleeBook.Community.Api.Entities;
 
 namespace JoyleeBook.Community.Api.Data;
 
-public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> options) : DbContext(options)
+public sealed class CommunityDbContext : DbContext
 {
+    public CommunityDbContext(DbContextOptions<CommunityDbContext> options) : base(options)
+    {
+    }
     // Mỗi DbSet tương ứng 1 bảng trong CommunityDb
     public DbSet<Rating> Ratings => Set<Rating>();
     public DbSet<Comment> Comments => Set<Comment>();

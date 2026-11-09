@@ -5,10 +5,17 @@ using JoyleeBook.Web.Shared.Http;
 
 namespace JoyleeBook.Web.Shared.Clients;
 
-public sealed class UserClient(IApiClient apiClient) : IUserClient
+public sealed class UserClient : IUserClient
 {
+    private readonly IApiClient _apiClient;
+
+    public UserClient(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     public Task<ApiResponse<UserStatsResponse>> GetStatsAsync(CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<UserStatsResponse>("/api/users/stats", cancellationToken);
+        _apiClient.GetAuthorizedAsync<UserStatsResponse>("/api/users/stats", cancellationToken);
 
     private static readonly HashSet<string> SortableFields = ["Username", "Role", "IsActive", "CreatedAtUtc"];
 
@@ -48,7 +55,7 @@ public sealed class UserClient(IApiClient apiClient) : IUserClient
             options.Add("$orderby=" + Uri.EscapeDataString(query.Descending ? $"{query.OrderBy} desc" : query.OrderBy));
         }
 
-        return apiClient.GetAuthorizedAsync<ODataPage<UserResponse>>(
+        return _apiClient.GetAuthorizedAsync<ODataPage<UserResponse>>(
             "/api/users/odata/Users?" + string.Join('&', options),
             cancellationToken);
     }
@@ -57,7 +64,7 @@ public sealed class UserClient(IApiClient apiClient) : IUserClient
     private static string ODataLiteral(string value) => value.Replace("'", "''");
 
     public Task<ApiResponse<UserResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        apiClient.GetAuthorizedAsync<UserResponse>($"/api/users/{id}", cancellationToken);
+        _apiClient.GetAuthorizedAsync<UserResponse>($"/api/users/{id}", cancellationToken);
 
     public Task<ApiResponse<IReadOnlyList<UserSummaryResponse>>> LookupAsync(IEnumerable<Guid> ids,
         CancellationToken cancellationToken = default)
@@ -65,29 +72,29 @@ public sealed class UserClient(IApiClient apiClient) : IUserClient
         var query = string.Join("&", ids.Where(id => id != Guid.Empty).Distinct().Select(id => $"ids={id}"));
         return string.IsNullOrEmpty(query)
             ? Task.FromResult(ApiResponse<IReadOnlyList<UserSummaryResponse>>.Success([]))
-            : apiClient.GetAuthorizedAsync<IReadOnlyList<UserSummaryResponse>>($"/api/users/lookup?{query}", cancellationToken);
+            : _apiClient.GetAuthorizedAsync<IReadOnlyList<UserSummaryResponse>>($"/api/users/lookup?{query}", cancellationToken);
     }
 
     public Task<ApiResponse<UserResponse>> CreateAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PostAsync<UserResponse>("/api/users", request, cancellationToken);
+        _apiClient.PostAsync<UserResponse>("/api/users", request, cancellationToken);
 
     public Task<ApiResponse<UserResponse>> UpdateAsync(
         Guid id,
         UpdateUserRequest request,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutAsync<UserResponse>($"/api/users/{id}", request, cancellationToken);
+        _apiClient.PutAsync<UserResponse>($"/api/users/{id}", request, cancellationToken);
 
     public Task<ApiResponse<UserResponse>> SetStatusAsync(
         Guid id,
         bool isActive,
         CancellationToken cancellationToken = default) =>
-        apiClient.PutAsync<UserResponse>(
+        _apiClient.PutAsync<UserResponse>(
             $"/api/users/{id}/status",
             new UpdateUserStatusRequest(isActive),
             cancellationToken);
 
     public Task<ApiResponse<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        apiClient.DeleteAsync($"/api/users/{id}", cancellationToken);
+        _apiClient.DeleteAsync($"/api/users/{id}", cancellationToken);
 }

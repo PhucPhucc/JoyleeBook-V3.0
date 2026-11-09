@@ -7,8 +7,14 @@ namespace JoyleeBook.Analytics.Api.Messaging;
 /// Một connection dùng chung cho publisher và consumer; mỗi bên tự mở channel riêng. Kết nối lần đầu thất bại thì lần gọi
 /// sau thử lại. Client tự khôi phục connection/channel khi mất mạng; consumer tự đăng ký lại nên tắt topology recovery.
 /// </summary>
-public sealed class RabbitMqConnectionProvider(IOptions<RabbitMqOptions> options) : IAsyncDisposable
+public sealed class RabbitMqConnectionProvider : IAsyncDisposable
 {
+    private readonly IOptions<RabbitMqOptions> _options;
+
+    public RabbitMqConnectionProvider(IOptions<RabbitMqOptions> options)
+    {
+        _options = options;
+    }
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IConnection? _connection;
 
@@ -23,7 +29,7 @@ public sealed class RabbitMqConnectionProvider(IOptions<RabbitMqOptions> options
             if (_connection is not null)
                 return _connection;
 
-            var settings = options.Value;
+            var settings = _options.Value;
             var factory = new ConnectionFactory
             {
                 HostName = settings.Host,
