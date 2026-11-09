@@ -10,4 +10,4 @@
 .ai-search__message.is-error { color: var(--jl-color-text-danger, var(--mud-palette-error)); }
 .ai-search__clear { border: 0; background: none; padding: 0; color: var(--jl-color-text-link); font: inherit; font-size: var(--jl-type-body-sm-size); cursor: pointer; }
 .ai-search__item { position: relative; min-width: 0; }
-.ai-search__score { position: absolute; z-index: 1; top: var(--jl-space-6); right: var(--jl-space-6); padding: 2px var(--jl-space-2); border-radius: var(--jl-radius-sm); background: var(--jl-color-bg-accent); color: var(--jl-color-text-on-accent); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); font-weight: 700; box-shadow: var(--jl-shadow-sm); }
+.ai-search__score { position: absolute; z-index: 1; top: var(--jl-space-6); left: var(--jl-space-6); padding: 2px var(--jl-space-2); border-radius: var(--jl-radius-sm); background: var(--jl-color-bg-accent); color: var(--jl-color-text-on-accent); font-size: var(--jl-type-caption-size); line-height: var(--jl-type-caption-leading); font-weight: 700; box-shadow: var(--jl-shadow-sm); }
