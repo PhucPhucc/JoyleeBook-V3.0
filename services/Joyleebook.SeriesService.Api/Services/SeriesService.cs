@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using JoyleeBook.SeriesService.Api.Common;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
@@ -24,9 +24,11 @@ public class SeriesService : ISeriesService
     private readonly ISeriesRepository _seriesRepository;
     private readonly IGenreRepository _genreRepository;
     private readonly IChapterStatsClient _chapterStatsClient;
+    private readonly IChapterContentClient _chapterContentClient;
     private readonly ISeriesRatingClient _seriesRatingClient;
     private readonly ISeriesVectorSyncService _vectorSyncService;
     private readonly IReportCleanupClient _reportCleanupClient;
+    private readonly ISeriesNotificationClient _notificationClient;
     private readonly IEmbeddingService _embeddingService;
     private readonly IVectorStoreService _vectorStoreService;
     private readonly VectorSearchOptions _vectorOptions;
@@ -37,9 +39,11 @@ public class SeriesService : ISeriesService
         ISeriesRepository seriesRepository,
         IGenreRepository genreRepository,
         IChapterStatsClient chapterStatsClient,
+        IChapterContentClient chapterContentClient,
         ISeriesRatingClient seriesRatingClient,
         ISeriesVectorSyncService vectorSyncService,
         IReportCleanupClient reportCleanupClient,
+        ISeriesNotificationClient notificationClient,
         IEmbeddingService embeddingService,
         IVectorStoreService vectorStoreService,
         IOptions<VectorSearchOptions> vectorOptions,
@@ -49,9 +53,11 @@ public class SeriesService : ISeriesService
         _seriesRepository = seriesRepository;
         _genreRepository = genreRepository;
         _chapterStatsClient = chapterStatsClient;
+        _chapterContentClient = chapterContentClient;
         _seriesRatingClient = seriesRatingClient;
         _vectorSyncService = vectorSyncService;
         _reportCleanupClient = reportCleanupClient;
+        _notificationClient = notificationClient;
         _embeddingService = embeddingService;
         _vectorStoreService = vectorStoreService;
         _vectorOptions = vectorOptions.Value;
@@ -433,28 +439,40 @@ public class SeriesService : ISeriesService
 
     public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)
     {
-
-
-        if (request.GenreIds is { Count: > 0 })
+        // Rule 2: Chống trùng tiêu đề của cùng một tác giả
+        if (await _seriesRepository.ExistsByTitleAsync(request.AuthorId, request.Title, null, cancellationToken))
         {
-            var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
-            if (validGenreIds.Count != request.GenreIds.Distinct().Count())
-            {
-                return Result<SeriesResponse>.Failure(
-                    Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
-            }
+            return Result<SeriesResponse>.Failure(
+                Error.Validation("DUPLICATE_SERIES_TITLE", "Bạn đã có một tác phẩm khác với tiêu đề này."));
+        }
+
+        // Rule 3: Ràng buộc số lượng thể loại (1 - 5 thể loại)
+        var distinctGenreIds = request.GenreIds?.Distinct().ToList() ?? [];
+        if (distinctGenreIds.Count is < 1 or > 5)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Validation("INVALID_GENRE_COUNT", "Tác phẩm phải có từ 1 đến 5 thể loại."));
+        }
+
+        var validGenreIds = await _genreRepository.GetExistingIdsAsync(distinctGenreIds, cancellationToken);
+        if (validGenreIds.Count != distinctGenreIds.Count)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
+        }
+
+        // Rule 4: Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành
+        if (request.Status == StatusEnum.Completed)
+        {
+            return Result<SeriesResponse>.Failure(
+                Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
+                    "Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành."));
         }
 
         var series = _mapper.Map<Series>(request);
-
-
-
-        if (request.GenreIds is { Count: > 0 })
-        {
-            series.SeriesGenres = request.GenreIds.Distinct()
-                .Select(gid => new SeriesGenre { SeriesId = series.Id, GenreId = gid })
-                .ToList();
-        }
+        series.SeriesGenres = distinctGenreIds
+            .Select(gid => new SeriesGenre { SeriesId = series.Id, GenreId = gid })
+            .ToList();
 
         await _seriesRepository.CreateAsync(series, cancellationToken);
 
@@ -490,6 +508,16 @@ public class SeriesService : ISeriesService
                 Error.Forbidden("SERIES_FORBIDDEN", "Bạn không có quyền chỉnh sửa Series này."));
         }
 
+        // Rule 2: Chống trùng tiêu đề của cùng một tác giả
+        if (!string.Equals(series.Title.Trim(), request.Title.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            if (await _seriesRepository.ExistsByTitleAsync(series.AuthorId, request.Title, id, cancellationToken))
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("DUPLICATE_SERIES_TITLE", "Bạn đã có một tác phẩm khác với tiêu đề này."));
+            }
+        }
+
         if (series.IsLocked && !canManageAll && request.IsPublish)
         {
             return Result<SeriesResponse>.Failure(
@@ -497,22 +525,55 @@ public class SeriesService : ISeriesService
                     $"Tác phẩm đã bị Quản trị viên gỡ bỏ do vi phạm. Bạn không thể xuất bản lại tác phẩm này.{(string.IsNullOrWhiteSpace(series.LockedReason) ? "" : " Lý do: " + series.LockedReason)}"));
         }
 
-        if (request.GenreIds is { Count: > 0 })
+        // Rule 3: Ràng buộc số lượng thể loại (1 - 5 thể loại)
+        List<Guid>? distinctGenreIds = null;
+        if (request.GenreIds is not null)
         {
-            var validGenreIds = await _genreRepository.GetExistingIdsAsync(request.GenreIds, cancellationToken);
-            if (validGenreIds.Count != request.GenreIds.Distinct().Count())
+            distinctGenreIds = request.GenreIds.Distinct().ToList();
+            if (distinctGenreIds.Count is < 1 or > 5)
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Validation("INVALID_GENRE_COUNT", "Tác phẩm phải có từ 1 đến 5 thể loại."));
+            }
+
+            var validGenreIds = await _genreRepository.GetExistingIdsAsync(distinctGenreIds, cancellationToken);
+            if (validGenreIds.Count != distinctGenreIds.Count)
             {
                 return Result<SeriesResponse>.Failure(
                     Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
             }
         }
 
+        // Rule 4: Chuyển trạng thái Completed phải có ít nhất 1 chương đã xuất bản
+        if (request.Status == StatusEnum.Completed && series.Status != StatusEnum.Completed)
+        {
+            var statsResult = await _chapterStatsClient.GetSeriesStatsAsync(
+                [id], currentUserId, canManageAll ? "Admin" : "Author", cancellationToken);
+
+            if (statsResult.IsSuccess && statsResult.Value != null)
+            {
+                var publishedChapters = statsResult.Value.TryGetValue(id, out var stats) && stats != null
+                    ? stats.PublishedChapters
+                    : 0;
+
+                if (publishedChapters <= 0)
+                {
+                    return Result<SeriesResponse>.Failure(
+                        Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
+                            "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi đánh dấu Đã hoàn thành."));
+                }
+            }
+        }
+
         _mapper.Map(request, series);
 
+        // Rule 6: Ghi nhận nếu tác phẩm vừa bị Admin khóa
+        var wasJustLocked = false;
         if (canManageAll)
         {
             if (request.IsLocked.HasValue)
             {
+                wasJustLocked = request.IsLocked.Value && !series.IsLocked;
                 series.IsLocked = request.IsLocked.Value;
                 series.LockedReason = request.IsLocked.Value ? request.LockedReason : null;
             }
@@ -525,7 +586,7 @@ public class SeriesService : ISeriesService
             }
         }
 
-        await _seriesRepository.UpdateAsync(series, request.GenreIds, cancellationToken);
+        await _seriesRepository.UpdateAsync(series, distinctGenreIds ?? request.GenreIds, cancellationToken);
 
         if (series.IsPublish)
         {
@@ -534,6 +595,13 @@ public class SeriesService : ISeriesService
         else
         {
             await _vectorSyncService.ScheduleDeleteAsync(series.Id, cancellationToken);
+        }
+
+        // Rule 6: Gửi thông báo cho tác giả khi Admin khóa tác phẩm
+        if (wasJustLocked)
+        {
+            _ = _notificationClient.NotifySeriesLockedAsync(
+                series.AuthorId, series.Id, series.Title, request.LockedReason, CancellationToken.None);
         }
 
         _logger.LogInformation("Cập nhật Series thành công: {SeriesId}", id);
@@ -574,6 +642,9 @@ public class SeriesService : ISeriesService
 
         await transaction.CommitAsync(cancellationToken);
         await _vectorSyncService.ScheduleDeleteAsync(id, cancellationToken);
+
+        // Rule 5: Cascade ẩn/khóa toàn bộ chương của Series đã xóa ở Chapters API
+        await _chapterContentClient.HideChaptersBySeriesAsync(id, cancellationToken);
 
         _logger.LogInformation("Xóa Series (soft delete) thành công: {SeriesId}", id);
 

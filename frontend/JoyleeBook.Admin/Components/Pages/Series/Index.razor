@@ -347,7 +347,7 @@ else
         var resp = await SeriesClient.UpdateAsync(series.Id, updateReq);
         if (resp.IsSuccess)
         {
-            await SendNotificationAsync(series.AuthorId, series.Id, series.Title, "tác phẩm", "gỡ xuất bản", reason);
+            // Thông báo tới tác giả đã được xử lý tự động tại backend SeriesService (Rule 6)
             Snackbar.Add($"Đã gỡ xuất bản tác phẩm \"{series.Title}\".", Severity.Success);
             await LoadSeriesAsync();
         }
