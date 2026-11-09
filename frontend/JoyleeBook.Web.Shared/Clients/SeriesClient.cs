@@ -39,6 +39,31 @@ public class SeriesClient : ISeriesClient
         return await _apiClient.GetAsync<SeriesResponse>($"/api/series/{id}", cancellationToken);
     }
 
+    public async Task<ApiResponse<SimilarSeriesListResponse>> GetSimilarAsync(
+        Guid id,
+        int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        return await _apiClient.GetAsync<SimilarSeriesListResponse>(
+            $"/api/series/{id}/similar?limit={limit}",
+            cancellationToken);
+    }
+
+    public async Task<ApiResponse<SemanticSearchResponse>> SemanticSearchAsync(
+        string query,
+        int limit = 12,
+        Guid? genreId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var url = $"/api/series/semantic-search?q={Uri.EscapeDataString(query)}&limit={limit}";
+        if (genreId is { } genre)
+        {
+            url += $"&genreId={genre}";
+        }
+
+        return await _apiClient.GetAsync<SemanticSearchResponse>(url, cancellationToken);
+    }
+
     public async Task<ApiResponse<List<SeriesResponse>>> LookupPublishedAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken = default)

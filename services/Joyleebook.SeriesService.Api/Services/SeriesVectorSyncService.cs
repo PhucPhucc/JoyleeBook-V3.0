@@ -156,9 +156,14 @@ public sealed class SeriesVectorSyncService : ISeriesVectorSyncService
         var genreIds = series.Genres.Select(g => g.Id).OrderBy(id => id).ToList();
         var contentHash = ComputeContentHash(documentText, genreIds, series.Status);
 
-        if (existingJob is { Status: VectorSyncStatus.Synced, Operation: VectorSyncOperation.Upsert }
+        // Job vừa Enqueue luôn ở Pending, nên so hash với lần upsert thành công gần nhất thay vì yêu cầu Status = Synced.
+        // ContentHash chỉ được ghi khi upsert thành công và bị xóa khi Qdrant bị reset, nên trùng hash nghĩa là vector trong Qdrant vẫn đúng.
+        if (existingJob is { Operation: VectorSyncOperation.Upsert }
+            && !string.IsNullOrEmpty(existingJob.ContentHash)
             && string.Equals(existingJob.ContentHash, contentHash, StringComparison.Ordinal))
         {
+            await _syncRepository.MarkSyncedAsync(seriesId, VectorSyncOperation.Upsert, contentHash, cancellationToken);
+            _logger.LogInformation("Nội dung Series {SeriesId} không đổi, bỏ qua gọi Gemini.", seriesId);
             return true;
         }
 
