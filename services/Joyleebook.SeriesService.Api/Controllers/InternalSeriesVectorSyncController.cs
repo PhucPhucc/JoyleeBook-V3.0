@@ -13,10 +13,19 @@ namespace JoyleeBook.SeriesService.Api.Controllers;
 [ApiController]
 [Route("internal/series")]
 [AllowAnonymous]
-public sealed class InternalSeriesVectorSyncController(
-    ISeriesVectorSyncService vectorSyncService,
-    IOptions<GatewayTrustOptions> trustOptions) : ControllerBase
+public sealed class InternalSeriesVectorSyncController : ControllerBase
 {
+    private readonly ISeriesVectorSyncService _vectorSyncService;
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public InternalSeriesVectorSyncController(
+        ISeriesVectorSyncService vectorSyncService,
+        IOptions<GatewayTrustOptions> trustOptions)
+    {
+        _vectorSyncService = vectorSyncService;
+        _trustOptions = trustOptions;
+    }
+
     [HttpPost("{seriesId:guid}/sync-vector")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -33,13 +42,13 @@ public sealed class InternalSeriesVectorSyncController(
             return BadRequest();
         }
 
-        await vectorSyncService.ScheduleUpsertAsync(seriesId, cancellationToken);
+        await _vectorSyncService.ScheduleUpsertAsync(seriesId, cancellationToken);
         return Accepted();
     }
 
     private bool HasValidTrustKey()
     {
-        var expectedKey = trustOptions.Value.Key;
+        var expectedKey = _trustOptions.Value.Key;
         if (string.IsNullOrWhiteSpace(expectedKey) || Encoding.UTF8.GetByteCount(expectedKey) < 32)
         {
             return false;

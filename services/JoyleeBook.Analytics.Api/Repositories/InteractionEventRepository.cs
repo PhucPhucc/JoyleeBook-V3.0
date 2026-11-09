@@ -5,12 +5,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.Analytics.Api.Repositories;
 
-public sealed class InteractionEventRepository(AnalyticsDbContext database) : IInteractionEventRepository
+public sealed class InteractionEventRepository : IInteractionEventRepository
 {
+    private readonly AnalyticsDbContext _database;
+
+    public InteractionEventRepository(AnalyticsDbContext database)
+    {
+        _database = database;
+    }
+
     public async Task<int> AddMissingAsync(IReadOnlyCollection<InteractionEvent> events, CancellationToken cancellationToken)
     {
         var ids = events.Select(e => e.Id).Distinct().ToList();
-        var existing = await database.InteractionEvents
+        var existing = await _database.InteractionEvents
             .Where(e => ids.Contains(e.Id))
             .Select(e => e.Id)
             .ToListAsync(cancellationToken);
@@ -19,13 +26,13 @@ public sealed class InteractionEventRepository(AnalyticsDbContext database) : II
         if (added.Count == 0)
             return 0;
 
-        database.InteractionEvents.AddRange(added);
-        await database.SaveChangesAsync(cancellationToken);
+        _database.InteractionEvents.AddRange(added);
+        await _database.SaveChangesAsync(cancellationToken);
         return added.Count;
     }
 
     public Task<bool> CanConnectAsync(CancellationToken cancellationToken) =>
-        database.Database.CanConnectAsync(cancellationToken);
+        _database.Database.CanConnectAsync(cancellationToken);
 
     public Task<int> CountDistinctUsersAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
         Between(fromUtc, toUtc).Where(e => e.UserId != null).Select(e => e.UserId).Distinct().CountAsync(cancellationToken);
@@ -77,5 +84,5 @@ public sealed class InteractionEventRepository(AnalyticsDbContext database) : II
 
     // Có cận trên để sự kiện có OccurredAt hơi ở tương lai (đồng hồ client lệch) không lọt vào tổng mà thiếu ở bảng theo ngày.
     private IQueryable<InteractionEvent> Between(DateTime fromUtc, DateTime toUtc) =>
-        database.InteractionEvents.AsNoTracking().Where(e => e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < toUtc);
+        _database.InteractionEvents.AsNoTracking().Where(e => e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < toUtc);
 }

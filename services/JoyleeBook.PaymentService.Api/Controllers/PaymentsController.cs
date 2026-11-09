@@ -11,10 +11,19 @@ namespace JoyleeBook.PaymentService.Api.Controllers;
 
 [ApiController]
 [Route("api/payments")]
-public sealed class PaymentsController(
-    IPaymentService paymentService,
-    ILogger<PaymentsController> logger) : ControllerBase
+public sealed class PaymentsController : ControllerBase
 {
+    private readonly IPaymentService _paymentService;
+    private readonly ILogger<PaymentsController> _logger;
+
+    public PaymentsController(
+        IPaymentService paymentService,
+        ILogger<PaymentsController> logger)
+    {
+        _paymentService = paymentService;
+        _logger = logger;
+    }
+
     [HttpGet("health")]
     [AllowAnonymous]
     public IActionResult Health() => Ok(new { status = "Healthy", service = "PaymentService" });
@@ -27,7 +36,7 @@ public sealed class PaymentsController(
         [FromBody] System.Text.Json.JsonElement payload,
         CancellationToken cancellationToken)
     {
-        var result = await paymentService.ProcessWebhookAsync(payload, cancellationToken);
+        var result = await _paymentService.ProcessWebhookAsync(payload, cancellationToken);
         if (result.IsInvalidSignature)
         {
             return BadRequest(new ProblemDetails
@@ -63,12 +72,12 @@ public sealed class PaymentsController(
 
         try
         {
-            var response = await paymentService.CreateDepositAsync(currentUser.Id, request, cancellationToken);
+            var response = await _paymentService.CreateDepositAsync(currentUser.Id, request, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, response);
         }
         catch (ValidationException ex)
         {
-            logger.LogWarning("Validation failed for deposit request: {Message}", ex.Message);
+            _logger.LogWarning("Validation failed for deposit request: {Message}", ex.Message);
             return BadRequest(new ProblemDetails
             {
                 Title = "Bad Request",
@@ -78,7 +87,7 @@ public sealed class PaymentsController(
         }
         catch (PaymentGatewayUnavailableException ex)
         {
-            logger.LogError(ex, "Payment gateway unreachable during deposit creation.");
+            _logger.LogError(ex, "Payment gateway unreachable during deposit creation.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new ProblemDetails
             {
                 Title = "Service Unavailable",
@@ -105,7 +114,7 @@ public sealed class PaymentsController(
             });
         }
 
-        var deposit = await paymentService.GetDepositByOrderCodeAsync(orderCode, currentUser.Id, cancellationToken);
+        var deposit = await _paymentService.GetDepositByOrderCodeAsync(orderCode, currentUser.Id, cancellationToken);
         if (deposit == null)
         {
             return NotFound(new ProblemDetails
@@ -136,7 +145,7 @@ public sealed class PaymentsController(
             });
         }
 
-        var success = await paymentService.CancelDepositAsync(orderCode, currentUser.Id, null, cancellationToken);
+        var success = await _paymentService.CancelDepositAsync(orderCode, currentUser.Id, null, cancellationToken);
         if (!success)
         {
             return BadRequest(new ProblemDetails
@@ -166,7 +175,7 @@ public sealed class PaymentsController(
             });
         }
 
-        var wallet = await paymentService.GetOrCreateWalletAsync(currentUser.Id, cancellationToken);
+        var wallet = await _paymentService.GetOrCreateWalletAsync(currentUser.Id, cancellationToken);
         return Ok(wallet);
     }
 
@@ -186,7 +195,7 @@ public sealed class PaymentsController(
             });
         }
 
-        var transactions = await paymentService.GetUserTransactionsAsync(currentUser.Id, cancellationToken);
+        var transactions = await _paymentService.GetUserTransactionsAsync(currentUser.Id, cancellationToken);
         return Ok(transactions);
     }
 
@@ -196,7 +205,7 @@ public sealed class PaymentsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTransactionStatus(long orderCode, CancellationToken cancellationToken)
     {
-        var status = await paymentService.GetTransactionStatusAsync(orderCode, cancellationToken);
+        var status = await _paymentService.GetTransactionStatusAsync(orderCode, cancellationToken);
         if (status == null)
         {
             return NotFound(new ProblemDetails
@@ -232,12 +241,12 @@ public sealed class PaymentsController(
 
         try
         {
-            var response = await paymentService.DonateToStoryAsync(currentUser.Id, request, cancellationToken);
+            var response = await _paymentService.DonateToStoryAsync(currentUser.Id, request, cancellationToken);
             return Ok(response);
         }
         catch (ValidationException ex)
         {
-            logger.LogWarning("Validation failed for donation request: {Message}", ex.Message);
+            _logger.LogWarning("Validation failed for donation request: {Message}", ex.Message);
             return BadRequest(new ProblemDetails
             {
                 Title = "Bad Request",
@@ -247,7 +256,7 @@ public sealed class PaymentsController(
         }
         catch (InvalidOperationException ex)
         {
-            logger.LogWarning("Insufficient balance or invalid operation: {Message}", ex.Message);
+            _logger.LogWarning("Insufficient balance or invalid operation: {Message}", ex.Message);
             return BadRequest(new ProblemDetails
             {
                 Title = "Insufficient Balance",
@@ -257,7 +266,7 @@ public sealed class PaymentsController(
         }
         catch (KeyNotFoundException ex)
         {
-            logger.LogWarning("Story not found for donation: {Message}", ex.Message);
+            _logger.LogWarning("Story not found for donation: {Message}", ex.Message);
             return NotFound(new ProblemDetails
             {
                 Title = "Not Found",
@@ -274,7 +283,7 @@ public sealed class PaymentsController(
         Guid storyId,
         CancellationToken cancellationToken)
     {
-        var donations = await paymentService.GetStoryDonationsAsync(storyId, cancellationToken);
+        var donations = await _paymentService.GetStoryDonationsAsync(storyId, cancellationToken);
         return Ok(donations);
     }
 }

@@ -10,8 +10,15 @@ namespace JoyleeBook.Chapters.Api.Controllers;
 // Chỉ trả chương đã xuất bản (dữ liệu vốn đã public qua GET api/chapters/{id}); không mở thêm bề mặt dữ liệu.
 [Route("internal/chapters")]
 [AllowAnonymous]
-public sealed class InternalChapterExportController(IChapterService chapterService) : BaseApiController
+public sealed class InternalChapterExportController : BaseApiController
 {
+    private readonly IChapterService _chapterService;
+
+    public InternalChapterExportController(IChapterService chapterService)
+    {
+        _chapterService = chapterService;
+    }
+
     [HttpPost("export-content")]
     [ProducesResponseType(typeof(ExportContentResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -19,7 +26,7 @@ public sealed class InternalChapterExportController(IChapterService chapterServi
         [FromBody] ExportContentRequest request,
         CancellationToken cancellationToken = default)
     {
-        var result = await chapterService.GetExportContentAsync(request, cancellationToken);
+        var result = await _chapterService.GetExportContentAsync(request, cancellationToken);
         return HandleResult(result);
     }
 }

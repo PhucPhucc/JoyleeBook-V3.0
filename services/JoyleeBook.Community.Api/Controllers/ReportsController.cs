@@ -9,8 +9,18 @@ namespace JoyleeBook.Community.Api.Controllers;
 
 // API cho kiểm duyệt viên: /api/reports (Gateway route reports => Community)
 [Route("api/reports")]
-public class ReportsController(ICommentReportService reportService, IContentReportService contentReports) : BaseApiController
+public class ReportsController : BaseApiController
 {
+    private readonly ICommentReportService _reportService;
+    private readonly IContentReportService _contentReports;
+
+    public ReportsController(
+        ICommentReportService reportService,
+        IContentReportService contentReports)
+    {
+        _reportService = reportService;
+        _contentReports = contentReports;
+    }
     [HttpPost("series/{seriesId:guid}")]
     [Authorize]
     [ProducesResponseType(typeof(ContentReportResponse), StatusCodes.Status201Created)]
@@ -29,7 +39,7 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
     public async Task<ActionResult> GetContentReports([FromQuery] ReportTargetType? targetType,
         [FromQuery] ContentReportStatus? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        HandleResult(await contentReports.GetPageAsync(targetType, status, page, pageSize, cancellationToken));
+        HandleResult(await _contentReports.GetPageAsync(targetType, status, page, pageSize, cancellationToken));
 
     // Admin/Censor đánh dấu báo cáo tác phẩm/chương là Resolved hoặc Dismissed, kèm ghi chú tùy chọn.
     [HttpPut("content/{id:guid}/status")]
@@ -42,14 +52,14 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
         CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var moderatorId)) return Unauthorized();
-        return HandleResult(await contentReports.HandleAsync(id, request, moderatorId, cancellationToken));
+        return HandleResult(await _contentReports.HandleAsync(id, request, moderatorId, cancellationToken));
     }
 
     private async Task<ActionResult> CreateAsync(ReportTargetType type, Guid id,
         ReportContentRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var userId)) return Unauthorized();
-        var result = await contentReports.ReportAsync(type, id, request, userId, cancellationToken);
+        var result = await _contentReports.ReportAsync(type, id, request, userId, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : HandleResult(result);
     }
 
@@ -64,7 +74,7 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
         CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var moderatorId)) return Unauthorized();
-        return HandleResult(await reportService.HandleAsync(id, request, moderatorId, cancellationToken));
+        return HandleResult(await _reportService.HandleAsync(id, request, moderatorId, cancellationToken));
     }
 
     // Chỉ Admin/Censor: danh sách báo cáo bình luận, ?status=Pending để lọc
@@ -79,7 +89,7 @@ public class ReportsController(ICommentReportService reportService, IContentRepo
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var result = await reportService.GetReportsAsync(status, page, pageSize, cancellationToken);
+        var result = await _reportService.GetReportsAsync(status, page, pageSize, cancellationToken);
         return HandleResult(result);
     }
 }

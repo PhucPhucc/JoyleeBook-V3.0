@@ -6,12 +6,18 @@ using JoyleeBook.Community.Api.Repositories.Interfaces;
 namespace JoyleeBook.Community.Api.Repositories;
 
 // Repository: chỉ truy cập DB bảng CommentReports
-public class CommentReportRepository(CommunityDbContext context) : ICommentReportRepository
+public class CommentReportRepository : ICommentReportRepository
 {
+    private readonly CommunityDbContext _context;
+
+    public CommentReportRepository(CommunityDbContext context)
+    {
+        _context = context;
+    }
     // Kiểm tra user này đã báo cáo bình luận này chưa (chống báo cáo trùng)
     public async Task<bool> ExistsAsync(Guid commentId, Guid reporterUserId, CancellationToken cancellationToken = default)
     {
-        return await context.CommentReports
+        return await _context.CommentReports
             .AnyAsync(r => r.CommentId == commentId && r.ReporterUserId == reporterUserId, cancellationToken);
     }
 
@@ -22,7 +28,7 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = context.CommentReports
+        var query = _context.CommentReports
             .AsNoTracking()
             // Include: JOIN lấy kèm nội dung bình luận bị báo cáo (cùng database nên được phép)
             .Include(r => r.Comment)
@@ -46,7 +52,7 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
     }
 
     public Task<CommentReport?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        context.CommentReports
+        _context.CommentReports
             .AsNoTracking()
             .Include(r => r.Comment)
             .SingleOrDefaultAsync(r => r.Id == id, cancellationToken);
@@ -56,9 +62,9 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
     public async Task<bool> TryHandleAsync(Guid id, CommentReportStatus status, Guid moderatorId, string? note,
         DateTime handledAt, bool hideComment, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
 
-        var updated = await context.CommentReports
+        var updated = await _context.CommentReports
             .Where(r => r.Id == id && r.Status == CommentReportStatus.Pending)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(r => r.Status, status)
@@ -74,12 +80,12 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
 
         if (hideComment)
         {
-            var commentId = await context.CommentReports
+            var commentId = await _context.CommentReports
                 .Where(r => r.Id == id)
                 .Select(r => r.CommentId)
                 .SingleAsync(cancellationToken);
 
-            await context.Comments
+            await _context.Comments
                 .Where(c => c.Id == commentId)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsHidden, true), cancellationToken);
         }
@@ -91,11 +97,11 @@ public class CommentReportRepository(CommunityDbContext context) : ICommentRepor
     // Đánh dấu thêm báo cáo, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(CommentReport report, CancellationToken cancellationToken = default)
     {
-        await context.CommentReports.AddAsync(report, cancellationToken);
+        await _context.CommentReports.AddAsync(report, cancellationToken);
     }
 
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await context.SaveChangesAsync(cancellationToken);
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 }

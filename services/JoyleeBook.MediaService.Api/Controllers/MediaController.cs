@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using JoyleeBook.MediaService.Api.Common;
 using JoyleeBook.MediaService.Api.DTOs;
 using JoyleeBook.MediaService.Api.Interfaces;

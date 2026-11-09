@@ -5,19 +5,25 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JoyleeBook.SeriesService.Api.Repositories;
 
-public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISeriesVectorSyncRepository
+public sealed class SeriesVectorSyncRepository : ISeriesVectorSyncRepository
 {
+    private readonly SeriesDbContext _dbContext;
+
+    public SeriesVectorSyncRepository(SeriesDbContext dbContext)
+    {
+        _dbContext = dbContext;
+    }
     private const int MaxErrorLength = 1000;
 
     public async Task<SeriesVectorSyncJob?> GetBySeriesIdAsync(Guid seriesId, CancellationToken cancellationToken)
     {
-        return await dbContext.SeriesVectorSyncJobs
+        return await _dbContext.SeriesVectorSyncJobs
             .FirstOrDefaultAsync(j => j.SeriesId == seriesId, cancellationToken);
     }
 
     public async Task<IReadOnlyList<Guid>> GetSyncedOrQueuedSeriesIdsAsync(CancellationToken cancellationToken)
     {
-        return await dbContext.SeriesVectorSyncJobs
+        return await _dbContext.SeriesVectorSyncJobs
             .AsNoTracking()
             .Select(j => j.SeriesId)
             .ToListAsync(cancellationToken);
@@ -29,7 +35,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var existing = await dbContext.SeriesVectorSyncJobs
+        var existing = await _dbContext.SeriesVectorSyncJobs
             .FirstOrDefaultAsync(j => j.SeriesId == seriesId, cancellationToken);
 
         if (existing is null)
@@ -45,7 +51,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
-            dbContext.SeriesVectorSyncJobs.Add(existing);
+            _dbContext.SeriesVectorSyncJobs.Add(existing);
         }
         else
         {
@@ -57,7 +63,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
             existing.UpdatedAtUtc = now;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
         return existing;
     }
 
@@ -67,7 +73,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
         int take,
         CancellationToken cancellationToken)
     {
-        return await dbContext.SeriesVectorSyncJobs
+        return await _dbContext.SeriesVectorSyncJobs
             .AsNoTracking()
             .Where(j => j.Status != VectorSyncStatus.Synced
                 && j.AttemptCount < maxRetryCount
@@ -84,7 +90,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
         CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var existing = await dbContext.SeriesVectorSyncJobs
+        var existing = await _dbContext.SeriesVectorSyncJobs
             .FirstOrDefaultAsync(j => j.SeriesId == seriesId, cancellationToken);
 
         if (existing is null)
@@ -103,7 +109,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
-            dbContext.SeriesVectorSyncJobs.Add(existing);
+            _dbContext.SeriesVectorSyncJobs.Add(existing);
         }
         else
         {
@@ -116,7 +122,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
             existing.UpdatedAtUtc = now;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task MarkFailedAsync(
@@ -131,7 +137,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
             ? errorMessage[..MaxErrorLength]
             : errorMessage;
 
-        var existing = await dbContext.SeriesVectorSyncJobs
+        var existing = await _dbContext.SeriesVectorSyncJobs
             .FirstOrDefaultAsync(j => j.SeriesId == seriesId, cancellationToken);
 
         if (existing is null)
@@ -148,7 +154,7 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
-            dbContext.SeriesVectorSyncJobs.Add(existing);
+            _dbContext.SeriesVectorSyncJobs.Add(existing);
         }
         else
         {
@@ -160,13 +166,13 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
             existing.UpdatedAtUtc = now;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ResetAllSyncedToPendingAsync(CancellationToken cancellationToken)
     {
         var now = DateTime.UtcNow;
-        var syncedJobs = await dbContext.SeriesVectorSyncJobs
+        var syncedJobs = await _dbContext.SeriesVectorSyncJobs
             .Where(j => j.Status == VectorSyncStatus.Synced && j.Operation == VectorSyncOperation.Upsert)
             .ToListAsync(cancellationToken);
 
@@ -184,6 +190,6 @@ public sealed class SeriesVectorSyncRepository(SeriesDbContext dbContext) : ISer
             job.UpdatedAtUtc = now;
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

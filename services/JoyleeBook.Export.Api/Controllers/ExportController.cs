@@ -7,8 +7,15 @@ namespace JoyleeBook.Export.Api.Controllers;
 
 [Route("api/export")]
 [Authorize]
-public sealed class ExportController(ISeriesExportService exportService) : BaseApiController
+public sealed class ExportController : BaseApiController
 {
+    private readonly ISeriesExportService _exportService;
+
+    public ExportController(ISeriesExportService exportService)
+    {
+        _exportService = exportService;
+    }
+
     /// <summary>Xuất một bộ truyện đã xuất bản ra PDF hoặc EPUB; chọn chương hoặc để trống để lấy tất cả.</summary>
     [HttpPost("series/{seriesId:guid}")]
     [Produces("application/pdf", "application/epub+zip", "application/problem+json")]
@@ -23,7 +30,7 @@ public sealed class ExportController(ISeriesExportService exportService) : BaseA
         [FromBody] ExportSeriesRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await exportService.ExportAsync(seriesId, request, cancellationToken);
+        var result = await _exportService.ExportAsync(seriesId, request, cancellationToken);
         if (result.IsFailure)
         {
             return HandleError(result.Error);

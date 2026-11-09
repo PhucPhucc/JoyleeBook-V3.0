@@ -8,15 +8,21 @@ namespace JoyleeBook.Community.Api.Controllers;
 
 // API đánh giá: /api/ratings (Gateway route ratings => Community)
 [Route("api/ratings")]
-public class RatingsController(IRatingService ratingService) : BaseApiController
+public class RatingsController : BaseApiController
 {
+    private readonly IRatingService _ratingService;
+
+    public RatingsController(IRatingService ratingService)
+    {
+        _ratingService = ratingService;
+    }
     // Công khai: thống kê đánh giá của truyện
     [HttpGet("series/{seriesId:guid}")]
     [ProducesResponseType(typeof(SeriesRatingSummaryResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> GetSeriesRatingSummary(Guid seriesId, CancellationToken cancellationToken)
     {
-        var result = await ratingService.GetSeriesRatingSummaryAsync(seriesId, cancellationToken);
+        var result = await _ratingService.GetSeriesRatingSummaryAsync(seriesId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -26,7 +32,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> GetSeriesRatingBriefs([FromQuery] Guid[] ids, CancellationToken cancellationToken)
     {
-        var result = await ratingService.GetSeriesRatingBriefsAsync(ids, cancellationToken);
+        var result = await _ratingService.GetSeriesRatingBriefsAsync(ids, cancellationToken);
         return HandleResult(result);
     }
 
@@ -43,7 +49,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
             return Unauthorized();
         }
 
-        var result = await ratingService.GetUserRatingAsync(seriesId, userId, cancellationToken);
+        var result = await _ratingService.GetUserRatingAsync(seriesId, userId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -60,7 +66,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
             return Unauthorized();
         }
 
-        var result = await ratingService.RateSeriesAsync(request, userId, cancellationToken);
+        var result = await _ratingService.RateSeriesAsync(request, userId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -81,7 +87,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
             return Unauthorized();
         }
 
-        var result = await ratingService.UpdateRatingAsync(seriesId, request, userId, cancellationToken);
+        var result = await _ratingService.UpdateRatingAsync(seriesId, request, userId, cancellationToken);
         return HandleResult(result);
     }
 
@@ -98,7 +104,7 @@ public class RatingsController(IRatingService ratingService) : BaseApiController
             return Unauthorized();
         }
 
-        var result = await ratingService.DeleteRatingAsync(seriesId, userId, cancellationToken);
+        var result = await _ratingService.DeleteRatingAsync(seriesId, userId, cancellationToken);
         return HandleResult(result);
     }
 }

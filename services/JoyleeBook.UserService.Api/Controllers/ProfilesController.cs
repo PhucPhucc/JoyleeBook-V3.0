@@ -10,8 +10,15 @@ namespace JoyleeBook.UserService.Api.Controllers;
 [Authorize]
 [Route("api/profiles/me")]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-public sealed class ProfilesController(IUserProfileService profiles) : BaseApiController
+public sealed class ProfilesController : BaseApiController
 {
+    private readonly IUserProfileService _profiles;
+
+    public ProfilesController(IUserProfileService profiles)
+    {
+        _profiles = profiles;
+    }
+
     /// <summary>Xem hồ sơ của chính người gọi.</summary>
     [HttpGet]
     [ProducesResponseType(typeof(ProfileResponse), StatusCodes.Status200OK)]
@@ -19,7 +26,7 @@ public sealed class ProfilesController(IUserProfileService profiles) : BaseApiCo
     {
         if (!CurrentUser.TryCreate(User, out var currentUser) || !TryGetAuthorization(out var authorization))
             return Unauthorized();
-        return HandleResult(await profiles.GetAsync(currentUser, authorization, cancellationToken));
+        return HandleResult(await _profiles.GetAsync(currentUser, authorization, cancellationToken));
     }
 
     /// <summary>Cập nhật tên hiển thị, giới thiệu, ảnh đại diện và email.</summary>
@@ -32,7 +39,7 @@ public sealed class ProfilesController(IUserProfileService profiles) : BaseApiCo
     {
         if (!CurrentUser.TryCreate(User, out var currentUser) || !TryGetAuthorization(out var authorization))
             return Unauthorized();
-        return HandleResult(await profiles.UpdateAsync(currentUser, request, authorization, cancellationToken));
+        return HandleResult(await _profiles.UpdateAsync(currentUser, request, authorization, cancellationToken));
     }
 
     // Gateway giữ nguyên header Authorization; User API chuyển tiếp nó khi gọi Authentication API.
