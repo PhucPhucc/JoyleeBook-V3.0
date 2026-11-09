@@ -1,9 +1,9 @@
-﻿using JoyleeBook.MediaService.Api.Configurations;
+using JoyleeBook.MediaService.Api.Configurations;
 using JoyleeBook.MediaService.Api.Interfaces;
 using JoyleeBook.MediaService.Api.Services;
-
 using JoyleeBook.MediaService.Api.Authentication;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.OpenApi.Models;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,7 +13,42 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "JoyleeBook Media API",
+        Version = "v1",
+        Description = "API tải lên và quản lý ảnh (Avatar, Bìa truyện) trong hệ thống JoyleeBook. " +
+            "Để gọi API có xác thực, mở Swagger qua Gateway tại /docs/media/swagger/index.html. " +
+            "Bearer token được xác thực tại Gateway; gọi trực tiếp Media với token sẽ trả 401."
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Chỉ nhập accessToken, không thêm tiền tố Bearer. Sử dụng Swagger qua Gateway."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
+
 builder.Services.AddOptions<GatewayTrustOptions>()
     .Bind(builder.Configuration.GetSection(GatewayTrustOptions.SectionName))
     .Validate(options => !string.IsNullOrWhiteSpace(options.Key) && Encoding.UTF8.GetByteCount(options.Key) >= 32,
@@ -42,8 +77,12 @@ if (!cloudinaryOptions.IsConfigured)
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwagger(options =>
+        options.PreSerializeFilters.Add((document, _) =>
+            document.Servers = [new OpenApiServer { Url = "/" }]));
+
+    app.UseSwaggerUI(options =>
+        options.SwaggerEndpoint("./v1/swagger.json", "JoyleeBook Media API v1"));
 }
 
 app.UseAuthentication();

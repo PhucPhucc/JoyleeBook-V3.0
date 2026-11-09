@@ -5,14 +5,21 @@ namespace JoyleeBook.SeriesService.Api.Controllers;
 
 [ApiController]
 [Route("api/series/health")]
-public sealed class HealthController(HealthCheckService healthChecks) : ControllerBase
+public sealed class HealthController : ControllerBase
 {
+    private readonly HealthCheckService _healthChecks;
+
+    public HealthController(HealthCheckService healthChecks)
+    {
+        _healthChecks = healthChecks;
+    }
+
     [HttpGet]
     [ProducesResponseType(typeof(ServiceHealth), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ServiceHealth), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var report = await healthChecks.CheckHealthAsync(check => check.Tags.Contains("ready"), cancellationToken);
+        var report = await _healthChecks.CheckHealthAsync(check => check.Tags.Contains("ready"), cancellationToken);
         var healthy = report.Status == HealthStatus.Healthy;
         return StatusCode(healthy ? 200 : 503, new ServiceHealth("Series", healthy ? "Healthy" : "Unhealthy"));
     }

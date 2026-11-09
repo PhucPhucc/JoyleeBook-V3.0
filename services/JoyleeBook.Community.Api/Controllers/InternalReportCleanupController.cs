@@ -10,21 +10,30 @@ namespace JoyleeBook.Community.Api.Controllers;
 [ApiController]
 [Route("internal/reports")]
 [AllowAnonymous]
-public sealed class InternalReportCleanupController(
-    IContentReportService contentReports,
-    IOptions<GatewayTrustOptions> trustOptions) : ControllerBase
+public sealed class InternalReportCleanupController : ControllerBase
 {
+    private readonly IContentReportService _contentReports;
+    private readonly IOptions<GatewayTrustOptions> _trustOptions;
+
+    public InternalReportCleanupController(
+        IContentReportService contentReports,
+        IOptions<GatewayTrustOptions> trustOptions)
+    {
+        _contentReports = contentReports;
+        _trustOptions = trustOptions;
+    }
+
     [HttpDelete("content/chapters/{chapterId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> DeletePendingChapterReports(Guid chapterId, CancellationToken cancellationToken)
     {
-        if (!GatewayKeyVerifier.IsValid(Request, trustOptions.Value))
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
 
-        await contentReports.DeletePendingForChapterAsync(chapterId, cancellationToken);
+        await _contentReports.DeletePendingForChapterAsync(chapterId, cancellationToken);
         return NoContent();
     }
 
@@ -33,12 +42,12 @@ public sealed class InternalReportCleanupController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> DeletePendingSeriesReports(Guid seriesId, CancellationToken cancellationToken)
     {
-        if (!GatewayKeyVerifier.IsValid(Request, trustOptions.Value))
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
 
-        await contentReports.DeletePendingForStoryAsync(seriesId, cancellationToken);
+        await _contentReports.DeletePendingForStoryAsync(seriesId, cancellationToken);
         return NoContent();
     }
 }

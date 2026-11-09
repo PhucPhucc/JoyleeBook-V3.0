@@ -6,12 +6,18 @@ using JoyleeBook.Community.Api.Repositories.Interfaces;
 namespace JoyleeBook.Community.Api.Repositories;
 
 // Repository: chỉ truy cập DB bảng Comments, không chứa nghiệp vụ
-public class CommentRepository(CommunityDbContext context) : ICommentRepository
+public class CommentRepository : ICommentRepository
 {
+    private readonly CommunityDbContext _context;
+
+    public CommentRepository(CommunityDbContext context)
+    {
+        _context = context;
+    }
     // Lấy 1 bình luận (có tracking vì Service sẽ sửa/xóa nó)
     public async Task<Comment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        return await context.Comments.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        return await _context.Comments.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
     // Lấy 1 trang bình luận, lọc theo truyện hoặc chương
@@ -24,7 +30,7 @@ public class CommentRepository(CommunityDbContext context) : ICommentRepository
     {
         // Chỉ đọc => AsNoTracking cho nhẹ; query chưa chạy cho tới ToListAsync/CountAsync
         // Bình luận bị kiểm duyệt ẩn không hiển thị công khai.
-        var query = context.Comments.AsNoTracking().Where(c => !c.IsHidden);
+        var query = _context.Comments.AsNoTracking().Where(c => !c.IsHidden);
 
         // Lọc theo bộ truyện (tab Thảo luận & Đánh giá)
         if (seriesId.HasValue)
@@ -53,22 +59,22 @@ public class CommentRepository(CommunityDbContext context) : ICommentRepository
     // Add/Update/Delete chỉ đánh dấu thay đổi, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(Comment comment, CancellationToken cancellationToken = default)
     {
-        await context.Comments.AddAsync(comment, cancellationToken);
+        await _context.Comments.AddAsync(comment, cancellationToken);
     }
 
     public void Update(Comment comment)
     {
-        context.Comments.Update(comment);
+        _context.Comments.Update(comment);
     }
 
     public void Delete(Comment comment)
     {
-        context.Comments.Remove(comment);
+        _context.Comments.Remove(comment);
     }
 
     // Ghi mọi thay đổi xuống DB trong 1 transaction
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await context.SaveChangesAsync(cancellationToken);
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 }

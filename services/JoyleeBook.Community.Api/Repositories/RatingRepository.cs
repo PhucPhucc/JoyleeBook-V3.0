@@ -7,12 +7,18 @@ using JoyleeBook.Community.Api.Repositories.Interfaces;
 namespace JoyleeBook.Community.Api.Repositories;
 
 // Repository: chỉ truy cập DB bảng Ratings, không chứa nghiệp vụ
-public class RatingRepository(CommunityDbContext context) : IRatingRepository
+public class RatingRepository : IRatingRepository
 {
+    private readonly CommunityDbContext _context;
+
+    public RatingRepository(CommunityDbContext context)
+    {
+        _context = context;
+    }
     // Tìm đánh giá của 1 user cho 1 truyện (có tracking để còn sửa/xóa)
     public async Task<Rating?> GetByUserAndSeriesAsync(Guid seriesId, Guid userId, CancellationToken cancellationToken = default)
     {
-        return await context.Ratings
+        return await _context.Ratings
             .FirstOrDefaultAsync(r => r.SeriesId == seriesId && r.UserId == userId, cancellationToken);
     }
 
@@ -20,7 +26,7 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
     public async Task<SeriesRatingSummaryResponse> GetSummaryBySeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         // GROUP BY Score ngay trong SQL => { số sao: số lượt }
-        var counts = await context.Ratings
+        var counts = await _context.Ratings
             .Where(r => r.SeriesId == seriesId)
             .GroupBy(r => r.Score)
             .Select(g => new { Score = g.Key, Count = g.Count() })
@@ -44,7 +50,7 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
         IReadOnlyCollection<Guid> seriesIds,
         CancellationToken cancellationToken = default)
     {
-        var rows = await context.Ratings
+        var rows = await _context.Ratings
             .Where(r => seriesIds.Contains(r.SeriesId))
             .GroupBy(r => r.SeriesId)
             .Select(g => new { SeriesId = g.Key, Total = g.Count(), Average = g.Average(r => (double)r.Score) })
@@ -58,22 +64,22 @@ public class RatingRepository(CommunityDbContext context) : IRatingRepository
     // Add/Update/Delete chỉ đánh dấu thay đổi, SaveChangesAsync mới ghi xuống DB
     public async Task AddAsync(Rating rating, CancellationToken cancellationToken = default)
     {
-        await context.Ratings.AddAsync(rating, cancellationToken);
+        await _context.Ratings.AddAsync(rating, cancellationToken);
     }
 
     public void Update(Rating rating)
     {
-        context.Ratings.Update(rating);
+        _context.Ratings.Update(rating);
     }
 
     public void Delete(Rating rating)
     {
-        context.Ratings.Remove(rating);
+        _context.Ratings.Remove(rating);
     }
 
     // Ghi mọi thay đổi xuống DB trong 1 transaction
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return await context.SaveChangesAsync(cancellationToken);
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 }
