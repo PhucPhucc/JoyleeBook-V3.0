@@ -155,14 +155,6 @@ else if (_series is not null)
         <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
             <StudioChapterManager SeriesId="Id" ShowCreateButton="false" IsSeriesLocked="@(_series?.IsLocked == true)" OnChapterChanged="LoadData" />
         </section>
-
-        <details class="studio-technical">
-            <summary>@T["Studio.SeriesDetail.Technical"]</summary>
-            <dl>
-                <div><dt>@T["Studio.SeriesDetail.SeriesId"]</dt><dd>@_series.Id</dd></div>
-                <div><dt>@T["Studio.SeriesDetail.AuthorId"]</dt><dd>@_series.AuthorId</dd></div>
-            </dl>
-        </details>
     </article>
 }
 
