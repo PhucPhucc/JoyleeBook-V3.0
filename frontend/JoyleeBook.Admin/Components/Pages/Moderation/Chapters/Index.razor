@@ -60,64 +60,65 @@ else
 {
     <MudTable Items="_items" Hover="true" Elevation="0" Class="moderation-table">
         <HeaderContent>
-            <MudTh>@T["Admin.Moderation.SortOrder"]</MudTh>
-            <MudTh>@T["Field.Title"]</MudTh>
-            <MudTh>@T["Admin.Moderation.Series"]</MudTh>
-            <MudTh>@T["Admin.Moderation.Author"]</MudTh>
-            <MudTh>@T["Field.Status"]</MudTh>
-            <MudTh>@T["Admin.Moderation.SubmittedAt"]</MudTh>
-            <MudTh Class="text-right">@T["Common.Actions"]</MudTh>
+            <MudTh Class="col-mod-order">@T["Admin.Moderation.SortOrder"]</MudTh>
+            <MudTh Class="col-mod-title">@T["Field.Title"]</MudTh>
+            <MudTh Class="col-mod-series">@T["Admin.Moderation.Series"]</MudTh>
+            <MudTh Class="col-mod-author">@T["Admin.Moderation.Author"]</MudTh>
+            <MudTh Class="col-mod-status">@T["Field.Status"]</MudTh>
+            <MudTh Class="col-mod-submitted">@T["Admin.Moderation.SubmittedAt"]</MudTh>
+            <MudTh Class="col-mod-actions text-right">@T["Common.Actions"]</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]">
+            <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]" Class="col-mod-order">
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">#@context.SortOrder</MudChip>
             </MudTd>
-            <MudTd DataLabel="@T["Field.Title"]">
-                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium">
+            <MudTd DataLabel="@T["Field.Title"]" Class="col-mod-title">
+                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium text-truncate d-inline-block" Style="max-width: 100%;">
                     @context.Title
                 </MudLink>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.Series"]">
-                @(GetSeriesTitle(context.SeriesId))
+            <MudTd DataLabel="@T["Admin.Moderation.Series"]" Class="col-mod-series">
+                <MudLink Href="@($"/series/{context.SeriesId}")" Color="Color.Inherit" Underline="Underline.Hover" Class="text-truncate d-inline-block" Style="max-width: 100%;">
+                    @(GetSeriesTitle(context.SeriesId))
+                </MudLink>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.Author"]">
+            <MudTd DataLabel="@T["Admin.Moderation.Author"]" Class="col-mod-author">
                 @(GetAuthorName(context.AuthorId))
             </MudTd>
-            <MudTd DataLabel="@T["Field.Status"]">
+            <MudTd DataLabel="@T["Field.Status"]" Class="col-mod-status">
                 <JoyleeStatusBadge Tone="@GetStatusTone(context.Status)">
                     @GetStatusLabel(context.Status)
                 </JoyleeStatusBadge>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]">
+            <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]" Class="col-mod-submitted">
                 @(context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
             </MudTd>
-            <MudTd Class="text-right" DataLabel="@T["Common.Actions"]">
-                <div class="d-flex justify-end align-center gap-1">
-                    <MudTooltip Text="@T["Admin.Moderation.ReviewAction"]">
-                        <MudIconButton Icon="@Icons.Material.Outlined.Visibility"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       aria-label="@T["Admin.Moderation.ReviewAction"]"
-                                       OnClick="@(() => Navigation.NavigateTo($"/moderation/chapters/{context.Id}"))" />
-                    </MudTooltip>
+            <MudTd Class="col-mod-actions text-right" DataLabel="@T["Common.Actions"]">
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                         Size="Size.Small"
+                         Dense="true"
+                         AriaLabel="@T["Common.Actions"]"
+                         AnchorOrigin="Origin.BottomRight"
+                         TransformOrigin="Origin.TopRight">
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
+                                 OnClick="@(() => Navigation.NavigateTo($"/moderation/chapters/{context.Id}"))">
+                        @T["Admin.Moderation.ReviewAction"]
+                    </MudMenuItem>
                     @if (context.Status == ChapterStatus.Pending)
                     {
-                        <MudTooltip Text="@T["Admin.Moderation.ApproveAction"]">
-                            <MudIconButton Icon="@Icons.Material.Outlined.CheckCircle"
-                                           Color="Color.Success"
-                                           Size="Size.Small"
-                                           aria-label="@T["Admin.Moderation.ApproveAction"]"
-                                           OnClick="@(() => QuickApproveAsync(context))" />
-                        </MudTooltip>
-                        <MudTooltip Text="@T["Admin.Moderation.RejectAction"]">
-                            <MudIconButton Icon="@Icons.Material.Outlined.Cancel"
-                                           Color="Color.Error"
-                                           Size="Size.Small"
-                                           aria-label="@T["Admin.Moderation.RejectAction"]"
-                                           OnClick="@(() => QuickRejectAsync(context))" />
-                        </MudTooltip>
+                        <MudDivider />
+                        <MudMenuItem Icon="@Icons.Material.Outlined.CheckCircle"
+                                     IconColor="Color.Success"
+                                     OnClick="@(() => QuickApproveAsync(context))">
+                            @T["Admin.Moderation.ApproveAction"]
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Cancel"
+                                     IconColor="Color.Error"
+                                     OnClick="@(() => QuickRejectAsync(context))">
+                            @T["Admin.Moderation.RejectAction"]
+                        </MudMenuItem>
                     }
-                </div>
+                </MudMenu>
             </MudTd>
         </RowTemplate>
     </MudTable>

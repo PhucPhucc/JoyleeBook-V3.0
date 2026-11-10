@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Forms;
 using JoyleeBook.Web.Shared.Models.Authentication;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Profile;
@@ -10,6 +11,7 @@ public interface IProfileClient
 
     Task<ApiResponse<ProfileResponse>> UpdateAsync(
         UpdateProfileRequest request,
+        IBrowserFile? avatarFile = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>POST /api/auth/verify-email: mở liên kết xác minh email, không cần đăng nhập.</summary>

@@ -6,15 +6,25 @@
 
 <PageTitle>@T["Admin.User.DetailTitle"]</PageTitle>
 
+<MudBreadcrumbs Items="Breadcrumbs" Class="admin-breadcrumbs">
+    <ItemTemplate Context="item">
+        @if (item.Disabled || string.IsNullOrEmpty(item.Href))
+        {
+            <span class="text-secondary font-weight-medium">@item.Text</span>
+        }
+        else
+        {
+            <MudLink Href="@item.Href" Color="Color.Default" Underline="Underline.Hover">@item.Text</MudLink>
+        }
+    </ItemTemplate>
+</MudBreadcrumbs>
+
 <header class="user-detail-header">
     <div>
         <p class="jl-eyebrow">@T["Admin.User.Eyebrow"]</p>
-        <h1>@T["Admin.User.DetailHeading"]</h1>
+        <h1>@(_user?.Username ?? T["Admin.User.DetailHeading"])</h1>
         <p>@T["Admin.User.DetailDescription"]</p>
     </div>
-    <JoyleeButton Href="/users" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">
-        @T["Admin.User.BackToList"]
-    </JoyleeButton>
 </header>
 
 @if (_loading)
@@ -50,8 +60,7 @@ else if (_user is not null)
                 </div>
             </div>
             <dl class="user-detail-fields">
-                <div><dt>@T["Admin.User.UserId"]</dt><dd class="user-detail-id">@_user.Id</dd></div>
-                <div><dt>@T["Admin.User.Username"]</dt><dd>@_user.Username</dd></div>
+                <div><dt>@T["Admin.User.Username"]</dt><dd><strong>@_user.Username</strong></dd></div>
                 <div>
                     <dt>@T["Admin.User.Role"]</dt>
                     <dd><MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(_user.Role)" Size="Size.Small">@RoleLabel(_user.Role)</MudChip></dd>
@@ -68,6 +77,13 @@ else if (_user is not null)
 
 @code {
     [Parameter] public Guid Id { get; set; }
+
+    private IReadOnlyList<BreadcrumbItem> Breadcrumbs =>
+    [
+        new("Quản trị", href: "/"),
+        new(T["Admin.User.Heading"], href: "/users"),
+        new(_user?.Username ?? T["Admin.User.DetailHeading"], href: null, disabled: true)
+    ];
 
     private CancellationTokenSource? _load;
     private UserResponse? _user;

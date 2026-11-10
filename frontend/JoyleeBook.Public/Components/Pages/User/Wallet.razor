@@ -351,12 +351,12 @@
                         {
                             <MudTable Items="_transactions" Hover="true" Elevation="0">
                                 <HeaderContent>
-                                    <MudTh>@T["Wallet.OrderCodeColumn"]</MudTh>
-                                    <MudTh>@T["Wallet.AmountColumn"]</MudTh>
-                                    <MudTh>@T["Wallet.CoinsColumn"]</MudTh>
-                                    <MudTh>@T["Wallet.StatusColumn"]</MudTh>
-                                    <MudTh>@T["Wallet.CreatedAtColumn"]</MudTh>
-                                    <MudTh Style="text-align: right;">@T["Wallet.ActionsColumn"]</MudTh>
+                                    <MudTh Style="white-space: nowrap;">@T["Wallet.OrderCodeColumn"]</MudTh>
+                                    <MudTh Style="white-space: nowrap;">@T["Wallet.AmountColumn"]</MudTh>
+                                    <MudTh Style="white-space: nowrap;">@T["Wallet.CoinsColumn"]</MudTh>
+                                    <MudTh Style="white-space: nowrap;">@T["Wallet.StatusColumn"]</MudTh>
+                                    <MudTh Style="white-space: nowrap;">@T["Wallet.CreatedAtColumn"]</MudTh>
+                                    <MudTh Style="text-align: right; white-space: nowrap;">@T["Wallet.ActionsColumn"]</MudTh>
                                 </HeaderContent>
                                 <RowTemplate>
                                     <MudTd DataLabel="@T["Wallet.OrderCodeColumn"]"><strong>@context.OrderCode</strong></MudTd>

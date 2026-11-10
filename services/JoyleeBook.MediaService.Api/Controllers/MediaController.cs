@@ -16,57 +16,25 @@ public class MediaController : BaseApiController
         _cloudinaryService = cloudinaryService;
     }
 
-    /// <summary>Upload ảnh đại diện người dùng (Avatar: tối đa 2MB)</summary>
-    [HttpPost("upload-avatar")]
+    /// <summary>Upload ảnh (dùng chung cho Series, User, v.v., tối đa 5MB)</summary>
+    [HttpPost("upload")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(UploadMediaResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult> UploadAvatar(
-        [FromForm] UploadAvatarRequest request,
+    public async Task<ActionResult> Upload(
+        [FromForm] UploadImageRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (!Guid.TryParse(userId, out var effectiveUserId) || effectiveUserId == Guid.Empty)
-        {
-            return HandleResult(Result<UploadMediaResponse>.Failure(
-                ResultError.Validation("Media.MissingUserId", "Cần cung cấp UserId hợp lệ để lưu ảnh đại diện.")));
-        }
+        var folder = string.IsNullOrWhiteSpace(request.Folder) ? "joyleebook/general" : request.Folder.Trim();
+        var publicId = string.IsNullOrWhiteSpace(request.PublicId) ? Guid.NewGuid().ToString() : request.PublicId.Trim();
 
-        const long maxAvatarSize = 2 * 1024 * 1024; // 2MB
+        const long maxFileSize = 5 * 1024 * 1024; // 5MB
         var result = await _cloudinaryService.UploadMediaAsync(
             request.File,
-            folder: "joyleebook/avatars",
-            publicId: effectiveUserId.ToString(), // Tên file trên Cloudinary là ID của user
-            maxFileSizeInBytes: maxAvatarSize,
-            cancellationToken: cancellationToken);
-
-        return HandleResult(result);
-    }
-
-    /// <summary>Upload ảnh bìa truyện (Series Cover: tối đa 5MB)</summary>
-    [HttpPost("upload-cover")]
-    [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Author")]
-    [Consumes("multipart/form-data")]
-    [ProducesResponseType(typeof(UploadMediaResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult> UploadCover(
-        [FromForm] UploadCoverRequest request,
-        CancellationToken cancellationToken)
-    {
-        // Media không nhận SeriesId nên không thể ghi đè asset của một Series khác.
-        // Khi frontend gửi URL trả về để cập nhật Series, SeriesService tự kiểm tra quyền sở hữu Series đó.
-        var publicId = Guid.NewGuid();
-
-        const long maxCoverSize = 5 * 1024 * 1024; // 5MB
-        var result = await _cloudinaryService.UploadMediaAsync(
-            request.File,
-            folder: "joyleebook/series-covers",
-            publicId: publicId.ToString(),
-            maxFileSizeInBytes: maxCoverSize,
+            folder: folder,
+            publicId: publicId,
+            maxFileSizeInBytes: maxFileSize,
             cancellationToken: cancellationToken);
 
         return HandleResult(result);

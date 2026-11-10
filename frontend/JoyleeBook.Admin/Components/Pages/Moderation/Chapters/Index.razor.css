@@ -1,7 +1,35 @@
 .moderation-table {
     border-radius: var(--mud-default-borderradius);
     background-color: var(--mud-palette-surface);
+    width: 100%;
+    table-layout: fixed;
 }
+
+.moderation-table ::deep .mud-table-cell {
+    vertical-align: middle;
+    padding: 10px 12px;
+}
+
+.moderation-table ::deep th.mud-table-cell {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    font-weight: 600;
+}
+
+.moderation-table ::deep .mud-table-sort-label {
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+}
+
+.col-mod-order { width: 8%; min-width: 0; white-space: nowrap; }
+.col-mod-title { width: 28%; min-width: 0; }
+.col-mod-series { width: 22%; min-width: 0; }
+.col-mod-author { width: 14%; min-width: 0; white-space: nowrap; }
+.col-mod-status { width: 12%; min-width: 0; white-space: nowrap; }
+.col-mod-submitted { width: 10%; min-width: 0; white-space: nowrap; }
+.col-mod-actions { width: 6%; min-width: 0; white-space: nowrap; text-align: right; }
 
 .moderation-header {
     display: flex;

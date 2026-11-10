@@ -94,10 +94,10 @@ else
                        Class="series-filter-select">
                 <MudSelectItem Value="@((int?)null)">Tất cả tiến độ</MudSelectItem>
                 <MudSelectItem Value="@((int?)1)">Đang tiến hành</MudSelectItem>
-                <MudSelectItem Value="@((int?)0)">Hoàn thành</MudSelectItem>
+                <MudSelectItem Value="@((int?)0)">Đã hoàn thành</MudSelectItem>
             </MudSelect>
 
-            <MudSelect T="string" @bind-Value="_publishFilter"
+            <MudSelect T="string" Value="_publishFilter" ValueChanged="OnPublishFilterChanged"
                        Label="Trạng thái xuất bản" Variant="Variant.Outlined"
                        Class="series-filter-select">
                 <MudSelectItem Value="@("all")">Tất cả trạng thái</MudSelectItem>
@@ -152,10 +152,11 @@ else
                                 </div>
                             }
                             <div class="series-identity-info">
-                                <strong title="@context.Title" class="series-title-text">
-                                    @context.Title
-                                </strong>
-                                <small>ID: @context.Id.ToString()[..8]…</small>
+                                <MudLink Href="@($"/series/{context.Id}")" Color="Color.Inherit" Underline="Underline.Hover" Class="series-title-link">
+                                    <strong title="@context.Title" class="series-title-text">
+                                        @context.Title
+                                    </strong>
+                                </MudLink>
                             </div>
                         </div>
                     </MudTd>
@@ -210,7 +211,7 @@ else
                                  TransformOrigin="Origin.TopRight">
                             <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
                                          OnClick="@(() => Navigation.NavigateTo($"/series/{context.Id}"))">
-                                Chi tiết & Quản lý chương
+                                Xem chi tiết tác phẩm
                             </MudMenuItem>
 
                             @if (context.IsPublish)
@@ -285,6 +286,18 @@ else
             2 => "unpublished",
             3 => "locked",
             _ => "all"
+        };
+    }
+
+    private void OnPublishFilterChanged(string val)
+    {
+        _publishFilter = val;
+        _filterTabIndex = val switch
+        {
+            "published" => 1,
+            "unpublished" => 2,
+            "locked" => 3,
+            _ => 0
         };
     }
 

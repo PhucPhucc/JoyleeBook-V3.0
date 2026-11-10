@@ -175,10 +175,13 @@ services:
       GatewayTrust__Key: ${GATEWAY_TRUST_KEY:-}
       ConnectionStrings__Database: "Server=sqlserver-db,1433;Database=UserDb;User Id=joyleebook_user;Password=${SERVICES_DB_PASSWORD:?Set SERVICES_DB_PASSWORD in .env};Encrypt=True;TrustServerCertificate=True;Connect Timeout=3"
       Authentication__BaseUrl: http://authentication:8080/
+      Media__BaseUrl: http://media:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
       authentication:
+        condition: service_started
+      media:
         condition: service_started
   payment:
     build:
@@ -212,12 +215,15 @@ services:
       VectorDb__BaseUrl: http://qdrant:6333/
       Gemini__ApiKey: ${GEMINI_API_KEY:-}
       Gemini__EmbeddingModel: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      Media__BaseUrl: http://media:8080/
     depends_on:
       sqlserver:
         condition: service_completed_successfully
       chapters:
         condition: service_started
       qdrant:
+        condition: service_started
+      media:
         condition: service_started
   series-migrations:
     build:

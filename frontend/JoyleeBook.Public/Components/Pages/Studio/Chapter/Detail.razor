@@ -10,7 +10,18 @@
 
 <PageTitle>@(_chapter?.Title ?? T["Studio.ChapterDetail.PageTitle"]) — Joyleebook Studio</PageTitle>
 
-<MudBreadcrumbs Items="Breadcrumbs" Class="studio-breadcrumbs mb-4" />
+<MudBreadcrumbs Items="Breadcrumbs" Class="studio-breadcrumbs mb-4">
+    <ItemTemplate Context="item">
+        @if (item.Disabled || string.IsNullOrEmpty(item.Href))
+        {
+            <span class="text-secondary font-weight-medium">@item.Text</span>
+        }
+        else
+        {
+            <MudLink Href="@item.Href" Color="Color.Default" Underline="Underline.Hover">@item.Text</MudLink>
+        }
+    </ItemTemplate>
+</MudBreadcrumbs>
 
 @if (_loading)
 {
@@ -83,12 +94,6 @@ else if (_chapter is not null)
             </div>
 
             <div class="d-flex gap-2 flex-wrap">
-                <JoyleeButton Href="@($"/studio/series/{SeriesId}/chapters")"
-                              Variant="Variant.Outlined"
-                              StartIcon="@Icons.Material.Filled.ArrowBack">
-                    @T["Studio.ChapterDetail.BackToChapters"]
-                </JoyleeButton>
-
                 @if (_chapter.Status == ChapterStatus.Locked)
                 {
                     <MudButton Variant="Variant.Filled"

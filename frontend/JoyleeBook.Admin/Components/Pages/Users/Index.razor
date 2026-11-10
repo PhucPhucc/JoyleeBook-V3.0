@@ -110,18 +110,20 @@ else
                   RowsPerPage="10"
                   Class="user-table">
             <HeaderContent>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Username">@T["Admin.User.User"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Role">@T["Admin.User.Role"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="IsActive">@T["Admin.User.Status"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="CreatedAtUtc" InitialDirection="SortDirection.Descending">@T["Admin.User.CreatedAt"]</MudTableSortLabel></MudTh>
-                <MudTh Class="text-right">@T["Admin.User.Actions"]</MudTh>
+                <MudTh Class="col-user"><MudTableSortLabel T="UserResponse" SortLabel="Username">@T["Admin.User.User"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-role"><MudTableSortLabel T="UserResponse" SortLabel="Role">@T["Admin.User.Role"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-status"><MudTableSortLabel T="UserResponse" SortLabel="IsActive">@T["Admin.User.Status"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-created"><MudTableSortLabel T="UserResponse" SortLabel="CreatedAtUtc" InitialDirection="SortDirection.Descending">@T["Admin.User.CreatedAt"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-actions text-right">@T["Admin.User.Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate Context="user">
-                <MudTd DataLabel="@T["Admin.User.User"]">
+                <MudTd DataLabel="@T["Admin.User.User"]" Class="col-user">
                     <div class="user-identity">
                         <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(user.Username)</MudAvatar>
                         <div>
-                            <strong>@user.Username</strong>
+                            <MudLink Href="@($"/users/{user.Id}")" Color="Color.Inherit" Underline="Underline.Hover">
+                                <strong>@user.Username</strong>
+                            </MudLink>
                             @if (user.Id == AuthenticationService.UserId)
                             {
                                 <small>@T["Admin.User.YourAccount"]</small>
@@ -129,35 +131,64 @@ else
                         </div>
                     </div>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.Role"]">
+                <MudTd DataLabel="@T["Admin.User.Role"]" Class="col-role">
                     <MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(user.Role)" Size="Size.Small">
                         @RoleLabel(user.Role)
                     </MudChip>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.Status"]">
+                <MudTd DataLabel="@T["Admin.User.Status"]" Class="col-status">
                     <JoyleeStatusBadge Tone="@(user.IsActive ? "success" : "danger")">
                         @(user.IsActive ? T["Admin.User.Active"] : T["Admin.User.Banned"])
                     </JoyleeStatusBadge>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.CreatedAt"]">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
-                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="user-actions">
-                    <JoyleeIconButton Label="@T.Format("Admin.User.View", user.Username)"
-                                      Icon="@Icons.Material.Outlined.Visibility"
-                                      OnClick="@(_ => Navigation.NavigateTo($"/users/{user.Id}"))" />
-                    <JoyleeIconButton Label="@T.Format("Admin.User.Edit", user.Username)"
-                                      Icon="@Icons.Material.Outlined.Edit"
-                                      Disabled="@IsBusy(user.Id)"
-                                      OnClick="@(_ => OpenEditDialogAsync(user))" />
-                    <JoyleeIconButton Label="@(user.IsActive ? T.Format("Admin.User.Lock", user.Username) : T.Format("Admin.User.Unlock", user.Username))"
-                                      Icon="@(user.IsActive ? Icons.Material.Outlined.Block : Icons.Material.Outlined.LockOpen)"
-                                      Color="@(user.IsActive ? Color.Warning : Color.Success)"
-                                      Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
-                                      OnClick="@(_ => ConfirmStatusChangeAsync(user))" />
-                    <JoyleeIconButton Label="@T.Format("Admin.User.Delete", user.Username)"
-                                      Icon="@Icons.Material.Outlined.Delete"
-                                      Color="Color.Error"
-                                      Disabled="@(IsBusy(user.Id) || user.Id == AuthenticationService.UserId)"
-                                      OnClick="@(_ => ConfirmDeleteAsync(user))" />
+                <MudTd DataLabel="@T["Admin.User.CreatedAt"]" Class="col-created">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
+                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="col-actions text-right">
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                             Size="Size.Small"
+                             Dense="true"
+                             AriaLabel="@T["Admin.User.Actions"]"
+                             AnchorOrigin="Origin.BottomRight"
+                             TransformOrigin="Origin.TopRight">
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
+                                     OnClick="@(_ => Navigation.NavigateTo($"/users/{user.Id}"))">
+                            @T.Format("Admin.User.View", user.Username)
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Edit"
+                                     Disabled="@IsBusy(user.Id)"
+                                     OnClick="@(_ => OpenEditDialogAsync(user))">
+                            @T["Common.Edit"]
+                        </MudMenuItem>
+
+                        @if (user.Id != AuthenticationService.UserId)
+                        {
+                            <MudDivider />
+                            @if (user.IsActive)
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Block"
+                                             IconColor="Color.Warning"
+                                             Disabled="@IsBusy(user.Id)"
+                                             OnClick="@(_ => ConfirmStatusChangeAsync(user))">
+                                    @T.Format("Admin.User.Lock", user.Username)
+                                </MudMenuItem>
+                            }
+                            else
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Outlined.LockOpen"
+                                             IconColor="Color.Success"
+                                             Disabled="@IsBusy(user.Id)"
+                                             OnClick="@(_ => ConfirmStatusChangeAsync(user))">
+                                    @T.Format("Admin.User.Unlock", user.Username)
+                                </MudMenuItem>
+                            }
+
+                            <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline"
+                                         IconColor="Color.Error"
+                                         Disabled="@IsBusy(user.Id)"
+                                         OnClick="@(_ => ConfirmDeleteAsync(user))">
+                                <span style="color: var(--jl-color-error, #ef4444);">@T.Format("Admin.User.Delete", user.Username)</span>
+                            </MudMenuItem>
+                        }
+                    </MudMenu>
                 </MudTd>
             </RowTemplate>
             <NoRecordsContent>

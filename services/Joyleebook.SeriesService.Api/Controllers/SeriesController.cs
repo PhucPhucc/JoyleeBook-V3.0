@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Joyleebook.SeriesService.Api.Entities;
 using JoyleeBook.SeriesService.Api.Authorization;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
@@ -126,33 +127,34 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
-    /// <summary>Tạo mới một Series (chỉ tác giả đã xác thực).</summary>
+    /// <summary>Tạo mới một Series (chỉ tác giả đã xác thực, hỗ trợ tải ảnh trực tiếp).</summary>
     [HttpPost]
     [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> Create([FromBody] CreateSeriesRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult> Create([FromForm] CreateSeriesRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
             return Unauthorized();
         }
 
-        var authorRequest = request with { AuthorId = currentUserId };
-        var result = await _seriesService.CreateAsync(authorRequest, cancellationToken);
+        var result = await _seriesService.CreateAsync(request, currentUserId, cancellationToken);
         return HandleCreatedResult(result, $"/api/series/{result.Value?.Id}");
     }
 
-    /// <summary>Cập nhật thông tin Series theo Id (chỉ tác giả sở hữu).</summary>
+    /// <summary>Cập nhật thông tin Series theo Id (chỉ tác giả sở hữu hoặc Admin).</summary>
     [HttpPut("{id:guid}")]
     [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> Update(Guid id, [FromBody] UpdateSeriesRequest request, CancellationToken cancellationToken)
+    public async Task<ActionResult> Update(Guid id, [FromForm] UpdateSeriesRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {

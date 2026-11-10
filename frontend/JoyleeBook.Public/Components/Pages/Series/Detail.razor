@@ -21,7 +21,18 @@
 
 <PageTitle>@(_series is null ? T["Series.Detail.Title"] : _series.Title) — JoyleeBook</PageTitle>
 
-<MudBreadcrumbs Items="BreadcrumbItems"></MudBreadcrumbs>
+<MudBreadcrumbs Items="BreadcrumbItems" Class="pa-0 mb-4">
+    <ItemTemplate Context="item">
+        @if (item.Disabled || string.IsNullOrEmpty(item.Href))
+        {
+            <span class="text-secondary font-weight-medium">@item.Text</span>
+        }
+        else
+        {
+            <MudLink Href="@item.Href" Color="Color.Default" Underline="Underline.Hover">@item.Text</MudLink>
+        }
+    </ItemTemplate>
+</MudBreadcrumbs>
 
 @if (_loading)
 {
@@ -412,8 +423,8 @@ else if (_series is not null)
 
     private IReadOnlyList<BreadcrumbItem> BreadcrumbItems =>
     [
-        new(T["Navigation.Series"], href: "series"),
-        new(T["Common.ViewDetails"], href: "#", true)
+        new(T["Navigation.Series"], href: "/series"),
+        new(_series?.Title ?? T["Common.ViewDetails"], href: null, disabled: true)
     ];
 
     private Guid? _loadedSeriesId;
