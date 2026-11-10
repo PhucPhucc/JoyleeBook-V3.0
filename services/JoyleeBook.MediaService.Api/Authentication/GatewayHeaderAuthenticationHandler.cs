@@ -36,17 +36,27 @@ public sealed class GatewayHeaderAuthenticationHandler : AuthenticationHandler<A
                 SHA256.HashData(Encoding.UTF8.GetBytes(keys[0]!))))
             return Task.FromResult(AuthenticateResult.Fail("Request did not originate from the trusted Gateway."));
 
-        if (!Request.Headers.TryGetValue(HeaderUserId, out var userIds) || userIds.Count != 1
-            || !Guid.TryParse(userIds[0], out var userId) || userId == Guid.Empty
-            || !Request.Headers.TryGetValue(HeaderUserRole, out var roles) || roles.Count != 1
-            || string.IsNullOrWhiteSpace(roles[0]))
-            return Task.FromResult(AuthenticateResult.Fail("Forwarded identity is invalid."));
+        var claims = new List<Claim>();
+        if (Request.Headers.TryGetValue(HeaderUserId, out var userIds) && userIds.Count == 1
+            && Guid.TryParse(userIds[0], out var userId) && userId != Guid.Empty)
+        {
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.ToString()));
+        }
+        else
+        {
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, Guid.Empty.ToString()));
+        }
 
-        var identity = new ClaimsIdentity(
-        [
-            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-            new Claim(ClaimTypes.Role, roles[0]!)
-        ], SchemeName);
+        if (Request.Headers.TryGetValue(HeaderUserRole, out var roles) && roles.Count == 1 && !string.IsNullOrWhiteSpace(roles[0]))
+        {
+            claims.Add(new Claim(ClaimTypes.Role, roles[0]!));
+        }
+        else
+        {
+            claims.Add(new Claim(ClaimTypes.Role, "Service"));
+        }
+
+        var identity = new ClaimsIdentity(claims, SchemeName);
         return Task.FromResult(AuthenticateResult.Success(
             new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }

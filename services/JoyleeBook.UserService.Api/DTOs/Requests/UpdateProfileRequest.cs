@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 
 namespace JoyleeBook.UserService.Api.DTOs.Requests;
 
@@ -11,7 +12,9 @@ public sealed class UpdateProfileRequest : IValidatableObject
     public string? Bio { get; init; }
 
     [StringLength(500)]
-    public string? AvatarUrl { get; init; }
+    public string? AvatarUrl { get; set; }
+
+    public IFormFile? AvatarFile { get; init; }
 
     /// <summary>
     /// Email thuộc Authentication API: null = giữ nguyên, chuỗi rỗng = xóa, giá trị khác = đổi email.

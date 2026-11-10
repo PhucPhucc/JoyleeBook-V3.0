@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using JoyleeBook.SeriesService.Api.Entities;
 
 namespace Joyleebook.SeriesService.Api.Entities;
@@ -14,7 +14,7 @@ public class Series
     [MaxLength(1000)]
     public string Description { get; set; } = string.Empty;
 
-    [MaxLength(200)]
+    [MaxLength(500)]
     public string CoverImageUrl { get; set; } = string.Empty;
 
     public StatusEnum Status { get; set; }

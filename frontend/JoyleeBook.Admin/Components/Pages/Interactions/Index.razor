@@ -186,12 +186,13 @@ else if (_summary is not null)
                                 <td>
                                     @if (_seriesTitles.TryGetValue(series.SeriesId, out var title))
                                     {
-                                        <span class="interactions-name">@title</span>
+                                        <MudLink Href="@($"/series/{series.SeriesId}")" Color="Color.Inherit" Underline="Underline.Hover">
+                                            <span class="interactions-name">@title</span>
+                                        </MudLink>
                                     }
                                     else
                                     {
                                         <span class="interactions-name is-muted">@T["Admin.Interactions.SeriesUnavailable"]</span>
-                                        <code>@series.SeriesId</code>
                                     }
                                 </td>
                                 <td class="is-number">@Number(series.Reads)</td>

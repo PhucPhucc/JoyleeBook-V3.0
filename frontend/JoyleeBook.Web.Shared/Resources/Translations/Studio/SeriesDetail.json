@@ -10,7 +10,7 @@
     "Studio.SeriesDetail.Published": "Đã xuất bản",
     "Studio.SeriesDetail.Draft": "Bản nháp",
     "Studio.SeriesDetail.CreatedAt": "Ngày tạo",
-    "Studio.SeriesDetail.UpdatedAt": "Cập nhật gần nhất",
+    "Studio.SeriesDetail.UpdatedAt": "Cập nhật",
     "Studio.SeriesDetail.AddChapter": "Thêm chương mới",
     "Studio.SeriesDetail.Introduction": "Giới thiệu tác phẩm",
     "Studio.SeriesDetail.Summary": "Tóm tắt câu chuyện",
@@ -41,7 +41,7 @@
     "Studio.SeriesDetail.LockedNoticeDetail": "Bạn không thể xuất bản lại hoặc thêm chương mới cho tác phẩm này. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
     "Studio.SeriesDetail.PublishedChaptersCount": "{0} đã xuất bản",
     "Studio.SeriesDetail.NeedPublishedChapters": "Cần ít nhất 1 chương đã xuất bản để phát hành tác phẩm.",
-    "Studio.SeriesDetail.PublicReader": "Trang đọc công khai"
+    "Studio.SeriesDetail.PublicReader": "Xem trên Reader"
   },
   "en": {
     "Studio.SeriesDetail.PageTitle": "Series details",

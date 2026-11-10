@@ -156,8 +156,6 @@ else
                                         @context.Title
                                     </a>
                                     <div class="table-series-sub">
-                                        <span>ID: @context.Id.ToString()[..8]…</span>
-                                        <span class="table-sub-dot">·</span>
                                         <span>@(context.Metrics?.ChapterCount ?? 0) @T["Metric.Chapters"].ToLower()</span>
                                         @if (context.Metrics?.RatingCount is int r && r > 0)
                                         {
@@ -254,7 +252,7 @@ else
 
                                 @* 4. Quản lý chương *@
                                 <MudMenuItem Icon="@Icons.Material.Outlined.FormatListNumbered"
-                                             Href="@($"/studio/series/{context.Id}/chapters")">
+                                             Href="@($"/studio/series/{context.Id}#chapters")">
                                     @T["Studio.SeriesIndex.ManageChapters"]
                                 </MudMenuItem>
 

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using JoyleeBook.SeriesService.Api.Authentication;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -32,7 +30,7 @@ public sealed class InternalSeriesVectorSyncController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> EnqueueVectorSync(Guid seriesId, CancellationToken cancellationToken)
     {
-        if (!HasValidTrustKey())
+        if (!GatewayKeyVerifier.IsValid(Request, _trustOptions.Value))
         {
             return Unauthorized();
         }
@@ -44,25 +42,5 @@ public sealed class InternalSeriesVectorSyncController : ControllerBase
 
         await _vectorSyncService.ScheduleUpsertAsync(seriesId, cancellationToken);
         return Accepted();
-    }
-
-    private bool HasValidTrustKey()
-    {
-        var expectedKey = _trustOptions.Value.Key;
-        if (string.IsNullOrWhiteSpace(expectedKey) || Encoding.UTF8.GetByteCount(expectedKey) < 32)
-        {
-            return false;
-        }
-
-        if (!Request.Headers.TryGetValue(GatewayHeaderAuthenticationHandler.HeaderGatewayKey, out var keys)
-            || keys.Count != 1
-            || string.IsNullOrWhiteSpace(keys[0]))
-        {
-            return false;
-        }
-
-        return CryptographicOperations.FixedTimeEquals(
-            SHA256.HashData(Encoding.UTF8.GetBytes(expectedKey)),
-            SHA256.HashData(Encoding.UTF8.GetBytes(keys[0]!)));
     }
 }

@@ -45,8 +45,34 @@ builder.Services.AddHttpClient<IAuthAccountClient, AuthAccountClient>(client =>
     client.BaseAddress = new Uri(builder.Configuration["Authentication:BaseUrl"] ?? "http://localhost:5101/");
     client.Timeout = TimeSpan.FromSeconds(5);
 });
+builder.Services.AddHttpClient<IMediaServiceClient, MediaServiceClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Media:BaseUrl"] ?? "http://localhost:5108/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
-builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook User API", Version = "v1" }));
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "JoyleeBook User API",
+        Version = "v1",
+        Description = "API phân hệ User (Hồ sơ người dùng - Profile)."
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token được Gateway xác thực. Gọi Swagger qua Gateway."
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        { new OpenApiSecurityScheme { Reference = new OpenApiReference
+            { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }, Array.Empty<string>() }
+    });
+});
 var app = builder.Build();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())

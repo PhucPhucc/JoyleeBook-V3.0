@@ -29,6 +29,7 @@ public class SeriesService : ISeriesService
     private readonly ISeriesVectorSyncService _vectorSyncService;
     private readonly IReportCleanupClient _reportCleanupClient;
     private readonly ISeriesNotificationClient _notificationClient;
+    private readonly IMediaServiceClient _mediaServiceClient;
     private readonly IEmbeddingService _embeddingService;
     private readonly IVectorStoreService _vectorStoreService;
     private readonly VectorSearchOptions _vectorOptions;
@@ -44,6 +45,7 @@ public class SeriesService : ISeriesService
         ISeriesVectorSyncService vectorSyncService,
         IReportCleanupClient reportCleanupClient,
         ISeriesNotificationClient notificationClient,
+        IMediaServiceClient mediaServiceClient,
         IEmbeddingService embeddingService,
         IVectorStoreService vectorStoreService,
         IOptions<VectorSearchOptions> vectorOptions,
@@ -58,6 +60,7 @@ public class SeriesService : ISeriesService
         _vectorSyncService = vectorSyncService;
         _reportCleanupClient = reportCleanupClient;
         _notificationClient = notificationClient;
+        _mediaServiceClient = mediaServiceClient;
         _embeddingService = embeddingService;
         _vectorStoreService = vectorStoreService;
         _vectorOptions = vectorOptions.Value;
@@ -437,10 +440,10 @@ public class SeriesService : ISeriesService
         return results;
     }
 
-    public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)
+    public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, Guid authorId, CancellationToken cancellationToken)
     {
         // Rule 2: Chống trùng tiêu đề của cùng một tác giả
-        if (await _seriesRepository.ExistsByTitleAsync(request.AuthorId, request.Title, null, cancellationToken))
+        if (await _seriesRepository.ExistsByTitleAsync(authorId, request.Title, null, cancellationToken))
         {
             return Result<SeriesResponse>.Failure(
                 Error.Validation("DUPLICATE_SERIES_TITLE", "Bạn đã có một tác phẩm khác với tiêu đề này."));
@@ -461,15 +464,25 @@ public class SeriesService : ISeriesService
                 Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
         }
 
-        // Rule 4: Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành
-        if (request.Status == StatusEnum.Completed)
+        if (request.CoverFile is not null && request.CoverFile.Length > 0)
         {
-            return Result<SeriesResponse>.Failure(
-                Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
-                    "Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành."));
+            var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
+                request.CoverFile,
+                folder: "joyleebook/series-covers",
+                publicId: null,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(uploadedUrl))
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Failure("SERIES_COVER_UPLOAD_FAILED", "Không thể tải ảnh bìa lên hệ thống."));
+            }
+
+            request = request with { CoverImageUrl = uploadedUrl };
         }
 
         var series = _mapper.Map<Series>(request);
+        series.AuthorId = authorId;
         series.Status = StatusEnum.Ongoing;
         series.IsPublish = false; // Khi tạo mới, luôn đưa về bản nháp (Draft)
         series.SeriesGenres = distinctGenreIds
@@ -477,11 +490,6 @@ public class SeriesService : ISeriesService
             .ToList();
 
         await _seriesRepository.CreateAsync(series, cancellationToken);
-
-        if (series.IsPublish)
-        {
-            await _vectorSyncService.ScheduleUpsertAsync(series.Id, cancellationToken);
-        }
 
         _logger.LogInformation("Tạo Series thành công: {SeriesId} - {Title}", series.Id, series.Title);
 
@@ -574,6 +582,27 @@ public class SeriesService : ISeriesService
                     Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
                         "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi đánh dấu Đã hoàn thành."));
             }
+        }
+
+        if (request.CoverFile is not null && request.CoverFile.Length > 0)
+        {
+            var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
+                request.CoverFile,
+                folder: "joyleebook/series-covers",
+                publicId: null,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(uploadedUrl))
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Failure("SERIES_COVER_UPLOAD_FAILED", "Không thể tải ảnh bìa lên hệ thống."));
+            }
+
+            request = request with { CoverImageUrl = uploadedUrl };
+        }
+        else if (string.IsNullOrWhiteSpace(request.CoverImageUrl))
+        {
+            request = request with { CoverImageUrl = series.CoverImageUrl };
         }
 
         _mapper.Map(request, series);

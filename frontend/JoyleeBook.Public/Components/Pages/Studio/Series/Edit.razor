@@ -2,7 +2,6 @@
 @inject ISeriesClient SeriesClient
 @inject IGenreClient GenreClient
 @inject IAuthenticationService AuthenticationService
-@inject IMediaClient MediaClient
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject NavigationManager Navigation
@@ -314,45 +313,24 @@ else
         previewImageUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
     }
 
-    // 2. Khi bấm "Cập nhật": Nếu có chọn ảnh mới thì mới upload, không thì giữ nguyên ảnh cũ
+    // 2. Khi bấm "Cập nhật": Gửi trực tiếp 1 bước tới SeriesClient (SeriesService tự upload ảnh lên MediaService nếu có ảnh mới)
     private async Task HandleSubmit()
     {
         if (isSaving) return;
 
         isSaving = true;
         errorMessage = null;
+        saveStatusText = T["Studio.SeriesForm.SavingUpdate"];
+        StateHasChanged();
 
         try
         {
-            // Chỉ upload lên Cloudinary nếu người dùng thực sự có chọn ảnh mới
-            if (selectedCoverFile is not null)
-            {
-                saveStatusText = T["Studio.SeriesForm.UploadingNewCover"];
-                StateHasChanged();
-
-                // Media tạo asset độc lập; SeriesClient sẽ kiểm tra quyền sở hữu trước khi lưu URL.
-                var uploadResponse = await MediaClient.UploadCoverAsync(selectedCoverFile);
-                if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
-                {
-                    errorMessage = uploadResponse.ErrorMessage ?? T["Studio.SeriesForm.UploadNewCoverError"];
-                    isSaving = false;
-                    return;
-                }
-
-                request.CoverImageUrl = uploadResponse.Data.Url;
-                // Đã có URL thật: lần thử lại sau lỗi lưu không upload thêm asset mới.
-                selectedCoverFile = null;
-            }
-
-            saveStatusText = T["Studio.SeriesForm.SavingUpdate"];
-            StateHasChanged();
-
             request.GenreIds = selectedGenreIds.ToList();
             if (_series?.IsLocked == true)
             {
                 request.IsPublish = false;
             }
-            var response = await SeriesClient.UpdateAsync(Id, request);
+            var response = await SeriesClient.UpdateAsync(Id, request, selectedCoverFile);
             if (response.IsSuccess)
             {
                 Snackbar.Add(T["Studio.SeriesForm.Updated"], Severity.Success);

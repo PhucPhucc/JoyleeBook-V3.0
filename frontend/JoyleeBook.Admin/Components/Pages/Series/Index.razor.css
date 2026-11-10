@@ -206,6 +206,19 @@
     overflow: hidden;
 }
 
+.series-title-link {
+    display: inline-flex;
+    max-width: 100%;
+    overflow: hidden;
+    color: inherit !important;
+    text-decoration: none;
+    transition: color 0.15s ease-in-out;
+}
+
+.series-title-link:hover {
+    color: var(--jl-color-primary, #6366f1) !important;
+}
+
 .series-title-text {
     font-size: .875rem;
     font-weight: 600;

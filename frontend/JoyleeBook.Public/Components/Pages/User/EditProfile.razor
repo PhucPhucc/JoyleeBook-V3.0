@@ -3,7 +3,6 @@
 @implements IDisposable
 @inject IAuthenticationService AuthenticationService
 @inject IProfileClient ProfileClient
-@inject IMediaClient MediaClient
 @inject IDialogService DialogService
 @inject NavigationManager NavigationManager
 @inject ISnackbar Snackbar
@@ -377,25 +376,14 @@
         _profileError = null;
         try
         {
-            var avatarUrl = _avatarUrl;
-            if (_selectedAvatar is not null)
-            {
-                var upload = await MediaClient.UploadAvatarAsync(_selectedAvatar);
-                if (!upload.IsSuccess || upload.Data is null)
-                {
-                    _profileError = upload.ErrorMessage ?? T["EditProfile.AvatarUploadError"];
-                    return;
-                }
-
-                avatarUrl = upload.Data.Url;
-            }
-
-            var response = await ProfileClient.UpdateAsync(new UpdateProfileRequest(
+            var request = new UpdateProfileRequest(
                 Clean(_model.DisplayName),
                 Clean(_model.Bio),
-                avatarUrl,
+                _avatarUrl,
                 emailChange,
-                emailChange is null ? null : _emailPassword));
+                emailChange is null ? null : _emailPassword);
+
+            var response = await ProfileClient.UpdateAsync(request, _selectedAvatar);
 
             if (response.StatusCode == StatusCodes.Status401Unauthorized)
             {

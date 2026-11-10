@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components.Forms;
 using JoyleeBook.Web.Shared.Models.Common;
 using JoyleeBook.Web.Shared.Models.Series;
 
@@ -17,7 +18,7 @@ public interface ISeriesClient
     Task<ApiResponse<List<SeriesResponse>>> LookupPublishedAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> GetManagedByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ApiResponse<SeriesResponse>> GetMySeriesDetailAsync(Guid id, Guid authorId, CancellationToken cancellationToken = default);
-    Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request);
-    Task<ApiResponse<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request);
+    Task<ApiResponse<SeriesResponse>> CreateAsync(CreateSeriesRequest request, IBrowserFile? coverFile = null, CancellationToken cancellationToken = default);
+    Task<ApiResponse<SeriesResponse>> UpdateAsync(Guid id, UpdateSeriesRequest request, IBrowserFile? coverFile = null, CancellationToken cancellationToken = default);
     Task<ApiResponse<bool>> DeleteAsync(Guid id);
 }

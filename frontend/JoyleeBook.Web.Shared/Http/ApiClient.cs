@@ -332,4 +332,21 @@ public sealed class ApiClient : IApiClient
         return HandleConnectionError<T>();
     }
     }
+
+    public async Task<ApiResponse<T>> PutMultipartAsync<T>(string url, MultipartFormDataContent content, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            // Multipart content chỉ đọc được một lần nên không gửi lại sau khi làm mới token.
+            using var response = await SendWithAuthorizationAsync(
+                () => new HttpRequestMessage(HttpMethod.Put, url) { Content = content },
+                cancellationToken,
+                retryOnUnauthorized: false);
+            return await ReadResponseAsync<T>(response, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return HandleConnectionError<T>();
+        }
+    }
 }
