@@ -17,18 +17,19 @@
 
 <PageTitle>@(_chapter?.Title ?? T["Admin.Moderation.ChapterDetail"]) — JoyleeBook</PageTitle>
 
-<div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
-    <MudBreadcrumbs Items="_breadcrumbs" Class="pa-0 mb-2" />
-    @if (_chapter is not null)
-    {
-        <JoyleeButton Variant="Variant.Outlined"
-                      Color="Color.Default"
-                      Size="Size.Small"
-                      StartIcon="@Icons.Material.Outlined.ArrowBack"
-                      Href="@($"/series/{_chapter.SeriesId}")">
-            Quay lại tác phẩm
-        </JoyleeButton>
-    }
+<div class="mb-4">
+    <MudBreadcrumbs Items="_breadcrumbs" Class="pa-0 mb-2">
+        <ItemTemplate Context="item">
+            @if (item.Disabled || string.IsNullOrEmpty(item.Href))
+            {
+                <span class="text-secondary font-weight-medium">@item.Text</span>
+            }
+            else
+            {
+                <MudLink Href="@item.Href" Color="Color.Default" Underline="Underline.Hover">@item.Text</MudLink>
+            }
+        </ItemTemplate>
+    </MudBreadcrumbs>
 </div>
 
 @if (_loading)
@@ -301,9 +302,9 @@ else if (_chapter is not null)
     {
         _breadcrumbs = new List<BreadcrumbItem>
         {
-            new(T["Brand.Admin"], "/"),
-            new(T["Admin.Moderation.Chapters"], "/moderation/chapters"),
-            new(T["Admin.Moderation.ChapterDetail"], null, disabled: true)
+            new("Quản trị", "/"),
+            new("Quản lý tác phẩm", "/series"),
+            new("Chi tiết chương", null, disabled: true)
         };
 
         await LoadAsync();
@@ -352,7 +353,7 @@ else if (_chapter is not null)
                 _seriesTitle = seriesRes.Data.Title;
                 _breadcrumbs = new List<BreadcrumbItem>
                 {
-                    new(T["Brand.Admin"], "/"),
+                    new("Quản trị", "/"),
                     new("Quản lý tác phẩm", "/series"),
                     new(_seriesTitle, $"/series/{chapter.SeriesId}"),
                     new(chapter.Title, null, disabled: true)

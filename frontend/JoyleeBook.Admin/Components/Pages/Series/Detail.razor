@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject ISeriesClient SeriesClient
 @inject IChapterClient ChapterClient
+@inject IUserClient UserClient
 @inject INotificationClient NotificationClient
 @inject IAuthenticationService AuthenticationService
 @inject IDialogService DialogService
@@ -11,7 +12,18 @@
 
 <PageTitle>@(_series?.Title ?? "Chi tiết tác phẩm") — JoyleeBook Admin</PageTitle>
 
-<MudBreadcrumbs Items="Breadcrumbs" Class="admin-breadcrumbs" />
+<MudBreadcrumbs Items="Breadcrumbs" Class="admin-breadcrumbs">
+    <ItemTemplate Context="item">
+        @if (item.Disabled || string.IsNullOrEmpty(item.Href))
+        {
+            <span class="text-secondary font-weight-medium">@item.Text</span>
+        }
+        else
+        {
+            <MudLink Href="@item.Href" Color="Color.Default" Underline="Underline.Hover">@item.Text</MudLink>
+        }
+    </ItemTemplate>
+</MudBreadcrumbs>
 
 @if (_loading)
 {
@@ -99,8 +111,7 @@ else if (_series is not null)
                 </div>
 
                 <div class="admin-detail-meta">
-                    <span><strong>Mã tác giả:</strong> @_series.AuthorId.ToString()[..8]…</span>
-                    <span><strong>Mã tác phẩm:</strong> @_series.Id.ToString()[..8]…</span>
+                    <span><strong>Tác giả:</strong> @(!string.IsNullOrWhiteSpace(_authorName) ? _authorName : "—")</span>
                     <span><strong>Ngày tạo:</strong> @_series.CreatedAt.ToLocalTime().ToString("g")</span>
                     <span><strong>Cập nhật:</strong> @_series.UpdatedAt.ToLocalTime().ToString("g")</span>
                 </div>
@@ -169,9 +180,9 @@ else if (_series is not null)
                     <MudIcon Icon="@Icons.Material.Outlined.Gavel" Color="Color.Warning" />
                 </div>
                 <div class="detail-metric-body">
-                    <span>Kiểm duyệt tác phẩm</span>
+                    <span>Tình trạng kiểm duyệt</span>
                     <strong>@(_series.IsLocked ? "Đã khóa" : (_series.IsPublish ? "Công khai" : "Chưa xuất bản"))</strong>
-                    <small>@(_chapters.Count(c => c.Status == ChapterStatus.Locked) > 0 ? $"{_chapters.Count(c => c.Status == ChapterStatus.Locked)} chương bị khóa" : "Không có chương vi phạm")</small>
+                    <small>@(_chapters.Count(c => c.Status == ChapterStatus.Locked) > 0 ? $"{_chapters.Count(c => c.Status == ChapterStatus.Locked)} chương bị khóa" : "Không có chương bị khóa")</small>
                 </div>
             </div>
 
@@ -227,11 +238,11 @@ else if (_series is not null)
                            Label="Trạng thái kiểm duyệt" Variant="Variant.Outlined" Clearable="true"
                            Class="chapters-filter-select">
                     <MudSelectItem Value="@((ChapterStatus?)null)">Tất cả trạng thái</MudSelectItem>
-                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Published)">Đã xuất bản (Published)</MudSelectItem>
-                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Locked)">Bị khóa (Locked)</MudSelectItem>
-                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Pending)">Chờ duyệt (Pending)</MudSelectItem>
-                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Draft)">Bản nháp (Draft)</MudSelectItem>
-                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Rejected)">Từ chối (Rejected)</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Published)">Đã xuất bản</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Locked)">Đã khóa</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Pending)">Chờ kiểm duyệt</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Draft)">Bản nháp</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Rejected)">Bị từ chối</MudSelectItem>
                 </MudSelect>
             </div>
 
@@ -385,11 +396,13 @@ else if (_series is not null)
 
     private IReadOnlyList<BreadcrumbItem> Breadcrumbs =>
     [
+        new("Quản trị", href: "/"),
         new("Quản lý tác phẩm", href: "/series"),
         new(_series?.Title ?? "Chi tiết", href: null, disabled: true)
     ];
 
     private SeriesResponse? _series;
+    private string? _authorName;
     private readonly List<ChapterSummaryResponse> _chapters = [];
     private string _chapterQuery = string.Empty;
     private ChapterStatus? _chapterStatusFilter;
@@ -449,6 +462,16 @@ else if (_series is not null)
             }
 
             _series = seriesResp.Data;
+
+            try
+            {
+                var usersResp = await UserClient.LookupAsync(new[] { _series.AuthorId }, request.Token);
+                if (usersResp.IsSuccess && usersResp.Data is { Count: > 0 })
+                {
+                    _authorName = usersResp.Data[0].Username;
+                }
+            }
+            catch { }
 
             // Tải danh sách chương
             await LoadChaptersAsync(request.Token);
