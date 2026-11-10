@@ -12,15 +12,18 @@ public sealed class UserProfileService : IUserProfileService
 {
     private readonly IUserProfileRepository _profiles;
     private readonly IAuthAccountClient _authAccounts;
+    private readonly IMediaServiceClient _mediaServiceClient;
     private readonly TimeProvider _timeProvider;
 
     public UserProfileService(
         IUserProfileRepository profiles,
         IAuthAccountClient authAccounts,
+        IMediaServiceClient mediaServiceClient,
         TimeProvider timeProvider)
     {
         _profiles = profiles;
         _authAccounts = authAccounts;
+        _mediaServiceClient = mediaServiceClient;
         _timeProvider = timeProvider;
     }
     /// <summary>
@@ -56,6 +59,22 @@ public sealed class UserProfileService : IUserProfileService
         string authorization,
         CancellationToken cancellationToken)
     {
+        if (request.AvatarFile != null && request.AvatarFile.Length > 0)
+        {
+            var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
+                request.AvatarFile,
+                "joyleebook/avatars",
+                currentUser.Id.ToString(),
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(uploadedUrl))
+            {
+                return Result<ProfileResponse>.Failure(Error.Failure("Profile.AvatarUploadFailed", "Không thể tải lên ảnh đại diện."));
+            }
+
+            request.AvatarUrl = uploadedUrl;
+        }
+
         AccountInfo? account = null;
         if (request.Email is not null)
         {

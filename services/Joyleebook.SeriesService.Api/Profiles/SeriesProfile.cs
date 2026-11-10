@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using JoyleeBook.SeriesService.Api.DTOs.Requests;
 using JoyleeBook.SeriesService.Api.DTOs.Responses;
 using Joyleebook.SeriesService.Api.Entities;
@@ -21,7 +21,7 @@ public class SeriesProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.MapFrom(_ => Guid.NewGuid()))
             .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
-            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
+            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl != null ? src.CoverImageUrl.Trim() : string.Empty))
             .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(_ => false))
             .ForMember(dest => dest.IsLocked, opt => opt.MapFrom(_ => false))
             .ForMember(dest => dest.LockedReason, opt => opt.Ignore())
@@ -33,7 +33,7 @@ public class SeriesProfile : Profile
         CreateMap<UpdateSeriesRequest, Series>()
             .ForMember(dest => dest.Title, opt => opt.MapFrom(src => src.Title.Trim()))
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description != null ? src.Description.Trim() : string.Empty))
-            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl.Trim()))
+            .ForMember(dest => dest.CoverImageUrl, opt => opt.MapFrom(src => src.CoverImageUrl != null ? src.CoverImageUrl.Trim() : string.Empty))
             .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => DateTime.UtcNow))
             .ForMember(dest => dest.SeriesGenres, opt => opt.Ignore())
             .ForMember(dest => dest.IsLocked, opt => opt.Ignore())

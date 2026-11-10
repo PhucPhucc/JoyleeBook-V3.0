@@ -45,6 +45,11 @@ builder.Services.AddHttpClient<IAuthAccountClient, AuthAccountClient>(client =>
     client.BaseAddress = new Uri(builder.Configuration["Authentication:BaseUrl"] ?? "http://localhost:5101/");
     client.Timeout = TimeSpan.FromSeconds(5);
 });
+builder.Services.AddHttpClient<IMediaServiceClient, MediaServiceClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Media:BaseUrl"] ?? "http://localhost:5108/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new OpenApiInfo { Title = "JoyleeBook User API", Version = "v1" }));
 var app = builder.Build();

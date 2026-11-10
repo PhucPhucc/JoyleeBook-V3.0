@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Components.Forms;
 using JoyleeBook.Web.Shared.Clients.Interfaces;
 using JoyleeBook.Web.Shared.Models.Common;
@@ -23,17 +23,16 @@ public class MediaClient : IMediaClient
     {
         using var formData = new MultipartFormDataContent();
 
-        // 1. Đọc stream từ IBrowserFile của Blazor (cho phép tối đa 5MB)
         var fileStream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
         var streamContent = new StreamContent(fileStream);
         streamContent.Headers.ContentType = CreateContentType(file.ContentType);
 
-        // Key "File" khớp chính xác với property File trong UploadCoverRequest của backend
         formData.Add(streamContent, "File", file.Name);
+        formData.Add(new StringContent("joyleebook/covers"), "Folder");
 
-        // Gọi qua Gateway
+        // Gọi qua Gateway tới endpoint upload duy nhất
         return await _apiClient.PostMultipartAsync<UploadMediaResponse>(
-            "/api/media/upload-cover",
+            "/api/media/upload",
             formData,
             cancellationToken);
     }
@@ -45,15 +44,15 @@ public class MediaClient : IMediaClient
     {
         using var formData = new MultipartFormDataContent();
 
-        // Đọc stream (cho phép tối đa 2MB)
         var fileStream = file.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
         var streamContent = new StreamContent(fileStream);
         streamContent.Headers.ContentType = CreateContentType(file.ContentType);
 
         formData.Add(streamContent, "File", file.Name);
+        formData.Add(new StringContent("joyleebook/avatars"), "Folder");
 
         return await _apiClient.PostMultipartAsync<UploadMediaResponse>(
-            "/api/media/upload-avatar",
+            "/api/media/upload",
             formData,
             cancellationToken);
     }

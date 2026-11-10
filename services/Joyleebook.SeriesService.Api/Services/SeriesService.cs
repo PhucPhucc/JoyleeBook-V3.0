@@ -29,6 +29,7 @@ public class SeriesService : ISeriesService
     private readonly ISeriesVectorSyncService _vectorSyncService;
     private readonly IReportCleanupClient _reportCleanupClient;
     private readonly ISeriesNotificationClient _notificationClient;
+    private readonly IMediaServiceClient _mediaServiceClient;
     private readonly IEmbeddingService _embeddingService;
     private readonly IVectorStoreService _vectorStoreService;
     private readonly VectorSearchOptions _vectorOptions;
@@ -44,6 +45,7 @@ public class SeriesService : ISeriesService
         ISeriesVectorSyncService vectorSyncService,
         IReportCleanupClient reportCleanupClient,
         ISeriesNotificationClient notificationClient,
+        IMediaServiceClient mediaServiceClient,
         IEmbeddingService embeddingService,
         IVectorStoreService vectorStoreService,
         IOptions<VectorSearchOptions> vectorOptions,
@@ -58,6 +60,7 @@ public class SeriesService : ISeriesService
         _vectorSyncService = vectorSyncService;
         _reportCleanupClient = reportCleanupClient;
         _notificationClient = notificationClient;
+        _mediaServiceClient = mediaServiceClient;
         _embeddingService = embeddingService;
         _vectorStoreService = vectorStoreService;
         _vectorOptions = vectorOptions.Value;
@@ -469,6 +472,23 @@ public class SeriesService : ISeriesService
                     "Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành."));
         }
 
+        if (request.CoverFile is not null && request.CoverFile.Length > 0)
+        {
+            var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
+                request.CoverFile,
+                folder: "joyleebook/series-covers",
+                publicId: null,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(uploadedUrl))
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Failure("SERIES_COVER_UPLOAD_FAILED", "Không thể tải ảnh bìa lên hệ thống."));
+            }
+
+            request = request with { CoverImageUrl = uploadedUrl };
+        }
+
         var series = _mapper.Map<Series>(request);
         series.Status = StatusEnum.Ongoing;
         series.IsPublish = false; // Khi tạo mới, luôn đưa về bản nháp (Draft)
@@ -574,6 +594,27 @@ public class SeriesService : ISeriesService
                     Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
                         "Tác phẩm phải có ít nhất một chương đã xuất bản trước khi đánh dấu Đã hoàn thành."));
             }
+        }
+
+        if (request.CoverFile is not null && request.CoverFile.Length > 0)
+        {
+            var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
+                request.CoverFile,
+                folder: "joyleebook/series-covers",
+                publicId: null,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(uploadedUrl))
+            {
+                return Result<SeriesResponse>.Failure(
+                    Error.Failure("SERIES_COVER_UPLOAD_FAILED", "Không thể tải ảnh bìa lên hệ thống."));
+            }
+
+            request = request with { CoverImageUrl = uploadedUrl };
+        }
+        else if (string.IsNullOrWhiteSpace(request.CoverImageUrl))
+        {
+            request = request with { CoverImageUrl = series.CoverImageUrl };
         }
 
         _mapper.Map(request, series);
