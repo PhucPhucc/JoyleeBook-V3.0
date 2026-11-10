@@ -127,51 +127,38 @@ public class SeriesController : BaseApiController
         return HandleResult(result);
     }
 
-    /// <summary>Tạo mới một Series (chỉ tác giả đã xác thực, hỗ trợ cả JSON và Multipart Form kèm ảnh).</summary>
+    /// <summary>Tạo mới một Series (chỉ tác giả đã xác thực, hỗ trợ tải ảnh trực tiếp).</summary>
     [HttpPost]
     [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
-    [Consumes("multipart/form-data", "application/json")]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult> Create(CancellationToken cancellationToken)
+    public async Task<ActionResult> Create([FromForm] CreateSeriesRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
             return Unauthorized();
         }
 
-        var request = await BindCreateRequestAsync(cancellationToken);
-        if (request is null)
-        {
-            return BadRequest("Dữ liệu tạo tác phẩm không hợp lệ.");
-        }
-
-        var authorRequest = request with { AuthorId = currentUserId };
-        var result = await _seriesService.CreateAsync(authorRequest, cancellationToken);
+        var result = await _seriesService.CreateAsync(request, currentUserId, cancellationToken);
         return HandleCreatedResult(result, $"/api/series/{result.Value?.Id}");
     }
 
-    /// <summary>Cập nhật thông tin Series theo Id (chỉ tác giả sở hữu, hỗ trợ cả JSON và Multipart Form kèm ảnh).</summary>
+    /// <summary>Cập nhật thông tin Series theo Id (chỉ tác giả sở hữu hoặc Admin).</summary>
     [HttpPut("{id:guid}")]
     [Authorize(Policy = SeriesAuthorization.AuthoringPolicy)]
-    [Consumes("multipart/form-data", "application/json")]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(SeriesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult> Update(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult> Update(Guid id, [FromForm] UpdateSeriesRequest request, CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUserId(out var currentUserId))
         {
             return Unauthorized();
-        }
-
-        var request = await BindUpdateRequestAsync(cancellationToken);
-        if (request is null)
-        {
-            return BadRequest("Dữ liệu cập nhật tác phẩm không hợp lệ.");
         }
 
         var result = await _seriesService.UpdateAsync(id, request, currentUserId, IsAdmin(), cancellationToken);
@@ -215,94 +202,4 @@ public class SeriesController : BaseApiController
     }
 
     private bool IsAdmin() => User.IsInRole(SeriesAuthorization.AdminRole);
-
-    private async Task<CreateSeriesRequest?> BindCreateRequestAsync(CancellationToken cancellationToken)
-    {
-        if (Request.HasFormContentType)
-        {
-            var form = await Request.ReadFormAsync(cancellationToken);
-            var title = form.TryGetValue("Title", out var titleVal) ? titleVal.ToString() : string.Empty;
-            var desc = form.TryGetValue("Description", out var descVal) ? descVal.ToString() : null;
-            var coverUrl = form.TryGetValue("CoverImageUrl", out var coverVal) ? coverVal.ToString() : null;
-            var status = form.TryGetValue("Status", out var statusVal) && Enum.TryParse<StatusEnum>(statusVal.ToString(), true, out var parsedStatus)
-                ? parsedStatus
-                : StatusEnum.Ongoing;
-            var isPublish = form.TryGetValue("IsPublish", out var isPublishVal) && bool.TryParse(isPublishVal.ToString(), out var pub) && pub;
-
-            var genreIds = new List<Guid>();
-            if (form.TryGetValue("GenreIds", out var genreVals))
-            {
-                foreach (var gStr in genreVals)
-                {
-                    if (Guid.TryParse(gStr, out var gid))
-                    {
-                        genreIds.Add(gid);
-                    }
-                }
-            }
-
-            var coverFile = form.Files.GetFile("CoverFile") ?? form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
-
-            return new CreateSeriesRequest(
-                Guid.Empty,
-                title,
-                desc,
-                coverUrl,
-                status,
-                isPublish,
-                genreIds,
-                coverFile);
-        }
-
-        return await Request.ReadFromJsonAsync<CreateSeriesRequest>(cancellationToken: cancellationToken);
-    }
-
-    private async Task<UpdateSeriesRequest?> BindUpdateRequestAsync(CancellationToken cancellationToken)
-    {
-        if (Request.HasFormContentType)
-        {
-            var form = await Request.ReadFormAsync(cancellationToken);
-            var title = form.TryGetValue("Title", out var titleVal) ? titleVal.ToString() : string.Empty;
-            var desc = form.TryGetValue("Description", out var descVal) ? descVal.ToString() : null;
-            var coverUrl = form.TryGetValue("CoverImageUrl", out var coverVal) ? coverVal.ToString() : null;
-            var status = form.TryGetValue("Status", out var statusVal) && Enum.TryParse<StatusEnum>(statusVal.ToString(), true, out var parsedStatus)
-                ? parsedStatus
-                : StatusEnum.Ongoing;
-            var isPublish = form.TryGetValue("IsPublish", out var isPublishVal) && bool.TryParse(isPublishVal.ToString(), out var pub) && pub;
-
-            var genreIds = new List<Guid>();
-            if (form.TryGetValue("GenreIds", out var genreVals))
-            {
-                foreach (var gStr in genreVals)
-                {
-                    if (Guid.TryParse(gStr, out var gid))
-                    {
-                        genreIds.Add(gid);
-                    }
-                }
-            }
-
-            bool? isLocked = null;
-            if (form.TryGetValue("IsLocked", out var lockedVal) && bool.TryParse(lockedVal.ToString(), out var locked))
-            {
-                isLocked = locked;
-            }
-            var lockedReason = form.TryGetValue("LockedReason", out var lrVal) ? lrVal.ToString() : null;
-
-            var coverFile = form.Files.GetFile("CoverFile") ?? form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
-
-            return new UpdateSeriesRequest(
-                title,
-                desc,
-                coverUrl,
-                status,
-                isPublish,
-                genreIds,
-                isLocked,
-                lockedReason,
-                coverFile);
-        }
-
-        return await Request.ReadFromJsonAsync<UpdateSeriesRequest>(cancellationToken: cancellationToken);
-    }
 }

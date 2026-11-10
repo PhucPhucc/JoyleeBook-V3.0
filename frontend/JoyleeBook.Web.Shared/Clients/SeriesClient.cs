@@ -96,19 +96,16 @@ public class SeriesClient : ISeriesClient
         IBrowserFile? coverFile = null,
         CancellationToken cancellationToken = default)
     {
-        if (coverFile is null)
+        using var formData = new MultipartFormDataContent();
+        if (coverFile is not null)
         {
-            return await _apiClient.PostAsync<SeriesResponse>("/api/series", request, cancellationToken);
+            var fileStream = coverFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            var streamContent = new StreamContent(fileStream);
+            streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
+                string.IsNullOrWhiteSpace(coverFile.ContentType) ? "application/octet-stream" : coverFile.ContentType);
+            formData.Add(streamContent, "CoverFile", coverFile.Name);
         }
 
-        using var formData = new MultipartFormDataContent();
-        var fileStream = coverFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
-        var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
-            string.IsNullOrWhiteSpace(coverFile.ContentType) ? "application/octet-stream" : coverFile.ContentType);
-        formData.Add(streamContent, "CoverFile", coverFile.Name);
-
-        formData.Add(new StringContent(request.AuthorId.ToString()), "AuthorId");
         formData.Add(new StringContent(request.Title), "Title");
         if (!string.IsNullOrWhiteSpace(request.Description))
         {
@@ -118,8 +115,6 @@ public class SeriesClient : ISeriesClient
         {
             formData.Add(new StringContent(request.CoverImageUrl), "CoverImageUrl");
         }
-        formData.Add(new StringContent(request.Status.ToString()), "Status");
-        formData.Add(new StringContent(request.IsPublish.ToString()), "IsPublish");
         if (request.GenreIds is { Count: > 0 })
         {
             foreach (var gid in request.GenreIds)
@@ -137,17 +132,15 @@ public class SeriesClient : ISeriesClient
         IBrowserFile? coverFile = null,
         CancellationToken cancellationToken = default)
     {
-        if (coverFile is null)
-        {
-            return await _apiClient.PutAsync<SeriesResponse>($"/api/series/{id}", request, cancellationToken);
-        }
-
         using var formData = new MultipartFormDataContent();
-        var fileStream = coverFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
-        var streamContent = new StreamContent(fileStream);
-        streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
-            string.IsNullOrWhiteSpace(coverFile.ContentType) ? "application/octet-stream" : coverFile.ContentType);
-        formData.Add(streamContent, "CoverFile", coverFile.Name);
+        if (coverFile is not null)
+        {
+            var fileStream = coverFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            var streamContent = new StreamContent(fileStream);
+            streamContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
+                string.IsNullOrWhiteSpace(coverFile.ContentType) ? "application/octet-stream" : coverFile.ContentType);
+            formData.Add(streamContent, "CoverFile", coverFile.Name);
+        }
 
         formData.Add(new StringContent(request.Title), "Title");
         if (!string.IsNullOrWhiteSpace(request.Description))

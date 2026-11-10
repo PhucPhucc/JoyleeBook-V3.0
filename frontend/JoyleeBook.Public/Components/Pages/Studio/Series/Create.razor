@@ -163,13 +163,11 @@
         if (!firstRender) return;
         saveStatusText = T["Studio.SeriesForm.Saving"];
         await AuthenticationService.InitializeAsync();
-        if (AuthenticationService.UserId is not Guid authorId)
+        if (AuthenticationService.UserId is null)
         {
             Navigation.NavigateTo("/login?returnUrl=%2Fstudio%2Fseries%2Fcreate", replace: true);
             return;
         }
-
-        request.AuthorId = authorId;
 
         await LoadGenresAsync();
 
@@ -237,8 +235,6 @@
         try
         {
             request.GenreIds = selectedGenreIds.ToList();
-            request.Status = 1; // Mặc định Ongoing
-            request.IsPublish = false; // Khi tạo mới luôn đưa về bản nháp (Draft)
             var response = await SeriesClient.CreateAsync(request, selectedCoverFile);
             if (response.IsSuccess)
             {

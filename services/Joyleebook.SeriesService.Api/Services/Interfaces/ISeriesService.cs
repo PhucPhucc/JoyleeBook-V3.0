@@ -35,7 +35,7 @@ public interface ISeriesService
         Guid authorId,
         SeriesViewer viewer,
         CancellationToken cancellationToken);
-    Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken);
+    Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, Guid authorId, CancellationToken cancellationToken);
     Task<Result<SeriesResponse>> UpdateAsync(
         Guid id,
         UpdateSeriesRequest request,

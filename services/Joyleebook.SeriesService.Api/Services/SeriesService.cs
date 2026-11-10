@@ -440,10 +440,10 @@ public class SeriesService : ISeriesService
         return results;
     }
 
-    public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, CancellationToken cancellationToken)
+    public async Task<Result<SeriesResponse>> CreateAsync(CreateSeriesRequest request, Guid authorId, CancellationToken cancellationToken)
     {
         // Rule 2: Chống trùng tiêu đề của cùng một tác giả
-        if (await _seriesRepository.ExistsByTitleAsync(request.AuthorId, request.Title, null, cancellationToken))
+        if (await _seriesRepository.ExistsByTitleAsync(authorId, request.Title, null, cancellationToken))
         {
             return Result<SeriesResponse>.Failure(
                 Error.Validation("DUPLICATE_SERIES_TITLE", "Bạn đã có một tác phẩm khác với tiêu đề này."));
@@ -464,14 +464,6 @@ public class SeriesService : ISeriesService
                 Error.Validation("INVALID_GENRES", "Một hoặc nhiều thể loại không tồn tại hoặc đã bị xóa."));
         }
 
-        // Rule 4: Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành
-        if (request.Status == StatusEnum.Completed)
-        {
-            return Result<SeriesResponse>.Failure(
-                Error.Validation("SERIES_CANNOT_COMPLETE_WITHOUT_CHAPTERS",
-                    "Tác phẩm mới tạo chưa có chương, không thể đặt trạng thái Đã hoàn thành."));
-        }
-
         if (request.CoverFile is not null && request.CoverFile.Length > 0)
         {
             var uploadedUrl = await _mediaServiceClient.UploadImageAsync(
@@ -490,6 +482,7 @@ public class SeriesService : ISeriesService
         }
 
         var series = _mapper.Map<Series>(request);
+        series.AuthorId = authorId;
         series.Status = StatusEnum.Ongoing;
         series.IsPublish = false; // Khi tạo mới, luôn đưa về bản nháp (Draft)
         series.SeriesGenres = distinctGenreIds
@@ -497,11 +490,6 @@ public class SeriesService : ISeriesService
             .ToList();
 
         await _seriesRepository.CreateAsync(series, cancellationToken);
-
-        if (series.IsPublish)
-        {
-            await _vectorSyncService.ScheduleUpsertAsync(series.Id, cancellationToken);
-        }
 
         _logger.LogInformation("Tạo Series thành công: {SeriesId} - {Title}", series.Id, series.Title);
 
