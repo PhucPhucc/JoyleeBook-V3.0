@@ -1,33 +1,422 @@
-.series-detail-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--jl-space-6); margin-bottom: var(--jl-space-6); }
-.series-detail-header h1 { margin: var(--jl-space-2) 0; }
-.series-detail-header p:last-child { margin: 0; color: var(--jl-color-text-secondary); }
+.admin-breadcrumbs {
+    margin-bottom: var(--jl-space-5);
+}
 
-.series-overview-card { padding: var(--jl-space-6); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); margin-bottom: var(--jl-space-8); }
-.series-overview-layout { display: flex; gap: var(--jl-space-6); }
-.series-detail-cover { width: 120px; height: 168px; object-fit: cover; border-radius: var(--jl-radius-md); border: 1px solid var(--jl-color-border-default); flex-shrink: 0; }
-.series-detail-cover-placeholder { width: 120px; height: 168px; border-radius: var(--jl-radius-md); border: 1px solid var(--jl-color-border-default); background: var(--jl-color-bg-subtle); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.admin-series-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--jl-space-6);
+}
 
-.series-overview-content { display: flex; flex-direction: column; flex-grow: 1; }
-.series-overview-meta { display: flex; flex-wrap: wrap; gap: var(--jl-space-5); color: var(--jl-color-text-secondary); margin-top: auto; padding-top: var(--jl-space-4); border-top: 1px solid var(--jl-color-border-default); font-size: .8125rem; }
+/* Tầng 1: Hero Banner */
+.admin-detail-hero {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--jl-space-8);
+    padding: var(--jl-space-6);
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-lg);
+    background: var(--jl-color-bg-surface);
+}
 
-.chapters-panel { padding: var(--jl-space-5); border: 1px solid var(--jl-color-border-default); border-radius: var(--jl-radius-lg); background: var(--jl-color-bg-surface); }
-.chapters-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--jl-space-4); margin-bottom: var(--jl-space-5); }
-.chapters-heading h2 { margin: 0; font-size: 1.125rem; }
-.chapters-heading p { margin: var(--jl-space-1) 0 0; color: var(--jl-color-text-secondary); font-size: .75rem; }
+.admin-detail-cover {
+    width: 180px;
+    height: 252px;
+    align-self: start;
+    border-radius: var(--jl-radius-md);
+    overflow: hidden;
+    box-shadow: var(--jl-shadow-sm, 0 1px 3px rgba(0,0,0,0.06));
+    border: 1px solid var(--jl-color-border-default);
+}
 
-.chapters-toolbar { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(180px, 240px); gap: var(--jl-space-4); margin-bottom: var(--jl-space-5); }
-.chapters-table ::deep .mud-table-cell { vertical-align: middle; }
-.chapters-table ::deep .chapter-actions { text-align: right; white-space: nowrap; }
+.admin-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
 
+.admin-cover-placeholder {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--jl-radius-md);
+    background: var(--jl-color-bg-subtle, rgba(0,0,0,0.03));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-detail-content {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.admin-detail-content h1 {
+    margin: var(--jl-space-2) 0 var(--jl-space-3);
+    font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.25;
+    word-break: break-word;
+}
+
+.jl-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jl-space-2);
+    margin-bottom: var(--jl-space-3);
+}
+
+.admin-detail-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jl-space-4);
+    margin-block: var(--jl-space-3);
+    color: var(--jl-color-text-secondary);
+    font-size: 0.8125rem;
+}
+
+.admin-detail-meta span strong {
+    color: var(--jl-color-text-primary);
+}
+
+.admin-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jl-space-3);
+    margin-top: var(--jl-space-5);
+}
+
+.admin-detail-actions ::deep .mud-button-root.admin-action-btn {
+    height: 38px;
+    min-height: 38px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: var(--jl-radius-md);
+    text-transform: none;
+    letter-spacing: normal;
+    padding-inline: var(--jl-space-4);
+    box-sizing: border-box;
+}
+
+.admin-detail-actions ::deep .mud-button-root.admin-action-btn .mud-icon-root {
+    font-size: 1.25rem;
+}
+
+/* Tầng 2: Hàng Thẻ Chỉ Số Nhanh */
+.admin-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--jl-space-4);
+}
+
+.detail-metric-card {
+    display: flex;
+    align-items: center;
+    gap: var(--jl-space-4);
+    padding: var(--jl-space-5);
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-lg);
+    background: var(--jl-color-bg-surface);
+}
+
+.detail-metric-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--jl-radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--jl-color-bg-surface-subtle);
+    border: 1px solid var(--jl-color-border-default);
+    flex-shrink: 0;
+}
+
+.detail-metric-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.detail-metric-body span {
+    color: var(--jl-color-text-secondary);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+}
+
+.detail-metric-body strong {
+    color: var(--jl-color-text-primary);
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.detail-metric-body small {
+    color: var(--jl-color-text-secondary);
+    font-size: 0.75rem;
+    margin-top: 2px;
+}
+
+/* Tầng 3: Tóm tắt & Giới thiệu */
+.admin-description-card {
+    padding: var(--jl-space-6);
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-lg);
+    background: var(--jl-color-bg-surface);
+}
+
+.admin-description-card h2 {
+    margin: var(--jl-space-2) 0 var(--jl-space-3);
+    font-size: 1.125rem;
+    font-weight: 600;
+}
+
+.admin-description-card > p:last-child {
+    margin: 0;
+    white-space: pre-wrap;
+    color: var(--jl-color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.75;
+    max-width: 90ch;
+}
+
+/* Tầng 4: Phân khu Quản lý chương */
+.chapters-panel {
+    padding: var(--jl-space-5);
+    border: 1px solid var(--jl-color-border-default);
+    border-radius: var(--jl-radius-lg);
+    background: var(--jl-color-bg-surface);
+}
+
+.chapters-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--jl-space-4);
+    margin-bottom: var(--jl-space-4);
+}
+
+.chapters-heading h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+}
+
+.chapters-heading p {
+    margin: var(--jl-space-1) 0 0;
+    color: var(--jl-color-text-secondary);
+    font-size: .75rem;
+}
+
+.chapters-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jl-space-3);
+    margin-bottom: var(--jl-space-5);
+}
+
+.chapters-search-field {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.chapters-filter-select {
+    flex: 0 1 240px;
+    min-width: 180px;
+}
+
+.chapters-table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.chapters-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.chapters-table ::deep .mud-table-cell {
+    vertical-align: middle;
+    padding: 10px 12px;
+}
+
+.chapters-table ::deep th.mud-table-cell {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    font-weight: 600;
+}
+
+.chapters-table ::deep .mud-table-sort-label {
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+}
+
+.col-ch-stt {
+    width: 8%;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.col-ch-title {
+    width: 38%;
+    min-width: 0;
+}
+
+.col-ch-status {
+    width: 17%;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.col-ch-created {
+    width: 15%;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.col-ch-published {
+    width: 16%;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.col-ch-actions {
+    width: 6%;
+    min-width: 44px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.chapter-title-wrapper {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.chapter-title-link {
+    display: inline-flex;
+    max-width: 100%;
+    overflow: hidden;
+    color: inherit !important;
+    text-decoration: none;
+    transition: color 0.15s ease-in-out;
+}
+
+.chapter-title-link:hover {
+    color: var(--jl-color-primary, #6366f1) !important;
+}
+
+.chapter-title-text {
+    font-size: .875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chapter-rejection-text {
+    color: var(--jl-color-error, #ef4444);
+    font-size: 0.75rem;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.stt-chip {
+    font-size: 0.75rem !important;
+    height: 24px !important;
+    padding: 0 8px !important;
+}
+
+.table-date-text {
+    color: var(--jl-color-text-secondary);
+    font-size: 0.8125rem;
+}
+
+/* Responsive Breakpoints */
 @media (max-width: 959px) {
-    .series-overview-layout { flex-direction: column; align-items: center; text-align: center; }
-    .series-overview-meta { justify-content: center; }
+    .admin-detail-hero {
+        grid-template-columns: 140px minmax(0, 1fr);
+        gap: var(--jl-space-5);
+    }
+    .admin-detail-cover {
+        width: 140px;
+        height: 196px;
+    }
+    .admin-metrics-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .col-ch-published {
+        display: none;
+    }
+    .col-ch-title {
+        width: 54%;
+    }
 }
 
 @media (max-width: 599px) {
-    .series-detail-header > ::deep .jl-button { width: 100%; }
-    .chapters-panel { padding: var(--jl-space-4); }
-    .chapters-heading { align-items: flex-start; }
-    .chapters-toolbar { grid-template-columns: minmax(0, 1fr); }
-    .chapters-table ::deep .chapter-actions { text-align: left; }
+    .admin-detail-hero {
+        grid-template-columns: 1fr;
+        gap: var(--jl-space-4);
+        padding: var(--jl-space-4);
+    }
+    .admin-detail-cover {
+        width: 120px;
+        height: 168px;
+    }
+    .admin-detail-actions {
+        flex-direction: column;
+        width: 100%;
+        gap: var(--jl-space-2);
+    }
+    .admin-detail-actions ::deep .mud-button-root.admin-action-btn {
+        width: 100%;
+    }
+    .admin-metrics-row {
+        grid-template-columns: 1fr;
+    }
+    .admin-description-card {
+        padding: var(--jl-space-4);
+    }
+    .chapters-panel {
+        padding: var(--jl-space-4);
+    }
+    .chapters-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .chapters-search-field,
+    .chapters-filter-select {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+    .col-ch-created,
+    .col-ch-published {
+        display: none;
+    }
+    .col-ch-stt {
+        width: 15%;
+    }
+    .col-ch-title {
+        width: 50%;
+    }
+    .col-ch-status {
+        width: 20%;
+    }
+    .col-ch-actions {
+        width: 15%;
+    }
 }

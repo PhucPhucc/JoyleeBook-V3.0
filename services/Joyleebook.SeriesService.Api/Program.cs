@@ -94,6 +94,11 @@ builder.Services.AddHttpClient<IReportCleanupClient, ReportCleanupClient>(client
     client.BaseAddress = new Uri(builder.Configuration["Community:BaseUrl"] ?? "http://localhost:5105/");
     client.Timeout = TimeSpan.FromSeconds(3);
 });
+builder.Services.AddHttpClient<ISeriesNotificationClient, SeriesNotificationClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Notifications:BaseUrl"] ?? "http://localhost:5106/");
+    client.Timeout = TimeSpan.FromSeconds(3);
+});
 builder.Services.AddHttpClient<IEmbeddingService, GeminiEmbeddingService>((sp, client) =>
 {
     var geminiOptions = sp.GetRequiredService<IOptions<GeminiEmbeddingOptions>>().Value;

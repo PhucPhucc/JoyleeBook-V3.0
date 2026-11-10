@@ -1,4 +1,4 @@
-﻿@page "/studio/series/{Id:guid}"
+@page "/studio/series/{Id:guid}"
 @implements IDisposable
 @using JoyleeBook.Public.Components.Shared.Studio
 @inject ISeriesClient SeriesClient
@@ -38,13 +38,18 @@ else if (_series is not null)
 {
     @if (_series.IsLocked)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-4">
-            <strong>Tác phẩm đã bị Quản trị viên gỡ bỏ do vi phạm quy định.</strong>
-            @(!string.IsNullOrWhiteSpace(_series.LockedReason) ? $" Lý do: {_series.LockedReason}." : "")
-            Bạn không thể xuất bản lại tác phẩm này. Vui lòng liên hệ quản trị viên để được hỗ trợ.
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-5 rounded-lg" Icon="@Icons.Material.Filled.Lock">
+            <strong>@T["Studio.SeriesDetail.LockedWarning"]</strong>
+            @if (!string.IsNullOrWhiteSpace(_series.LockedReason))
+            {
+                <span> @T.Format("Studio.SeriesDetail.LockedReason", _series.LockedReason).</span>
+            }
+            <span> @T["Studio.SeriesDetail.LockedNoticeDetail"]</span>
         </MudAlert>
     }
+
     <article class="studio-detail">
+        <!-- Tầng 1: Hero Banner tích hợp -->
         <section class="studio-detail-hero" aria-labelledby="studio-series-title">
             <div class="studio-detail-cover">
                 <JoyleeCover Source="@_series.CoverImageUrl" Title="@_series.Title" />
@@ -52,18 +57,25 @@ else if (_series is not null)
             <div class="studio-detail-content">
                 <p class="jl-eyebrow">@T["Studio.SeriesDetail.MySeries"]</p>
                 <h1 id="studio-series-title">@_series.Title</h1>
+
                 <div class="jl-badges">
+                    @if (_series.IsLocked)
+                    {
+                        <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" Icon="@Icons.Material.Outlined.Lock">
+                            @T["Studio.SeriesIndex.LockedNotice"]
+                        </MudChip>
+                    }
                     <MudChip T="string"
                              Color="@(_series.Status == 0 ? Color.Success : Color.Primary)"
                              Variant="Variant.Text">
                         @_series.StatusLabel
                     </MudChip>
                     <MudChip T="string"
-                             Color="@(_series.IsPublish ? Color.Default : Color.Warning)"
+                             Color="@(_series.IsPublish ? Color.Success : Color.Warning)"
                              Variant="Variant.Text">
                         @(_series.IsPublish ? T["Studio.SeriesDetail.Published"] : T["Studio.SeriesDetail.Draft"])
                     </MudChip>
-                    @if (_series.Genres is not null && _series.Genres.Count > 0)
+                    @if (_series.Genres is { Count: > 0 })
                     {
                         @foreach (var genre in _series.Genres)
                         {
@@ -78,24 +90,81 @@ else if (_series is not null)
                     }
                 </div>
 
-                <dl class="studio-dates">
-                    <div><dt>@T["Studio.SeriesDetail.CreatedAt"]</dt><dd>@_series.CreatedAt.ToString("g")</dd></div>
-                    <div><dt>@T["Studio.SeriesDetail.UpdatedAt"]</dt><dd>@_series.UpdatedAt.ToString("g")</dd></div>
-                </dl>
+                <div class="studio-detail-meta">
+                    <span><strong>@T["Studio.SeriesDetail.CreatedAt"]:</strong> @_series.CreatedAt.ToLocalTime().ToString("g")</span>
+                    <span><strong>@T["Studio.SeriesDetail.UpdatedAt"]:</strong> @_series.UpdatedAt.ToLocalTime().ToString("g")</span>
+                    <span><strong>ID:</strong> @_series.Id.ToString()[..8]…</span>
+                </div>
 
                 <div class="studio-detail-actions">
-                    <JoyleeButton Href="/studio/series"
-                                  Variant="Variant.Outlined"
-                                  StartIcon="@Icons.Material.Filled.ArrowBack">
-                        @T["Admin.User.BackToList"]
-                    </JoyleeButton>
-                    <JoyleeButton Href="@($"/studio/series/{Id}/edit")" StartIcon="@Icons.Material.Outlined.Edit">@T["Common.Edit"]</JoyleeButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               StartIcon="@Icons.Material.Outlined.Edit"
+                               Href="@($"/studio/series/{Id}/edit")"
+                               Class="studio-action-btn">
+                        @T["Common.Edit"]
+                    </MudButton>
+
+                    @if (!_series.IsPublish && !_series.IsLocked)
+                    {
+                        if ((_series.Metrics?.PublishedChapterCount ?? 0) > 0)
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Success"
+                                       Size="Size.Medium"
+                                       StartIcon="@Icons.Material.Outlined.Public"
+                                       OnClick="PublishSeriesAsync"
+                                       Class="studio-action-btn">
+                                @T["Studio.SeriesDetail.PublishAction"]
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudTooltip Text="@T["Studio.SeriesDetail.NeedPublishedChapters"]">
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Success"
+                                           Size="Size.Medium"
+                                           Disabled="true"
+                                           StartIcon="@Icons.Material.Outlined.Public"
+                                           Class="studio-action-btn">
+                                    @T["Studio.SeriesDetail.PublishAction"]
+                                </MudButton>
+                            </MudTooltip>
+                        }
+                    }
+                    else if (_series.IsPublish && !_series.IsLocked)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Warning"
+                                   Size="Size.Medium"
+                                   StartIcon="@Icons.Material.Outlined.Unpublished"
+                                   OnClick="UnpublishSeriesAsync"
+                                   Class="studio-action-btn">
+                            @T["Studio.SeriesDetail.UnpublishAction"]
+                        </MudButton>
+                    }
+
+                    @if (_series.IsPublish)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Size="Size.Medium"
+                                   StartIcon="@Icons.Material.Outlined.OpenInNew"
+                                   Href="@($"/series/{Id}")"
+                                   Target="_blank"
+                                   Class="studio-action-btn">
+                            @T["Studio.SeriesDetail.PublicReader"]
+                        </MudButton>
+                    }
 
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Error"
-                               StartIcon="@Icons.Material.Outlined.Delete"
+                               Size="Size.Medium"
+                               StartIcon="@Icons.Material.Outlined.DeleteOutline"
                                Disabled="_deleting"
-                               OnClick="ConfirmDeleteAsync">
+                               OnClick="ConfirmDeleteAsync"
+                               Class="studio-action-btn">
                         @if (_deleting)
                         {
                             <MudProgressCircular Class="ms-n1 me-2" Size="Size.Small" Indeterminate="true" />
@@ -110,50 +179,56 @@ else if (_series is not null)
             </div>
         </section>
 
-        <div class="studio-detail-grid">
-            <section class="studio-description" aria-labelledby="studio-description-title">
-                <p class="jl-eyebrow">@T["Studio.SeriesDetail.Introduction"]</p>
-                <h2 id="studio-description-title">@T["Studio.SeriesDetail.Summary"]</h2>
-                <p>@(string.IsNullOrWhiteSpace(_series.Description) ? T["Studio.SeriesDetail.NoDescription"] : _series.Description)</p>
-            </section>
-
-            <aside class="studio-next-actions" aria-labelledby="studio-next-actions-title">
-                <h2 id="studio-next-actions-title">@T["Studio.SeriesDetail.Workspace"]</h2>
-                <p>@T["Studio.SeriesDetail.WorkspaceDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.FormatListNumbered" Href="@($"/studio/series/{Id}/chapters")">@T["Studio.SeriesDetail.ManageChapters"]</MudButton>
-                @if (_series?.IsLocked == true)
-                {
-                    <MudTooltip Text="Tác phẩm đang bị Quản trị viên khóa do vi phạm. Không thể viết chương mới.">
-                        <MudButton Variant="Variant.Filled" Color="Color.Default" FullWidth="true" Disabled="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
-                    </MudTooltip>
-                }
-                else
-                {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Outlined.AddCircleOutline" Href="@($"/studio/series/{Id}/chapters/create")">@T["Studio.SeriesDetail.WriteChapter"]</MudButton>
-                }
-                <div class="studio-locked-metrics">
-                    @if (_series.Metrics?.ChapterCount is int chapterCount)
-                    {
-                        <span>@T["Studio.SeriesDetail.Chapters"]<strong class="is-live" title="@T.Format("Studio.PublishedChapters", _series.Metrics.PublishedChapterCount ?? 0)">@chapterCount</strong></span>
-                    }
-                    else
-                    {
-                        <span>@T["Studio.SeriesDetail.Chapters"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
-                    }
-                    @if (_series.Metrics?.RatingCount is int ratingCount)
-                    {
-                        <span>@T["Studio.SeriesDetail.Rating"]<strong class="is-live">@(ratingCount == 0 ? T["Studio.NoRatings"] : $"{_series.Metrics.AverageRating:0.0} ({ratingCount})")</strong></span>
-                    }
-                    else
-                    {
-                        <span>@T["Studio.SeriesDetail.Rating"]<strong title="@T["Studio.MetricUnavailable"]">—</strong></span>
-                    }
+        <!-- Tầng 2: 3 Thẻ chỉ số nhanh -->
+        <section class="studio-metrics-row" aria-label="@T["Studio.Metrics"]">
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.MenuBook" Color="Color.Primary" />
                 </div>
-            </aside>
-        </div>
+                <div class="detail-metric-body">
+                    <span>@T["Studio.SeriesDetail.Chapters"]</span>
+                    <strong>@(_series.Metrics?.ChapterCount ?? 0)</strong>
+                    <small>@T.Format("Studio.SeriesDetail.PublishedChaptersCount", _series.Metrics?.PublishedChapterCount ?? 0)</small>
+                </div>
+            </div>
 
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.Star" Color="Color.Warning" />
+                </div>
+                <div class="detail-metric-body">
+                    <span>@T["Studio.SeriesDetail.Rating"]</span>
+                    <strong>@(_series.Metrics?.AverageRating?.ToString("0.0") ?? "—")</strong>
+                    <small>@((_series.Metrics?.RatingCount is int rc && rc > 0) ? T.Format("Studio.SeriesIndex.RatingSummary", rc) : T["Studio.NoRatings"])</small>
+                </div>
+            </div>
+
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.Timeline" Color="Color.Info" />
+                </div>
+                <div class="detail-metric-body">
+                    <span>@T["Studio.SeriesIndex.TableProgress"]</span>
+                    <strong>@_series.StatusLabel</strong>
+                    <small>@T.Format("Series.Updated", _series.UpdatedAt.ToLocalTime().ToString("d"))</small>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tầng 3: Tóm tắt & Giới thiệu truyện -->
+        <section class="studio-description-card" aria-labelledby="studio-description-title">
+            <p class="jl-eyebrow">@T["Studio.SeriesDetail.Introduction"]</p>
+            <h2 id="studio-description-title">@T["Studio.SeriesDetail.Summary"]</h2>
+            <p>@(string.IsNullOrWhiteSpace(_series.Description) ? T["Studio.SeriesDetail.NoDescription"] : _series.Description)</p>
+        </section>
+
+        <!-- Tầng 4: Không gian Quản lý chương tập trung -->
         <section id="chapters" class="studio-chapters-section" aria-labelledby="studio-chapters-title">
-            <StudioChapterManager SeriesId="Id" ShowCreateButton="false" IsSeriesLocked="@(_series?.IsLocked == true)" OnChapterChanged="LoadData" />
+            <StudioChapterManager SeriesId="Id"
+                                  ShowHeader="true"
+                                  ShowCreateButton="true"
+                                  IsSeriesLocked="@(_series.IsLocked)"
+                                  OnChapterChanged="LoadData" />
         </section>
     </article>
 }
@@ -164,7 +239,7 @@ else if (_series is not null)
     private IReadOnlyList<BreadcrumbItem> Breadcrumbs =>
     [
         new(T["Studio.SeriesDetail.MySeries"], href: "/studio/series"),
-        new(T["Studio.SeriesDetail.BreadcrumbDetail"], href: null, disabled: true)
+        new(_series?.Title ?? T["Studio.SeriesDetail.BreadcrumbDetail"], href: null, disabled: true)
     ];
 
     private CancellationTokenSource? _load;
@@ -190,7 +265,6 @@ else if (_series is not null)
         _load?.Dispose();
         var request = _load = new CancellationTokenSource();
         _loading = true;
-        _series = null;
         _notFound = false;
         _forbidden = false;
         _error = null;
@@ -234,6 +308,92 @@ else if (_series is not null)
                 _loading = false;
                 await InvokeAsync(StateHasChanged);
             }
+        }
+    }
+
+    private async Task PublishSeriesAsync()
+    {
+        if (_series is null) return;
+        if (_series.IsLocked)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishLocked"], Severity.Error);
+            return;
+        }
+
+        if ((_series.Metrics?.PublishedChapterCount ?? 0) <= 0)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishNoChapters"], Severity.Warning);
+            return;
+        }
+
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            T["Studio.SeriesIndex.PublishConfirmTitle"],
+            T.Format("Studio.SeriesIndex.PublishConfirmMessage", _series.Title),
+            yesText: T["Studio.SeriesIndex.PublishAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirm != true) return;
+
+        var request = new UpdateSeriesRequest
+        {
+            Title = _series.Title,
+            Description = _series.Description,
+            CoverImageUrl = _series.CoverImageUrl,
+            Status = _series.Status,
+            IsPublish = true,
+            GenreIds = _series.Genres.Select(g => g.Id).ToList()
+        };
+
+        var response = await SeriesClient.UpdateAsync(_series.Id, request);
+        if (response.IsSuccess)
+        {
+            _series.IsPublish = true;
+            Snackbar.Add(T.Format("Studio.SeriesIndex.PublishSuccess", _series.Title), Severity.Success);
+            await LoadData();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
+        }
+    }
+
+    private async Task UnpublishSeriesAsync()
+    {
+        if (_series is null) return;
+        if (_series.IsLocked)
+        {
+            Snackbar.Add(T["Studio.SeriesIndex.CannotPublishLocked"], Severity.Error);
+            return;
+        }
+
+        bool? confirm = await DialogService.ShowMessageBoxAsync(
+            T["Studio.SeriesIndex.UnpublishConfirmTitle"],
+            T.Format("Studio.SeriesIndex.UnpublishConfirmMessage", _series.Title),
+            yesText: T["Studio.SeriesIndex.UnpublishAction"],
+            cancelText: T["Common.Cancel"]);
+
+        if (confirm != true) return;
+
+        var request = new UpdateSeriesRequest
+        {
+            Title = _series.Title,
+            Description = _series.Description,
+            CoverImageUrl = _series.CoverImageUrl,
+            Status = _series.Status,
+            IsPublish = false,
+            GenreIds = _series.Genres.Select(g => g.Id).ToList()
+        };
+
+        var response = await SeriesClient.UpdateAsync(_series.Id, request);
+        if (response.IsSuccess)
+        {
+            _series.IsPublish = false;
+            Snackbar.Add(T.Format("Studio.SeriesIndex.UnpublishSuccess", _series.Title), Severity.Success);
+            await LoadData();
+        }
+        else
+        {
+            Snackbar.Add(response.ErrorMessage ?? T["Common.TryAgainLater"], Severity.Error);
         }
     }
 

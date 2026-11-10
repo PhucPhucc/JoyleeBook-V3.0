@@ -81,6 +81,7 @@ Series mới có ID `e0000000-0000-4000-8000-0000000000NN`. Bản nháp (`IsPubl
 | `e…08` | Thợ Săn Rồng Cuối Cùng | demo.author4 | Ongoing | ✅ | Kỳ Ảo, Hành Động | 5 | 4.5 (4) |
 | `e…09` | Lớp Học Siêu Quậy | demo.author4 | Ongoing | ✅ | Hài Hước | 5 | 3.7 (3) |
 | `e…10` | Bản Tình Ca Mùa Đông | demo.author4 | Ongoing | ❌ nháp | Lãng Mạn | 3 nháp | — |
+| `e…11` -> `e…60` | 50 bộ truyện mở rộng (Đại Đạo Tranh Phong, Tuyệt Thế Vũ Thần...) | 4 authors xoay vòng | Ongoing / Completed | ✅ | Phủ 25 thể loại | 3 chương mỗi bộ | — |
 
 ⭐ TB: điểm trung bình (số lượt đánh giá). Tác giả không tự đánh giá truyện của mình.
 
