@@ -17,8 +17,18 @@
 
 <PageTitle>@(_chapter?.Title ?? T["Admin.Moderation.ChapterDetail"]) — JoyleeBook</PageTitle>
 
-<div class="mb-4">
+<div class="d-flex align-center justify-space-between mb-4 flex-wrap gap-2">
     <MudBreadcrumbs Items="_breadcrumbs" Class="pa-0 mb-2" />
+    @if (_chapter is not null)
+    {
+        <JoyleeButton Variant="Variant.Outlined"
+                      Color="Color.Default"
+                      Size="Size.Small"
+                      StartIcon="@Icons.Material.Outlined.ArrowBack"
+                      Href="@($"/series/{_chapter.SeriesId}")">
+            Quay lại tác phẩm
+        </JoyleeButton>
+    }
 </div>
 
 @if (_loading)
@@ -102,7 +112,16 @@ else if (_chapter is not null)
             <MudGrid>
                 <MudItem xs="12" sm="6" md="3">
                     <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.Series"]</MudText>
-                    <MudText Typo="Typo.body2" Class="font-weight-medium">@_seriesTitle</MudText>
+                    @if (_chapter is not null)
+                    {
+                        <MudLink Href="@($"/series/{_chapter.SeriesId}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium">
+                            @_seriesTitle
+                        </MudLink>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="font-weight-medium">@_seriesTitle</MudText>
+                    }
                 </MudItem>
                 <MudItem xs="12" sm="6" md="3">
                     <MudText Typo="Typo.caption" Class="text-secondary d-block">@T["Admin.Moderation.Author"]</MudText>
@@ -331,6 +350,13 @@ else if (_chapter is not null)
             if (seriesRes.IsSuccess && seriesRes.Data is not null)
             {
                 _seriesTitle = seriesRes.Data.Title;
+                _breadcrumbs = new List<BreadcrumbItem>
+                {
+                    new(T["Brand.Admin"], "/"),
+                    new("Quản lý tác phẩm", "/series"),
+                    new(_seriesTitle, $"/series/{chapter.SeriesId}"),
+                    new(chapter.Title, null, disabled: true)
+                };
             }
         }
         catch { }

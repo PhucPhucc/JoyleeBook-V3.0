@@ -35,7 +35,7 @@
             }
             else if (AuthenticationService.IsSignedIn)
             {
-                @if (AuthenticationService.CanManageSeries)
+                @if (AuthenticationService.Role == UserRoles.Author)
                 {
                     <JoyleeButton Href="/studio/series"
                                   Variant="Variant.Text"
