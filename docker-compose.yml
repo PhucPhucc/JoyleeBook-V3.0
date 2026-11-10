@@ -208,6 +208,7 @@ services:
       Chapters__BaseUrl: http://chapters:8080/
       # Không khai depends_on community: community đã phụ thuộc series, Compose không cho vòng phụ thuộc.
       Community__BaseUrl: http://community:8080/
+      Notifications__BaseUrl: http://notification:8080/
       VectorDb__BaseUrl: http://qdrant:6333/
       Gemini__ApiKey: ${GEMINI_API_KEY:-}
       Gemini__EmbeddingModel: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}

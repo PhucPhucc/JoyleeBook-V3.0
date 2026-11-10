@@ -20,5 +20,6 @@ public interface ISeriesRepository
     Task<Series> UpdateAsync(Series series, IEnumerable<Guid>? newGenreIds, CancellationToken cancellationToken);
     Task<SeriesStatisticsResponse> GetStatisticsAsync(DateTime? fromDate, CancellationToken cancellationToken);
     Task DeleteAsync(Series series, CancellationToken cancellationToken);
+    Task<bool> ExistsByTitleAsync(Guid authorId, string title, Guid? excludeSeriesId = null, CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 }

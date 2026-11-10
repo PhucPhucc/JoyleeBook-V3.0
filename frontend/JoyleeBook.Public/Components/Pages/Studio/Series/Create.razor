@@ -90,7 +90,8 @@
                         <MudSelect T="Guid"
                                    Label="@T["Studio.SeriesForm.Genres"]"
                                    MultiSelection="true"
-                                   @bind-SelectedValues="selectedGenreIds"
+                                   SelectedValues="selectedGenreIds"
+                                   SelectedValuesChanged="OnSelectedGenresChanged"
                                    MultiSelectionTextFunc="GetMultiSelectionText"
                                    AnchorOrigin="Origin.BottomCenter"
                                    Variant="Variant.Outlined"
@@ -98,24 +99,12 @@
                                    Clearable="true"
                                    Adornment="Adornment.Start"
                                    AdornmentIcon="@Icons.Material.Outlined.Category"
-                                   HelperText="@T["Studio.SeriesForm.GenresHelp"]">
+                                   HelperText="@GetGenreHelperText()">
                             @foreach (var genre in availableGenres)
                             {
-                                <MudSelectItem T="Guid" Value="@genre.Id">@genre.Name</MudSelectItem>
+                                <MudSelectItem T="Guid" Value="@genre.Id" Disabled="@(selectedGenreIds.Count >= 5 && !selectedGenreIds.Contains(genre.Id))">@genre.Name</MudSelectItem>
                             }
                         </MudSelect>
-
-                    </MudItem>
-
-                    <MudItem xs="12" sm="6">
-                        <MudSelect @bind-Value="request.Status" Label="@T["Studio.SeriesForm.Status"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                            <MudSelectItem Value="0">@T["Studio.SeriesForm.Completed"]</MudSelectItem>
-                            <MudSelectItem Value="1">@T["Studio.SeriesForm.Ongoing"]</MudSelectItem>
-                        </MudSelect>
-                    </MudItem>
-
-                    <MudItem xs="12" sm="6" Class="d-flex align-center">
-                        <MudSwitch @bind-Value="request.IsPublish" Label="@T["Studio.SeriesForm.Publish"]" Color="Color.Primary"/>
                     </MudItem>
                 </MudGrid>
 
@@ -167,7 +156,8 @@
 
     private bool IsFormValid =>
         !string.IsNullOrWhiteSpace(request.Title) &&
-        (selectedCoverFile is not null || !string.IsNullOrWhiteSpace(request.CoverImageUrl));
+        (selectedCoverFile is not null || !string.IsNullOrWhiteSpace(request.CoverImageUrl)) &&
+        selectedGenreIds.Count is >= 1 and <= 5;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -200,8 +190,7 @@
 
         if (!isValidExtension || !isValidContentType)
         {
-            errorMessage = T["Studio.SeriesForm.CoverInvalidFormat"];
-            Snackbar.Add(errorMessage, Severity.Error);
+            Snackbar.Add(T["Studio.SeriesForm.CoverInvalidFormat"], Severity.Error);
             selectedCoverFile = null;
             previewImageUrl = null;
             request.CoverImageUrl = string.Empty;
@@ -210,8 +199,7 @@
 
         if (file.Size > 5 * 1024 * 1024)
         {
-            errorMessage = T["Studio.SeriesForm.CoverTooLarge"];
-            Snackbar.Add(errorMessage, Severity.Error);
+            Snackbar.Add(T["Studio.SeriesForm.CoverTooLarge"], Severity.Error);
             selectedCoverFile = null;
             previewImageUrl = null;
             request.CoverImageUrl = string.Empty;
@@ -257,7 +245,6 @@
                 if (!uploadResponse.IsSuccess || uploadResponse.Data is null)
                 {
                     errorMessage = uploadResponse.ErrorMessage ?? T["Studio.SeriesForm.UploadCoverError"];
-                    Snackbar.Add(errorMessage, Severity.Error);
                     isSaving = false;
                     return;
                 }
@@ -273,6 +260,8 @@
             StateHasChanged();
 
             request.GenreIds = selectedGenreIds.ToList();
+            request.Status = 1; // Mặc định Ongoing
+            request.IsPublish = false; // Khi tạo mới luôn đưa về bản nháp (Draft)
             var response = await SeriesClient.CreateAsync(request);
             if (response.IsSuccess)
             {
@@ -282,13 +271,11 @@
             else
             {
                 errorMessage = response.ErrorMessage ?? T["Studio.SeriesForm.CreateError"];
-                Snackbar.Add(errorMessage, Severity.Error);
             }
         }
         catch (Exception)
         {
             errorMessage = T["Studio.SeriesForm.UnexpectedError"];
-            Snackbar.Add(errorMessage, Severity.Error);
         }
         finally
         {
@@ -335,6 +322,26 @@
 
     private static List<GenreResponse> MergeGenres(IEnumerable<GenreResponse> genres, IEnumerable<GenreResponse> extra) =>
         genres.Concat(extra).DistinctBy(g => g.Id).ToList();
+
+    private void OnSelectedGenresChanged(IReadOnlyCollection<Guid> values)
+    {
+        if (values.Count > 5)
+        {
+            selectedGenreIds = values.Take(5).ToList();
+            Snackbar.Add(T["Studio.SeriesForm.GenresExceeded"], Severity.Info);
+        }
+        else
+        {
+            selectedGenreIds = values;
+        }
+    }
+
+    private string GetGenreHelperText() => selectedGenreIds.Count switch
+    {
+        0 => T["Studio.SeriesForm.GenresLimit"],
+        < 5 => $"Đã chọn {selectedGenreIds.Count}/5 thể loại",
+        _ => "Đã chọn đủ tối đa 5/5 thể loại (bỏ bớt nếu muốn đổi thể loại khác)"
+    };
 
     private string GetMultiSelectionText(IReadOnlyList<string> selectedValues)
     {

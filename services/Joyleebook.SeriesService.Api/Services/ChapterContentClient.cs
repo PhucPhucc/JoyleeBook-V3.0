@@ -1,24 +1,58 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
+using JoyleeBook.SeriesService.Api.Authentication;
 using JoyleeBook.SeriesService.Api.Services.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace JoyleeBook.SeriesService.Api.Services;
 
 public sealed partial class ChapterContentClient : IChapterContentClient
 {
     private readonly HttpClient _httpClient;
+    private readonly GatewayTrustOptions _trustOptions;
     private readonly ILogger<ChapterContentClient> _logger;
 
     public ChapterContentClient(
         HttpClient httpClient,
+        IOptions<GatewayTrustOptions> trustOptions,
         ILogger<ChapterContentClient> logger)
     {
         _httpClient = httpClient;
+        _trustOptions = trustOptions.Value;
         _logger = logger;
     }
     private const int MaxChaptersForEmbedding = 10;
     private const int MaxCharsPerChapter = 400;
+
+    public async Task<bool> HideChaptersBySeriesAsync(Guid seriesId, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"internal/chapters/series/{seriesId}/hide");
+        request.Headers.Add(GatewayHeaderAuthenticationHandler.HeaderGatewayKey, _trustOptions.Key);
+        request.Headers.Add("X-Service-Name", "series");
+
+        try
+        {
+            using var response = await _httpClient.SendAsync(request, cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+
+            _logger.LogWarning("Chapters trả mã {StatusCode} khi ẩn toàn bộ chương cho Series {SeriesId}",
+                (int)response.StatusCode, seriesId);
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "Không thể gọi Chapters API để ẩn chương cho Series {SeriesId}", seriesId);
+            return false;
+        }
+    }
 
     public async Task<IReadOnlyList<PublishedChapterSnippet>> GetPublishedChapterSnippetsAsync(
         Guid seriesId,

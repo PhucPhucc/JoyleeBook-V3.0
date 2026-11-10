@@ -7,4 +7,8 @@ public interface IChapterContentClient
     Task<IReadOnlyList<PublishedChapterSnippet>> GetPublishedChapterSnippetsAsync(
         Guid seriesId,
         CancellationToken cancellationToken);
+
+    Task<bool> HideChaptersBySeriesAsync(
+        Guid seriesId,
+        CancellationToken cancellationToken);
 }

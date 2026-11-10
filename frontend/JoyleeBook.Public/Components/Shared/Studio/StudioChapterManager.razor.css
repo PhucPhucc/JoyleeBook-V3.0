@@ -41,6 +41,11 @@
     border: 1px solid var(--jl-color-border-default);
 }
 
+.chapter-table th {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+}
+
 .reorder-bar {
     display: flex;
     align-items: center;

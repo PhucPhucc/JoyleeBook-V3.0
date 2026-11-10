@@ -169,6 +169,21 @@ public class SeriesRepository : ISeriesRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> ExistsByTitleAsync(Guid authorId, string title, Guid? excludeSeriesId = null, CancellationToken cancellationToken = default)
+    {
+        var normalized = title.Trim();
+        var query = _dbContext.Series
+            .AsNoTracking()
+            .Where(s => s.AuthorId == authorId && !s.IsDeleted && s.Title == normalized);
+
+        if (excludeSeriesId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeSeriesId.Value);
+        }
+
+        return await query.AnyAsync(cancellationToken);
+    }
+
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
         _dbContext.Database.BeginTransactionAsync(cancellationToken);
 }

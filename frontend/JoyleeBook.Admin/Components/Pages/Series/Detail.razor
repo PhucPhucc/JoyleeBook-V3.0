@@ -11,16 +11,7 @@
 
 <PageTitle>@(_series?.Title ?? "Chi tiết tác phẩm") — JoyleeBook Admin</PageTitle>
 
-<header class="series-detail-header">
-    <div>
-        <p class="jl-eyebrow">Chi tiết nội dung</p>
-        <h1>@(_series?.Title ?? "Tác phẩm")</h1>
-        <p>Quản lý thông tin tác phẩm và kiểm duyệt toàn bộ danh sách chương.</p>
-    </div>
-    <JoyleeButton Href="/series" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack">
-        Về danh sách tác phẩm
-    </JoyleeButton>
-</header>
+<MudBreadcrumbs Items="Breadcrumbs" Class="admin-breadcrumbs" />
 
 @if (_loading)
 {
@@ -43,279 +34,360 @@ else if (_error is not null)
 }
 else if (_series is not null)
 {
-    <!-- Series Overview Card -->
-    <section class="series-overview-card" aria-label="Thông tin tác phẩm">
-        <div class="series-overview-layout">
-            @if (!string.IsNullOrWhiteSpace(_series.CoverImageUrl))
+    @if (_series.IsLocked)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-5 rounded-lg" Icon="@Icons.Material.Filled.Lock">
+            <strong>Tác phẩm đã bị Quản trị viên khóa do vi phạm quy định.</strong>
+            @if (!string.IsNullOrWhiteSpace(_series.LockedReason))
             {
-                <img src="@_series.CoverImageUrl" alt="@_series.Title" class="series-detail-cover" />
+                <span> Lý do: @_series.LockedReason.</span>
             }
-            else
-            {
-                <div class="series-detail-cover-placeholder">
-                    <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Large" Color="Color.Default" />
-                </div>
-            }
+            <span> Tác phẩm đang bị ẩn khỏi độc giả và tác giả không thể đăng chương mới.</span>
+        </MudAlert>
+    }
 
-            <div class="series-overview-content">
-                <div class="d-flex flex-wrap align-center justify-space-between gap-3 mb-2">
-                    <div class="d-flex align-center gap-2">
-                        <MudText Typo="Typo.h5" Class="font-weight-bold">@_series.Title</MudText>
-                        <MudChip T="string" Size="Size.Small"
-                                 Color="@(_series.Status == 1 ? Color.Info : Color.Success)">
-                            @_series.StatusLabel
-                        </MudChip>
-                        @if (_series.IsLocked)
-                        {
-                            <MudTooltip Text="@(!string.IsNullOrWhiteSpace(_series.LockedReason) ? $"Lý do: {_series.LockedReason}" : "Bị khóa bởi Quản trị viên")">
-                                <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Outlined.Lock">
-                                    Bị khóa bởi Admin
-                                </MudChip>
-                            </MudTooltip>
-                        }
-                        else if (_series.IsPublish)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã xuất bản</MudChip>
-                        }
-                        else
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Chưa xuất bản</MudChip>
-                        }
-                    </div>
-
-                    <div class="d-flex flex-wrap gap-2">
-                        <JoyleeButton Href="@Apps.Value.Public($"/series/{_series.Id}")"
-                                      Target="_blank"
-                                      Variant="Variant.Outlined"
-                                      Color="Color.Default"
-                                      StartIcon="@Icons.Material.Outlined.OpenInBrowser">
-                            Xem trên Reader
-                        </JoyleeButton>
-
-                        @if (_series.IsPublish)
-                        {
-                            <JoyleeButton Variant="Variant.Outlined"
-                                          Color="Color.Warning"
-                                          StartIcon="@Icons.Material.Outlined.VisibilityOff"
-                                          OnClick="UnpublishSeriesAsync">
-                                Gỡ xuất bản
-                            </JoyleeButton>
-                        }
-                        else
-                        {
-                            <JoyleeButton Variant="Variant.Outlined"
-                                          Color="Color.Success"
-                                          StartIcon="@Icons.Material.Outlined.Visibility"
-                                          OnClick="PublishSeriesAsync">
-                                Xuất bản lại
-                            </JoyleeButton>
-                        }
-
-                        <JoyleeButton Variant="Variant.Outlined"
-                                      Color="Color.Error"
-                                      StartIcon="@Icons.Material.Outlined.DeleteForever"
-                                      OnClick="DeleteSeriesAsync">
-                            Xóa tác phẩm
-                        </JoyleeButton>
-                    </div>
-                </div>
-
-                <div class="d-flex flex-wrap gap-1 mb-3">
-                    @foreach (var genre in _series.Genres)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@genre.Name</MudChip>
-                    }
-                </div>
-
-                @if (_series.IsLocked)
+    <article class="admin-series-detail">
+        <!-- Tầng 1: Hero Banner tích hợp -->
+        <section class="admin-detail-hero" aria-labelledby="admin-series-title">
+            <div class="admin-detail-cover">
+                @if (!string.IsNullOrWhiteSpace(_series.CoverImageUrl))
                 {
-                    <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
-                        <strong>Tác phẩm đã bị Quản trị viên gỡ bỏ do vi phạm quy định.</strong>
-                        @(string.IsNullOrWhiteSpace(_series.LockedReason) ? "" : $" Lý do: {_series.LockedReason}")
-                    </MudAlert>
+                    <img src="@_series.CoverImageUrl" alt="@_series.Title" class="admin-cover-img" />
                 }
-
-                <MudText Typo="Typo.body2" Class="mb-4" Style="white-space:pre-line; color:var(--jl-color-text-secondary); line-height:1.5;">
-                    @(string.IsNullOrWhiteSpace(_series.Description) ? "Chưa có mô tả cho tác phẩm này." : _series.Description)
-                </MudText>
-
-                <div class="series-overview-meta">
-                    <div><strong>Mã tác giả:</strong> @_series.AuthorId</div>
-                    <div><strong>Ngày tạo:</strong> @_series.CreatedAt.ToLocalTime().ToString("g")</div>
-                    <div><strong>Cập nhật:</strong> @_series.UpdatedAt.ToLocalTime().ToString("g")</div>
-                    <div><strong>Tổng số chương:</strong> @_chapters.Count</div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Chapters Panel -->
-    <section class="chapters-panel" aria-labelledby="chapters-list-title">
-        <div class="chapters-heading">
-            <div>
-                <h2 id="chapters-list-title">Danh sách chương</h2>
-                <p>@FilteredChapters.Count chương phù hợp</p>
-            </div>
-            <JoyleeButton Variant="Variant.Text"
-                          Color="Color.Default"
-                          OnClick="ReloadChaptersAsync"
-                          StartIcon="@Icons.Material.Filled.Refresh">
-                @T["Common.Refresh"]
-            </JoyleeButton>
-        </div>
-
-        <div class="chapters-toolbar">
-            <MudTextField T="string"
-                          @bind-Value="_chapterQuery"
-                          Label="Tìm kiếm theo tiêu đề chương..."
-                          Variant="Variant.Outlined"
-                          Immediate="true"
-                          Clearable="true"
-                          Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" />
-
-            <MudSelect T="ChapterStatus?" @bind-Value="_chapterStatusFilter"
-                       Label="Trạng thái kiểm duyệt" Variant="Variant.Outlined" Clearable="true">
-                <MudSelectItem Value="@((ChapterStatus?)null)">Tất cả trạng thái</MudSelectItem>
-                <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Published)">Đã xuất bản (Published)</MudSelectItem>
-                <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Locked)">Bị khóa (Locked)</MudSelectItem>
-                <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Pending)">Chờ duyệt (Pending)</MudSelectItem>
-                <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Draft)">Bản nháp (Draft)</MudSelectItem>
-                <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Rejected)">Từ chối (Rejected)</MudSelectItem>
-            </MudSelect>
-        </div>
-
-        <MudTable Items="FilteredChapters"
-                  Elevation="0"
-                  Hover="true"
-                  Breakpoint="Breakpoint.Sm"
-                  RowsPerPage="15"
-                  Class="chapters-table">
-            <HeaderContent>
-                <MudTh Style="width:70px;">
-                    <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.SortOrder))">
-                        STT
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh>
-                    <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.Title))">
-                        Tiêu đề chương
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh Style="width:140px;">
-                    <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.Status))">
-                        Trạng thái
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh Style="width:140px;">
-                    <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.CreatedAt))">
-                        Ngày tạo
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh Style="width:140px;">
-                    <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.PublishedAt ?? DateTime.MinValue))">
-                        Xuất bản
-                    </MudTableSortLabel>
-                </MudTh>
-                <MudTh Class="chapter-actions">Thao tác</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="STT">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">#@context.SortOrder</MudChip>
-                </MudTd>
-                <MudTd DataLabel="Tiêu đề chương">
-                    <div class="d-flex flex-column">
-                        <strong style="font-size:.875rem;">@context.Title</strong>
-                        @if (!string.IsNullOrWhiteSpace(context.RejectionReason))
-                        {
-                            <small class="text-danger">Lý do từ chối: @context.RejectionReason</small>
-                        }
+                else
+                {
+                    <div class="admin-cover-placeholder">
+                        <MudIcon Icon="@Icons.Material.Outlined.AutoStories" Size="Size.Large" Color="Color.Default" />
                     </div>
-                </MudTd>
-                <MudTd DataLabel="Trạng thái">
-                    @switch (context.Status)
+                }
+            </div>
+
+            <div class="admin-detail-content">
+                <p class="jl-eyebrow">Quản lý tác phẩm</p>
+                <h1 id="admin-series-title">@_series.Title</h1>
+
+                <div class="jl-badges">
+                    @if (_series.IsLocked)
                     {
-                        case ChapterStatus.Published:
-                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Đã duyệt</MudChip>
-                            break;
-                        case ChapterStatus.Locked:
-                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Outlined.Lock">Đã khóa</MudChip>
-                            break;
-                        case ChapterStatus.Pending:
-                            <MudChip T="string" Size="Size.Small" Color="Color.Info">Chờ duyệt</MudChip>
-                            break;
-                        case ChapterStatus.Rejected:
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Bị từ chối</MudChip>
-                            break;
-                        default:
-                            <MudChip T="string" Size="Size.Small" Color="Color.Default">Bản nháp</MudChip>
-                            break;
+                        <MudChip T="string" Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" Icon="@Icons.Material.Outlined.Lock">
+                            Bị khóa bởi Admin
+                        </MudChip>
                     }
-                </MudTd>
-                <MudTd DataLabel="Ngày tạo">
-                    @context.CreatedAt.ToLocalTime().ToString("g")
-                </MudTd>
-                <MudTd DataLabel="Xuất bản">
-                    @(context.PublishedAt.HasValue ? context.PublishedAt.Value.ToLocalTime().ToString("g") : "—")
-                </MudTd>
-                <MudTd Class="chapter-actions">
-                    <div class="d-flex gap-1 justify-end">
-                        @if (context.Status == ChapterStatus.Locked)
+                    <MudChip T="string"
+                             Color="@(_series.Status == 0 ? Color.Success : Color.Primary)"
+                             Variant="Variant.Text">
+                        @_series.StatusLabel
+                    </MudChip>
+                    <MudChip T="string"
+                             Color="@(_series.IsPublish ? Color.Success : Color.Warning)"
+                             Variant="Variant.Text">
+                        @(_series.IsPublish ? "Đã xuất bản" : "Chưa xuất bản")
+                    </MudChip>
+                    @if (_series.Genres is { Count: > 0 })
+                    {
+                        @foreach (var genre in _series.Genres)
                         {
-                            <MudTooltip Text="Mở khóa chương">
-                                <MudIconButton Icon="@Icons.Material.Outlined.LockOpen"
-                                               Color="Color.Success" Size="Size.Small"
-                                               OnClick="@(() => UnlockChapterAsync(context))" />
-                            </MudTooltip>
+                            <MudChip T="string"
+                                     Variant="Variant.Outlined"
+                                     Color="Color.Default"
+                                     Icon="@Icons.Material.Outlined.Label"
+                                     Size="Size.Small">
+                                @genre.Name
+                            </MudChip>
                         }
-                        else
-                        {
-                            <MudTooltip Text="Khóa chương do vi phạm">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Lock"
-                                               Color="Color.Warning" Size="Size.Small"
-                                               OnClick="@(() => LockChapterAsync(context))" />
-                            </MudTooltip>
-                        }
-
-                        @if (context.Status == ChapterStatus.Published)
-                        {
-                            <MudTooltip Text="Gỡ xuất bản chương">
-                                <MudIconButton Icon="@Icons.Material.Outlined.VisibilityOff"
-                                               Color="Color.Warning" Size="Size.Small"
-                                               OnClick="@(() => UnpublishChapterAsync(context))" />
-                            </MudTooltip>
-                        }
-                        else if (context.Status != ChapterStatus.Locked)
-                        {
-                            <MudTooltip Text="Xuất bản chương">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Publish"
-                                               Color="Color.Primary" Size="Size.Small"
-                                               OnClick="@(() => PublishChapterAsync(context))" />
-                            </MudTooltip>
-                        }
-
-                        <MudTooltip Text="Xóa vĩnh viễn chương">
-                            <MudIconButton Icon="@Icons.Material.Outlined.DeleteForever"
-                                           Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => DeleteChapterAsync(context))" />
-                        </MudTooltip>
-                    </div>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <div class="pa-4 text-center text-secondary">
-                    Không có chương nào phù hợp điều kiện lọc.
+                    }
                 </div>
-            </NoRecordsContent>
-            <PagerContent>
-                <MudTablePager PageSizeOptions="new[] { 15, 30, 50 }" />
-            </PagerContent>
-        </MudTable>
-    </section>
+
+                <div class="admin-detail-meta">
+                    <span><strong>Mã tác giả:</strong> @_series.AuthorId.ToString()[..8]…</span>
+                    <span><strong>Mã tác phẩm:</strong> @_series.Id.ToString()[..8]…</span>
+                    <span><strong>Ngày tạo:</strong> @_series.CreatedAt.ToLocalTime().ToString("g")</span>
+                    <span><strong>Cập nhật:</strong> @_series.UpdatedAt.ToLocalTime().ToString("g")</span>
+                </div>
+
+                <div class="admin-detail-actions">
+                    <MudButton Href="@Apps.Value.Public($"/series/{_series.Id}")"
+                               Target="_blank"
+                               Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Medium"
+                               StartIcon="@Icons.Material.Outlined.OpenInBrowser"
+                               Class="admin-action-btn">
+                        Xem trên Reader
+                    </MudButton>
+
+                    @if (_series.IsPublish)
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Warning"
+                                   Size="Size.Medium"
+                                   StartIcon="@Icons.Material.Outlined.VisibilityOff"
+                                   OnClick="UnpublishSeriesAsync"
+                                   Class="admin-action-btn">
+                            Gỡ xuất bản
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Success"
+                                   Size="Size.Medium"
+                                   StartIcon="@Icons.Material.Outlined.Visibility"
+                                   OnClick="PublishSeriesAsync"
+                                   Class="admin-action-btn">
+                            Xuất bản lại
+                        </MudButton>
+                    }
+
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Error"
+                               Size="Size.Medium"
+                               StartIcon="@Icons.Material.Outlined.DeleteForever"
+                               OnClick="DeleteSeriesAsync"
+                               Class="admin-action-btn">
+                        Xóa tác phẩm
+                    </MudButton>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tầng 2: 3 Thẻ chỉ số nhanh -->
+        <section class="admin-metrics-row" aria-label="Chỉ số tác phẩm">
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.MenuBook" Color="Color.Primary" />
+                </div>
+                <div class="detail-metric-body">
+                    <span>Tổng số chương</span>
+                    <strong>@_chapters.Count</strong>
+                    <small>@_chapters.Count(c => c.Status == ChapterStatus.Published) đã duyệt & xuất bản</small>
+                </div>
+            </div>
+
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.Gavel" Color="Color.Warning" />
+                </div>
+                <div class="detail-metric-body">
+                    <span>Kiểm duyệt tác phẩm</span>
+                    <strong>@(_series.IsLocked ? "Đã khóa" : (_series.IsPublish ? "Công khai" : "Chưa xuất bản"))</strong>
+                    <small>@(_chapters.Count(c => c.Status == ChapterStatus.Locked) > 0 ? $"{_chapters.Count(c => c.Status == ChapterStatus.Locked)} chương bị khóa" : "Không có chương vi phạm")</small>
+                </div>
+            </div>
+
+            <div class="detail-metric-card">
+                <div class="detail-metric-icon">
+                    <MudIcon Icon="@Icons.Material.Outlined.Timeline" Color="Color.Info" />
+                </div>
+                <div class="detail-metric-body">
+                    <span>Tiến độ sáng tác</span>
+                    <strong>@_series.StatusLabel</strong>
+                    <small>Cập nhật @_series.UpdatedAt.ToLocalTime().ToString("d")</small>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tầng 3: Tóm tắt & Giới thiệu truyện -->
+        <section class="admin-description-card" aria-labelledby="admin-description-title">
+            <p class="jl-eyebrow">Giới thiệu tác phẩm</p>
+            <h2 id="admin-description-title">Tóm tắt câu chuyện</h2>
+            <p>@(string.IsNullOrWhiteSpace(_series.Description) ? "Chưa có mô tả cho tác phẩm này." : _series.Description)</p>
+        </section>
+
+        <!-- Tầng 4: Quản lý & Kiểm duyệt chương -->
+        <section id="chapters" class="chapters-panel" aria-labelledby="chapters-list-title">
+            <div class="chapters-heading">
+                <div>
+                    <h2 id="chapters-list-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.FormatListNumbered" Color="Color.Primary" Class="mr-2" />
+                        Danh sách chương
+                    </h2>
+                    <p>@FilteredChapters.Count chương phù hợp</p>
+                </div>
+                <JoyleeButton Variant="Variant.Text"
+                              Color="Color.Default"
+                              OnClick="ReloadChaptersAsync"
+                              StartIcon="@Icons.Material.Outlined.Refresh">
+                    @T["Common.Refresh"]
+                </JoyleeButton>
+            </div>
+
+            <div class="chapters-toolbar">
+                <MudTextField T="string"
+                              @bind-Value="_chapterQuery"
+                              Label="Tìm kiếm theo tiêu đề chương hoặc STT..."
+                              Variant="Variant.Outlined"
+                              Immediate="true"
+                              Clearable="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Outlined.Search"
+                              Class="chapters-search-field" />
+
+                <MudSelect T="ChapterStatus?" @bind-Value="_chapterStatusFilter"
+                           Label="Trạng thái kiểm duyệt" Variant="Variant.Outlined" Clearable="true"
+                           Class="chapters-filter-select">
+                    <MudSelectItem Value="@((ChapterStatus?)null)">Tất cả trạng thái</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Published)">Đã xuất bản (Published)</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Locked)">Bị khóa (Locked)</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Pending)">Chờ duyệt (Pending)</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Draft)">Bản nháp (Draft)</MudSelectItem>
+                    <MudSelectItem Value="@((ChapterStatus?)ChapterStatus.Rejected)">Từ chối (Rejected)</MudSelectItem>
+                </MudSelect>
+            </div>
+
+            <div class="chapters-table-container">
+                <MudTable Items="FilteredChapters"
+                          Elevation="0"
+                          Hover="true"
+                          Breakpoint="Breakpoint.None"
+                          RowsPerPage="15"
+                          Class="chapters-table">
+                    <HeaderContent>
+                        <MudTh Class="col-ch-stt">
+                            <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.SortOrder))">
+                                STT
+                            </MudTableSortLabel>
+                        </MudTh>
+                        <MudTh Class="col-ch-title">
+                            <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.Title))">
+                                Tiêu đề chương
+                            </MudTableSortLabel>
+                        </MudTh>
+                        <MudTh Class="col-ch-status">
+                            <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.Status))">
+                                Trạng thái
+                            </MudTableSortLabel>
+                        </MudTh>
+                        <MudTh Class="col-ch-created">
+                            <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.CreatedAt))">
+                                Ngày tạo
+                            </MudTableSortLabel>
+                        </MudTh>
+                        <MudTh Class="col-ch-published">
+                            <MudTableSortLabel SortBy="@(new Func<ChapterSummaryResponse, object>(c => c.PublishedAt ?? DateTime.MinValue))">
+                                Xuất bản
+                            </MudTableSortLabel>
+                        </MudTh>
+                        <MudTh Class="col-ch-actions">Thao tác</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="STT" Class="col-ch-stt">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="stt-chip">#@context.SortOrder</MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Tiêu đề chương" Class="col-ch-title">
+                            <div class="chapter-title-wrapper">
+                                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Inherit" Underline="Underline.Hover" Class="chapter-title-link">
+                                    <strong class="chapter-title-text" title="@context.Title">@context.Title</strong>
+                                </MudLink>
+                                @if (!string.IsNullOrWhiteSpace(context.RejectionReason))
+                                {
+                                    <small class="chapter-rejection-text">Lý do từ chối: @context.RejectionReason</small>
+                                }
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="Trạng thái" Class="col-ch-status">
+                            @switch (context.Status)
+                            {
+                                case ChapterStatus.Published:
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Đã xuất bản</MudChip>
+                                    break;
+                                case ChapterStatus.Locked:
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Outlined.Lock">Đã khóa</MudChip>
+                                    break;
+                                case ChapterStatus.Pending:
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text">Chờ duyệt</MudChip>
+                                    break;
+                                case ChapterStatus.Rejected:
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">Bị từ chối</MudChip>
+                                    break;
+                                default:
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Text">Bản nháp</MudChip>
+                                    break;
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Ngày tạo" Class="col-ch-created">
+                            <span class="table-date-text">@context.CreatedAt.ToLocalTime().ToString("d")</span>
+                        </MudTd>
+                        <MudTd DataLabel="Xuất bản" Class="col-ch-published">
+                            <span class="table-date-text">@(context.PublishedAt.HasValue ? context.PublishedAt.Value.ToLocalTime().ToString("d") : "—")</span>
+                        </MudTd>
+                        <MudTd Class="col-ch-actions">
+                            <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                                     Size="Size.Small"
+                                     Dense="true"
+                                     AriaLabel="Thao tác chương"
+                                     AnchorOrigin="Origin.BottomRight"
+                                     TransformOrigin="Origin.TopRight">
+                                <MudMenuItem Icon="@Icons.Material.Outlined.Visibility"
+                                             Href="@($"/moderation/chapters/{context.Id}")">
+                                    Xem chi tiết chương
+                                </MudMenuItem>
+                                <MudDivider />
+
+                                @if (context.Status == ChapterStatus.Locked)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.LockOpen"
+                                                 IconColor="Color.Success"
+                                                 OnClick="@(() => UnlockChapterAsync(context))">
+                                        Mở khóa chương
+                                    </MudMenuItem>
+                                }
+                                else
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Lock"
+                                                 IconColor="Color.Warning"
+                                                 OnClick="@(() => LockChapterAsync(context))">
+                                        Khóa chương (vi phạm)
+                                    </MudMenuItem>
+                                }
+
+                                @if (context.Status == ChapterStatus.Published)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.VisibilityOff"
+                                                 OnClick="@(() => UnpublishChapterAsync(context))">
+                                        Gỡ xuất bản chương
+                                    </MudMenuItem>
+                                }
+                                else if (context.Status != ChapterStatus.Locked)
+                                {
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Publish"
+                                                 OnClick="@(() => PublishChapterAsync(context))">
+                                        Xuất bản chương
+                                    </MudMenuItem>
+                                }
+
+                                <MudDivider />
+                                <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline"
+                                             IconColor="Color.Error"
+                                             OnClick="@(() => DeleteChapterAsync(context))">
+                                    <span style="color: var(--jl-color-error, #ef4444);">Xóa vĩnh viễn</span>
+                                </MudMenuItem>
+                            </MudMenu>
+                        </MudTd>
+                    </RowTemplate>
+                    <NoRecordsContent>
+                        <div class="pa-8 text-center text-secondary">
+                            <MudIcon Icon="@Icons.Material.Outlined.MenuBook" Color="Color.Default" Style="font-size: 2.5rem; opacity: 0.4;" Class="mb-2" />
+                            <p>Không có chương nào phù hợp điều kiện lọc.</p>
+                        </div>
+                    </NoRecordsContent>
+                    <PagerContent>
+                        <MudTablePager PageSizeOptions="new[] { 15, 30, 50 }" />
+                    </PagerContent>
+                </MudTable>
+            </div>
+        </section>
+    </article>
 }
 
 @code {
     [Parameter] public Guid SeriesId { get; set; }
+
+    private IReadOnlyList<BreadcrumbItem> Breadcrumbs =>
+    [
+        new("Quản lý tác phẩm", href: "/series"),
+        new(_series?.Title ?? "Chi tiết", href: null, disabled: true)
+    ];
 
     private SeriesResponse? _series;
     private readonly List<ChapterSummaryResponse> _chapters = [];
@@ -459,7 +531,7 @@ else if (_series is not null)
         var resp = await SeriesClient.UpdateAsync(_series.Id, updateReq);
         if (resp.IsSuccess)
         {
-            await SendNotificationAsync(_series.AuthorId, _series.Id, _series.Title, "tác phẩm", "gỡ xuất bản", reason, isChapter: false);
+            // Thông báo tới tác giả đã được xử lý tự động tại backend SeriesService (Rule 6)
             Snackbar.Add($"Đã gỡ xuất bản tác phẩm \"{_series.Title}\".", Severity.Success);
             await LoadDataAsync();
         }

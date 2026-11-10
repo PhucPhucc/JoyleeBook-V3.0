@@ -33,7 +33,15 @@
     "Studio.SeriesDetail.DeleteSeriesInstruction": "Hành động này mang tính vĩnh viễn và không thể khôi phục lại sau khi xóa.",
     "Studio.SeriesDetail.TypeToConfirmPrompt": "Để xác nhận, vui lòng nhập chính xác tên tác phẩm",
     "Studio.SeriesDetail.DeleteSuccess": "Đã xóa tác phẩm thành công.",
-    "Studio.SeriesDetail.DeleteError": "Xóa tác phẩm thất bại. Vui lòng thử lại sau."
+    "Studio.SeriesDetail.DeleteError": "Xóa tác phẩm thất bại. Vui lòng thử lại sau.",
+    "Studio.SeriesDetail.PublishAction": "Xuất bản",
+    "Studio.SeriesDetail.UnpublishAction": "Gỡ xuất bản",
+    "Studio.SeriesDetail.LockedWarning": "Tác phẩm đã bị Quản trị viên khóa do vi phạm quy định.",
+    "Studio.SeriesDetail.LockedReason": "Lý do: {0}",
+    "Studio.SeriesDetail.LockedNoticeDetail": "Bạn không thể xuất bản lại hoặc thêm chương mới cho tác phẩm này. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
+    "Studio.SeriesDetail.PublishedChaptersCount": "{0} đã xuất bản",
+    "Studio.SeriesDetail.NeedPublishedChapters": "Cần ít nhất 1 chương đã xuất bản để phát hành tác phẩm.",
+    "Studio.SeriesDetail.PublicReader": "Trang đọc công khai"
   },
   "en": {
     "Studio.SeriesDetail.PageTitle": "Series details",
@@ -69,6 +77,14 @@
     "Studio.SeriesDetail.DeleteSeriesInstruction": "This action is permanent and cannot be undone once completed.",
     "Studio.SeriesDetail.TypeToConfirmPrompt": "To confirm, please type the exact series title",
     "Studio.SeriesDetail.DeleteSuccess": "Series deleted successfully.",
-    "Studio.SeriesDetail.DeleteError": "Failed to delete series. Please try again later."
+    "Studio.SeriesDetail.DeleteError": "Failed to delete series. Please try again later.",
+    "Studio.SeriesDetail.PublishAction": "Publish",
+    "Studio.SeriesDetail.UnpublishAction": "Unpublish",
+    "Studio.SeriesDetail.LockedWarning": "This series is locked by Administrator due to policy violations.",
+    "Studio.SeriesDetail.LockedReason": "Reason: {0}",
+    "Studio.SeriesDetail.LockedNoticeDetail": "You cannot republish or add new chapters to this series. Please contact an administrator for assistance.",
+    "Studio.SeriesDetail.PublishedChaptersCount": "{0} published",
+    "Studio.SeriesDetail.NeedPublishedChapters": "At least 1 published chapter is required to publish this series.",
+    "Studio.SeriesDetail.PublicReader": "Public reader"
   }
 }
