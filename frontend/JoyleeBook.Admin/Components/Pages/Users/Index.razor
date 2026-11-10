@@ -110,14 +110,14 @@ else
                   RowsPerPage="10"
                   Class="user-table">
             <HeaderContent>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Username">@T["Admin.User.User"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="Role">@T["Admin.User.Role"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="IsActive">@T["Admin.User.Status"]</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel T="UserResponse" SortLabel="CreatedAtUtc" InitialDirection="SortDirection.Descending">@T["Admin.User.CreatedAt"]</MudTableSortLabel></MudTh>
-                <MudTh Class="text-right">@T["Admin.User.Actions"]</MudTh>
+                <MudTh Class="col-user"><MudTableSortLabel T="UserResponse" SortLabel="Username">@T["Admin.User.User"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-role"><MudTableSortLabel T="UserResponse" SortLabel="Role">@T["Admin.User.Role"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-status"><MudTableSortLabel T="UserResponse" SortLabel="IsActive">@T["Admin.User.Status"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-created"><MudTableSortLabel T="UserResponse" SortLabel="CreatedAtUtc" InitialDirection="SortDirection.Descending">@T["Admin.User.CreatedAt"]</MudTableSortLabel></MudTh>
+                <MudTh Class="col-actions text-right">@T["Admin.User.Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate Context="user">
-                <MudTd DataLabel="@T["Admin.User.User"]">
+                <MudTd DataLabel="@T["Admin.User.User"]" Class="col-user">
                     <div class="user-identity">
                         <MudAvatar Color="Color.Primary" Size="Size.Small">@Initial(user.Username)</MudAvatar>
                         <div>
@@ -131,18 +131,18 @@ else
                         </div>
                     </div>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.Role"]">
+                <MudTd DataLabel="@T["Admin.User.Role"]" Class="col-role">
                     <MudChip T="string" Variant="Variant.Outlined" Color="@RoleColor(user.Role)" Size="Size.Small">
                         @RoleLabel(user.Role)
                     </MudChip>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.Status"]">
+                <MudTd DataLabel="@T["Admin.User.Status"]" Class="col-status">
                     <JoyleeStatusBadge Tone="@(user.IsActive ? "success" : "danger")">
                         @(user.IsActive ? T["Admin.User.Active"] : T["Admin.User.Banned"])
                     </JoyleeStatusBadge>
                 </MudTd>
-                <MudTd DataLabel="@T["Admin.User.CreatedAt"]">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
-                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="text-right">
+                <MudTd DataLabel="@T["Admin.User.CreatedAt"]" Class="col-created">@user.CreatedAtUtc.ToLocalTime().ToString("d")</MudTd>
+                <MudTd DataLabel="@T["Admin.User.Actions"]" Class="col-actions text-right">
                     <MudMenu Icon="@Icons.Material.Filled.MoreVert"
                              Size="Size.Small"
                              Dense="true"

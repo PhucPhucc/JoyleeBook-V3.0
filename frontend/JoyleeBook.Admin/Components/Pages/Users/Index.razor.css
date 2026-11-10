@@ -14,7 +14,30 @@
 .user-identity > div { display: flex; flex-direction: column; }
 .user-identity strong { font-size: .875rem; }
 .user-identity small { color: var(--jl-color-text-secondary); font-size: .6875rem; }
-.user-table ::deep .mud-table-cell { vertical-align: middle; }
+.user-table {
+    width: 100%;
+    table-layout: fixed;
+}
+.user-table ::deep .mud-table-cell {
+    vertical-align: middle;
+    padding: 10px 12px;
+}
+.user-table ::deep th.mud-table-cell {
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    font-weight: 600;
+}
+.user-table ::deep .mud-table-sort-label {
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+}
+.col-user { width: 34%; min-width: 0; }
+.col-role { width: 18%; min-width: 0; white-space: nowrap; }
+.col-status { width: 18%; min-width: 0; white-space: nowrap; }
+.col-created { width: 22%; min-width: 0; white-space: nowrap; }
+.col-actions { width: 8%; min-width: 0; white-space: nowrap; text-align: right; }
 .user-table ::deep .user-actions { text-align: right; white-space: nowrap; }
 
 @media (max-width: 959px) {

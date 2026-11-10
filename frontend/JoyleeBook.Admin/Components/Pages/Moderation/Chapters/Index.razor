@@ -60,40 +60,40 @@ else
 {
     <MudTable Items="_items" Hover="true" Elevation="0" Class="moderation-table">
         <HeaderContent>
-            <MudTh>@T["Admin.Moderation.SortOrder"]</MudTh>
-            <MudTh>@T["Field.Title"]</MudTh>
-            <MudTh>@T["Admin.Moderation.Series"]</MudTh>
-            <MudTh>@T["Admin.Moderation.Author"]</MudTh>
-            <MudTh>@T["Field.Status"]</MudTh>
-            <MudTh>@T["Admin.Moderation.SubmittedAt"]</MudTh>
-            <MudTh Class="text-right">@T["Common.Actions"]</MudTh>
+            <MudTh Class="col-mod-order">@T["Admin.Moderation.SortOrder"]</MudTh>
+            <MudTh Class="col-mod-title">@T["Field.Title"]</MudTh>
+            <MudTh Class="col-mod-series">@T["Admin.Moderation.Series"]</MudTh>
+            <MudTh Class="col-mod-author">@T["Admin.Moderation.Author"]</MudTh>
+            <MudTh Class="col-mod-status">@T["Field.Status"]</MudTh>
+            <MudTh Class="col-mod-submitted">@T["Admin.Moderation.SubmittedAt"]</MudTh>
+            <MudTh Class="col-mod-actions text-right">@T["Common.Actions"]</MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]">
+            <MudTd DataLabel="@T["Admin.Moderation.SortOrder"]" Class="col-mod-order">
                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">#@context.SortOrder</MudChip>
             </MudTd>
-            <MudTd DataLabel="@T["Field.Title"]">
-                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium">
+            <MudTd DataLabel="@T["Field.Title"]" Class="col-mod-title">
+                <MudLink Href="@($"/moderation/chapters/{context.Id}")" Color="Color.Primary" Typo="Typo.body2" Class="font-weight-medium text-truncate d-inline-block" Style="max-width: 100%;">
                     @context.Title
                 </MudLink>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.Series"]">
-                <MudLink Href="@($"/series/{context.SeriesId}")" Color="Color.Inherit" Underline="Underline.Hover">
+            <MudTd DataLabel="@T["Admin.Moderation.Series"]" Class="col-mod-series">
+                <MudLink Href="@($"/series/{context.SeriesId}")" Color="Color.Inherit" Underline="Underline.Hover" Class="text-truncate d-inline-block" Style="max-width: 100%;">
                     @(GetSeriesTitle(context.SeriesId))
                 </MudLink>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.Author"]">
+            <MudTd DataLabel="@T["Admin.Moderation.Author"]" Class="col-mod-author">
                 @(GetAuthorName(context.AuthorId))
             </MudTd>
-            <MudTd DataLabel="@T["Field.Status"]">
+            <MudTd DataLabel="@T["Field.Status"]" Class="col-mod-status">
                 <JoyleeStatusBadge Tone="@GetStatusTone(context.Status)">
                     @GetStatusLabel(context.Status)
                 </JoyleeStatusBadge>
             </MudTd>
-            <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]">
+            <MudTd DataLabel="@T["Admin.Moderation.SubmittedAt"]" Class="col-mod-submitted">
                 @(context.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))
             </MudTd>
-            <MudTd Class="text-right" DataLabel="@T["Common.Actions"]">
+            <MudTd Class="col-mod-actions text-right" DataLabel="@T["Common.Actions"]">
                 <MudMenu Icon="@Icons.Material.Filled.MoreVert"
                          Size="Size.Small"
                          Dense="true"
